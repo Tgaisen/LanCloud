@@ -19,11 +19,12 @@ import 'support/transfer_test_support.dart'
 
 Future<AppEnvironment> pumpShareFolder(
   WidgetTester tester,
-  FolderShareDetail folder,
-) async {
-  // 本文件校验顶栏浮层的滚动渐隐：固定 Compact 窗口（<600dp）保持单列列表
+  FolderShareDetail folder, {
+  Size size = const Size(400, 600),
+}) async {
+  // 本文件校验顶栏浮层的滚动渐隐：默认用 Compact 窗口（<600dp）保持单列列表
   tester.view.devicePixelRatio = 1.0;
-  tester.view.physicalSize = const Size(400, 600);
+  tester.view.physicalSize = size;
   addTearDown(tester.view.reset);
   final environment = AppEnvironment();
   environment.settingsState.store.hideTopBar = true;
@@ -58,6 +59,45 @@ Future<AppEnvironment> pumpShareFolder(
 }
 
 void main() {
+  testWidgets('大屏分享页正文裁在圆角窗格内', (tester) async {
+    await pumpShareFolder(
+      tester,
+      FolderShareDetail(
+        name: '长分享',
+        files: [
+          for (var i = 0; i < 20; i++)
+            ShareFileItem(
+              name: 'file$i.txt',
+              time: '2026-10-01',
+              size: '1 M',
+              url: 'https://example.com/$i',
+            ),
+        ],
+      ),
+      size: const Size(900, 700),
+    );
+
+    final clipFinder = find.byKey(const ValueKey('shell-body-content-clip'));
+    expect(clipFinder, findsOneWidget);
+    final clipSize = tester.getSize(clipFinder);
+    final clip = tester
+        .widget<ClipPath>(clipFinder)
+        .clipper!
+        .getClip(clipSize)
+        .getBounds();
+    final card = tester.widget<Positioned>(
+      find.byKey(const ValueKey('md3e-card-background')),
+    );
+    expect(clip.top, closeTo(card.top!, 0.01));
+    expect(clip.left, 0);
+    expect(clip.right, clipSize.width);
+    expect(clip.bottom, clipSize.height);
+
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -400));
+    await tester.pumpAndSettle();
+    expect(clipFinder, findsOneWidget);
+  });
+
   // 长按进入多选：整条顶栏淡入淡出（与网盘页同款），不是直接换掉
   testWidgets('分享文件夹页：长按进多选时顶栏是淡入的', (tester) async {
     await pumpShareFolder(

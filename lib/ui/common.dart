@@ -1581,53 +1581,63 @@ class _TopBarOverlayScaffoldState extends State<TopBarOverlayScaffold>
           body: Md3eBodyCard(
             topBarHeight: topInset,
             hide: _hide,
-            child: Stack(
-              children: [
-                // 小屏：正文区整体让开左右挖孔 / 侧边导航栏；
-                // 顶栏保持原样（铺满整屏，自己用 SafeArea 让位）
-                BodySideInset(
-                  // 快速滑动条：顶栏是浮层，滑块从它下方开始；底部让开导航栏留白
-                  child: FastScrollbar(
-                    controller: _scroll,
-                    padding: EdgeInsets.only(
-                      top: topInset,
-                      bottom: widget.bottomSafeInset
-                          ? (isLargeLayout(context)
-                                ? 0
-                                : MediaQuery.paddingOf(context).bottom)
-                          : 0,
-                    ),
-                    child: CustomScrollView(
+            child: ShellBodyClipScope(
+              topBarHeight: topInset,
+              hide: _hide,
+              hideTopBar: hideTopBar,
+              clipContent: true,
+              child: Stack(
+                children: [
+                  // 小屏：正文区整体让开左右挖孔 / 侧边导航栏；
+                  // 顶栏保持原样（铺满整屏，自己用 SafeArea 让位）
+                  BodySideInset(
+                    // 快速滑动条：顶栏是浮层，滑块从它下方开始；
+                    // 底部让开导航栏留白。
+                    child: FastScrollbar(
                       controller: _scroll,
-                      slivers: [
-                        SliverToBoxAdapter(child: SizedBox(height: topInset)),
-                        ...widget.slivers,
-                        if (widget.bottomSafeInset)
-                          const SliverToBoxAdapter(child: _BottomSystemInset()),
-                      ],
+                      padding: EdgeInsets.only(
+                        top: topInset,
+                        bottom: widget.bottomSafeInset
+                            ? (isLargeLayout(context)
+                                  ? 0
+                                  : MediaQuery.paddingOf(context).bottom)
+                            : 0,
+                      ),
+                      child: CustomScrollView(
+                        controller: _scroll,
+                        slivers: [
+                          SliverToBoxAdapter(child: SizedBox(height: topInset)),
+                          ...widget.slivers,
+                          if (widget.bottomSafeInset)
+                            const SliverToBoxAdapter(
+                              child: _BottomSystemInset(),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  top: 0,
-                  child: TopBarOverlay(
-                    height: topInset,
-                    progress: _hide,
-                    background: topBarBackgroundColor(context, scheme),
-                    builder: (context) => _appBarTapToTop(widget.appBar),
-                  ),
-                ),
-                // 底部悬浮操作栏：同样盖在正文上（正文铺到底部，卡片外不遮内容）
-                if (widget.bottomOverlay != null)
                   Positioned(
                     left: 0,
                     right: 0,
-                    bottom: 0,
-                    child: widget.bottomOverlay!,
+                    top: 0,
+                    child: TopBarOverlay(
+                      height: topInset,
+                      progress: _hide,
+                      background: topBarBackgroundColor(context, scheme),
+                      builder: (context) => _appBarTapToTop(widget.appBar),
+                    ),
                   ),
-              ],
+                  // 底部悬浮操作栏：同样盖在正文上（正文铺到底部，
+                  // 卡片外不遮内容）。
+                  if (widget.bottomOverlay != null)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: widget.bottomOverlay!,
+                    ),
+                ],
+              ),
             ),
           ),
         ),

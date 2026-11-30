@@ -563,6 +563,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
       _loadingMore = false;
       _error = null;
     });
+    _playEnterAnimation(animate: true);
     _clearDirectoryOrigin();
     _restoreFolderOffset(originId);
     return true;
@@ -578,7 +579,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
       _loadingMore = false;
       _error = null;
     });
-    unawaited(_load(force: true));
+    unawaited(_load(force: true, animateEnter: true));
   }
 
   /// 局部刷新：保持当前列表可见，拉取完成后按差异播放新增/移除动画。
@@ -950,7 +951,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
       return true;
     }
     if (_path.isNotEmpty) {
-      await _jumpTo(_path.length - 2, supersede: true);
+      await _jumpTo(_path.length - 2, supersede: true, animateCached: true);
       return true;
     }
     // 根目录没有上一级可去：先停掉在途请求，再交给外壳决定切页或退出。
@@ -997,7 +998,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
     }
   }
 
-  Future<void> _load({bool force = false}) async {
+  Future<void> _load({bool force = false, bool animateEnter = false}) async {
     final client = _activeClient();
     if (client == null) return;
     _cancelListingRequest();
@@ -1021,7 +1022,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
         _autoRetriesLeft = _maxAutoRetries;
         _error = null;
       });
-      _playEnterAnimation(animate: false);
+      _playEnterAnimation(animate: animateEnter);
       if (_cacheSettings.loadAllPages && _hasMore) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _loadAllRemaining();
@@ -1070,7 +1071,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
         _pulsingFiles.clear();
         _pulsingFolders.clear();
       });
-      _playEnterAnimation(animate: !force);
+      _playEnterAnimation(animate: animateEnter || !force);
       // 目录内容不足一屏时继续补页，让「已经到底了」立刻可见
       if (!listing.canceled) {
         _fillViewportIfNeeded();
@@ -1456,7 +1457,11 @@ class _DrivePageState extends ConsumerState<DrivePage>
     }
   }
 
-  Future<void> _jumpTo(int index, {bool supersede = false}) async {
+  Future<void> _jumpTo(
+    int index, {
+    bool supersede = false,
+    bool animateCached = false,
+  }) async {
     if (_directorySwitching && !supersede) return;
     final navGeneration = ++_directoryNavGeneration;
     _directorySwitching = true;
@@ -1477,7 +1482,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
         _searchController.clear();
         _pendingDirectoryId = null;
       });
-      await _load();
+      await _load(animateEnter: animateCached);
       if (!mounted || navGeneration != _directoryNavGeneration) return;
       _restoreFolderOffset(targetId);
     } finally {
@@ -4181,7 +4186,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
                 // 点当前目录 = 刷新；点上一级 = 返回该目录
                 onTap: (index) => index == _path.length
                     ? _reloadAfterChange()
-                    : _jumpTo(index - 1, supersede: true),
+                    : _jumpTo(index - 1, supersede: true, animateCached: true),
               ),
             ),
           ),

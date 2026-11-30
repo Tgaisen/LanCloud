@@ -559,6 +559,56 @@ void main() {
     expect(find.text('已加载全部'), findsOneWidget);
   });
 
+  testWidgets('返回已有缓存的上一级时播放入场动画', (tester) async {
+    final client = _FakeClient();
+    final app = _FakeApp();
+    app.environment.settingsState.store.recentLimit = 0;
+    final manager = buildTransferManagerForEnvironment(app.environment);
+    addTearDown(app.dispose);
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = const Size(420, 900);
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: _overrides(app, manager, client),
+        child: MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('zh'),
+          home: const DrivePage(tabIndex: 0),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('子目录'));
+    await tester.pumpAndSettle();
+    expect(find.text('f0.zip'), findsOneWidget);
+
+    // 点路径栏的根目录回到上一级；父目录已经有缓存，仍应单独播一次入场。
+    await tester.tap(find.text('根目录'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 190));
+
+    final folder = find.byKey(const ValueKey('-1-f-sub'));
+    expect(folder, findsOneWidget);
+    final opacities = tester
+        .widgetList<Opacity>(
+          find.descendant(of: folder, matching: find.byType(Opacity)),
+        )
+        .map((widget) => widget.opacity);
+    expect(opacities, contains(lessThan(1)));
+
+    await tester.pumpAndSettle();
+    final settled = tester
+        .widgetList<Opacity>(
+          find.descendant(of: folder, matching: find.byType(Opacity)),
+        )
+        .map((widget) => widget.opacity);
+    expect(settled, everyElement(1.0));
+  });
+
   testWidgets('目录加载中返回会取消请求并回到上一级', (tester) async {
     final client = _HangingDirectoryClient();
     final app = _FakeApp();
