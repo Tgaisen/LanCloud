@@ -2694,8 +2694,7 @@ class MouseBackButtonListener extends StatelessWidget {
 /// 尾部操作按钮统一用 `M3eIconButton`（40dp 圆形容器 / 24dp 图标、触控目标
 /// 48dp、按下有 M3E 形状形变），保证各页的 ⋯ / ✕ 尺寸位置一致。
 ///
-/// 动画与网盘列表同款：
-/// - 挂载时淡入 + 轻微上移（[index] 控制错峰，只取前 8 项）；
+/// 条目自身状态动画：
 /// - [removing] 置 true 时淡出并收起高度，播完再由外部真正删除；
 /// - [pulse] 递增时做一次高亮闪烁（修改信息 / 密码后）。
 class Md3ListItem extends StatefulWidget {
@@ -2717,8 +2716,6 @@ class Md3ListItem extends StatefulWidget {
     this.bottom,
     this.titleMaxLines = 1,
     this.subtitleMaxLines = 1,
-    this.index = 0,
-    this.animateIn = true,
     this.removing = false,
     this.pulse = 0,
   });
@@ -2759,12 +2756,6 @@ class Md3ListItem extends StatefulWidget {
   final int titleMaxLines;
   final int subtitleMaxLines;
 
-  /// 出现动画的错峰下标（列表里传当前下标即可）。
-  final int index;
-
-  /// 是否播放挂载时的淡入动画。
-  final bool animateIn;
-
   /// 删除前置 true：淡出 + 收起高度，动画结束后外部再真正移除。
   final bool removing;
 
@@ -2777,17 +2768,9 @@ class Md3ListItem extends StatefulWidget {
 
 class _Md3ListItemState extends State<Md3ListItem>
     with TickerProviderStateMixin {
-  static const _enterDuration = Duration(milliseconds: 260);
   static const _removeDuration = Duration(milliseconds: 200);
   static const _pulseDuration = Duration(milliseconds: 700);
 
-  /// 与网盘列表一致的错峰步长（毫秒）。
-  static const _enterStep = 26;
-
-  late final AnimationController _enter = AnimationController(
-    vsync: this,
-    duration: _enterDuration,
-  );
   late final AnimationController _remove = AnimationController(
     vsync: this,
     duration: _removeDuration,
@@ -2799,29 +2782,6 @@ class _Md3ListItemState extends State<Md3ListItem>
     // 1 表示这次高亮已经播完（透明度为 0）
     value: 1,
   );
-
-  bool _enterStarted = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_enterStarted) return;
-    _enterStarted = true;
-    // 页面要求不播、或列表刚删过条目（[ListEnterGate]）时直接显示，
-    // 避免数据增删时条目一个个淡入
-    if (!widget.animateIn || ListEnterGate.suppressIn(context)) {
-      _enter.value = 1;
-      return;
-    }
-    final delay = widget.index.clamp(0, 8) * _enterStep;
-    if (delay == 0) {
-      _enter.forward();
-    } else {
-      Future<void>.delayed(Duration(milliseconds: delay), () {
-        if (mounted) _enter.forward();
-      });
-    }
-  }
 
   @override
   void didUpdateWidget(covariant Md3ListItem oldWidget) {
@@ -2846,7 +2806,6 @@ class _Md3ListItemState extends State<Md3ListItem>
 
   @override
   void dispose() {
-    _enter.dispose();
     _remove.dispose();
     _pulseCtrl.dispose();
     super.dispose();
@@ -2968,9 +2927,8 @@ class _Md3ListItemState extends State<Md3ListItem>
     // selected 会合并到条目自身的节点上，不额外多一个焦点；只在选中时标注，
     // 否则普通浏览状态下每一条都会多读一句「未选中」。
     final built = AnimatedBuilder(
-      animation: Listenable.merge([_enter, _remove, _pulseCtrl]),
+      animation: Listenable.merge([_remove, _pulseCtrl]),
       builder: (context, child) {
-        final enterT = Curves.easeOutCubic.transform(_enter.value);
         final removeT = Curves.easeInCubic.transform(_remove.value);
         final pulseT = _pulseCtrl.value;
         // 多列（网格）时不收起高度：行高由同行其它条目决定，硬收会让卡片
@@ -2995,14 +2953,8 @@ class _Md3ListItemState extends State<Md3ListItem>
           );
         }
         result = Opacity(
-          opacity: (enterT * (1 - removeT)).clamp(0.0, 1.0),
-          child: Transform.scale(
-            scale: 1 - 0.06 * removeT,
-            child: Transform.translate(
-              offset: Offset(0, 10 * (1 - enterT)),
-              child: result,
-            ),
-          ),
+          opacity: (1 - removeT).clamp(0.0, 1.0),
+          child: Transform.scale(scale: 1 - 0.06 * removeT, child: result),
         );
         // 删除时收起高度，让后面的条目平滑补位
         if (removeT > 0 && collapse) {
@@ -3329,14 +3281,15 @@ class _PathBarState extends State<PathBar> with TickerProviderStateMixin {
         );
         continue;
       }
-      entry.animation.reverse();
-      Future<void>.delayed(_pathBarDuration, () {
-        if (!mounted) return;
+      entry.animation.addStatusListener((status) {
+        if (status != AnimationStatus.dismissed || !mounted) return;
+        if (!_entries.contains(entry)) return;
         setState(() => _entries.remove(entry));
         WidgetsBinding.instance.addPostFrameCallback(
           (_) => entry.animation.dispose(),
         );
       });
+      entry.animation.reverse();
     }
     // 进入新目录：追加新段并播放展开 + 淡入
     for (final segment in target.sublist(common)) {
@@ -4418,20 +4371,17 @@ class _SegmentedListState extends State<SegmentedList> {
   }
 
   Widget _singleColumn(BuildContext context, ColorScheme scheme, int count) {
-    return ListEnterGate(
-      itemCount: count,
-      child: Padding(
-        padding: widget.margin,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (var i = 0; i < count; i++) ...[
-              if (i > 0) SizedBox(height: widget.gap),
-              _item(context, scheme, i, count),
-            ],
+    return Padding(
+      padding: widget.margin,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < count; i++) ...[
+            if (i > 0) SizedBox(height: widget.gap),
+            _item(context, scheme, i, count),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -4455,19 +4405,16 @@ class _SegmentedListState extends State<SegmentedList> {
         if (widget.adaptive && columns > 1) {
           // 多列：每个条目独立成卡（四周都是外侧圆角，按下时整体放大），
           // 行优先铺开；条目自带的底色已经负责区分，不需要再套分组容器。
-          return ListEnterGate(
-            itemCount: count,
-            child: Padding(
-              padding: widget.margin,
-              child: AdaptiveListRows(
-                spacing: widget.adaptiveSpacing,
-                minItemWidth: widget.minItemWidth,
-                maxColumns: widget.maxColumns,
-                children: [
-                  for (var i = 0; i < count; i++)
-                    _item(context, scheme, i, 1, standalone: true),
-                ],
-              ),
+          return Padding(
+            padding: widget.margin,
+            child: AdaptiveListRows(
+              spacing: widget.adaptiveSpacing,
+              minItemWidth: widget.minItemWidth,
+              maxColumns: widget.maxColumns,
+              children: [
+                for (var i = 0; i < count; i++)
+                  _item(context, scheme, i, 1, standalone: true),
+              ],
             ),
           );
         }
@@ -4906,26 +4853,23 @@ class _SegmentedSliverListState extends State<SegmentedSliverList> {
     Widget? trailing,
     int extra,
   ) {
-    return ListEnterGate(
-      itemCount: count,
-      child: SliverPadding(
-        padding: widget.margin,
-        sliver: SliverList.builder(
-          itemCount: count + extra,
-          findChildIndexCallback: widget.findChildIndexCallback,
-          itemBuilder: (context, index) {
-            if (index == count) return trailing!;
-            final child = widget.itemBuilder(context, index);
-            return Padding(
-              // 直接子节点的 key：findChildIndexCallback 靠它把条目认回来
-              key: child.key,
-              padding: EdgeInsets.only(
-                bottom: index == count - 1 ? 0 : widget.gap,
-              ),
-              child: _itemBox(context, scheme, index, count, child: child),
-            );
-          },
-        ),
+    return SliverPadding(
+      padding: widget.margin,
+      sliver: SliverList.builder(
+        itemCount: count + extra,
+        findChildIndexCallback: widget.findChildIndexCallback,
+        itemBuilder: (context, index) {
+          if (index == count) return trailing!;
+          final child = widget.itemBuilder(context, index);
+          return Padding(
+            // 直接子节点的 key：findChildIndexCallback 靠它把条目认回来
+            key: child.key,
+            padding: EdgeInsets.only(
+              bottom: index == count - 1 ? 0 : widget.gap,
+            ),
+            child: _itemBox(context, scheme, index, count, child: child),
+          );
+        },
       ),
     );
   }
@@ -4951,36 +4895,33 @@ class _SegmentedSliverListState extends State<SegmentedSliverList> {
         if (widget.adaptive && columns > 1) {
           // 多列：每个条目独立成卡（四周都是外侧圆角），行优先铺开并逐行懒构建
           final rows = (count + columns - 1) ~/ columns;
-          return ListEnterGate(
-            itemCount: count,
-            child: SliverPadding(
-              padding: widget.margin,
-              sliver: SliverList.builder(
-                itemCount: rows + extra,
-                findChildIndexCallback: widget.findChildIndexCallback,
-                itemBuilder: (context, row) => Padding(
-                  padding: EdgeInsets.only(
-                    bottom: row >= rows - 1 ? 0 : widget.adaptiveSpacing,
-                  ),
-                  child: row == rows && trailing != null
-                      ? trailing
-                      : Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: widget.adaptiveSpacing,
-                          children: [
-                            for (var column = 0; column < columns; column++)
-                              if (row * columns + column < count)
-                                _adaptiveCell(
-                                  context,
-                                  scheme,
-                                  row * columns + column,
-                                  columns,
-                                )
-                              else
-                                const Expanded(child: SizedBox.shrink()),
-                          ],
-                        ),
+          return SliverPadding(
+            padding: widget.margin,
+            sliver: SliverList.builder(
+              itemCount: rows + extra,
+              findChildIndexCallback: widget.findChildIndexCallback,
+              itemBuilder: (context, row) => Padding(
+                padding: EdgeInsets.only(
+                  bottom: row >= rows - 1 ? 0 : widget.adaptiveSpacing,
                 ),
+                child: row == rows && trailing != null
+                    ? trailing
+                    : Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: widget.adaptiveSpacing,
+                        children: [
+                          for (var column = 0; column < columns; column++)
+                            if (row * columns + column < count)
+                              _adaptiveCell(
+                                context,
+                                scheme,
+                                row * columns + column,
+                                columns,
+                              )
+                            else
+                              const Expanded(child: SizedBox.shrink()),
+                        ],
+                      ),
               ),
             ),
           );
@@ -5004,70 +4945,13 @@ int? Function(Key key) childIndexLookup<T>(
   return (key) => indexByKey[key];
 }
 
-/// 列表增删的"入场闸门"：包裹分组列表后，**条目变少的那一帧**里被构建出来
-/// 的条目直接显示，不重播出现动画 —— 批量删除后整体刷新一遍，而不是条目
-/// 一个个闪；新增条目（数量没变少）照常播出现动画。
-///
-/// 多列（adaptive）时每一行会被整体重建，单靠 key 复用救不回来，
-/// 因此这层闸门是必需的。
-class ListEnterGate extends StatefulWidget {
-  const ListEnterGate({
-    super.key,
-    required this.itemCount,
-    required this.child,
-  });
-
-  /// 当前条目数量（不含 trailing）。
-  final int itemCount;
-  final Widget child;
-
-  /// 当前是否处于"列表刚删过条目"的那一帧。
-  static bool suppressIn(BuildContext context) =>
-      reduceMotionOf(context) ||
-      (context
-              .dependOnInheritedWidgetOfExactType<_ListEnterGateScope>()
-              ?.suppress ??
-          false);
-
-  @override
-  State<ListEnterGate> createState() => _ListEnterGateState();
-}
-
-class _ListEnterGateState extends State<ListEnterGate> {
-  bool _suppress = false;
-
-  @override
-  void didUpdateWidget(covariant ListEnterGate oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.itemCount < oldWidget.itemCount) {
-      _suppress = true;
-      // 帧末复位；期间构建出来的条目已经读到 true
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _suppress) setState(() => _suppress = false);
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) =>
-      _ListEnterGateScope(suppress: _suppress, child: widget.child);
-}
-
-class _ListEnterGateScope extends InheritedWidget {
-  const _ListEnterGateScope({required this.suppress, required super.child});
-
-  final bool suppress;
-
-  @override
-  bool updateShouldNotify(_ListEnterGateScope oldWidget) =>
-      suppress != oldWidget.suppress;
-}
-
-/// 懒加载长列表的入场动画：页面加载后共享一条进度（[progress]），
+/// 显式启用的懒加载长列表入场动画：页面加载后共享一条进度（[progress]），
 /// 按 [index] 错峰淡入 + 轻微上移；动画结束后才构建出来的条目
-/// （滑进来的）直接显示，不会重播 —— 与网盘列表的入场效果一致。
+/// （滑进来的）直接显示，不会重播。
 ///
-/// 页面用 [duration] 创建 AnimationController，进入列表时 forward 一次。
+/// 只用于确实需要强调“远程内容到达”的页面；本地数据库、缓存和即时列表
+/// 直接构建内容，不要包这一层。页面用 [duration] 创建 AnimationController，
+/// 进入列表时 forward 一次。
 class ListEnterAnimation extends StatelessWidget {
   const ListEnterAnimation({
     super.key,

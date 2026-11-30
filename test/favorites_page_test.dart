@@ -22,6 +22,7 @@ import 'package:lancloud/core/transfer/transfer_manager.dart';
 import 'package:lancloud/core/transfer/transfer_manager_provider.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/ui/app_icons.dart';
+import 'package:lancloud/ui/common.dart';
 import 'package:lancloud/ui/favorites_page.dart';
 import 'package:lancloud/ui/m3e.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -365,6 +366,7 @@ void main() {
 
     expect(find.text('REPORT.TXT'), findsOneWidget);
     expect(find.text('report.txt'), findsOneWidget);
+    expect(find.byType(ListEnterAnimation), findsNothing);
 
     await environment.searchSettings.setOptions(
       const SearchOptions(matchCase: true),

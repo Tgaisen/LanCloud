@@ -119,6 +119,7 @@ void main() {
     expect(find.text('分享说明'), findsOneWidget);
     expect(find.text('子目录'), findsOneWidget);
     expect(find.text('a.txt'), findsOneWidget);
+    expect(find.byType(ListEnterAnimation), findsNothing);
   });
 
   // 条目 ⋯ 菜单：文件夹给「打开 / 复制链接 / 收藏」，文件多一个「下载」、

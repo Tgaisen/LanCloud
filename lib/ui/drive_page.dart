@@ -838,13 +838,13 @@ class _DrivePageState extends ConsumerState<DrivePage>
     );
   }
 
-  /// 内容就绪：恢复不透明度并播放一次错峰出现动画。
-  void _playEnterAnimation() {
+  /// 内容就绪：只有联网取得的新快照才播放一次错峰出现动画。
+  void _playEnterAnimation({required bool animate}) {
     // 在本次动画开始时固定分组数量。自动补页可能紧接着追加条目；
     // 继续用新总数重算步长会让正在播放的条目突然跳变。
     _enterFolderCount = math.max(1, _folders.length);
     _enterFileCount = math.max(1, _files.length);
-    if (!_animationsEnabled) {
+    if (!animate || !_animationsEnabled) {
       _enterAnim.value = 1;
       return;
     }
@@ -1021,7 +1021,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
         _autoRetriesLeft = _maxAutoRetries;
         _error = null;
       });
-      _playEnterAnimation();
+      _playEnterAnimation(animate: false);
       if (_cacheSettings.loadAllPages && _hasMore) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _loadAllRemaining();
@@ -1070,7 +1070,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
         _pulsingFiles.clear();
         _pulsingFolders.clear();
       });
-      _playEnterAnimation();
+      _playEnterAnimation(animate: !force);
       // 目录内容不足一屏时继续补页，让「已经到底了」立刻可见
       if (!listing.canceled) {
         _fillViewportIfNeeded();

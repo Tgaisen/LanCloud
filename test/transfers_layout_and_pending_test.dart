@@ -148,7 +148,7 @@ void main() {
     app.dispose();
   });
 
-  testWidgets('滑动时懒加载出来的条目不重播入场动画（与收藏页一致）', (tester) async {
+  testWidgets('本地传输列表滑动时懒加载出来的条目直接显示', (tester) async {
     final app = AppEnvironment();
     final manager = buildTransferManagerForEnvironment(app);
     for (var i = 0; i < 40; i++) {
@@ -166,7 +166,7 @@ void main() {
         ),
       ),
     );
-    // 等首次入场动画播完（共享进度到 1）
+    // 切到上传列表。
     await tester.tap(find.text('上传').hitTestable());
     await tester.pumpAndSettle();
 
@@ -174,7 +174,7 @@ void main() {
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -2500));
     await tester.pumpAndSettle();
 
-    // 新构建出来的条目直接显示，不重播动画
+    // 新构建出来的条目直接显示。
     final items = tester.widgetList<Md3ListItem>(find.byType(Md3ListItem));
     expect(items, isNotEmpty);
     for (final item in items) {
