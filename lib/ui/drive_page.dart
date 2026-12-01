@@ -4813,10 +4813,13 @@ class _FolderTile extends StatelessWidget {
                                   : scheme.surfaceContainerHigh,
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: Icon(
-                              selected ? Icons.check_circle : Icons.folder,
+                            child: M3eSelectionIcon(
+                              selected: selected,
+                              icon: Icons.folder,
+                              selectedIcon: Icons.check_circle,
                               size: 21,
                               color: scheme.primary,
+                              selectedColor: scheme.primary,
                             ),
                           ),
                         ),
@@ -4932,17 +4935,16 @@ class _FileTile extends StatelessWidget {
                                   : scheme.surfaceContainerHigh,
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: Icon(
-                              selected
-                                  ? Icons.check_circle
-                                  : iconForFile(file.name),
+                            child: M3eSelectionIcon(
+                              selected: selected,
+                              icon: iconForFile(file.name),
+                              selectedIcon: Icons.check_circle,
                               size: 21,
-                              color: selected
-                                  ? scheme.primary
-                                  : fileIconColor(
-                                      file.name,
-                                      brightness: scheme.brightness,
-                                    ),
+                              color: fileIconColor(
+                                file.name,
+                                brightness: scheme.brightness,
+                              ),
+                              selectedColor: scheme.primary,
                             ),
                           ),
                         ),
@@ -5099,16 +5101,13 @@ class _DriveRow extends StatelessWidget {
                                 selected ? 14 : 12,
                               ),
                             ),
-                            child: AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 200),
-                              child: Icon(
-                                selected ? Icons.check_circle : icon,
-                                key: ValueKey(selected),
-                                size: 22,
-                                color: selected
-                                    ? scheme.primary
-                                    : iconColor ?? scheme.onSurfaceVariant,
-                              ),
+                            child: M3eSelectionIcon(
+                              selected: selected,
+                              icon: icon,
+                              selectedIcon: Icons.check_circle,
+                              size: 22,
+                              color: iconColor ?? scheme.onSurfaceVariant,
+                              selectedColor: scheme.primary,
                             ),
                           ),
                         ),

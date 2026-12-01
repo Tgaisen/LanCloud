@@ -12,7 +12,7 @@
 | `tools\agent.cmd analyze` | 全量 | No issues found | 约 15–22 s |
 | `tools\agent.cmd analyze` | 增量（顶部切页与右窗格动效，2 个 Dart 文件） | No issues found | 约 19 s |
 | `tools\agent.cmd analyze` | 增量（数据清理与迁移，10 个 Dart 文件） | No issues found | 约 19 s |
-| `tools\agent.cmd test` | 全量（Windows，含 Golden） | **1102 tests, all passed** | 约 3 min 31 s |
+| `tools\agent.cmd test` | 全量（Windows，含 Golden） | **1104 tests, all passed** | 约 3 min 22 s |
 | `tools\agent.cmd test` | 增量（网盘返回缓存动画，`drive_paging_test`） | **15 tests, all passed** | 约 19 s |
 | `tools\agent.cmd test` | 增量（大屏分享正文裁剪，`share_folder_top_bar_test`） | **7 tests, all passed** | 约 12 s |
 | `tools\agent.cmd test` | 增量（传输页 Fade Through，8 个测试文件） | **67 tests, all passed** | 约 26 s |
@@ -29,9 +29,9 @@
 当前分析结果为 0 issue 是硬基线。出现红灯时，先判断是否为本次改动引入；
 不要把增量结果当成全量结论。Flutter 3.50.0 下全量分析已重跑并通过。
 
-普通测试用例总数为 1102，包含 4 项 Windows golden 测试；最近一次 Windows
-全量 1102 项全部通过。另有 3 项 Windows integration smoke，独立通过且不计入
-1102。既有基线包含降级数据库幂等迁移、
+普通测试用例总数为 1104，包含 4 项 Windows golden 测试；最近一次 Windows
+全量 1104 项全部通过。另有 3 项 Windows integration smoke，独立通过且不计入
+1104。既有基线包含降级数据库幂等迁移、
 Windows 数据目录入口、全量数据清理、传输取消与启动补清理覆盖；
 此前相比 `ff3ea87` 的 1061 项增加了目录与拖拽、Golden、
 首次启动 integration 等覆盖；
@@ -63,10 +63,10 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
 | 指标 | 当前值 |
 | --- | ---: |
 | `lib` Dart 文件 | 174 |
-| `lib` 总行数 | 67,068 |
+| `lib` 总行数 | 67,220 |
 | `test` 测试文件 | 232 个 `*_test.dart` + 7 个 `test/support/*.dart` |
-| `test` 总行数 | 42,740（测试 41,081 + 辅助 1,659） |
-| `test` 用例数 | 1102 |
+| `test` 总行数 | 42,830（测试 41,171 + 辅助 1,659） |
+| `test` 用例数 | 1104 |
 | `integration_test` 文件 / 用例 | 3 / 8（Windows 3 项 + Android 原生 5 项） |
 | `lib/ui` 平铺文件 | 65 |
 | `lib/core` | 64 个平铺文件 + 6 个子系统目录 |
@@ -86,7 +86,7 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
 
 ## 测试安全网
 
-- 当前用例总数为 1102；最近一次 Windows 全量 1102 项全部通过；
+- 当前用例总数为 1104；最近一次 Windows 全量 1104 项全部通过；
   平台能力矩阵与 UI、
   扫码、分享、文件、下载、启动、系统分享、系统设置、更新交付、本地通知门控
   通知设置可见性、缓存清理、设备信息分支、WebView 登录 UA、动态色来源路由

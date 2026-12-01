@@ -121,6 +121,96 @@ void main() {
     expect(_scaleOf(tester, motion), closeTo(1, 0.0001));
   });
 
+  testWidgets('M3eSelectionIcon 使用 spatial 与 effects 弹簧交叉过渡', (tester) async {
+    const iconKey = ValueKey('selection-icon');
+    var selected = false;
+    late StateSetter setHost;
+    List<double> opacities() => tester
+        .widgetList<Opacity>(
+          find.descendant(
+            of: find.byKey(iconKey),
+            matching: find.byType(Opacity),
+          ),
+        )
+        .map((opacity) => opacity.opacity)
+        .toList();
+
+    await tester.pumpWidget(
+      _host(
+        StatefulBuilder(
+          builder: (context, setState) {
+            setHost = setState;
+            return M3eSelectionIcon(
+              key: iconKey,
+              selected: selected,
+              icon: Icons.folder_outlined,
+              selectedIcon: Icons.check_circle,
+              size: 24,
+              color: Colors.blue,
+              selectedColor: Colors.green,
+            );
+          },
+        ),
+      ),
+    );
+
+    expect(opacities(), [1.0]);
+    setHost(() => selected = true);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final mid = opacities();
+    expect(mid[0], greaterThan(0));
+    expect(mid[0], lessThan(1));
+    expect(mid[1], greaterThan(0));
+    expect(mid[1], lessThan(1));
+
+    await tester.pumpAndSettle();
+    final settled = opacities();
+    expect(settled, hasLength(1));
+    expect(settled.single, closeTo(1, 0.0001));
+  });
+
+  testWidgets('M3eSelectionIcon 在全局动画关闭时直接切换', (tester) async {
+    SystemMotion.motionMode.value = 'off';
+    const iconKey = ValueKey('static-selection-icon');
+    var selected = false;
+    late StateSetter setHost;
+    List<double> opacities() => tester
+        .widgetList<Opacity>(
+          find.descendant(
+            of: find.byKey(iconKey),
+            matching: find.byType(Opacity),
+          ),
+        )
+        .map((opacity) => opacity.opacity)
+        .toList();
+
+    await tester.pumpWidget(
+      _host(
+        StatefulBuilder(
+          builder: (context, setState) {
+            setHost = setState;
+            return M3eSelectionIcon(
+              key: iconKey,
+              selected: selected,
+              icon: Icons.folder_outlined,
+              selectedIcon: Icons.check_circle,
+              size: 24,
+              color: Colors.blue,
+              selectedColor: Colors.green,
+            );
+          },
+        ),
+      ),
+    );
+
+    setHost(() => selected = true);
+    await tester.pump();
+    final static = opacities();
+    expect(static, hasLength(1));
+    expect(static.single, 1.0);
+  });
+
   testWidgets('Md3ListItem 长按切换选中不会重建按压 State', (tester) async {
     var selected = false;
     await tester.pumpWidget(

@@ -2866,14 +2866,13 @@ class _Md3ListItemState extends State<Md3ListItem>
                                               scheme.surfaceContainerHigh,
                                     borderRadius: BorderRadius.circular(12),
                                   ),
-                                  child: Icon(
-                                    widget.selected
-                                        ? Icons.check_circle
-                                        : widget.icon,
+                                  child: M3eSelectionIcon(
+                                    selected: widget.selected,
+                                    icon: widget.icon,
+                                    selectedIcon: Icons.check_circle,
                                     size: 22,
-                                    color: widget.selected
-                                        ? scheme.primary
-                                        : widget.iconColor ?? scheme.primary,
+                                    color: widget.iconColor ?? scheme.primary,
+                                    selectedColor: scheme.primary,
                                   ),
                                 ),
                                 if (widget.iconIndicator != null)
