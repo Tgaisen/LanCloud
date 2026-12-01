@@ -4764,82 +4764,88 @@ class _FolderTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      // 与列表项（Md3ListItem）同底色
-      color: selected ? scheme.primaryContainer : scheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      // 选中态标在可点节点外层：读屏聚焦卡片本体时能听到「已选中」。
-      // 注意不能包进 InkWell 里面（内容层）：那样整张卡片的文字会并进
-      // ⋯ 按钮那颗节点，卡片本体反而成了没有 label 的节点，读屏进不去。
-      child: Semantics(
-        // 只在选中时标注：普通浏览不额外读「未选中」
-        selected: selected ? true : null,
-        child: InkWell(
-          onTap: onTap,
-          onLongPress: onLongPress,
-          // 鼠标右键 = 点 ⋯ 菜单（同一套操作；多选时和 ⋯ 一起失效）
-          onSecondaryTapUp: selecting
-              ? null
-              : (TapUpDetails details) =>
-                    onMenu(context, pointerPosition: details.globalPosition),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 8, 4, 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+    return M3ePressMotion(
+      builder: (context, onHighlightChanged, scaleChild) => Card(
+        clipBehavior: Clip.antiAlias,
+        // 与列表项（Md3ListItem）同底色
+        color: selected ? scheme.primaryContainer : scheme.surfaceContainerLow,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        // 选中态标在可点节点外层：读屏聚焦卡片本体时能听到「已选中」。
+        // 注意不能包进 InkWell 里面（内容层）：那样整张卡片的文字会并进
+        // ⋯ 按钮那颗节点，卡片本体反而成了没有 label 的节点，读屏进不去。
+        child: Semantics(
+          // 只在选中时标注：普通浏览不额外读「未选中」
+          selected: selected ? true : null,
+          child: InkWell(
+            onTap: onTap,
+            onLongPress: onLongPress,
+            onHighlightChanged: onHighlightChanged,
+            // 鼠标右键 = 点 ⋯ 菜单（同一套操作；多选时和 ⋯ 一起失效）
+            onSecondaryTapUp: selecting
+                ? null
+                : (TapUpDetails details) =>
+                      onMenu(context, pointerPosition: details.globalPosition),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 4, 10),
+              child: scaleChild(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    IconBoxTap(
-                      onTap: iconTapFor(
-                        selected: selected,
-                        onTap: onTap,
-                        onLongPress: onLongPress,
-                      ),
-                      child: Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          // 与文件项同款的图标块底色（只有图标颜色不同）
-                          color: selected
-                              ? scheme.surface
-                              : scheme.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(12),
+                    Row(
+                      children: [
+                        IconBoxTap(
+                          onTap: iconTapFor(
+                            selected: selected,
+                            onTap: onTap,
+                            onLongPress: onLongPress,
+                          ),
+                          child: Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              // 与文件项同款的图标块底色（只有图标颜色不同）
+                              color: selected
+                                  ? scheme.surface
+                                  : scheme.surfaceContainerHigh,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              selected ? Icons.check_circle : Icons.folder,
+                              size: 21,
+                              color: scheme.primary,
+                            ),
+                          ),
                         ),
-                        child: Icon(
-                          selected ? Icons.check_circle : Icons.folder,
-                          size: 21,
-                          color: scheme.primary,
+                        const Spacer(),
+                        // 多选时只隐藏不占位变化：条目高度 / 文字宽度保持一致
+                        HideKeepingSpace(
+                          hidden: selecting,
+                          child: Builder(
+                            builder: (BuildContext buttonContext) =>
+                                M3eIconButton(
+                                  tooltip: context.l10n.folderActions,
+                                  icon: Icons.more_vert,
+                                  onPressed: () => onMenu(buttonContext),
+                                ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                     const Spacer(),
-                    // 多选时只隐藏不占位变化：条目高度 / 文字宽度保持一致
-                    HideKeepingSpace(
-                      hidden: selecting,
-                      child: Builder(
-                        builder: (BuildContext buttonContext) => M3eIconButton(
-                          tooltip: context.l10n.folderActions,
-                          icon: Icons.more_vert,
-                          onPressed: () => onMenu(buttonContext),
-                        ),
-                      ),
+                    Text(
+                      folder.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyMedium,
                     ),
+                    if (folder.hasPwd)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 2),
+                        child: Icon(Icons.lock_outline, size: 14),
+                      ),
                   ],
                 ),
-                const Spacer(),
-                Text(
-                  folder.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-                if (folder.hasPwd)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 2),
-                    child: Icon(Icons.lock_outline, size: 14),
-                  ),
-              ],
+              ),
             ),
           ),
         ),
@@ -4878,107 +4884,113 @@ class _FileTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      // 与列表项（Md3ListItem）同底色
-      color: selected ? scheme.primaryContainer : scheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      // 选中态标在可点节点外层：读屏聚焦卡片本体时能听到「已选中」。
-      // 注意不能包进 InkWell 里面（内容层）：那样整张卡片的文字会并进
-      // ⋯ 按钮那颗节点，卡片本体反而成了没有 label 的节点，读屏进不去。
-      child: Semantics(
-        // 只在选中时标注：普通浏览不额外读「未选中」
-        selected: selected ? true : null,
-        child: InkWell(
-          onTap: onTap,
-          onLongPress: onLongPress,
-          // 鼠标右键 = 点 ⋯ 菜单（同一套操作；多选时和 ⋯ 一起失效）
-          onSecondaryTapUp: selecting
-              ? null
-              : (TapUpDetails details) =>
-                    onMenu(context, pointerPosition: details.globalPosition),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 8, 4, 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+    return M3ePressMotion(
+      builder: (context, onHighlightChanged, scaleChild) => Card(
+        clipBehavior: Clip.antiAlias,
+        // 与列表项（Md3ListItem）同底色
+        color: selected ? scheme.primaryContainer : scheme.surfaceContainerLow,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        // 选中态标在可点节点外层：读屏聚焦卡片本体时能听到「已选中」。
+        // 注意不能包进 InkWell 里面（内容层）：那样整张卡片的文字会并进
+        // ⋯ 按钮那颗节点，卡片本体反而成了没有 label 的节点，读屏进不去。
+        child: Semantics(
+          // 只在选中时标注：普通浏览不额外读「未选中」
+          selected: selected ? true : null,
+          child: InkWell(
+            onTap: onTap,
+            onLongPress: onLongPress,
+            onHighlightChanged: onHighlightChanged,
+            // 鼠标右键 = 点 ⋯ 菜单（同一套操作；多选时和 ⋯ 一起失效）
+            onSecondaryTapUp: selecting
+                ? null
+                : (TapUpDetails details) =>
+                      onMenu(context, pointerPosition: details.globalPosition),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 4, 10),
+              child: scaleChild(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    IconBoxTap(
-                      onTap: iconTapFor(
-                        selected: selected,
-                        onTap: onTap,
-                        onLongPress: onLongPress,
-                      ),
-                      child: Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? scheme.surface
-                              : scheme.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(12),
+                    Row(
+                      children: [
+                        IconBoxTap(
+                          onTap: iconTapFor(
+                            selected: selected,
+                            onTap: onTap,
+                            onLongPress: onLongPress,
+                          ),
+                          child: Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? scheme.surface
+                                  : scheme.surfaceContainerHigh,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              selected
+                                  ? Icons.check_circle
+                                  : iconForFile(file.name),
+                              size: 21,
+                              color: selected
+                                  ? scheme.primary
+                                  : fileIconColor(
+                                      file.name,
+                                      brightness: scheme.brightness,
+                                    ),
+                            ),
+                          ),
                         ),
-                        child: Icon(
-                          selected
-                              ? Icons.check_circle
-                              : iconForFile(file.name),
-                          size: 21,
-                          color: selected
-                              ? scheme.primary
-                              : fileIconColor(
-                                  file.name,
-                                  brightness: scheme.brightness,
+                        const Spacer(),
+                        HideKeepingSpace(
+                          hidden: selecting,
+                          child: Builder(
+                            builder: (BuildContext buttonContext) =>
+                                M3eIconButton(
+                                  tooltip: context.l10n.fileActions,
+                                  icon: Icons.more_vert,
+                                  onPressed: () => onMenu(buttonContext),
                                 ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                     const Spacer(),
-                    HideKeepingSpace(
-                      hidden: selecting,
-                      child: Builder(
-                        builder: (BuildContext buttonContext) => M3eIconButton(
-                          tooltip: context.l10n.fileActions,
-                          icon: Icons.more_vert,
-                          onPressed: () => onMenu(buttonContext),
+                    Text(
+                      file.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    // 密码图标和大小同一行：文件名占满两行时，两者各占一行会把大小顶到
+                    // 卡片边缘。图标跟着 bodySmall 的字号走（12dp），和大小文本观感一致。
+                    Row(
+                      children: [
+                        // 网格状态行从标题左缘开始；与密码锁之间仍保留 4dp。
+                        DownloadMarkIcon(
+                          markKey: downloadKey,
+                          size: 12,
+                          gap: 0,
+                          trailingGap: 4,
                         ),
-                      ),
+                        if (file.hasPwd) ...[
+                          const Icon(Icons.lock_outline, size: 12),
+                          const SizedBox(width: 4),
+                        ],
+                        Flexible(
+                          child: Text(
+                            prettyLzSize(file.size),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-                const Spacer(),
-                Text(
-                  file.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-                // 密码图标和大小同一行：文件名占满两行时，两者各占一行会把大小顶到
-                // 卡片边缘。图标跟着 bodySmall 的字号走（12dp），和大小文本观感一致。
-                Row(
-                  children: [
-                    // 网格状态行从标题左缘开始；与密码锁之间仍保留 4dp。
-                    DownloadMarkIcon(
-                      markKey: downloadKey,
-                      size: 12,
-                      gap: 0,
-                      trailingGap: 4,
-                    ),
-                    if (file.hasPwd) ...[
-                      const Icon(Icons.lock_outline, size: 12),
-                      const SizedBox(width: 4),
-                    ],
-                    Flexible(
-                      child: Text(
-                        prettyLzSize(file.size),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -5036,109 +5048,120 @@ class _DriveRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
       // 选中时圆角跟着做形状过渡（shape morph）
-      child: TweenAnimationBuilder<double>(
-        tween: Tween<double>(begin: 18, end: selected ? 14 : 18),
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-        builder: (context, radius, child) => Material(
-          color: selected ? scheme.primaryContainer : Colors.transparent,
-          borderRadius: BorderRadius.circular(radius),
-          clipBehavior: Clip.antiAlias,
-          child: child,
-        ),
-        child: InkWell(
-          onTap: onTap,
-          onLongPress: onLongPress,
-          // 鼠标右键 = 点 ⋯ 菜单（同一套操作；多选时和 ⋯ 一起失效）
-          onSecondaryTapUp: selecting
-              ? null
-              : (TapUpDetails details) =>
-                    onMenu(context, pointerPosition: details.globalPosition),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 8, 2, 8),
-            child: Row(
-              children: [
-                IconBoxTap(
-                  onTap: iconTapFor(
-                    selected: selected,
-                    onTap: onTap,
-                    onLongPress: onLongPress,
-                  ),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? scheme.surface
-                          : scheme.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(selected ? 14 : 12),
-                    ),
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 200),
-                      child: Icon(
-                        selected ? Icons.check_circle : icon,
-                        key: ValueKey(selected),
-                        size: 22,
-                        color: selected
-                            ? scheme.primary
-                            : iconColor ?? scheme.onSurfaceVariant,
+      child: M3ePressMotion(
+        builder: (context, onHighlightChanged, scaleChild) =>
+            TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 18, end: selected ? 14 : 18),
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              builder: (context, radius, child) => Material(
+                color: selected ? scheme.primaryContainer : Colors.transparent,
+                borderRadius: BorderRadius.circular(radius),
+                clipBehavior: Clip.antiAlias,
+                child: child,
+              ),
+              child: InkWell(
+                onTap: onTap,
+                onLongPress: onLongPress,
+                onHighlightChanged: onHighlightChanged,
+                // 鼠标右键 = 点 ⋯ 菜单（同一套操作；多选时和 ⋯ 一起失效）
+                onSecondaryTapUp: selecting
+                    ? null
+                    : (TapUpDetails details) => onMenu(
+                        context,
+                        pointerPosition: details.globalPosition,
                       ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyLarge,
-                      ),
-                      if (subtitle.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Text(
-                            subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 8, 2, 8),
+                  child: scaleChild(
+                    Row(
+                      children: [
+                        IconBoxTap(
+                          onTap: iconTapFor(
+                            selected: selected,
+                            onTap: onTap,
+                            onLongPress: onLongPress,
+                          ),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 220),
+                            curve: Curves.easeOutCubic,
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? scheme.surface
+                                  : scheme.surfaceContainerHigh,
+                              borderRadius: BorderRadius.circular(
+                                selected ? 14 : 12,
+                              ),
+                            ),
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 200),
+                              child: Icon(
+                                selected ? Icons.check_circle : icon,
+                                key: ValueKey(selected),
+                                size: 22,
+                                color: selected
+                                    ? scheme.primary
+                                    : iconColor ?? scheme.onSurfaceVariant,
+                              ),
                             ),
                           ),
                         ),
-                    ],
-                  ),
-                ),
-                if (downloadKey != null)
-                  DownloadMarkIcon(markKey: downloadKey!, size: 16),
-                if (locked)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 4),
-                    child: Icon(
-                      Icons.lock_outline,
-                      size: 16,
-                      color: scheme.onSurfaceVariant,
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyLarge,
+                              ),
+                              if (subtitle.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text(
+                                    subtitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        if (downloadKey != null)
+                          DownloadMarkIcon(markKey: downloadKey!, size: 16),
+                        if (locked)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 4),
+                            child: Icon(
+                              Icons.lock_outline,
+                              size: 16,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        HideKeepingSpace(
+                          hidden: selecting,
+                          child: Builder(
+                            builder: (BuildContext buttonContext) =>
+                                M3eIconButton(
+                                  tooltip: menuTooltip,
+                                  icon: Icons.more_vert,
+                                  onPressed: () => onMenu(buttonContext),
+                                ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                HideKeepingSpace(
-                  hidden: selecting,
-                  child: Builder(
-                    builder: (BuildContext buttonContext) => M3eIconButton(
-                      tooltip: menuTooltip,
-                      icon: Icons.more_vert,
-                      onPressed: () => onMenu(buttonContext),
-                    ),
-                  ),
                 ),
-              ],
+              ),
             ),
-          ),
-        ),
       ),
     );
   }

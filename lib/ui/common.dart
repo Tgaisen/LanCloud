@@ -2825,160 +2825,165 @@ class _Md3ListItemState extends State<Md3ListItem>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final item = Material(
-      type: MaterialType.transparency,
-      child: InkWell(
-        onTap: widget.onTap,
-        onLongPress: widget.onLongPress,
-        // 任意平台鼠标右键 = 点 ⋯ 菜单（同一套操作），并保留鼠标坐标。
-        onSecondaryTapUp: widget.onSecondaryTap == null
-            ? null
-            : (TapUpDetails details) =>
-                  widget.onSecondaryTap!(details.globalPosition),
-        child: ColoredBox(
+    final motion = M3ePressMotion(
+      builder: (context, onHighlightChanged, scaleChild) {
+        final item = Material(
           color: widget.selected ? scheme.primaryContainer : Colors.transparent,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 8, 2, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+          child: InkWell(
+            onTap: widget.onTap,
+            onLongPress: widget.onLongPress,
+            onHighlightChanged: onHighlightChanged,
+            // 任意平台鼠标右键 = 点 ⋯ 菜单（同一套操作），并保留鼠标坐标。
+            onSecondaryTapUp: widget.onSecondaryTap == null
+                ? null
+                : (TapUpDetails details) =>
+                      widget.onSecondaryTap!(details.globalPosition),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 2, 8),
+              child: scaleChild(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    IconBoxTap(
-                      onTap: widget.onIconTap,
-                      child: SizedBox(
-                        width: 42,
-                        height: 42,
-                        child: Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            AnimatedContainer(
-                              duration: const Duration(milliseconds: 220),
-                              curve: Curves.easeOutCubic,
-                              width: 42,
-                              height: 42,
-                              decoration: BoxDecoration(
-                                color: widget.selected
-                                    ? scheme.surface
-                                    : widget.iconBoxColor ??
-                                          scheme.surfaceContainerHigh,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Icon(
-                                widget.selected
-                                    ? Icons.check_circle
-                                    : widget.icon,
-                                size: 22,
-                                color: widget.selected
-                                    ? scheme.primary
-                                    : widget.iconColor ?? scheme.primary,
-                              ),
-                            ),
-                            if (widget.iconIndicator != null)
-                              Positioned(
-                                top: -3,
-                                right: -3,
-                                child: ExcludeSemantics(
-                                  child: widget.iconIndicator!,
+                    Row(
+                      children: [
+                        IconBoxTap(
+                          onTap: widget.onIconTap,
+                          child: SizedBox(
+                            width: 42,
+                            height: 42,
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                AnimatedContainer(
+                                  duration: const Duration(milliseconds: 220),
+                                  curve: Curves.easeOutCubic,
+                                  width: 42,
+                                  height: 42,
+                                  decoration: BoxDecoration(
+                                    color: widget.selected
+                                        ? scheme.surface
+                                        : widget.iconBoxColor ??
+                                              scheme.surfaceContainerHigh,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Icon(
+                                    widget.selected
+                                        ? Icons.check_circle
+                                        : widget.icon,
+                                    size: 22,
+                                    color: widget.selected
+                                        ? scheme.primary
+                                        : widget.iconColor ?? scheme.primary,
+                                  ),
                                 ),
+                                if (widget.iconIndicator != null)
+                                  Positioned(
+                                    top: -3,
+                                    right: -3,
+                                    child: ExcludeSemantics(
+                                      child: widget.iconIndicator!,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                widget.title,
+                                maxLines: widget.titleMaxLines,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyLarge,
                               ),
-                          ],
+                              if (widget.subtitle.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text(
+                                    widget.subtitle,
+                                    maxLines: widget.subtitleMaxLines,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                              // 附加上下文（例如传输进度条）跟标题同宽：
+                              // 放在文字列里而不是整行下方，自动避让左侧图标
+                              // 与右侧操作按钮
+                              if (widget.bottom != null) ...[
+                                const SizedBox(height: 10),
+                                widget.bottom!,
+                              ],
+                            ],
+                          ),
+                        ),
+                        if (widget.badge != null) widget.badge!,
+                        if (widget.trailing != null) ...[
+                          const SizedBox(width: 4),
+                          widget.trailing!,
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+
+        // 无障碍：多选时把「已选中」告诉读屏（选中只换了图标，读屏看不出来）。
+        // selected 会合并到条目自身的节点上，不额外多一个焦点；只在选中时标注，
+        // 否则普通浏览状态下每一条都会多读一句「未选中」。
+        final built = AnimatedBuilder(
+          animation: Listenable.merge([_remove, _pulseCtrl]),
+          builder: (context, child) {
+            final removeT = Curves.easeInCubic.transform(_remove.value);
+            final pulseT = _pulseCtrl.value;
+            // 多列（网格）时不收起高度：行高由同行其它条目决定，硬收会让卡片
+            // 被压扁得很奇怪；与网盘网格一致，只做淡出 + 轻微缩小。
+            final collapse = _AdaptiveColumnsScope.of(context) <= 1;
+            var result = child!;
+            // 修改后的高亮闪烁（与网盘列表一致：主色 16% → 0）
+            if (pulseT > 0 && pulseT < 1) {
+              result = Stack(
+                children: [
+                  result,
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: ColoredBox(
+                        color: scheme.primary.withValues(
+                          alpha: 0.16 * (1 - pulseT),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            widget.title,
-                            maxLines: widget.titleMaxLines,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyLarge,
-                          ),
-                          if (widget.subtitle.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 2),
-                              child: Text(
-                                widget.subtitle,
-                                maxLines: widget.subtitleMaxLines,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                          // 附加上下文（例如传输进度条）跟标题同宽：
-                          // 放在文字列里而不是整行下方，自动避让左侧图标
-                          // 与右侧操作按钮
-                          if (widget.bottom != null) ...[
-                            const SizedBox(height: 10),
-                            widget.bottom!,
-                          ],
-                        ],
-                      ),
-                    ),
-                    if (widget.badge != null) widget.badge!,
-                    if (widget.trailing != null) ...[
-                      const SizedBox(width: 4),
-                      widget.trailing!,
-                    ],
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-
-    // 无障碍：多选时把「已选中」告诉读屏（选中只换了图标，读屏看不出来）。
-    // selected 会合并到条目自身的节点上，不额外多一个焦点；只在选中时标注，
-    // 否则普通浏览状态下每一条都会多读一句「未选中」。
-    final built = AnimatedBuilder(
-      animation: Listenable.merge([_remove, _pulseCtrl]),
-      builder: (context, child) {
-        final removeT = Curves.easeInCubic.transform(_remove.value);
-        final pulseT = _pulseCtrl.value;
-        // 多列（网格）时不收起高度：行高由同行其它条目决定，硬收会让卡片
-        // 被压扁得很奇怪；与网盘网格一致，只做淡出 + 轻微缩小。
-        final collapse = _AdaptiveColumnsScope.of(context) <= 1;
-        var result = child!;
-        // 修改后的高亮闪烁（与网盘列表一致：主色 16% → 0）
-        if (pulseT > 0 && pulseT < 1) {
-          result = Stack(
-            children: [
-              result,
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: ColoredBox(
-                    color: scheme.primary.withValues(
-                      alpha: 0.16 * (1 - pulseT),
-                    ),
                   ),
-                ),
-              ),
-            ],
-          );
-        }
-        result = Opacity(
-          opacity: (1 - removeT).clamp(0.0, 1.0),
-          child: Transform.scale(scale: 1 - 0.06 * removeT, child: result),
+                ],
+              );
+            }
+            result = Opacity(
+              opacity: (1 - removeT).clamp(0.0, 1.0),
+              child: Transform.scale(scale: 1 - 0.06 * removeT, child: result),
+            );
+            // 删除时收起高度，让后面的条目平滑补位
+            if (removeT > 0 && collapse) {
+              result = Align(
+                heightFactor: (1 - removeT).clamp(0.0, 1.0),
+                alignment: Alignment.topCenter,
+                child: result,
+              );
+            }
+            return result;
+          },
+          child: item,
         );
-        // 删除时收起高度，让后面的条目平滑补位
-        if (removeT > 0 && collapse) {
-          result = Align(
-            heightFactor: (1 - removeT).clamp(0.0, 1.0),
-            alignment: Alignment.topCenter,
-            child: result,
-          );
-        }
-        return result;
+        return built;
       },
-      child: item,
     );
-    return widget.selected ? Semantics(selected: true, child: built) : built;
+    return widget.selected ? Semantics(selected: true, child: motion) : motion;
   }
 }
 
