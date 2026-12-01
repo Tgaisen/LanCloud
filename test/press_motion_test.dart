@@ -121,20 +121,24 @@ void main() {
     expect(_scaleOf(tester, motion), closeTo(1, 0.0001));
   });
 
-  testWidgets('Md3ListItem 长按前显示按下态，长按识别后回弹', (tester) async {
-    var longPressed = 0;
+  testWidgets('Md3ListItem 长按切换选中不会重建按压 State', (tester) async {
+    var selected = false;
     await tester.pumpWidget(
       _host(
-        Md3ListItem(
-          icon: Icons.folder_outlined,
-          title: '长按条目',
-          onTap: () {},
-          onLongPress: () => longPressed += 1,
+        StatefulBuilder(
+          builder: (context, setHost) => Md3ListItem(
+            icon: Icons.folder_outlined,
+            title: '长按条目',
+            selected: selected,
+            onTap: () {},
+            onLongPress: () => setHost(() => selected = true),
+          ),
         ),
       ),
     );
 
     final motion = find.byType(M3ePressMotion);
+    final stateBefore = tester.state<State<StatefulWidget>>(motion);
     final sizeBefore = tester.getSize(find.byType(Md3ListItem));
     expect(
       find.ancestor(
@@ -148,12 +152,17 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(longPressed, 0);
+    expect(selected, isFalse);
     expect(_scaleOf(tester, motion), lessThan(1));
     expect(tester.getSize(find.byType(Md3ListItem)), sizeBefore);
 
     await tester.pump(const Duration(milliseconds: 400));
-    expect(longPressed, 1);
+    expect(selected, isTrue);
+    expect(
+      identical(stateBefore, tester.state<State<StatefulWidget>>(motion)),
+      isTrue,
+    );
+    expect(_scaleOf(tester, motion), lessThan(1));
 
     await gesture.cancel();
     await tester.pumpAndSettle();
@@ -200,6 +209,24 @@ void main() {
       );
       await menuGesture.cancel();
       await tester.pumpAndSettle();
+
+      final stateBefore = tester.state<State<StatefulWidget>>(motion);
+      await tester.longPress(find.text('a.zip'));
+      await tester.pump(const Duration(milliseconds: 200));
+      final selectedMotion = find
+          .ancestor(
+            of: find.text('a.zip'),
+            matching: find.byType(M3ePressMotion),
+          )
+          .first;
+      expect(
+        identical(
+          stateBefore,
+          tester.state<State<StatefulWidget>>(selectedMotion),
+        ),
+        isTrue,
+        reason: grid ? '网格选中不应重建按压 State' : '列表选中不应重建按压 State',
+      );
     }
   });
 }

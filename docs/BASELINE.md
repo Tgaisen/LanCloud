@@ -12,7 +12,7 @@
 | `tools\agent.cmd analyze` | 全量 | No issues found | 约 15–22 s |
 | `tools\agent.cmd analyze` | 增量（顶部切页与右窗格动效，2 个 Dart 文件） | No issues found | 约 19 s |
 | `tools\agent.cmd analyze` | 增量（数据清理与迁移，10 个 Dart 文件） | No issues found | 约 19 s |
-| `tools\agent.cmd test` | 全量（Windows，含 Golden） | **1102 tests, all passed** | 约 2 min 40 s |
+| `tools\agent.cmd test` | 全量（Windows，含 Golden） | **1102 tests, all passed** | 约 3 min 31 s |
 | `tools\agent.cmd test` | 增量（网盘返回缓存动画，`drive_paging_test`） | **15 tests, all passed** | 约 19 s |
 | `tools\agent.cmd test` | 增量（大屏分享正文裁剪，`share_folder_top_bar_test`） | **7 tests, all passed** | 约 12 s |
 | `tools\agent.cmd test` | 增量（传输页 Fade Through，8 个测试文件） | **67 tests, all passed** | 约 26 s |
@@ -63,9 +63,9 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
 | 指标 | 当前值 |
 | --- | ---: |
 | `lib` Dart 文件 | 174 |
-| `lib` 总行数 | 67,064 |
+| `lib` 总行数 | 67,068 |
 | `test` 测试文件 | 232 个 `*_test.dart` + 7 个 `test/support/*.dart` |
-| `test` 总行数 | 42,713（测试 41,054 + 辅助 1,659） |
+| `test` 总行数 | 42,740（测试 41,081 + 辅助 1,659） |
 | `test` 用例数 | 1102 |
 | `integration_test` 文件 / 用例 | 3 / 8（Windows 3 项 + Android 原生 5 项） |
 | `lib/ui` 平铺文件 | 65 |

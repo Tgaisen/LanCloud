@@ -4480,7 +4480,9 @@ class _DrivePageState extends ConsumerState<DrivePage>
     // 只在选中时标注，普通浏览时不额外读「未选中」。
     // 网格卡片自己在卡片内标注（见 [_FolderTile]）：包在卡片外会另生成一颗
     // 没有 label 的独立节点，TalkBack 聚焦的是可点节点，就读不到「已选中」了。
-    return selected && !grid ? Semantics(selected: true, child: item) : item;
+    return grid
+        ? item
+        : Semantics(selected: selected ? true : null, child: item);
   }
 
   /// 单个文件条目的动画包装。
@@ -4539,7 +4541,9 @@ class _DrivePageState extends ConsumerState<DrivePage>
             ),
     );
     // 同上：网格卡片自己在卡片内标注（见 [_FileTile]）
-    return selected && !grid ? Semantics(selected: true, child: item) : item;
+    return grid
+        ? item
+        : Semantics(selected: selected ? true : null, child: item);
   }
 }
 

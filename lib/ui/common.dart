@@ -2983,7 +2983,7 @@ class _Md3ListItemState extends State<Md3ListItem>
         return built;
       },
     );
-    return widget.selected ? Semantics(selected: true, child: motion) : motion;
+    return Semantics(selected: widget.selected ? true : null, child: motion);
   }
 }
 
