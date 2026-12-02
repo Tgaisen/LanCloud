@@ -3398,18 +3398,51 @@ class _PathBarState extends State<PathBar> with TickerProviderStateMixin {
     // 内容收缩，短路径下的 BouncingScrollPhysics 手势区域也会提前截断。
     return SizedBox(
       width: double.infinity,
-      child: SingleChildScrollView(
-        controller: _scroll,
-        scrollDirection: Axis.horizontal,
-        padding: EdgeInsetsDirectional.only(
-          start: widget.leadingPadding ?? widget.horizontalPadding,
-          end: widget.horizontalPadding,
-        ),
-        child: Row(
-          children: [
-            for (var i = 0; i < _entries.length; i++)
-              _buildEntry(context, scheme, i),
-          ],
+      child: ScrollConfiguration(
+        // 路径栏自己提供横向滚动条，先关掉全局自动滚动条，避免同一视口叠两条。
+        behavior: const NoAutoScrollbarBehavior(),
+        child: ValueListenableBuilder<bool>(
+          valueListenable: PointerSupport.hasMouse,
+          builder: (context, hasMouse, child) {
+            final content = child ?? const SizedBox.shrink();
+            if (!hasMouse) return content;
+            final media = MediaQuery.of(context);
+            // 路径栏位于顶栏内，外层 MediaQuery 的底部 padding 是页面底栏 /
+            // 系统导航区高度。滚动条只画在自己的 48dp 视口里，必须使用零
+            // padding；否则 thumb 会被推到视口上方，且命中区一起跑出栏外。
+            return MediaQuery(
+              data: media.copyWith(padding: EdgeInsets.zero),
+              child: ScrollbarTheme(
+                data: const ScrollbarThemeData(
+                  trackColor: WidgetStatePropertyAll(Colors.transparent),
+                ),
+                child: Scrollbar(
+                  controller: _scroll,
+                  interactive: true,
+                  thickness: 6,
+                  radius: const Radius.circular(3),
+                  scrollbarOrientation: ScrollbarOrientation.bottom,
+                  notificationPredicate: (notification) =>
+                      notification.depth == 0,
+                  child: MediaQuery(data: media, child: content),
+                ),
+              ),
+            );
+          },
+          child: SingleChildScrollView(
+            controller: _scroll,
+            scrollDirection: Axis.horizontal,
+            padding: EdgeInsetsDirectional.only(
+              start: widget.leadingPadding ?? widget.horizontalPadding,
+              end: widget.horizontalPadding,
+            ),
+            child: Row(
+              children: [
+                for (var i = 0; i < _entries.length; i++)
+                  _buildEntry(context, scheme, i),
+              ],
+            ),
+          ),
         ),
       ),
     );
