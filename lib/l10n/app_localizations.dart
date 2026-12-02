@@ -629,6 +629,30 @@ abstract class AppLocalizations {
   /// **'切换账号'**
   String get switchAccount;
 
+  /// No description provided for @updateAccountInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'更新账号信息'**
+  String get updateAccountInfo;
+
+  /// No description provided for @updatingAccountInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在更新账号信息…'**
+  String get updatingAccountInfo;
+
+  /// No description provided for @accountInfoUpdated.
+  ///
+  /// In zh, this message translates to:
+  /// **'账号信息已更新'**
+  String get accountInfoUpdated;
+
+  /// No description provided for @accountInfoUpdateFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'账号信息更新失败，请稍后重试'**
+  String get accountInfoUpdateFailed;
+
   /// No description provided for @switchAccountUploadsTitle.
   ///
   /// In zh, this message translates to:

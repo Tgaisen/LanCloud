@@ -80,7 +80,7 @@
 | `lanzouNameSortKey` | `core/file_name_collation.dart` | 网盘文件名统一排序键：拉丁字符大小写不敏感、中文按拼音 |
 | `AccountState` | `core/account_state.dart` | 唯一持有 `AccountStore`；`accountStoreProvider` 从它派生 |
 | `AccountLogin` | `core/account_login.dart` | Cookie 登录验证、账号落盘、客户端缓存和网盘缓存切换；通过 `accountStateProvider` 通知账号变化 |
-| `AccountSession` | `core/account_session.dart` | 账号切换与移除的唯一业务入口；由 `AppEnvironment` 构造，页面通过 `accountSessionProvider` 读取 |
+| `AccountSession` | `core/account_session.dart` | 账号切换、移除与账号资料刷新的唯一业务入口；资料刷新强制绕过缓存、按账号串行执行并支持 `CancelToken`，由 `AppEnvironment` 构造，页面通过 `accountSessionProvider` 读取 |
 | `SettingsState` | `core/settings_state.dart` | 唯一持有 `SettingsStore`；`settingsStoreProvider` 从它派生 |
 | `UpdateSettingsState` | `core/update/update_settings_state.dart` | 设置子组：更新通道与自动检查开关的读写边界，持久化仍由 `SettingsStore` 独占 |
 | `NotificationSettingsState` | `core/notification_settings_state.dart` | 设置子组：进度通知与完成通知开关 |

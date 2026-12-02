@@ -943,22 +943,36 @@ class LanzouClient {
   /// 网页版个人中心信息：昵称、等级、单文件上限与上传白名单。
   ///
   /// 新版页只请求一次。昵称解析失败时才回退旧版页补昵称 / 等级；大小和
-  /// 白名单不会从旧页重试。最终仍取不到昵称时使用「用户」占位。
+  /// 白名单不会从旧页重试。最终仍取不到昵称时返回 null，由界面决定占位文案。
   Future<({String? nickname, String level, LanzouUploadPolicy uploadPolicy})>
-  fetchAccountInfo({bool refresh = false}) {
+  fetchAccountInfo({bool refresh = false, CancelToken? cancelToken}) {
     if (!refresh &&
         _accountInfoRequest != null &&
         _accountInfoRequestBase == apiBase) {
       return _accountInfoRequest!;
     }
     _accountInfoRequestBase = apiBase;
-    final request = _loadAccountInfo();
-    _accountInfoRequest = request;
-    return request;
+    final request = _loadAccountInfo(cancelToken: cancelToken);
+    late final Future<
+      ({String? nickname, String level, LanzouUploadPolicy uploadPolicy})
+    >
+    tracked;
+    tracked = request.then(
+      (info) => info,
+      onError: (Object error, StackTrace stack) {
+        if (identical(_accountInfoRequest, tracked)) {
+          _accountInfoRequest = null;
+          _accountInfoRequestBase = null;
+        }
+        Error.throwWithStackTrace(error, stack);
+      },
+    );
+    _accountInfoRequest = tracked;
+    return tracked;
   }
 
   Future<({String? nickname, String level, LanzouUploadPolicy uploadPolicy})>
-  _loadAccountInfo() async {
+  _loadAccountInfo({CancelToken? cancelToken}) async {
     String? nickname;
     var level = '';
     var uploadPolicy = LanzouUploadPolicy.fallback;
@@ -966,6 +980,7 @@ class LanzouClient {
       final resp = await dio.get<String>(
         accountProfileUrl,
         options: _options(referer: '$apiBase/mydisk.php'),
+        cancelToken: cancelToken,
       );
       final html = resp.data ?? '';
       if (html.isNotEmpty && !html.contains('网盘用户登录')) {
@@ -974,6 +989,8 @@ class LanzouClient {
         level = parsed.level;
         uploadPolicy = parseUploadPolicyHtml(html);
       }
+    } on DioException catch (error) {
+      if (error.type == DioExceptionType.cancel) rethrow;
     } catch (_) {}
 
     if (nickname == null) {
@@ -981,6 +998,7 @@ class LanzouClient {
         final legacy = await dio.get<String>(
           '$apiBase/myfile.php?item=1&v2',
           options: _options(referer: '$apiBase/mydisk.php'),
+          cancelToken: cancelToken,
         );
         final html = legacy.data ?? '';
         if (html.isNotEmpty && !html.contains('网盘用户登录')) {
@@ -988,15 +1006,13 @@ class LanzouClient {
           nickname = parsed.nickname;
           if (level.isEmpty) level = parsed.level;
         }
+      } on DioException catch (error) {
+        if (error.type == DioExceptionType.cancel) rethrow;
       } catch (_) {}
     }
 
     _uploadPolicy = uploadPolicy;
-    return (
-      nickname: nickname ?? kFallbackAccountNickname,
-      level: level,
-      uploadPolicy: uploadPolicy,
-    );
+    return (nickname: nickname, level: level, uploadPolicy: uploadPolicy);
   }
 
   Future<ShareInfo> shareInfoOfFile(

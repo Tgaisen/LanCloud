@@ -299,6 +299,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get switchAccount => '切换账号';
 
   @override
+  String get updateAccountInfo => '更新账号信息';
+
+  @override
+  String get updatingAccountInfo => '正在更新账号信息…';
+
+  @override
+  String get accountInfoUpdated => '账号信息已更新';
+
+  @override
+  String get accountInfoUpdateFailed => '账号信息更新失败，请稍后重试';
+
+  @override
   String get switchAccountUploadsTitle => '切换账号并中断上传';
 
   @override

@@ -161,6 +161,10 @@
   },
   "switchAccountShort": "切换",
   "switchAccount": "切换账号",
+  "updateAccountInfo": "更新账号信息",
+  "updatingAccountInfo": "正在更新账号信息…",
+  "accountInfoUpdated": "账号信息已更新",
+  "accountInfoUpdateFailed": "账号信息更新失败，请稍后重试",
   "switchAccountUploadsTitle": "切换账号并中断上传",
   "switchAccountUploadsMessage": "当前有 {count} 个上传任务正在进行。切换账号会中断这些任务，切回原账号后可在失败列表重试。是否继续？",
   "@switchAccountUploadsMessage": {

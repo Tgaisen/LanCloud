@@ -112,6 +112,41 @@ class AccountStore {
     await _save();
   }
 
+  /// 合并一次账号资料刷新结果；空值只表示本次没取到，不覆盖已有资料。
+  ///
+  /// 返回是否有字段实际变化，调用方据此决定是否通知账号状态。
+  Future<bool> updateProfile(
+    String uid, {
+    String? nickname,
+    String? level,
+  }) async {
+    final account = byUid(uid);
+    if (account == null) return false;
+    final previousNickname = account.nickname;
+    final previousLevel = account.level;
+    var changed = false;
+    final nextNickname = nickname?.trim() ?? '';
+    if (nextNickname.isNotEmpty && account.nickname != nextNickname) {
+      account.nickname = nextNickname;
+      changed = true;
+    }
+    final nextLevel = level?.trim() ?? '';
+    if (nextLevel.isNotEmpty && account.level != nextLevel) {
+      account.level = nextLevel;
+      changed = true;
+    }
+    if (changed) {
+      try {
+        await _save();
+      } catch (_) {
+        account.nickname = previousNickname;
+        account.level = previousLevel;
+        rethrow;
+      }
+    }
+    return changed;
+  }
+
   /// 记录网页版个人中心截取到的用户等级；空串（没取到）不覆盖已有值。
   Future<void> setLevel(String uid, String level) async {
     final account = byUid(uid);

@@ -34,6 +34,8 @@ enum _ProfileDeepPage { backupOptions, licenseDetail }
 
 enum _ProfilePaneTransition { fadeThrough, forward, backward }
 
+enum _AccountSwitcherAction { updateCurrentAccount }
+
 /// 切换账号会中断上传时使用的确认弹窗。
 Future<bool> showAccountSwitchUploadDialog(
   BuildContext context, {
@@ -1182,83 +1184,123 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
   }
 
   Future<void> _showAccountSwitcher(BuildContext context) async {
+    final pageContext = context;
     final accountState = ref.read(accountStateProvider);
     final session = ref.read(accountSessionProvider);
-    final accounts = accountState.store.accounts;
-    final l10n = context.l10n;
-    await showAppSheet<void>(
+    final action = await showAppSheet<_AccountSwitcherAction>(
       context,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text(
-              l10n.switchAccount,
-              style: context.m3eEmphasizedTheme.titleLarge,
-            ),
-          ),
-          // 组 1：账号列表 + 添加账号
-          SheetListGroup(
+      child: ListenableBuilder(
+        listenable: accountState,
+        builder: (sheetContext, _) {
+          final l10n = sheetContext.l10n;
+          final accounts = accountState.store.accounts;
+          final activeUid = accountState.store.activeUid;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final account in accounts)
-                M3ePickTile(
-                  label: account.nickname.isEmpty
-                      ? l10n.accountUid(account.uid)
-                      : account.nickname,
-                  subtitle: l10n.uidLabel(account.uid),
-                  selected: account.uid == accountState.store.activeUid,
-                  singleSelect: true,
-                  onTap: () async {
-                    if (account.uid == accountState.store.activeUid) {
-                      Navigator.of(context).pop();
-                      return;
-                    }
-                    Navigator.of(context).pop();
-                    if (!await _confirmAccountChange()) return;
-                    await session.switchAccount(account.uid);
-                  },
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Text(
+                  l10n.switchAccount,
+                  style: sheetContext.m3eEmphasizedTheme.titleLarge,
                 ),
-              M3ePickTile.action(
-                label: l10n.addAccount,
-                leading: const Icon(Icons.add),
-                onTap: () async {
-                  Navigator.of(context).pop();
-                  final manager = ref.read(transferManagerProvider);
-                  final activeUploads = manager.activeUploadCount;
-                  if (activeUploads > 0) {
-                    final confirmed = await showAccountSwitchUploadDialog(
-                      context,
-                      count: activeUploads,
-                    );
-                    if (!confirmed || !context.mounted) return;
-                  }
-                  final loggedIn = await showLoginSheet(context);
-                  if (!loggedIn) return;
-                  await manager.interruptActiveUploads();
-                },
+              ),
+              // 组 1：账号列表 + 添加账号
+              SheetListGroup(
+                children: [
+                  for (final account in accounts)
+                    M3ePickTile(
+                      label: account.nickname.isEmpty
+                          ? l10n.accountUid(account.uid)
+                          : account.nickname,
+                      subtitle: l10n.uidLabel(account.uid),
+                      selected: account.uid == activeUid,
+                      singleSelect: true,
+                      onTap: () async {
+                        if (account.uid == activeUid) {
+                          Navigator.of(sheetContext).pop();
+                          return;
+                        }
+                        Navigator.of(sheetContext).pop();
+                        if (!await _confirmAccountChange()) return;
+                        await session.switchAccount(account.uid);
+                      },
+                    ),
+                  M3ePickTile.action(
+                    label: l10n.addAccount,
+                    leading: const Icon(Icons.add),
+                    onTap: () async {
+                      Navigator.of(sheetContext).pop();
+                      final manager = ref.read(transferManagerProvider);
+                      final activeUploads = manager.activeUploadCount;
+                      if (activeUploads > 0) {
+                        final confirmed = await showAccountSwitchUploadDialog(
+                          pageContext,
+                          count: activeUploads,
+                        );
+                        if (!confirmed || !pageContext.mounted) return;
+                      }
+                      final loggedIn = await showLoginSheet(pageContext);
+                      if (!loggedIn) return;
+                      await manager.interruptActiveUploads();
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              // 组 2：更新当前账号 + 退出登录
+              SheetListGroup(
+                margin: SheetListGroup.endMargin,
+                children: [
+                  M3ePickTile.action(
+                    key: const ValueKey('update-account-info'),
+                    label: l10n.updateAccountInfo,
+                    leading: const Icon(Icons.refresh),
+                    onTap: activeUid == null
+                        ? () {}
+                        : () => Navigator.of(sheetContext)
+                              .pop(_AccountSwitcherAction.updateCurrentAccount),
+                  ),
+                  M3ePickTile.action(
+                    label: l10n.logout,
+                    leading: const Icon(Icons.logout),
+                    onTap: () {
+                      final uid = accountState.store.activeUid;
+                      Navigator.of(sheetContext).pop();
+                      if (uid != null) _removeAccount(pageContext, uid);
+                    },
+                  ),
+                ],
               ),
             ],
-          ),
-          const SizedBox(height: 8),
-          // 组 2：退出登录单独一组
-          SheetListGroup(
-            margin: SheetListGroup.endMargin,
-            children: [
-              M3ePickTile.action(
-                label: l10n.logout,
-                leading: const Icon(Icons.logout),
-                onTap: () {
-                  final uid = accountState.store.activeUid;
-                  Navigator.of(context).pop();
-                  if (uid != null) _removeAccount(context, uid);
-                },
-              ),
-            ],
-          ),
-        ],
+          );
+        },
       ),
+    );
+    if (action == _AccountSwitcherAction.updateCurrentAccount && mounted) {
+      await _updateCurrentAccountInfo();
+    }
+  }
+
+  Future<void> _updateCurrentAccountInfo() async {
+    final uid = ref.read(accountStateProvider).store.activeUid;
+    if (uid == null) return;
+    final session = ref.read(accountSessionProvider);
+    final l10n = context.l10n;
+    final result =
+        await runWithCancelableLoadingDialog<AccountInfoRefreshResult>(
+          context,
+          text: l10n.updatingAccountInfo,
+          action: (cancelToken) =>
+              session.refreshAccountInfo(uid, cancelToken: cancelToken),
+        );
+    if (!mounted || result.canceled || result.value == null) return;
+    showAppToast(
+      context,
+      result.value!.success
+          ? l10n.accountInfoUpdated
+          : l10n.accountInfoUpdateFailed,
     );
   }
 

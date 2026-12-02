@@ -66,7 +66,7 @@ class _FakeClient extends LanzouClient {
 
   @override
   Future<({String? nickname, String level, LanzouUploadPolicy uploadPolicy})>
-  fetchAccountInfo({bool refresh = false}) async => (
+  fetchAccountInfo({bool refresh = false, CancelToken? cancelToken}) async => (
     nickname: '测试账号',
     level: '会员',
     uploadPolicy: LanzouUploadPolicy.fallback,

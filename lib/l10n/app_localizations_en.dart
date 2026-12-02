@@ -317,6 +317,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get switchAccount => 'Switch account';
 
   @override
+  String get updateAccountInfo => 'Update account info';
+
+  @override
+  String get updatingAccountInfo => 'Updating account info…';
+
+  @override
+  String get accountInfoUpdated => 'Account info updated';
+
+  @override
+  String get accountInfoUpdateFailed =>
+      'Could not update account info. Try again later.';
+
+  @override
   String get switchAccountUploadsTitle =>
       'Switch accounts and interrupt uploads';
 

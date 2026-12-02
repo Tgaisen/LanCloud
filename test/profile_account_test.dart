@@ -1,10 +1,16 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/core/app_environment.dart';
+import 'package:lancloud/core/api/lanzou_client.dart';
+import 'package:lancloud/core/api/lanzou_client_registry.dart';
 import 'package:lancloud/core/data/account_store.dart';
 import 'package:lancloud/core/transfer/transfer_issue.dart';
 import 'package:lancloud/core/transfer/transfer_manager.dart';
+import 'package:lancloud/core/upload_policy.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/ui/common.dart';
 import 'package:lancloud/ui/m3e.dart';
@@ -14,6 +20,30 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lancloud/l10n/delegates.dart';
 
 import 'support/profile_page_test_support.dart';
+
+class _ProfileRefreshClient extends LanzouClient {
+  _ProfileRefreshClient(String uid) : super(uid: uid);
+
+  Completer<void>? gate;
+  CancelToken? lastCancelToken;
+
+  @override
+  Future<({String? nickname, String level, LanzouUploadPolicy uploadPolicy})>
+  fetchAccountInfo({bool refresh = false, CancelToken? cancelToken}) async {
+    lastCancelToken = cancelToken;
+    final gate = this.gate;
+    if (gate != null) await gate.future;
+    if (cancelToken?.isCancelled ?? false) throw cancelToken!.cancelError!;
+    return (
+      nickname: '刷新后的$uid',
+      level: '白',
+      uploadPolicy: LanzouUploadPolicy.fallback,
+    );
+  }
+}
+
+LanzouClientRegistry _refreshClients() =>
+    LanzouClientRegistry(factory: (uid) => _ProfileRefreshClient(uid));
 
 void main() {
   testWidgets('「我的」账号卡片：普通用户不显示等级卡片，会员等级显示', (tester) async {
@@ -62,7 +92,12 @@ void main() {
   });
 
   testWidgets('管理账号弹窗：两个列表组，容器色比弹窗底高一档、窗体边距 16dp', (tester) async {
-    final app = AppEnvironment();
+    FlutterSecureStorage.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final client = _ProfileRefreshClient('556911');
+    final app = AppEnvironment(
+      clientRegistry: LanzouClientRegistry(factory: (_) => client),
+    );
     addTearDown(app.dispose);
     final manager = buildTransferManagerForEnvironment(app);
     addTearDown(manager.dispose);
@@ -105,20 +140,62 @@ void main() {
     // 组 1 是普通组外边距；组 2 是弹窗内容的最后一块：底边与左右同值（16dp）
     expect(lists[0].margin, const EdgeInsets.fromLTRB(16, 4, 16, 4));
     expect(lists[1].margin, SheetListGroup.endMargin);
-    // 退出登录单独一组（第二组只有它一项）
+    // 更新账号信息与退出登录在同一个动作组
     expect(
       find.descendant(
-        of: find.byType(M3EBottomSheet),
-        matching: find.text('退出登录'),
+        of: find.byWidget(lists[1]),
+        matching: find.text('更新账号信息'),
       ),
       findsOneWidget,
     );
+    expect(
+      find.descendant(of: find.byWidget(lists[1]), matching: find.text('退出登录')),
+      findsOneWidget,
+    );
+
+    expect(find.text('更新账号信息'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('更新账号信息')).dy,
+      lessThan(tester.getTopLeft(find.text('退出登录')).dy),
+    );
+    await tester.tap(find.text('更新账号信息'));
+    await tester.pumpAndSettle();
+    expect(app.accountState.store.byUid('556911')!.nickname, '刷新后的556911');
+    expect(app.accountState.store.byUid('556911')!.level, '白');
+    expect(find.text('账号信息已更新'), findsOneWidget);
+
+    // 第二次更新挂起后取消：只关闭进度弹窗并中止请求，不显示失败提示。
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(milliseconds: 300));
+    client.gate = Completer<void>();
+    await tester.tap(find.text('切换'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('更新账号信息'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+
+    expect(
+      find.byKey(const ValueKey('cancelable-loading-cancel')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('cancelable-loading-cancel')));
+    await tester.pumpAndSettle();
+    expect(client.lastCancelToken?.isCancelled, isTrue);
+    expect(
+      find.byKey(const ValueKey('cancelable-loading-cancel')),
+      findsNothing,
+    );
+
+    client.gate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('账号信息更新失败，请稍后重试'), findsNothing);
   });
 
   testWidgets('切换账号会确认中断上传，并把任务保留为可重试失败记录', (tester) async {
     FlutterSecureStorage.setMockInitialValues({});
     SharedPreferences.setMockInitialValues(<String, Object>{});
-    final app = AppEnvironment();
+    final app = AppEnvironment(clientRegistry: _refreshClients());
     addTearDown(app.dispose);
     final manager = buildTransferManagerForEnvironment(app);
     addTearDown(manager.dispose);
@@ -174,6 +251,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(app.accountState.store.activeUid, 'b');
+    expect(app.accountState.store.byUid('b')!.nickname, '刷新后的b');
     expect(upload.status, TransferStatus.failed);
     expect(
       TransferIssue.decode(upload.error)?.code,
