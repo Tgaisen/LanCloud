@@ -10,7 +10,7 @@ Widget hostWith(Widget Function(StateSetter setState) builder) => MaterialApp(
 );
 
 void main() {
-  testWidgets('挂载时淡入：透明度从 0 过渡到 1', (tester) async {
+  testWidgets('挂载时直接显示，不播放列表入场动画', (tester) async {
     await tester.pumpWidget(
       hostWith(
         (_) => const Column(
@@ -27,34 +27,7 @@ void main() {
         )
         .opacity;
 
-    expect(opacity(), lessThan(1));
-    await tester.pumpAndSettle();
     expect(opacity(), 1);
-  });
-
-  testWidgets('animateIn=false 时不播放出现动画', (tester) async {
-    await tester.pumpWidget(
-      hostWith(
-        (_) => const Column(
-          children: [
-            Md3ListItem(
-              icon: Icons.folder_outlined,
-              title: '条目',
-              animateIn: false,
-            ),
-          ],
-        ),
-      ),
-    );
-
-    final opacity = tester
-        .widget<Opacity>(
-          find
-              .ancestor(of: find.text('条目'), matching: find.byType(Opacity))
-              .first,
-        )
-        .opacity;
-    expect(opacity, 1);
   });
 
   testWidgets('removing 时淡出并收起高度，后面的条目补位', (tester) async {
@@ -73,14 +46,9 @@ void main() {
             Md3ListItem(
               icon: Icons.folder_outlined,
               title: 'A',
-              animateIn: false,
               removing: removing,
             ),
-            const Md3ListItem(
-              icon: Icons.folder_outlined,
-              title: 'B',
-              animateIn: false,
-            ),
+            const Md3ListItem(icon: Icons.folder_outlined, title: 'B'),
           ],
         );
       }),
@@ -114,12 +82,7 @@ void main() {
         setHost = setState;
         return Column(
           children: [
-            Md3ListItem(
-              icon: Icons.folder_outlined,
-              title: '条目',
-              animateIn: false,
-              pulse: pulse,
-            ),
+            Md3ListItem(icon: Icons.folder_outlined, title: '条目', pulse: pulse),
           ],
         );
       }),
@@ -162,7 +125,6 @@ void main() {
             Md3ListItem(
               icon: Icons.folder_outlined,
               title: 'A',
-              animateIn: false,
               removing: removing,
             ),
           ],

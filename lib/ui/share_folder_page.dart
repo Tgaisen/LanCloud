@@ -53,20 +53,13 @@ class ShareFolderPage extends ConsumerStatefulWidget {
   ConsumerState<ShareFolderPage> createState() => _ShareFolderPageState();
 }
 
-class _ShareFolderPageState extends ConsumerState<ShareFolderPage>
-    with SingleTickerProviderStateMixin {
+class _ShareFolderPageState extends ConsumerState<ShareFolderPage> {
   bool _selecting = false;
   bool _searching = false;
   final Set<String> _selected = {};
   final TextEditingController _search = TextEditingController();
   String _filter = '';
   late final SearchSettingsState _searchSettings;
-
-  /// 长列表的入场动画：只播一次，之后滑进来的条目直接显示。
-  late final AnimationController _enter = AnimationController(
-    vsync: this,
-    duration: ListEnterAnimation.duration,
-  )..forward();
 
   /// 文件分页：解析时只取第一页，进页面后按「自动加载全部目录内容」
   /// 设置与滚动位置继续加载（与网盘页一致）。
@@ -115,7 +108,6 @@ class _ShareFolderPageState extends ConsumerState<ShareFolderPage>
     _searchSettings.options.removeListener(_onSearchOptionsChanged);
     _scroll.dispose();
     _search.dispose();
-    _enter.dispose();
     super.dispose();
   }
 
@@ -866,29 +858,24 @@ class _ShareFolderPageState extends ConsumerState<ShareFolderPage>
                         itemBuilder: (context, index) {
                           final sub = folders[index];
                           final scheme = Theme.of(context).colorScheme;
-                          return ListEnterAnimation(
-                            progress: _enter,
-                            index: index,
-                            // 菜单要贴在被点的 ⋯（桌面端右键时是整行）下方，
-                            // 所以这里得拿到行 / 按钮各自的 context
-                            child: Builder(
-                              builder: (BuildContext rowContext) => Md3ListItem(
-                                key: ValueKey('share-folder-${sub.url}'),
-                                icon: Icons.folder,
-                                iconColor: scheme.primary,
-                                title: sub.name,
-                                subtitle: sub.desc,
-                                animateIn: false,
-                                onTap: () => _openSubfolder(sub),
-                                onSecondaryTap: _selecting
-                                    ? null
-                                    : (Offset position) => _showItemMenu(
-                                        anchorContext: rowContext,
-                                        pointerPosition: position,
-                                        folder: sub,
-                                      ),
-                                trailing: _itemMenuButton(folder: sub),
-                              ),
+                          // 菜单要贴在被点的 ⋯（桌面端右键时是整行）下方，
+                          // 所以这里得拿到行 / 按钮各自的 context。
+                          return Builder(
+                            builder: (BuildContext rowContext) => Md3ListItem(
+                              key: ValueKey('share-folder-${sub.url}'),
+                              icon: Icons.folder,
+                              iconColor: scheme.primary,
+                              title: sub.name,
+                              subtitle: sub.desc,
+                              onTap: () => _openSubfolder(sub),
+                              onSecondaryTap: _selecting
+                                  ? null
+                                  : (Offset position) => _showItemMenu(
+                                      anchorContext: rowContext,
+                                      pointerPosition: position,
+                                      folder: sub,
+                                    ),
+                              trailing: _itemMenuButton(folder: sub),
                             ),
                           );
                         },
@@ -905,71 +892,66 @@ class _ShareFolderPageState extends ConsumerState<ShareFolderPage>
                         itemBuilder: (context, index) {
                           final file = files[index];
                           final scheme = Theme.of(context).colorScheme;
-                          return ListEnterAnimation(
-                            progress: _enter,
-                            index: index,
-                            // 同上：菜单要贴行 / 按钮
-                            child: Builder(
-                              builder: (BuildContext rowContext) => Md3ListItem(
-                                // 失效条目没有 url，用下标保证 key 唯一
-                                key: ValueKey(
-                                  'share-file-${file.url.isEmpty ? 'invalid-$index' : file.url}',
-                                ),
-                                icon: iconForFile(file.name),
-                                iconColor: file.invalid
-                                    ? scheme.onSurfaceVariant
-                                    : fileIconColor(
-                                        file.name,
-                                        brightness: scheme.brightness,
-                                      ),
-                                title: file.name,
-                                subtitle: [
-                                  prettyLzSize(file.size),
-                                  if (file.time.isNotEmpty) file.time,
-                                  if (file.invalid) l10n.fileInvalid,
-                                ].where((e) => e.isNotEmpty).join(' · '),
-                                selected:
-                                    _selecting && _selected.contains(file.url),
-                                animateIn: false,
-                                // 失效条目不能下载 / 复制，也就不参与多选
-                                onLongPress: file.invalid
-                                    ? null
-                                    : () => _enterSelection(file.url),
-                                // 鼠标：点图标块 = 进入多选并选中 / 已选中时取消选中
-                                onIconTap: file.invalid
-                                    ? null
-                                    : iconTapFor(
-                                        selected:
-                                            _selecting &&
-                                            _selected.contains(file.url),
-                                        onTap: () => _toggleFile(file.url),
-                                        onLongPress: () =>
-                                            _enterSelection(file.url),
-                                      ),
-                                onTap: () {
-                                  if (_selecting) {
-                                    _toggleFile(file.url);
-                                  } else {
-                                    _showFileInfo(file);
-                                  }
-                                },
-                                // 失效条目没有可用的链接，不给菜单
-                                trailing: file.invalid
-                                    ? null
-                                    : _itemMenuButton(file: file),
-                                // 已加入下载的分享文件：显示「已加入下载」小标记
-                                badge: DownloadMarkIcon(
-                                  markKey: file.url,
-                                  size: 16,
-                                ),
-                                onSecondaryTap: _selecting || file.invalid
-                                    ? null
-                                    : (Offset position) => _showItemMenu(
-                                        anchorContext: rowContext,
-                                        pointerPosition: position,
-                                        file: file,
-                                      ),
+                          // 同上：菜单要贴行 / 按钮。
+                          return Builder(
+                            builder: (BuildContext rowContext) => Md3ListItem(
+                              // 失效条目没有 url，用下标保证 key 唯一
+                              key: ValueKey(
+                                'share-file-${file.url.isEmpty ? 'invalid-$index' : file.url}',
                               ),
+                              icon: iconForFile(file.name),
+                              iconColor: file.invalid
+                                  ? scheme.onSurfaceVariant
+                                  : fileIconColor(
+                                      file.name,
+                                      brightness: scheme.brightness,
+                                    ),
+                              title: file.name,
+                              subtitle: [
+                                prettyLzSize(file.size),
+                                if (file.time.isNotEmpty) file.time,
+                                if (file.invalid) l10n.fileInvalid,
+                              ].where((e) => e.isNotEmpty).join(' · '),
+                              selected:
+                                  _selecting && _selected.contains(file.url),
+                              // 失效条目不能下载 / 复制，也就不参与多选
+                              onLongPress: file.invalid
+                                  ? null
+                                  : () => _enterSelection(file.url),
+                              // 鼠标：点图标块 = 进入多选并选中 / 已选中时取消选中
+                              onIconTap: file.invalid
+                                  ? null
+                                  : iconTapFor(
+                                      selected:
+                                          _selecting &&
+                                          _selected.contains(file.url),
+                                      onTap: () => _toggleFile(file.url),
+                                      onLongPress: () =>
+                                          _enterSelection(file.url),
+                                    ),
+                              onTap: () {
+                                if (_selecting) {
+                                  _toggleFile(file.url);
+                                } else {
+                                  _showFileInfo(file);
+                                }
+                              },
+                              // 失效条目没有可用的链接，不给菜单
+                              trailing: file.invalid
+                                  ? null
+                                  : _itemMenuButton(file: file),
+                              // 已加入下载的分享文件：显示「已加入下载」小标记
+                              badge: DownloadMarkIcon(
+                                markKey: file.url,
+                                size: 16,
+                              ),
+                              onSecondaryTap: _selecting || file.invalid
+                                  ? null
+                                  : (Offset position) => _showItemMenu(
+                                      anchorContext: rowContext,
+                                      pointerPosition: position,
+                                      file: file,
+                                    ),
                             ),
                           );
                         },

@@ -14,7 +14,6 @@ void main() {
           body: Md3ListItem(
             icon: Icons.folder,
             title: '条目',
-            animateIn: false,
             onTap: () => rowTaps++,
             onIconTap: () => iconTaps++,
           ),
@@ -43,7 +42,6 @@ void main() {
           body: Md3ListItem(
             icon: Icons.folder,
             title: '条目',
-            animateIn: false,
             onTap: () => rowTaps++,
           ),
         ),

@@ -32,6 +32,7 @@ import 'support/transfer_test_support.dart'
 Future<AppEnvironment> host(
   WidgetTester tester, {
   bool grid = true,
+  bool settle = true,
   List<LzFile>? files,
 }) async {
   SharedPreferences.setMockInitialValues({});
@@ -86,7 +87,11 @@ Future<AppEnvironment> host(
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+  }
   return environment;
 }
 
@@ -128,6 +133,22 @@ List<SemanticsData> semanticsDataWith(WidgetTester tester, String label) {
 }
 
 void main() {
+  testWidgets('目录缓存命中时列表直接显示', (tester) async {
+    await host(tester, settle: false);
+
+    final opacity = tester
+        .widget<Opacity>(
+          find
+              .ancestor(
+                of: find.text('测试文件.zip'),
+                matching: find.byType(Opacity),
+              )
+              .first,
+        )
+        .opacity;
+    expect(opacity, 1.0);
+  });
+
   // 鼠标：点图标块 = 进入多选并选中，不应打开文件夹；已选中时再点 = 取消选中。
   testWidgets('鼠标：点图标块进入多选并选中，再点取消选中', (tester) async {
     // 运行时检测到鼠标才启用（见 MousePresenceDetector），测试里直接置真
