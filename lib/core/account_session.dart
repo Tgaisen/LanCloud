@@ -4,14 +4,13 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'account_state.dart';
-import 'api/lanzou_client.dart';
 import 'api/lanzou_client_registry.dart';
 import 'data/app_db.dart';
 import 'drive_cache.dart';
 
 /// 一次账号资料刷新结果。
 ///
-/// [success] 表示本次至少取到了昵称或等级；[changed] 表示本地账号字段
+/// [success] 表示本次至少取到了昵称、账号名或等级；[changed] 表示本地账号字段
 /// 确实发生了变化。页面没有变化也可能是成功的刷新。
 class AccountInfoRefreshResult {
   const AccountInfoRefreshResult.success({required this.changed})
@@ -98,16 +97,15 @@ class AccountSession {
         throw cancelToken!.cancelError!;
       }
       final nickname = info.nickname?.trim() ?? '';
-      final usableNickname = nickname == kFallbackAccountNickname
-          ? ''
-          : nickname;
+      final username = info.username?.trim() ?? '';
       final level = info.level.trim();
-      if (usableNickname.isEmpty && level.isEmpty) {
+      if (nickname.isEmpty && username.isEmpty && level.isEmpty) {
         return const AccountInfoRefreshResult.failed();
       }
       final changed = await accountState.store.updateProfile(
         uid,
-        nickname: usableNickname,
+        nickname: nickname,
+        username: username,
         level: level,
       );
       if (changed) accountState.notifyAccountChanged();

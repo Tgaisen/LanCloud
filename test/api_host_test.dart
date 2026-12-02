@@ -111,6 +111,7 @@ void main() {
 
       final info = await client.fetchAccountInfo();
       expect(info.nickname, isNull);
+      expect(info.username, isNull);
       expect(info.uploadPolicy.maxFileBytes, kFallbackUploadLimitBytes);
       await client.folderStats('f1');
 
@@ -144,14 +145,15 @@ void main() {
 
     final info = await client.fetchAccountInfo();
 
-    expect(adapter.uris, hasLength(1));
-    expect(info.nickname, 'excited233');
+    expect(adapter.uris, hasLength(2));
+    expect(info.nickname, isNull);
+    expect(info.username, 'excited233');
     expect(info.uploadPolicy.maxFileBytes, 200 * 1024 * 1024);
     expect(info.uploadPolicy.allowedExtensions, {'doc', 'zip', 'apk', 'txt'});
     expect(client.uploadPolicy, same(info.uploadPolicy));
 
     await client.fetchAccountInfo();
-    expect(adapter.uris, hasLength(1));
+    expect(adapter.uris, hasLength(2));
 
     final cancelClient = LanzouClient(uid: '1');
     final cancelAdapter = _WaitingCancelAdapter();
@@ -177,7 +179,8 @@ void main() {
     );
     cancelClient.dio.httpClientAdapter = retryAdapter;
     final retried = await cancelClient.fetchAccountInfo();
-    expect(retried.nickname, 'retry-user');
-    expect(retryAdapter.uris, hasLength(1), reason: '取消结果不能留在缓存里');
+    expect(retried.username, 'retry-user');
+    expect(retried.nickname, isNull);
+    expect(retryAdapter.uris, hasLength(2), reason: '取消结果不能留在缓存里');
   });
 }

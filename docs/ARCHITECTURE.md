@@ -169,7 +169,7 @@ User-Agent 也迁入 `AdvancedConnectionSettingsTile`；对应 setter 统一同�
 `DownloadDirectorySettingsTile`；默认路径
 解析、目录分类和系统选择器保留在 UI，普通路径与 SAF 字段的互斥写入、旧授权释放
 由 `DownloadDirectorySettingsState` 独占。“我的”页主体已改用 `context.read`，
-仅对 `hideTopBar` 做窄 `context.select`；账号卡片单独订阅登录态、昵称和会员等级，
+仅对 `hideTopBar` 做窄 `context.select`；账号卡片单独订阅登录态、昵称、账号名和会员等级，
 不再因无关应用状态变化重建整页。`RootShell` 使用外壳配置快照和
 一个外壳配置快照 `context.select` 读取，运行中任务数则从 Riverpod 管理器做
 过滤计数，不再因任意账户、传输进度或通知列表变化重建整棵页面分页器。应用根

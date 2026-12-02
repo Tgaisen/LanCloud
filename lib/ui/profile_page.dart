@@ -11,6 +11,7 @@ import '../core/account_state.dart';
 import '../core/account_session.dart';
 import '../core/api/lanzou_client.dart';
 import '../core/backup/backup_sections.dart';
+import '../core/data/account_store.dart';
 import '../core/navigation_appearance_settings_state.dart';
 import '../core/navigation_state.dart';
 import '../core/transfer/transfer_manager_provider.dart';
@@ -35,6 +36,20 @@ enum _ProfileDeepPage { backupOptions, licenseDetail }
 enum _ProfilePaneTransition { fadeThrough, forward, backward }
 
 enum _AccountSwitcherAction { updateCurrentAccount }
+
+({String title, String? subtitle}) _accountPresentation(
+  AppLocalizations l10n,
+  Account account,
+) {
+  final nickname = account.nickname.trim();
+  final username = account.username.trim();
+  if (nickname.isNotEmpty && username.isNotEmpty) {
+    return (title: nickname, subtitle: username);
+  }
+  if (nickname.isNotEmpty) return (title: nickname, subtitle: null);
+  if (username.isNotEmpty) return (title: username, subtitle: null);
+  return (title: l10n.userUid(account.uid), subtitle: null);
+}
 
 /// 切换账号会中断上传时使用的确认弹窗。
 Future<bool> showAccountSwitchUploadDialog(
@@ -1211,10 +1226,8 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
                 children: [
                   for (final account in accounts)
                     M3ePickTile(
-                      label: account.nickname.isEmpty
-                          ? l10n.accountUid(account.uid)
-                          : account.nickname,
-                      subtitle: l10n.uidLabel(account.uid),
+                      label: _accountPresentation(l10n, account).title,
+                      subtitle: _accountPresentation(l10n, account).subtitle,
                       selected: account.uid == activeUid,
                       singleSelect: true,
                       onTap: () async {
@@ -1443,44 +1456,35 @@ class ProfileAccountTile extends riverpod.ConsumerWidget {
       builder: (context, _) {
         final l10n = context.l10n;
         final account = accountState.store.active;
-        final snapshot = (
-          signedIn: account != null,
-          uid: accountState.store.activeUid ?? '',
-          nickname: account?.nickname ?? '',
-          level: account?.levelLabel ?? '',
-          free: account?.isFreeTier ?? true,
-        );
-        final name = snapshot.nickname.isNotEmpty
-            ? snapshot.nickname
-            : snapshot.uid;
+        final presentation = account == null
+            ? null
+            : _accountPresentation(l10n, account);
+        final title = presentation?.title ?? l10n.notLoggedIn;
+        final subtitle = presentation?.subtitle;
         return ListTile(
-          // 头像里的首字母是装饰：账号名 / 账号在标题与副标题里，读屏跳过它。
+          minTileHeight: 72,
+          // 头像首字母是装饰：完整标题与副标题会由列表项播报。
           leading: ExcludeSemantics(
-            child: CircleAvatar(
-              child: Text(name.isEmpty ? '?' : name.substring(0, 1)),
+            child: SizedBox.square(
+              dimension: 40,
+              child: CircleAvatar(
+                radius: 20,
+                child: Text(title.isEmpty ? '?' : title.substring(0, 1)),
+              ),
             ),
           ),
           title: Row(
             children: [
-              Flexible(
-                child: Text(
-                  !snapshot.signedIn
-                      ? l10n.notLoggedIn
-                      : snapshot.nickname.isEmpty
-                      ? l10n.accountUid(snapshot.uid)
-                      : snapshot.nickname,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
+              Flexible(child: Text(title, overflow: TextOverflow.ellipsis)),
               // 会员等级（网页版个人中心截取）；「普」
               //（含还没取到的情况）不显示，开通会员才有卡片。
-              if (snapshot.signedIn && !snapshot.free) ...[
+              if (account != null && !account.isFreeTier) ...[
                 const SizedBox(width: 8),
-                _LevelChip(level: snapshot.level),
+                _LevelChip(level: account.levelLabel),
               ],
             ],
           ),
-          subtitle: Text(l10n.uidLabel(snapshot.uid)),
+          subtitle: subtitle == null ? null : Text(subtitle),
           trailing: FilledButton.tonal(
             onPressed: onSwitchAccount,
             child: Text(l10n.switchAccountShort),

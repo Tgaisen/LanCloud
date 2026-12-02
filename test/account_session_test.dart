@@ -28,7 +28,14 @@ class _RefreshClient extends LanzouClient {
   final bool fail;
 
   @override
-  Future<({String? nickname, String level, LanzouUploadPolicy uploadPolicy})>
+  Future<
+    ({
+      String? nickname,
+      String? username,
+      String level,
+      LanzouUploadPolicy uploadPolicy,
+    })
+  >
   fetchAccountInfo({bool refresh = false, CancelToken? cancelToken}) async {
     probe.uids.add(uid);
     probe.refreshFlags.add(refresh);
@@ -38,7 +45,8 @@ class _RefreshClient extends LanzouClient {
       await Future<void>.delayed(Duration.zero);
       if (fail) throw StateError('模拟资料页更新失败');
       return (
-        nickname: '刷新 $uid',
+        nickname: uid == 'b' ? '用户' : '刷新昵称 $uid',
+        username: '刷新账号 $uid',
         level: '白',
         uploadPolicy: LanzouUploadPolicy.fallback,
       );
@@ -55,9 +63,24 @@ void main() {
     final accountState = AccountState(
       store: AccountStore()
         ..accounts = [
-          Account(uid: 'a', cookie: 'cookie-a', nickname: '账号 A'),
-          Account(uid: 'b', cookie: 'cookie-b', nickname: '账号 B'),
-          Account(uid: 'c', cookie: 'cookie-c', nickname: '账号 C'),
+          Account(
+            uid: 'a',
+            cookie: 'cookie-a',
+            nickname: '昵称 A',
+            username: '账号名 A',
+          ),
+          Account(
+            uid: 'b',
+            cookie: 'cookie-b',
+            nickname: '昵称 B',
+            username: '账号名 B',
+          ),
+          Account(
+            uid: 'c',
+            cookie: 'cookie-c',
+            nickname: '昵称 C',
+            username: '账号名 C',
+          ),
         ]
         ..activeUid = 'a',
     );
@@ -76,7 +99,8 @@ void main() {
 
     await session.switchAccount('b');
     expect(accountState.store.activeUid, 'b');
-    expect(accountState.store.byUid('b')!.nickname, '刷新 b');
+    expect(accountState.store.byUid('b')!.nickname, '用户');
+    expect(accountState.store.byUid('b')!.username, '刷新账号 b');
     expect(accountState.store.byUid('b')!.level, '白');
     expect(probe.uids, ['b']);
     expect(probe.refreshFlags, [true]);
@@ -90,7 +114,8 @@ void main() {
 
     final failed = await session.refreshAccountInfo('c');
     expect(failed.success, isFalse);
-    expect(accountState.store.byUid('c')!.nickname, '账号 C');
+    expect(accountState.store.byUid('c')!.nickname, '昵称 C');
+    expect(accountState.store.byUid('c')!.username, '账号名 C');
     expect(notifications, 2);
 
     final canceled = CancelToken()..cancel('用户取消');
