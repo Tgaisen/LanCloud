@@ -42,6 +42,16 @@ void main() {
     expect(find.byIcon(app_icons.Icons.view_cozy), findsOneWidget);
     expect(find.byIcon(app_icons.Icons.text_snippet), findsOneWidget);
     expect(find.byIcon(app_icons.Icons.cloud_done), findsOneWidget);
+    for (final title in ['网页版', '个人中心', '回收站']) {
+      final tile = tester.widget<ListTile>(
+        find.widgetWithText(ListTile, title),
+      );
+      expect(
+        (tile.trailing as Icon).icon,
+        app_icons.Icons.chevron_right,
+        reason: '$title 应使用进入页面右箭头',
+      );
+    }
     final accountHeader = find.descendant(
       of: find.widgetWithText(M3eSectionHeader, '账号'),
       matching: find.text('账号'),
@@ -58,6 +68,48 @@ void main() {
       closeTo(tester.getTopLeft(accountTile).dx, 0.01),
     );
     app.dispose();
+  });
+
+  testWidgets('个人中心入口打开网页端与移动端选择弹窗', (tester) async {
+    final app = AppEnvironment();
+    addTearDown(app.dispose);
+    await tester.pumpWidget(
+      ProfileTestProviders.value(
+        value: app,
+        child: MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('zh'),
+          home: const ProfilePage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final entry = tester.widget<ListTile>(
+      find.widgetWithText(ListTile, '个人中心'),
+    );
+    expect((entry.trailing as Icon).icon, app_icons.Icons.chevron_right);
+
+    await tester.tap(find.text('个人中心'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('选择个人中心'), findsOneWidget);
+    expect(find.text('网页端个人中心'), findsOneWidget);
+    expect(find.text('常用账户选项'), findsOneWidget);
+    expect(find.text('移动端个人中心'), findsOneWidget);
+    expect(find.text('设置外链、修改发布者昵称、查看云存储统计等少数功能，其余部分功能不可用'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byIcon(app_icons.Icons.chevron_right),
+      ),
+      findsNWidgets(2),
+    );
+    expect(
+      tester.getTopLeft(find.text('网页端个人中心')).dy,
+      lessThan(tester.getTopLeft(find.text('移动端个人中心')).dy),
+    );
   });
 
   testWidgets('「我的」末尾留白：不再自己叠加固定 96（由 shellBottomBarInset 统一补）', (

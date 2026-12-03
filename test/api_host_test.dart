@@ -71,10 +71,18 @@ void main() {
     LanzouClient.apiBase = 'https://up.woozooo.com';
     expect(LanzouClient.mydiskUrl, 'https://up.woozooo.com/mydisk.php');
     expect(LanzouClient.loginUrl, 'https://up.woozooo.com/account.php');
+    expect(
+      LanzouClient.legacyProfileUrl,
+      'https://up.woozooo.com/myfile.php?item=1&v2',
+    );
 
     LanzouClient.apiBase = 'https://pc.woozooo.com';
     expect(LanzouClient.mydiskUrl, 'https://pc.woozooo.com/mydisk.php');
     expect(LanzouClient.loginUrl, 'https://pc.woozooo.com/account.php');
+    expect(
+      LanzouClient.legacyProfileUrl,
+      'https://pc.woozooo.com/myfile.php?item=1&v2',
+    );
   });
 
   test('上传入口：域名始终跟随接口域名，只有路径可配', () {

@@ -348,6 +348,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get userCenter => '个人中心';
 
   @override
+  String get choosePersonalCenter => '选择个人中心';
+
+  @override
+  String get personalCenterWeb => '网页端个人中心';
+
+  @override
+  String get personalCenterWebSubtitle => '常用账户选项';
+
+  @override
+  String get personalCenterMobile => '移动端个人中心';
+
+  @override
+  String get personalCenterMobileSubtitle =>
+      '设置外链、修改发布者昵称、查看云存储统计等少数功能，其余部分功能不可用';
+
+  @override
   String get recycleBin => '回收站';
 
   @override

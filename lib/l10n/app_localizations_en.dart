@@ -370,6 +370,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get userCenter => 'Personal center';
 
   @override
+  String get choosePersonalCenter => 'Choose personal center';
+
+  @override
+  String get personalCenterWeb => 'Web personal center';
+
+  @override
+  String get personalCenterWebSubtitle => 'Common account options';
+
+  @override
+  String get personalCenterMobile => 'Mobile personal center';
+
+  @override
+  String get personalCenterMobileSubtitle =>
+      'Set external links, change publisher nickname, view cloud storage stats, and a few other features; most other features are unavailable';
+
+  @override
   String get recycleBin => 'Recycle bin';
 
   @override

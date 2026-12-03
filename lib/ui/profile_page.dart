@@ -37,6 +37,39 @@ enum _ProfilePaneTransition { fadeThrough, forward, backward }
 
 enum _AccountSwitcherAction { updateCurrentAccount }
 
+enum _PersonalCenterTarget { web, mobile }
+
+Future<_PersonalCenterTarget?> _showPersonalCenterPicker(BuildContext context) {
+  final l10n = context.l10n;
+  return showDialog<_PersonalCenterTarget>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(l10n.choosePersonalCenter),
+      contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+      content: SingleChildScrollView(
+        child: DialogListGroup(
+          children: [
+            ListTile(
+              title: Text(l10n.personalCenterWeb),
+              subtitle: Text(l10n.personalCenterWebSubtitle),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () =>
+                  Navigator.of(dialogContext).pop(_PersonalCenterTarget.web),
+            ),
+            ListTile(
+              title: Text(l10n.personalCenterMobile),
+              subtitle: Text(l10n.personalCenterMobileSubtitle),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () =>
+                  Navigator.of(dialogContext).pop(_PersonalCenterTarget.mobile),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 ({String title, String? subtitle}) _accountPresentation(
   AppLocalizations l10n,
   Account account,
@@ -1156,7 +1189,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
       ListTile(
         leading: const Icon(Icons.public),
         title: Text(l10n.webManagement),
-        trailing: const Icon(Icons.open_in_new),
+        trailing: const Icon(Icons.chevron_right),
         onTap: () =>
             _openWeb(context, LanzouClient.mydiskUrl, l10n.webManagement),
       ),
@@ -1164,18 +1197,13 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
       ListTile(
         leading: const Icon(Icons.user_attributes),
         title: Text(l10n.userCenter),
-        trailing: const Icon(Icons.open_in_new),
-        onTap: () => _openWeb(
-          context,
-          '${LanzouClient.apiBase}'
-          '/mydisk.php?item=profile&action=mypower',
-          l10n.userCenter,
-        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => unawaited(_choosePersonalCenter(context)),
       ),
       ListTile(
         leading: const Icon(Icons.restore_from_trash_outlined),
         title: Text(l10n.recycleBin),
-        trailing: const Icon(Icons.open_in_new),
+        trailing: const Icon(Icons.chevron_right),
         onTap: () => _openWeb(
           context,
           '${LanzouClient.mydiskUrl}?item=recycle',
@@ -1183,6 +1211,28 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
         ),
       ),
     ];
+  }
+
+  Future<void> _choosePersonalCenter(BuildContext context) async {
+    final target = await _showPersonalCenterPicker(context);
+    if (!context.mounted || target == null) return;
+    final l10n = context.l10n;
+    switch (target) {
+      case _PersonalCenterTarget.web:
+        _openWeb(
+          context,
+          LanzouClient.accountProfileUrl,
+          l10n.personalCenterWeb,
+        );
+        return;
+      case _PersonalCenterTarget.mobile:
+        _openWeb(
+          context,
+          LanzouClient.legacyProfileUrl,
+          l10n.personalCenterMobile,
+        );
+        return;
+    }
   }
 
   Future<bool> _confirmAccountChange() async {

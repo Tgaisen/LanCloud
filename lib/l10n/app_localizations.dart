@@ -719,6 +719,36 @@ abstract class AppLocalizations {
   /// **'个人中心'**
   String get userCenter;
 
+  /// No description provided for @choosePersonalCenter.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择个人中心'**
+  String get choosePersonalCenter;
+
+  /// No description provided for @personalCenterWeb.
+  ///
+  /// In zh, this message translates to:
+  /// **'网页端个人中心'**
+  String get personalCenterWeb;
+
+  /// No description provided for @personalCenterWebSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'常用账户选项'**
+  String get personalCenterWebSubtitle;
+
+  /// No description provided for @personalCenterMobile.
+  ///
+  /// In zh, this message translates to:
+  /// **'移动端个人中心'**
+  String get personalCenterMobile;
+
+  /// No description provided for @personalCenterMobileSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置外链、修改发布者昵称、查看云存储统计等少数功能，其余部分功能不可用'**
+  String get personalCenterMobileSubtitle;
+
   /// No description provided for @recycleBin.
   ///
   /// In zh, this message translates to:

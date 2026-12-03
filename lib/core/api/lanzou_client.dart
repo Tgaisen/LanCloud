@@ -148,6 +148,9 @@ class LanzouClient {
   static String get accountProfileUrl =>
       '$apiBase/mydisk.php?item=profile&action=mypower';
 
+  /// 旧版个人中心：部分功能仍可用，主要提供移动端账户选项。
+  static String get legacyProfileUrl => '$apiBase/myfile.php?item=1&v2';
+
   /// 上传接口路径（接口名）：html5up.php（默认）/ fileup.php。
   ///
   /// 上传只开放**路径**这一个设置：域名永远跟随「网盘接口域名」
@@ -1030,7 +1033,7 @@ class LanzouClient {
 
     try {
       final legacy = await dio.get<String>(
-        '$apiBase/myfile.php?item=1&v2',
+        legacyProfileUrl,
         options: _options(referer: '$apiBase/mydisk.php'),
         cancelToken: cancelToken,
       );
