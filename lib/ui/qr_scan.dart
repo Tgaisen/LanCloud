@@ -12,7 +12,6 @@ import '../core/platform_capabilities.dart';
 import '../l10n/l10n.dart';
 import 'app_icons.dart';
 import 'common.dart';
-import 'm3e.dart';
 
 /// 二维码图片从哪里来。
 enum QrImageSource {
@@ -63,7 +62,7 @@ img.Image _limitDecodeSize(img.Image image, {int maxSide = 2000}) {
 }
 
 /// 「识别二维码」来源选择弹窗：拍照获取 / 从相册选取。
-/// 样式与「选择登录方式」弹窗保持一致。
+/// 样式与「选择个人中心」等选择类弹窗保持一致。
 ///
 /// 没有相机能力的平台只保留「选图片」一项。
 Future<QrImageSource?> showQrSourceSheet(
@@ -72,18 +71,13 @@ Future<QrImageSource?> showQrSourceSheet(
 }) {
   final l10n = context.l10n;
   final currentCapabilities = capabilities ?? PlatformCapabilities.current;
-  return showAppSheet<QrImageSource>(
-    context,
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-          child: Text(l10n.scan, style: context.m3eEmphasizedTheme.titleLarge),
-        ),
-        SheetListGroup(
-          margin: SheetListGroup.endMargin,
+  return showDialog<QrImageSource>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(l10n.scan),
+      contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+      content: SingleChildScrollView(
+        child: DialogListGroup(
           children: [
             if (currentCapabilities.supportsCameraCapture)
               ListTile(
@@ -91,18 +85,20 @@ Future<QrImageSource?> showQrSourceSheet(
                 title: Text(l10n.scanTakePhoto),
                 subtitle: Text(l10n.scanTakePhotoSubtitle),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).pop(QrImageSource.camera),
+                onTap: () =>
+                    Navigator.of(dialogContext).pop(QrImageSource.camera),
               ),
             ListTile(
               leading: const Icon(Icons.photo_library_outlined),
               title: Text(l10n.scanFromGallery),
               subtitle: Text(l10n.scanFromGallerySubtitle),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).pop(QrImageSource.gallery),
+              onTap: () =>
+                  Navigator.of(dialogContext).pop(QrImageSource.gallery),
             ),
           ],
         ),
-      ],
+      ),
     ),
   );
 }
