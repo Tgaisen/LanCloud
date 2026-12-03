@@ -26,7 +26,7 @@ Future<void> _pump(
   required String defaultPath,
   PlatformCapabilities capabilities = PlatformCapabilities.windows,
   Future<SafDirectory?> Function(String? initialUri)? pickSafDirectory,
-  Future<String?> Function()? pickDirectoryPath,
+  Future<Uri?> Function()? pickDirectory,
 }) async {
   final container = ProviderContainer(
     overrides: [
@@ -48,7 +48,7 @@ Future<void> _pump(
         home: Scaffold(
           body: DownloadDirectorySettingsTile(
             pickSafDirectory: pickSafDirectory,
-            pickDirectoryPath: pickDirectoryPath,
+            pickDirectory: pickDirectory,
           ),
         ),
       ),
@@ -66,7 +66,7 @@ void main() {
       tester,
       state: state,
       defaultPath: '/default/LanCloud',
-      pickDirectoryPath: () async => '/downloads/new',
+      pickDirectory: () async => Uri.file(r'C:\downloads\new'),
     );
 
     expect(find.text('默认（/default/LanCloud）'), findsOneWidget);
@@ -78,9 +78,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(store.downloadDir, '/downloads/new');
+    expect(store.downloadDir, r'C:\downloads\new');
     expect(state.revision.value, 1);
-    expect(find.text('/downloads/new'), findsOneWidget);
+    expect(find.text(r'C:\downloads\new'), findsOneWidget);
   });
 
   testWidgets('SAF 能力启用时选择内容目录并保存授权', (tester) async {
@@ -113,6 +113,29 @@ void main() {
     expect(store.downloadDirTree, 'content://tree/new');
     expect(store.downloadDirLabel, 'New');
     expect(state.revision.value, 1);
+  });
+
+  testWidgets('普通下载目录拒绝非 file URI，不会保存不可读路径', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    const contentUri =
+        'content://com.android.externalstorage.documents/tree/primary%3ADownload';
+    final store = SettingsStore()..downloadDir = r'C:\downloads\old';
+    final state = DownloadDirectorySettingsState(store);
+    await _pump(
+      tester,
+      state: state,
+      defaultPath: '/default/LanCloud',
+      pickDirectory: () async => Uri.parse(contentUri),
+    );
+
+    await tester.tap(find.widgetWithText(ListTile, '下载目录'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('更改'));
+    await tester.pumpAndSettle();
+
+    expect(store.downloadDir, r'C:\downloads\old');
+    expect(state.revision.value, 0);
+    expect(find.text('选择目录失败：$contentUri'), findsOneWidget);
   });
 
   testWidgets('恢复默认目录会释放旧 SAF 授权并局部刷新', (tester) async {

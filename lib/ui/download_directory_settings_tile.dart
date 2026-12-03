@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../core/download_dir.dart';
@@ -64,11 +65,11 @@ class DownloadDirectorySettingsTile extends ConsumerStatefulWidget {
   const DownloadDirectorySettingsTile({
     super.key,
     this.pickSafDirectory,
-    this.pickDirectoryPath,
+    this.pickDirectory,
   });
 
   final Future<SafDirectory?> Function(String? initialUri)? pickSafDirectory;
-  final Future<String?> Function()? pickDirectoryPath;
+  final Future<Uri?> Function()? pickDirectory;
 
   @override
   ConsumerState<DownloadDirectorySettingsTile> createState() =>
@@ -226,12 +227,20 @@ class _DownloadDirectorySettingsTileState
       }
 
       final pick =
-          widget.pickDirectoryPath ??
-          () => FilePicker.getDirectoryPath(
+          widget.pickDirectory ??
+          () => FilePicker.pickDirectory(
             dialogTitle: l10n.filePickerDownloadDirectoryTitle,
           );
-      final dir = await pick();
-      if (dir == null || dir.isEmpty) return;
+      final uri = await pick();
+      if (uri == null) return;
+      if (!uri.isScheme('file')) {
+        throw PlatformException(
+          code: 'unsupported_directory_uri',
+          message: uri.toString(),
+        );
+      }
+      final dir = p.normalize(uri.toFilePath());
+      if (dir.isEmpty) return;
       await settings.selectDirectoryPath(dir);
       if (context.mounted) {
         ScaffoldMessenger.of(context)
