@@ -266,12 +266,22 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
     super.dispose();
   }
 
-  void _openWeb(BuildContext context, String url, String title) {
+  void _openWeb(
+    BuildContext context,
+    String url,
+    String title, {
+    bool enableLanzouMobileProfileCompatibility = false,
+  }) {
     final account = ref.read(accountStateProvider).store.active;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            WebPage(title: title, url: url, cookie: account?.cookie),
+        builder: (_) => WebPage(
+          title: title,
+          url: url,
+          cookie: account?.cookie,
+          enableLanzouMobileProfileCompatibility:
+              enableLanzouMobileProfileCompatibility,
+        ),
       ),
     );
   }
@@ -1230,6 +1240,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
           context,
           LanzouClient.legacyProfileUrl,
           l10n.personalCenterMobile,
+          enableLanzouMobileProfileCompatibility: true,
         );
         return;
     }
