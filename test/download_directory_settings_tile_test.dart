@@ -9,6 +9,7 @@ import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/l10n/delegates.dart';
 import 'package:lancloud/ui/download_directory_settings_tile.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeDownloadPathService implements DownloadPathService {
@@ -62,11 +63,13 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final store = SettingsStore();
     final state = DownloadDirectorySettingsState(store);
+    final pickedUri = Uri.file(p.join(p.current, 'downloads', 'new'));
+    final expectedPath = p.normalize(pickedUri.toFilePath());
     await _pump(
       tester,
       state: state,
       defaultPath: '/default/LanCloud',
-      pickDirectory: () async => Uri.file(r'C:\downloads\new'),
+      pickDirectory: () async => pickedUri,
     );
 
     expect(find.text('默认（/default/LanCloud）'), findsOneWidget);
@@ -78,9 +81,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(store.downloadDir, r'C:\downloads\new');
+    expect(store.downloadDir, expectedPath);
     expect(state.revision.value, 1);
-    expect(find.text(r'C:\downloads\new'), findsOneWidget);
+    expect(find.text(expectedPath), findsOneWidget);
   });
 
   testWidgets('SAF 能力启用时选择内容目录并保存授权', (tester) async {
