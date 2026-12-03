@@ -8,6 +8,7 @@
 #      唯一例外是 Android release 的 --config-only 平台注册刷新；实际构建仍 no-pub。
 #   3. 动词是固定白名单。新增动词必须同时在 rules 文件里加一条，否则会弹批准。
 #   4. build-* 只做原始编译；package-* 生成可分发产物并写入 outputs。
+#   5. --live 是可选实时输出模式；默认仍缓存并只打印结论与末尾，避免日志膨胀。
 #
 # 用法：tools\agent.cmd <动词> [参数...]
 #   analyze [文件...]   有未提交改动就只分析这些文件，否则全量
@@ -26,6 +27,7 @@
 #   install-package-android 把 outputs 中匹配设备 ABI 的 APK 装到设备
 #   logcat              拉最近 500 行并筛 flutter 相关
 #   devices / doctor / emulators / run ...   透传给 flutter
+#   --live              附加到长任务后实时输出原生命令日志
 
 param(
   [Parameter(Position = 0)][string]$Verb = 'help',
@@ -37,6 +39,8 @@ param(
 if ($PSBoundParameters.ContainsKey('Debug') -and $Rest -notcontains '--debug') {
   $Rest = @($Rest) + @('--debug')
 }
+$liveOutput = @($Rest | Where-Object { $_ -eq '--live' }).Count -gt 0
+$Rest = @($Rest | Where-Object { $_ -ne '--live' })
 
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
@@ -51,6 +55,27 @@ $adb = $toolchain.Adb
 $powershell = (Get-Process -Id $PID).Path
 $ErrorActionPreference = 'Continue'
 $script:ExitCode = 0
+$script:LiveOutput = $liveOutput
+
+function Write-AgentOutputLine {
+  param(
+    [object]$Value,
+    [System.Collections.Generic.List[string]]$Lines,
+    [switch]$Live
+  )
+  $text =
+    if ($Value -is [System.Management.Automation.ErrorRecord]) {
+      $Value.Exception.Message
+    } else {
+      [string]$Value
+    }
+  foreach ($line in ($text -split "\r?\n")) {
+    if ($line -notmatch '\S') { continue }
+    $Lines.Add($line)
+    if (!$Live) { continue }
+    Write-Output $line
+  }
+}
 
 function Invoke-Flutter {
   param(
@@ -60,21 +85,22 @@ function Invoke-Flutter {
     [switch]$OnlyIssues,
     [switch]$FailureDetails
   )
-  $raw = & $flutter @FlutterArgs 2>&1
+  $lines = New-Object System.Collections.Generic.List[string]
+  & $flutter @FlutterArgs 2>&1 |
+    ForEach-Object {
+      Write-AgentOutputLine `
+        -Value $_ `
+        -Lines $lines `
+        -Live:$script:LiveOutput
+    }
   $script:ExitCode = $LASTEXITCODE
-  # PowerShell 5.1 会把原生程序的 stderr 包成 ErrorRecord，直接 Out-String 会带上
-  # CategoryInfo 之类的噪音；这里逐项转成纯文本，再按行拆开。
-  $flat = (@($raw | ForEach-Object {
-    if ($_ -is [System.Management.Automation.ErrorRecord]) { $_.Exception.Message } else { [string]$_ }
-  }) -join "`n")
-  $lines = ($flat -split "\r?\n") | Where-Object { $_ -match '\S' }
-  if ($OnlyIssues) {
+  if ($OnlyIssues -and !$script:LiveOutput) {
     $hits = $lines | Where-Object {
       $_ -match '(error|warning|info)\s+(?:\u2022|-)\s+'
     }
     if ($hits) { $hits | Select-Object -First 300 | ForEach-Object { $_.Trim() } }
   }
-  if ($script:ExitCode -ne 0 -and $FailureDetails) {
+  if ($script:ExitCode -ne 0 -and $FailureDetails -and !$script:LiveOutput) {
     $lineArray = @($lines)
     $indexes = New-Object System.Collections.Generic.List[int]
     $pattern = '(^e:\s|error:|FAILURE:|What went wrong|Execution failed|Caused by:|Unresolved reference|Compilation error|Exception:|Could not (resolve|find)|BUILD FAILED)'
@@ -98,7 +124,9 @@ function Invoke-Flutter {
     } else {
       $Tail
     }
-  $lines | Select-Object -Last $effectiveTail
+  if (!$script:LiveOutput) {
+    $lines | Select-Object -Last $effectiveTail
+  }
   Write-Output "---- exit=$($script:ExitCode)"
 }
 
@@ -107,14 +135,18 @@ function Invoke-Dart {
     [string[]]$DartArgs,
     [int]$Tail = 12
   )
-  $raw = & $dart @DartArgs 2>&1
+  $lines = New-Object System.Collections.Generic.List[string]
+  & $dart @DartArgs 2>&1 |
+    ForEach-Object {
+      Write-AgentOutputLine `
+        -Value $_ `
+        -Lines $lines `
+        -Live:$script:LiveOutput
+    }
   $script:ExitCode = $LASTEXITCODE
-  $flat = (@($raw | ForEach-Object {
-    if ($_ -is [System.Management.Automation.ErrorRecord]) { $_.Exception.Message } else { [string]$_ }
-  }) -join "`n")
-  ($flat -split "\r?\n") |
-    Where-Object { $_ -match '\S' } |
-    Select-Object -Last $Tail
+  if (!$script:LiveOutput) {
+    $lines | Select-Object -Last $Tail
+  }
   Write-Output "---- exit=$($script:ExitCode)"
 }
 
@@ -129,14 +161,18 @@ function Invoke-ProjectScript {
     $script:ExitCode = 1
     return
   }
-  $raw = & $powershell -NoProfile -ExecutionPolicy Bypass -File $Path @ScriptArgs 2>&1
+  $lines = New-Object System.Collections.Generic.List[string]
+  & $powershell -NoProfile -ExecutionPolicy Bypass -File $Path @ScriptArgs 2>&1 |
+    ForEach-Object {
+      Write-AgentOutputLine `
+        -Value $_ `
+        -Lines $lines `
+        -Live:$script:LiveOutput
+    }
   $script:ExitCode = $LASTEXITCODE
-  $flat = (@($raw | ForEach-Object {
-    if ($_ -is [System.Management.Automation.ErrorRecord]) { $_.Exception.Message } else { [string]$_ }
-  }) -join "`n")
-  ($flat -split "\r?\n") |
-    Where-Object { $_ -match '\S' } |
-    Select-Object -Last $Tail
+  if (!$script:LiveOutput) {
+    $lines | Select-Object -Last $Tail
+  }
   Write-Output "---- exit=$($script:ExitCode)"
 }
 

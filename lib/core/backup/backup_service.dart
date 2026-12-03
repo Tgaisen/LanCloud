@@ -34,15 +34,22 @@ class BackupAccountPreview {
   const BackupAccountPreview({
     required this.uid,
     required this.nickname,
+    required this.username,
     required this.cookie,
   });
 
   final String uid;
   final String nickname;
+  final String username;
   final String cookie;
 
   bool get hasCookie => cookie.trim().isNotEmpty;
-  String get displayName => nickname.trim().isEmpty ? uid : nickname;
+  String get displayName {
+    final displayNickname = nickname.trim();
+    if (displayNickname.isNotEmpty) return displayNickname;
+    final displayUsername = username.trim();
+    return displayUsername.isEmpty ? uid : displayUsername;
+  }
 }
 
 /// 不写入任何存储的备份摘要，用于恢复前确认和登录态预检。
@@ -271,6 +278,7 @@ class BackupService {
           BackupAccountPreview(
             uid: uid,
             nickname: '${raw['nickname'] ?? ''}',
+            username: '${raw['username'] ?? ''}',
             cookie: '${raw['cookie'] ?? ''}',
           ),
         );

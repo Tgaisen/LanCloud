@@ -65,9 +65,17 @@ class _FakeClient extends LanzouClient {
   Future<bool> verify({CancelToken? cancelToken}) async => valid;
 
   @override
-  Future<({String? nickname, String level, LanzouUploadPolicy uploadPolicy})>
-  fetchAccountInfo({bool refresh = false}) async => (
-    nickname: '测试账号',
+  Future<
+    ({
+      String? nickname,
+      String? username,
+      String level,
+      LanzouUploadPolicy uploadPolicy,
+    })
+  >
+  fetchAccountInfo({bool refresh = false, CancelToken? cancelToken}) async => (
+    nickname: '测试昵称',
+    username: 'test-login',
     level: '会员',
     uploadPolicy: LanzouUploadPolicy.fallback,
   );
@@ -97,7 +105,8 @@ void main() {
     await login.addAccountFromCookie('foo=1; ylogin=556911; bar=2');
 
     expect(state.store.activeUid, '556911');
-    expect(state.store.active?.nickname, '测试账号');
+    expect(state.store.active?.nickname, '测试昵称');
+    expect(state.store.active?.username, 'test-login');
     expect(state.store.active?.level, '会员');
     expect(clients.clientFor('556911'), isA<_FakeClient>());
     expect(changes, 1);

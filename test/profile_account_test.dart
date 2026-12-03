@@ -1,10 +1,16 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/core/app_environment.dart';
+import 'package:lancloud/core/api/lanzou_client.dart';
+import 'package:lancloud/core/api/lanzou_client_registry.dart';
 import 'package:lancloud/core/data/account_store.dart';
 import 'package:lancloud/core/transfer/transfer_issue.dart';
 import 'package:lancloud/core/transfer/transfer_manager.dart';
+import 'package:lancloud/core/upload_policy.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/ui/common.dart';
 import 'package:lancloud/ui/m3e.dart';
@@ -14,6 +20,38 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lancloud/l10n/delegates.dart';
 
 import 'support/profile_page_test_support.dart';
+
+class _ProfileRefreshClient extends LanzouClient {
+  _ProfileRefreshClient(String uid) : super(uid: uid);
+
+  Completer<void>? gate;
+  CancelToken? lastCancelToken;
+
+  @override
+  Future<
+    ({
+      String? nickname,
+      String? username,
+      String level,
+      LanzouUploadPolicy uploadPolicy,
+    })
+  >
+  fetchAccountInfo({bool refresh = false, CancelToken? cancelToken}) async {
+    lastCancelToken = cancelToken;
+    final gate = this.gate;
+    if (gate != null) await gate.future;
+    if (cancelToken?.isCancelled ?? false) throw cancelToken!.cancelError!;
+    return (
+      nickname: '刷新昵称$uid',
+      username: '刷新账号$uid',
+      level: '白',
+      uploadPolicy: LanzouUploadPolicy.fallback,
+    );
+  }
+}
+
+LanzouClientRegistry _refreshClients() =>
+    LanzouClientRegistry(factory: (uid) => _ProfileRefreshClient(uid));
 
 void main() {
   testWidgets('「我的」账号卡片：普通用户不显示等级卡片，会员等级显示', (tester) async {
@@ -30,13 +68,19 @@ void main() {
     final app = AppEnvironment();
     addTearDown(app.dispose);
     app.accountState.store.accounts.add(
-      Account(uid: '556911', cookie: 'c', nickname: '土豆'),
+      Account(
+        uid: '556911',
+        cookie: 'c',
+        nickname: '土豆',
+        username: 'potato-user',
+      ),
     );
     app.accountState.store.activeUid = '556911';
     await tester.pumpWidget(tree(app));
     await tester.pumpAndSettle();
 
     expect(find.text('土豆'), findsOneWidget);
+    expect(find.text('potato-user'), findsOneWidget);
     // 头像首字母是装饰：读屏跳过它（账号信息由标题 / 副标题播报）
     expect(
       find.ancestor(
@@ -61,13 +105,86 @@ void main() {
     expect(find.text('普'), findsNothing);
   });
 
-  testWidgets('管理账号弹窗：两个列表组，容器色比弹窗底高一档、窗体边距 16dp', (tester) async {
+  testWidgets('账号卡片按昵称、账号名与 UID 回退决定标题和副标题', (tester) async {
     final app = AppEnvironment();
+    addTearDown(app.dispose);
+    final account = Account(uid: '12345', cookie: 'c');
+    app.accountState.store.accounts.add(account);
+    app.accountState.store.activeUid = account.uid;
+    await tester.pumpWidget(
+      ProfileTestProviders.value(
+        value: app,
+        child: MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('zh'),
+          home: const ProfilePage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final tileFinder = find
+        .descendant(
+          of: find.byType(ProfileAccountTile),
+          matching: find.byType(ListTile),
+        )
+        .first;
+    final avatarFinder = find.descendant(
+      of: find.byType(ProfileAccountTile),
+      matching: find.byType(CircleAvatar),
+    );
+    ListTile tile() => tester.widget<ListTile>(tileFinder);
+    CircleAvatar avatar() => tester.widget<CircleAvatar>(avatarFinder);
+    void expectAvatarSpacing() {
+      final tileRect = tester.getRect(tileFinder);
+      final avatarRect = tester.getRect(avatarFinder);
+      expect(tile().minTileHeight, 72);
+      expect(tileRect.height, 72);
+      expect(avatarRect.top - tileRect.top, 16);
+      expect(tileRect.bottom - avatarRect.bottom, 16);
+    }
+
+    expect(find.text('用户 12345'), findsOneWidget);
+    expect(tile().subtitle, isNull);
+    expect(avatar().radius, 20);
+    expect(tester.getSize(avatarFinder).width, 40);
+    expectAvatarSpacing();
+
+    account.nickname = '自定义昵称';
+    app.accountState.notifyAccountChanged();
+    await tester.pumpAndSettle();
+    expect(find.text('自定义昵称'), findsOneWidget);
+    expect(tile().subtitle, isNull);
+    expectAvatarSpacing();
+
+    account.username = 'login-name';
+    app.accountState.notifyAccountChanged();
+    await tester.pumpAndSettle();
+    expect(find.text('自定义昵称'), findsOneWidget);
+    expect(find.text('login-name'), findsOneWidget);
+    expectAvatarSpacing();
+
+    account.nickname = '';
+    app.accountState.notifyAccountChanged();
+    await tester.pumpAndSettle();
+    expect(find.text('login-name'), findsOneWidget);
+    expect(tile().subtitle, isNull);
+    expectAvatarSpacing();
+  });
+
+  testWidgets('管理账号弹窗：两个列表组，容器色比弹窗底高一档、窗体边距 16dp', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final client = _ProfileRefreshClient('556911');
+    final app = AppEnvironment(
+      clientRegistry: LanzouClientRegistry(factory: (_) => client),
+    );
     addTearDown(app.dispose);
     final manager = buildTransferManagerForEnvironment(app);
     addTearDown(manager.dispose);
     app.accountState.store.accounts.add(
-      Account(uid: '556911', cookie: 'c', nickname: '土豆'),
+      Account(uid: '556911', cookie: 'c', nickname: '土豆', username: 'old-user'),
     );
     app.accountState.store.activeUid = '556911';
     await tester.pumpWidget(
@@ -105,26 +222,102 @@ void main() {
     // 组 1 是普通组外边距；组 2 是弹窗内容的最后一块：底边与左右同值（16dp）
     expect(lists[0].margin, const EdgeInsets.fromLTRB(16, 4, 16, 4));
     expect(lists[1].margin, SheetListGroup.endMargin);
-    // 退出登录单独一组（第二组只有它一项）
     expect(
       find.descendant(
         of: find.byType(M3EBottomSheet),
-        matching: find.text('退出登录'),
+        matching: find.text('土豆'),
       ),
       findsOneWidget,
     );
+    expect(
+      find.descendant(
+        of: find.byType(M3EBottomSheet),
+        matching: find.text('old-user'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(M3EBottomSheet),
+        matching: find.text('账号: 556911'),
+      ),
+      findsNothing,
+    );
+    // 更新账号信息与退出登录在同一个动作组
+    expect(
+      find.descendant(
+        of: find.byWidget(lists[1]),
+        matching: find.text('更新账号信息'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: find.byWidget(lists[1]), matching: find.text('退出登录')),
+      findsOneWidget,
+    );
+
+    expect(find.text('更新账号信息'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('更新账号信息')).dy,
+      lessThan(tester.getTopLeft(find.text('退出登录')).dy),
+    );
+    await tester.tap(find.text('更新账号信息'));
+    await tester.pumpAndSettle();
+    expect(app.accountState.store.byUid('556911')!.nickname, '刷新昵称556911');
+    expect(app.accountState.store.byUid('556911')!.username, '刷新账号556911');
+    expect(app.accountState.store.byUid('556911')!.level, '白');
+    expect(find.text('刷新昵称556911'), findsOneWidget);
+    expect(find.text('刷新账号556911'), findsOneWidget);
+    expect(find.text('账号信息已更新'), findsOneWidget);
+
+    // 第二次更新挂起后取消：只关闭进度弹窗并中止请求，不显示失败提示。
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(milliseconds: 300));
+    client.gate = Completer<void>();
+    await tester.tap(find.text('切换'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('更新账号信息'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+
+    expect(
+      find.byKey(const ValueKey('cancelable-loading-cancel')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('cancelable-loading-cancel')));
+    await tester.pumpAndSettle();
+    expect(client.lastCancelToken?.isCancelled, isTrue);
+    expect(
+      find.byKey(const ValueKey('cancelable-loading-cancel')),
+      findsNothing,
+    );
+
+    client.gate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('账号信息更新失败，请稍后重试'), findsNothing);
   });
 
   testWidgets('切换账号会确认中断上传，并把任务保留为可重试失败记录', (tester) async {
     FlutterSecureStorage.setMockInitialValues({});
     SharedPreferences.setMockInitialValues(<String, Object>{});
-    final app = AppEnvironment();
+    final app = AppEnvironment(clientRegistry: _refreshClients());
     addTearDown(app.dispose);
     final manager = buildTransferManagerForEnvironment(app);
     addTearDown(manager.dispose);
     app.accountState.store.accounts.addAll([
-      Account(uid: 'a', cookie: 'cookie-a', nickname: '账号 A'),
-      Account(uid: 'b', cookie: 'cookie-b', nickname: '账号 B'),
+      Account(
+        uid: 'a',
+        cookie: 'cookie-a',
+        nickname: '昵称 A',
+        username: '账号名 A',
+      ),
+      Account(
+        uid: 'b',
+        cookie: 'cookie-b',
+        nickname: '昵称 B',
+        username: '账号名 B',
+      ),
     ]);
     app.accountState.store.activeUid = 'a';
     final upload =
@@ -154,7 +347,7 @@ void main() {
 
     await tester.tap(find.text('切换'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('账号 B'));
+    await tester.tap(find.text('昵称 B'));
     await tester.pumpAndSettle();
     expect(find.text('切换账号并中断上传'), findsOneWidget);
     expect(find.textContaining('当前有 1 个上传任务'), findsOneWidget);
@@ -166,7 +359,7 @@ void main() {
 
     await tester.tap(find.text('切换'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('账号 B'));
+    await tester.tap(find.text('昵称 B'));
     await tester.pumpAndSettle();
     await tester.tap(
       find.byKey(const ValueKey('switch-account-upload-confirm')),
@@ -174,6 +367,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(app.accountState.store.activeUid, 'b');
+    expect(app.accountState.store.byUid('b')!.nickname, '刷新昵称b');
+    expect(app.accountState.store.byUid('b')!.username, '刷新账号b');
     expect(upload.status, TransferStatus.failed);
     expect(
       TransferIssue.decode(upload.error)?.code,
@@ -189,7 +384,12 @@ void main() {
     final manager = buildTransferManagerForEnvironment(app);
     addTearDown(manager.dispose);
     app.accountState.store.accounts.add(
-      Account(uid: '556911', cookie: 'c', nickname: '土豆'),
+      Account(
+        uid: '556911',
+        cookie: 'c',
+        nickname: '土豆',
+        username: 'potato-user',
+      ),
     );
     app.accountState.store.activeUid = '556911';
     await tester.pumpWidget(

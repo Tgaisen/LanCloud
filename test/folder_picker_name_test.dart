@@ -139,6 +139,22 @@ void main() {
 
     final pathBar = tester.widget<PathBar>(find.byType(PathBar));
     expect(pathBar.horizontalPadding, 0);
+    final titleLeft = tester.getTopLeft(find.text('选择目标文件夹')).dx;
+    final rootLeft = tester
+        .getTopLeft(
+          find.descendant(of: find.byType(PathBar), matching: find.text('根目录')),
+        )
+        .dx;
+    expect(rootLeft, closeTo(titleLeft, 0.5));
+    final dialogCard = find
+        .ancestor(of: find.byType(PathBar), matching: find.byType(Material))
+        .first;
+    expect(
+      tester.getRect(find.byType(PathBar)).left,
+      closeTo(tester.getRect(dialogCard).left, 0.5),
+      reason: '路径栏滚动视口延伸到弹窗左边缘，滑动时胶囊可贴边裁切',
+    );
+
     expect(find.byType(M3eIconButton), findsNWidgets(2));
 
     final sortButton = find.byTooltip('排序');
@@ -172,6 +188,20 @@ void main() {
       tester.getRect(newFolderButton).left - tester.getRect(sortButton).right,
       0,
       reason: '路径栏独立按钮与 AppBar actions 一样相邻无额外间距',
+    );
+    final newFolderIcon = find.descendant(
+      of: newFolderButton,
+      matching: find.byIcon(Icons.create_new_folder_outlined),
+    );
+    final listSurface = find
+        .descendant(
+          of: find.byType(SegmentedSliverList),
+          matching: find.byType(AnimatedContainer),
+        )
+        .first;
+    expect(
+      tester.getRect(newFolderIcon).right,
+      closeTo(tester.getRect(listSurface).right, 0.5),
     );
 
     double top(String text) => tester.getTopLeft(find.text(text)).dy;
