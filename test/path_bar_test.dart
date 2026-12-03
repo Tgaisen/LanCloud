@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/ui/app_scroll.dart';
 import 'package:lancloud/ui/common.dart';
 import 'package:lancloud/ui/app_icons.dart' as app_icons;
-import 'package:lancloud/ui/pointer_support.dart';
 
 /// 根目录 + [count] 层长名称目录，用来把路径栏撑到需要横向滚动。
 List<PathSegment> segments(int count) => [
