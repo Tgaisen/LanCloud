@@ -96,8 +96,8 @@ void main() {
         '{"app":"lancloud","format":2,"createdAt":1700000000000,'
         '"sections":["settings","cookies"],"activeUid":"b",'
         '"accounts":['
-        '{"uid":"a","nickname":"账号 A","cookie":"ylogin=a; phpdisk_info=x"},'
-        '{"uid":"b","nickname":"账号 B","cookie":"ylogin=b; phpdisk_info=y"}'
+        '{"uid":"a","nickname":"账号 A","username":"a-user","cookie":"ylogin=a; phpdisk_info=x"},'
+        '{"uid":"b","nickname":"","username":"b-user","cookie":"ylogin=b; phpdisk_info=y"}'
         '],"tables":{}}';
 
     final preview = BackupService.inspect(content);
@@ -106,7 +106,8 @@ void main() {
     expect(preview.accounts, hasLength(2));
     expect(preview.hasCookies, isTrue);
     expect(preview.suggestedAccount?.uid, 'b');
-    expect(preview.suggestedAccount?.displayName, '账号 B');
+    expect(preview.accounts.first.displayName, '账号 A');
+    expect(preview.suggestedAccount?.displayName, 'b-user');
     expect(preview.createdAt?.millisecondsSinceEpoch, 1700000000000);
   });
 

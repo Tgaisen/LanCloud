@@ -3,15 +3,15 @@ import 'package:lancloud/core/api/lanzou_client.dart';
 import 'package:lancloud/core/data/account_store.dart';
 import 'package:lancloud/core/upload_policy.dart';
 
-/// 新版个人中心的上传规则，以及旧版昵称 / 等级解析兼容。
+/// 新版个人中心的账号名 / 上传规则，以及旧版昵称 / 等级解析。
 void main() {
-  test('新版个人中心从 utcn 地址提取用户名', () {
+  test('新版个人中心从 utcn 地址提取账号名', () {
     const html = '''
       function utcn(){
         url ='https://yxxdz.lanzoue.com/u/excited233?t2';
       }
     ''';
-    expect(LanzouClient.parseProfileNickname(html), 'excited233');
+    expect(LanzouClient.parseProfileUsername(html), 'excited233');
   });
 
   test('上传限制从网页读取，格式异常时回退 100 MB', () {
@@ -40,8 +40,9 @@ void main() {
     );
   });
 
-  test('昵称旁边的等级标记：普通用户是「普」', () {
+  test('昵称来自 shownames，等级来自顶栏「普」', () {
     const html =
+        '<input id="shownames" value="土豆">'
         '<div class="c_topr">土豆<span class="ulv1">普</span><a>退出</a></div>';
     final info = LanzouClient.parseAccountInfoHtml(html);
     expect(info.nickname, '土豆');
@@ -60,13 +61,24 @@ void main() {
     expect(LanzouClient.parseAccountInfoHtml(html).level, '普');
   });
 
-  test('顶栏没有用户名时退回 shownames', () {
-    const html =
-        '<input id="shownames" value="发布者">'
+  test('shownames 解析真实页面标签，并支持不同属性顺序', () {
+    const actual =
+        '<div class=""><input type="text" class="input" id="shownames" '
+        'name="shownames" value="用户" maxlength="18" '
+        'placeholder="输入发布者昵称" /></div>';
+    expect(LanzouClient.parseAccountInfoHtml(actual).nickname, '用户');
+
+    const reordered =
+        "<input value='发布者' id='shownames'>"
         '<span class="ulv1">普</span>';
-    final info = LanzouClient.parseAccountInfoHtml(html);
+    final info = LanzouClient.parseAccountInfoHtml(reordered);
     expect(info.nickname, '发布者');
     expect(info.level, '普');
+  });
+
+  test('顶栏用户名不会冒充昵称', () {
+    const html = '<div class="c_topr">登录名<span class="ulv1">普</span></div>';
+    expect(LanzouClient.parseAccountInfoHtml(html).nickname, isNull);
   });
 
   test('等级标记取不到时为空串（界面按「普」处理）', () {

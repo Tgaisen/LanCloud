@@ -172,6 +172,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String userUid(String uid) {
+    return '用户 $uid';
+  }
+
+  @override
   String get accountTitle => '账号';
 
   @override
@@ -299,6 +304,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get switchAccount => '切换账号';
 
   @override
+  String get updateAccountInfo => '更新账号信息';
+
+  @override
+  String get updatingAccountInfo => '正在更新账号信息…';
+
+  @override
+  String get accountInfoUpdated => '账号信息已更新';
+
+  @override
+  String get accountInfoUpdateFailed => '账号信息更新失败，请稍后重试';
+
+  @override
   String get switchAccountUploadsTitle => '切换账号并中断上传';
 
   @override
@@ -329,6 +346,22 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get userCenter => '个人中心';
+
+  @override
+  String get choosePersonalCenter => '选择个人中心';
+
+  @override
+  String get personalCenterWeb => '网页端个人中心';
+
+  @override
+  String get personalCenterWebSubtitle => '常用账户选项';
+
+  @override
+  String get personalCenterMobile => '移动端个人中心';
+
+  @override
+  String get personalCenterMobileSubtitle =>
+      '设置外链、修改发布者昵称、查看云存储统计等少数功能，其余部分功能不可用';
 
   @override
   String get recycleBin => '回收站';
@@ -2988,5 +3021,5 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get privacyBody =>
-      '1. 本应用不收集、不上传任何个人信息，没有账号系统，也没有统计、广告或崩溃上报 SDK。\n\n2. 你的蓝奏云账号（Cookie）、昵称、收藏、最近使用、传输记录与设置只保存在本机。Cookie 保存在系统加密存储中；查看 Cookie 需要先通过生物识别或锁屏验证。应用还会在本机保存运行日志（含错误信息与版本信息），只有你主动点击「导出运行日志」时才会通过系统「保存文件」对话框写入你选择的位置。\n\n3. 应用运行时直接与蓝奏云官方接口通信（pc.woozooo.com、up.woozooo.com 等），请求内容仅用于完成你发起的登录、列表、上传、下载等操作。\n\n4. 分享由系统分享面板完成：只有你主动点击分享时，选中的内容或文件才会交给你选择的应用；剪贴板仅在你主动点击「复制」时写入；「识别剪贴板链接」默认关闭，开启后（设置-通知）回到应用前台时会读取剪贴板里是否有蓝奏云分享链接，仅用于提示打开，不会上传。\n\n5. 如果你在「备份与恢复」中配置了 WebDAV，备份文件会上传到你自己填写的服务器。包含 Cookie 或 WebDAV 密码的备份必须使用独立备份密码整包加密；普通备份也可以选择加密。是否开启与上传到哪台服务器完全由你决定。\n\n6. 相机权限仅用于扫码，安装应用权限仅用于打开你下载的 APK，忽略电池优化仅用于让后台传输更稳定；这些权限都可以随时在系统设置中撤销。\n\n7. 卸载应用会一并删除本机保存的账号与数据，删除前请自行备份。';
+      '1. 本应用不收集、不上传任何个人信息，没有账号系统，也没有统计、广告或崩溃上报 SDK。\n\n2. 你的蓝奏云账号（Cookie）、昵称、账号名、收藏、最近使用、传输记录与设置只保存在本机。Cookie 保存在系统加密存储中；查看 Cookie 需要先通过生物识别或锁屏验证。应用还会在本机保存运行日志（含错误信息与版本信息），只有你主动点击「导出运行日志」时才会通过系统「保存文件」对话框写入你选择的位置。\n\n3. 应用运行时直接与蓝奏云官方接口通信（pc.woozooo.com、up.woozooo.com 等），请求内容仅用于完成你发起的登录、列表、上传、下载等操作。\n\n4. 分享由系统分享面板完成：只有你主动点击分享时，选中的内容或文件才会交给你选择的应用；剪贴板仅在你主动点击「复制」时写入；「识别剪贴板链接」默认关闭，开启后（设置-通知）回到应用前台时会读取剪贴板里是否有蓝奏云分享链接，仅用于提示打开，不会上传。\n\n5. 如果你在「备份与恢复」中配置了 WebDAV，备份文件会上传到你自己填写的服务器。包含 Cookie 或 WebDAV 密码的备份必须使用独立备份密码整包加密；普通备份也可以选择加密。是否开启与上传到哪台服务器完全由你决定。\n\n6. 相机权限仅用于扫码，安装应用权限仅用于打开你下载的 APK，忽略电池优化仅用于让后台传输更稳定；这些权限都可以随时在系统设置中撤销。\n\n7. 卸载应用会一并删除本机保存的账号与数据，删除前请自行备份。';
 }

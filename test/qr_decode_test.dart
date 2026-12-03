@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/l10n/app_localizations_zh.dart';
+import 'package:lancloud/ui/common.dart';
 import 'package:lancloud/ui/qr_painter.dart';
 import 'package:lancloud/ui/qr_scan.dart';
 import 'package:qr/qr.dart';
@@ -94,6 +95,9 @@ void main() {
 
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(DialogListGroup), findsOneWidget);
+    expect(find.byType(SheetListGroup), findsNothing);
     expect(find.text(zh.scanTakePhoto), findsOneWidget);
     expect(find.text(zh.scanFromGallery), findsOneWidget);
 

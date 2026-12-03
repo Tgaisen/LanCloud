@@ -11,6 +11,7 @@ import '../core/account_state.dart';
 import '../core/account_session.dart';
 import '../core/api/lanzou_client.dart';
 import '../core/backup/backup_sections.dart';
+import '../core/data/account_store.dart';
 import '../core/navigation_appearance_settings_state.dart';
 import '../core/navigation_state.dart';
 import '../core/transfer/transfer_manager_provider.dart';
@@ -33,6 +34,55 @@ import 'web_page.dart';
 enum _ProfileDeepPage { backupOptions, licenseDetail }
 
 enum _ProfilePaneTransition { fadeThrough, forward, backward }
+
+enum _AccountSwitcherAction { updateCurrentAccount }
+
+enum _PersonalCenterTarget { web, mobile }
+
+Future<_PersonalCenterTarget?> _showPersonalCenterPicker(BuildContext context) {
+  final l10n = context.l10n;
+  return showDialog<_PersonalCenterTarget>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(l10n.choosePersonalCenter),
+      contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+      content: SingleChildScrollView(
+        child: DialogListGroup(
+          children: [
+            ListTile(
+              title: Text(l10n.personalCenterWeb),
+              subtitle: Text(l10n.personalCenterWebSubtitle),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () =>
+                  Navigator.of(dialogContext).pop(_PersonalCenterTarget.web),
+            ),
+            ListTile(
+              title: Text(l10n.personalCenterMobile),
+              subtitle: Text(l10n.personalCenterMobileSubtitle),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () =>
+                  Navigator.of(dialogContext).pop(_PersonalCenterTarget.mobile),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+({String title, String? subtitle}) _accountPresentation(
+  AppLocalizations l10n,
+  Account account,
+) {
+  final nickname = account.nickname.trim();
+  final username = account.username.trim();
+  if (nickname.isNotEmpty && username.isNotEmpty) {
+    return (title: nickname, subtitle: username);
+  }
+  if (nickname.isNotEmpty) return (title: nickname, subtitle: null);
+  if (username.isNotEmpty) return (title: username, subtitle: null);
+  return (title: l10n.userUid(account.uid), subtitle: null);
+}
 
 /// 切换账号会中断上传时使用的确认弹窗。
 Future<bool> showAccountSwitchUploadDialog(
@@ -216,12 +266,22 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
     super.dispose();
   }
 
-  void _openWeb(BuildContext context, String url, String title) {
+  void _openWeb(
+    BuildContext context,
+    String url,
+    String title, {
+    bool enableLanzouMobileProfileCompatibility = false,
+  }) {
     final account = ref.read(accountStateProvider).store.active;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            WebPage(title: title, url: url, cookie: account?.cookie),
+        builder: (_) => WebPage(
+          title: title,
+          url: url,
+          cookie: account?.cookie,
+          enableLanzouMobileProfileCompatibility:
+              enableLanzouMobileProfileCompatibility,
+        ),
       ),
     );
   }
@@ -1139,7 +1199,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
       ListTile(
         leading: const Icon(Icons.public),
         title: Text(l10n.webManagement),
-        trailing: const Icon(Icons.open_in_new),
+        trailing: const Icon(Icons.chevron_right),
         onTap: () =>
             _openWeb(context, LanzouClient.mydiskUrl, l10n.webManagement),
       ),
@@ -1147,18 +1207,13 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
       ListTile(
         leading: const Icon(Icons.user_attributes),
         title: Text(l10n.userCenter),
-        trailing: const Icon(Icons.open_in_new),
-        onTap: () => _openWeb(
-          context,
-          '${LanzouClient.apiBase}'
-          '/mydisk.php?item=profile&action=mypower',
-          l10n.userCenter,
-        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => unawaited(_choosePersonalCenter(context)),
       ),
       ListTile(
         leading: const Icon(Icons.restore_from_trash_outlined),
         title: Text(l10n.recycleBin),
-        trailing: const Icon(Icons.open_in_new),
+        trailing: const Icon(Icons.chevron_right),
         onTap: () => _openWeb(
           context,
           '${LanzouClient.mydiskUrl}?item=recycle',
@@ -1166,6 +1221,29 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
         ),
       ),
     ];
+  }
+
+  Future<void> _choosePersonalCenter(BuildContext context) async {
+    final target = await _showPersonalCenterPicker(context);
+    if (!context.mounted || target == null) return;
+    final l10n = context.l10n;
+    switch (target) {
+      case _PersonalCenterTarget.web:
+        _openWeb(
+          context,
+          LanzouClient.accountProfileUrl,
+          l10n.personalCenterWeb,
+        );
+        return;
+      case _PersonalCenterTarget.mobile:
+        _openWeb(
+          context,
+          LanzouClient.legacyProfileUrl,
+          l10n.personalCenterMobile,
+          enableLanzouMobileProfileCompatibility: true,
+        );
+        return;
+    }
   }
 
   Future<bool> _confirmAccountChange() async {
@@ -1182,83 +1260,121 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
   }
 
   Future<void> _showAccountSwitcher(BuildContext context) async {
+    final pageContext = context;
     final accountState = ref.read(accountStateProvider);
     final session = ref.read(accountSessionProvider);
-    final accounts = accountState.store.accounts;
-    final l10n = context.l10n;
-    await showAppSheet<void>(
+    final action = await showAppSheet<_AccountSwitcherAction>(
       context,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text(
-              l10n.switchAccount,
-              style: context.m3eEmphasizedTheme.titleLarge,
-            ),
-          ),
-          // 组 1：账号列表 + 添加账号
-          SheetListGroup(
+      child: ListenableBuilder(
+        listenable: accountState,
+        builder: (sheetContext, _) {
+          final l10n = sheetContext.l10n;
+          final accounts = accountState.store.accounts;
+          final activeUid = accountState.store.activeUid;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final account in accounts)
-                M3ePickTile(
-                  label: account.nickname.isEmpty
-                      ? l10n.accountUid(account.uid)
-                      : account.nickname,
-                  subtitle: l10n.uidLabel(account.uid),
-                  selected: account.uid == accountState.store.activeUid,
-                  singleSelect: true,
-                  onTap: () async {
-                    if (account.uid == accountState.store.activeUid) {
-                      Navigator.of(context).pop();
-                      return;
-                    }
-                    Navigator.of(context).pop();
-                    if (!await _confirmAccountChange()) return;
-                    await session.switchAccount(account.uid);
-                  },
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Text(
+                  l10n.switchAccount,
+                  style: sheetContext.m3eEmphasizedTheme.titleLarge,
                 ),
-              M3ePickTile.action(
-                label: l10n.addAccount,
-                leading: const Icon(Icons.add),
-                onTap: () async {
-                  Navigator.of(context).pop();
-                  final manager = ref.read(transferManagerProvider);
-                  final activeUploads = manager.activeUploadCount;
-                  if (activeUploads > 0) {
-                    final confirmed = await showAccountSwitchUploadDialog(
-                      context,
-                      count: activeUploads,
-                    );
-                    if (!confirmed || !context.mounted) return;
-                  }
-                  final loggedIn = await showLoginSheet(context);
-                  if (!loggedIn) return;
-                  await manager.interruptActiveUploads();
-                },
+              ),
+              // 组 1：账号列表 + 添加账号
+              SheetListGroup(
+                children: [
+                  for (final account in accounts)
+                    M3ePickTile(
+                      label: _accountPresentation(l10n, account).title,
+                      subtitle: _accountPresentation(l10n, account).subtitle,
+                      selected: account.uid == activeUid,
+                      singleSelect: true,
+                      onTap: () async {
+                        if (account.uid == activeUid) {
+                          Navigator.of(sheetContext).pop();
+                          return;
+                        }
+                        Navigator.of(sheetContext).pop();
+                        if (!await _confirmAccountChange()) return;
+                        await session.switchAccount(account.uid);
+                      },
+                    ),
+                  M3ePickTile.action(
+                    label: l10n.addAccount,
+                    leading: const Icon(Icons.add),
+                    onTap: () async {
+                      Navigator.of(sheetContext).pop();
+                      final manager = ref.read(transferManagerProvider);
+                      final activeUploads = manager.activeUploadCount;
+                      if (activeUploads > 0) {
+                        final confirmed = await showAccountSwitchUploadDialog(
+                          pageContext,
+                          count: activeUploads,
+                        );
+                        if (!confirmed || !pageContext.mounted) return;
+                      }
+                      final loggedIn = await showLoginSheet(pageContext);
+                      if (!loggedIn) return;
+                      await manager.interruptActiveUploads();
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              // 组 2：更新当前账号 + 退出登录
+              SheetListGroup(
+                margin: SheetListGroup.endMargin,
+                children: [
+                  M3ePickTile.action(
+                    key: const ValueKey('update-account-info'),
+                    label: l10n.updateAccountInfo,
+                    leading: const Icon(Icons.refresh),
+                    onTap: activeUid == null
+                        ? () {}
+                        : () => Navigator.of(sheetContext)
+                              .pop(_AccountSwitcherAction.updateCurrentAccount),
+                  ),
+                  M3ePickTile.action(
+                    label: l10n.logout,
+                    leading: const Icon(Icons.logout),
+                    onTap: () {
+                      final uid = accountState.store.activeUid;
+                      Navigator.of(sheetContext).pop();
+                      if (uid != null) _removeAccount(pageContext, uid);
+                    },
+                  ),
+                ],
               ),
             ],
-          ),
-          const SizedBox(height: 8),
-          // 组 2：退出登录单独一组
-          SheetListGroup(
-            margin: SheetListGroup.endMargin,
-            children: [
-              M3ePickTile.action(
-                label: l10n.logout,
-                leading: const Icon(Icons.logout),
-                onTap: () {
-                  final uid = accountState.store.activeUid;
-                  Navigator.of(context).pop();
-                  if (uid != null) _removeAccount(context, uid);
-                },
-              ),
-            ],
-          ),
-        ],
+          );
+        },
       ),
+    );
+    if (action == _AccountSwitcherAction.updateCurrentAccount && mounted) {
+      await _updateCurrentAccountInfo();
+    }
+  }
+
+  Future<void> _updateCurrentAccountInfo() async {
+    final uid = ref.read(accountStateProvider).store.activeUid;
+    if (uid == null) return;
+    final session = ref.read(accountSessionProvider);
+    final l10n = context.l10n;
+    final result =
+        await runWithCancelableLoadingDialog<AccountInfoRefreshResult>(
+          context,
+          text: l10n.updatingAccountInfo,
+          action: (cancelToken) =>
+              session.refreshAccountInfo(uid, cancelToken: cancelToken),
+        );
+    if (!mounted || result.canceled || result.value == null) return;
+    showAppToast(
+      context,
+      result.value!.success
+          ? l10n.accountInfoUpdated
+          : l10n.accountInfoUpdateFailed,
     );
   }
 
@@ -1401,44 +1517,35 @@ class ProfileAccountTile extends riverpod.ConsumerWidget {
       builder: (context, _) {
         final l10n = context.l10n;
         final account = accountState.store.active;
-        final snapshot = (
-          signedIn: account != null,
-          uid: accountState.store.activeUid ?? '',
-          nickname: account?.nickname ?? '',
-          level: account?.levelLabel ?? '',
-          free: account?.isFreeTier ?? true,
-        );
-        final name = snapshot.nickname.isNotEmpty
-            ? snapshot.nickname
-            : snapshot.uid;
+        final presentation = account == null
+            ? null
+            : _accountPresentation(l10n, account);
+        final title = presentation?.title ?? l10n.notLoggedIn;
+        final subtitle = presentation?.subtitle;
         return ListTile(
-          // 头像里的首字母是装饰：账号名 / 账号在标题与副标题里，读屏跳过它。
+          minTileHeight: 72,
+          // 头像首字母是装饰：完整标题与副标题会由列表项播报。
           leading: ExcludeSemantics(
-            child: CircleAvatar(
-              child: Text(name.isEmpty ? '?' : name.substring(0, 1)),
+            child: SizedBox.square(
+              dimension: 40,
+              child: CircleAvatar(
+                radius: 20,
+                child: Text(title.isEmpty ? '?' : title.substring(0, 1)),
+              ),
             ),
           ),
           title: Row(
             children: [
-              Flexible(
-                child: Text(
-                  !snapshot.signedIn
-                      ? l10n.notLoggedIn
-                      : snapshot.nickname.isEmpty
-                      ? l10n.accountUid(snapshot.uid)
-                      : snapshot.nickname,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
+              Flexible(child: Text(title, overflow: TextOverflow.ellipsis)),
               // 会员等级（网页版个人中心截取）；「普」
               //（含还没取到的情况）不显示，开通会员才有卡片。
-              if (snapshot.signedIn && !snapshot.free) ...[
+              if (account != null && !account.isFreeTier) ...[
                 const SizedBox(width: 8),
-                _LevelChip(level: snapshot.level),
+                _LevelChip(level: account.levelLabel),
               ],
             ],
           ),
-          subtitle: Text(l10n.uidLabel(snapshot.uid)),
+          subtitle: subtitle == null ? null : Text(subtitle),
           trailing: FilledButton.tonal(
             onPressed: onSwitchAccount,
             child: Text(l10n.switchAccountShort),

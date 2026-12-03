@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lancloud/ui/app_scroll.dart';
 import 'package:lancloud/ui/common.dart';
 import 'package:lancloud/ui/app_icons.dart' as app_icons;
 
@@ -13,7 +14,14 @@ Widget host(
   List<PathSegment> data, {
   ValueChanged<int>? onTap,
   double? leadingPadding,
+  double bottomPadding = 0,
 }) => MaterialApp(
+  scrollBehavior: const AppScrollBehavior(),
+  builder: (context, child) => MediaQuery(
+    data: MediaQuery.of(context)
+        .copyWith(padding: EdgeInsets.only(bottom: bottomPadding)),
+    child: child!,
+  ),
   home: Scaffold(
     body: Align(
       alignment: Alignment.topLeft,
@@ -123,11 +131,35 @@ void main() {
   });
 
   testWidgets('路径胶囊：40dp 胶囊涟漪区域位于 48dp 触控目标内', (tester) async {
+    PointerSupport.hasMouse.value = true;
+    addTearDown(() => PointerSupport.hasMouse.value = false);
     final taps = <int>[];
     await tester.pumpWidget(
-      host(segments(1), onTap: taps.add, leadingPadding: 4),
+      host(segments(1), onTap: taps.add, leadingPadding: 4, bottomPadding: 92),
     );
     await tester.pumpAndSettle();
+
+    final scrollbar = tester.widget<Scrollbar>(
+      find.descendant(
+        of: find.byType(PathBar),
+        matching: find.byType(Scrollbar),
+      ),
+    );
+    expect(scrollbar.interactive, isTrue);
+    expect(scrollbar.scrollbarOrientation, ScrollbarOrientation.bottom);
+    final scrollbarMedia = tester.widget<MediaQuery>(
+      find
+          .ancestor(
+            of: find.byType(Scrollbar),
+            matching: find.byType(MediaQuery),
+          )
+          .first,
+    );
+    expect(
+      scrollbarMedia.data.padding,
+      EdgeInsets.zero,
+      reason: '路径栏滚动条不能继承页面底栏的系统底部留白',
+    );
 
     for (final label in ['根目录', '很长的目录名称0']) {
       final chip = find.ancestor(

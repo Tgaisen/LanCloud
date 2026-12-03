@@ -4,17 +4,33 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'secure_storage.dart';
 
+/// 读取账号展示名。旧版安全存储 / 备份只有 `nickname`，但该字段当时优先
+/// 来自个人中心 `utcn()`，因此迁移时先把它当作账号名；活动账号随后会刷新补全。
+({String nickname, String username}) _profileNamesFromJson(
+  Map<dynamic, dynamic> j,
+) {
+  final nickname = '${j['nickname'] ?? ''}'.trim();
+  if (!j.containsKey('username')) return (nickname: '', username: nickname);
+  return (nickname: nickname, username: '${j['username'] ?? ''}'.trim());
+}
+
 class Account {
   Account({
     required this.uid,
     required this.cookie,
     this.nickname = '',
+    this.username = '',
     this.level = '',
   });
 
   final String uid;
   String cookie;
+
+  /// 旧版 `myfile.php?item=1&v2` 页面 `shownames` 中的自定义昵称。
   String nickname;
+
+  /// 新版个人中心 `utcn()` URL `/u/<用户名>` 中的蓝奏登录账号名。
+  String username;
 
   /// 网页版个人中心截取到的用户等级（如「普」）；空串表示还没取到。
   String level;
@@ -32,15 +48,20 @@ class Account {
     'uid': uid,
     'cookie': cookie,
     'nickname': nickname,
+    'username': username,
     'level': level,
   };
 
-  factory Account.fromJson(Map<String, dynamic> j) => Account(
-    uid: '${j['uid']}',
-    cookie: '${j['cookie']}',
-    nickname: '${j['nickname'] ?? ''}',
-    level: '${j['level'] ?? ''}',
-  );
+  factory Account.fromJson(Map<String, dynamic> j) {
+    final names = _profileNamesFromJson(j);
+    return Account(
+      uid: '${j['uid']}',
+      cookie: '${j['cookie']}',
+      nickname: names.nickname,
+      username: names.username,
+      level: '${j['level'] ?? ''}',
+    );
+  }
 }
 
 class AccountStore {
@@ -94,6 +115,9 @@ class AccountStore {
       existing.nickname = account.nickname.isEmpty
           ? existing.nickname
           : account.nickname;
+      existing.username = account.username.isEmpty
+          ? existing.username
+          : account.username;
       existing.level = account.level.isEmpty ? existing.level : account.level;
     }
     activeUid = account.uid;
@@ -110,6 +134,49 @@ class AccountStore {
     if (account == null || account.nickname == nickname) return;
     account.nickname = nickname;
     await _save();
+  }
+
+  /// 合并一次账号资料刷新结果；空值只表示本次没取到，不覆盖已有资料。
+  ///
+  /// 返回是否有字段实际变化，调用方据此决定是否通知账号状态。
+  Future<bool> updateProfile(
+    String uid, {
+    String? nickname,
+    String? username,
+    String? level,
+  }) async {
+    final account = byUid(uid);
+    if (account == null) return false;
+    final previousNickname = account.nickname;
+    final previousUsername = account.username;
+    final previousLevel = account.level;
+    var changed = false;
+    final nextNickname = nickname?.trim() ?? '';
+    if (nextNickname.isNotEmpty && account.nickname != nextNickname) {
+      account.nickname = nextNickname;
+      changed = true;
+    }
+    final nextUsername = username?.trim() ?? '';
+    if (nextUsername.isNotEmpty && account.username != nextUsername) {
+      account.username = nextUsername;
+      changed = true;
+    }
+    final nextLevel = level?.trim() ?? '';
+    if (nextLevel.isNotEmpty && account.level != nextLevel) {
+      account.level = nextLevel;
+      changed = true;
+    }
+    if (changed) {
+      try {
+        await _save();
+      } catch (_) {
+        account.nickname = previousNickname;
+        account.username = previousUsername;
+        account.level = previousLevel;
+        rethrow;
+      }
+    }
+    return changed;
   }
 
   /// 记录网页版个人中心截取到的用户等级；空串（没取到）不覆盖已有值。
@@ -136,6 +203,7 @@ class AccountStore {
       {
         'uid': a.uid,
         'nickname': a.nickname,
+        'username': a.username,
         'level': a.level,
         if (includeCookies) 'cookie': a.cookie,
       },
@@ -156,17 +224,29 @@ class AccountStore {
       if (entry is! Map) continue;
       final uid = '${entry['uid'] ?? ''}';
       if (uid.isEmpty) continue;
-      final nickname = '${entry['nickname'] ?? ''}';
-      final level = '${entry['level'] ?? ''}';
+      final names = _profileNamesFromJson(entry);
+      final nickname = names.nickname;
+      final username = names.username;
+      final level = '${entry['level'] ?? ''}'.trim();
       final cookie = entry['cookie'] == null ? '' : '${entry['cookie']}';
       final existing = byUid(uid);
       if (existing == null) {
         if (cookie.isEmpty) continue;
         accounts.add(
-          Account(uid: uid, cookie: cookie, nickname: nickname, level: level),
+          Account(
+            uid: uid,
+            cookie: cookie,
+            nickname: nickname,
+            username: username,
+            level: level,
+          ),
         );
         changed += 1;
         continue;
+      }
+      if (username.isNotEmpty && username != existing.username) {
+        existing.username = username;
+        changed += 1;
       }
       if (nickname.isNotEmpty && nickname != existing.nickname) {
         existing.nickname = nickname;

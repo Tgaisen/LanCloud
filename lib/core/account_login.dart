@@ -29,14 +29,22 @@ class AccountLogin {
     final ok = await client.verify();
     if (!ok) throw const CookieInvalidException();
     var nickname = '';
+    var username = '';
     var level = '';
     try {
       final info = await client.fetchAccountInfo();
       nickname = info.nickname ?? '';
+      username = info.username ?? '';
       level = info.level;
     } catch (_) {}
     await accountState.store.upsert(
-      Account(uid: uid, cookie: cookie, nickname: nickname, level: level),
+      Account(
+        uid: uid,
+        cookie: cookie,
+        nickname: nickname,
+        username: username,
+        level: level,
+      ),
     );
     clients.store(uid, client);
     await driveCache.bindAccount(accountState.store.activeUid);

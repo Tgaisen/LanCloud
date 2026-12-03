@@ -6475,27 +6475,36 @@ class _FolderPickerDialogState extends State<FolderPickerDialog> {
       context,
       child: AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        // 横向留白下沉到具体内容：路径栏视口一直延伸到弹窗左边缘，
+        // 滑动时胶囊可贴边裁切；首段文字再由 PathBar 的内部留白对齐标题。
+        contentPadding: const EdgeInsets.only(top: 16, bottom: 24),
         title: Text(l10n.chooseTargetFolder),
         content: SizedBox(
-          width: 360,
+          // 横向内容边距下沉后宽度补回，保持弹窗原宽度。
+          width: 408,
           height: math.min(440.0, MediaQuery.sizeOf(context).height * 0.55),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (widget.initialName != null) ...[
-                TextField(
-                  controller: _nameController,
-                  onChanged: (_) {
-                    if (_nameError != null) setState(() => _nameError = null);
-                  },
-                  decoration: errorState(
-                    context,
-                    InputDecoration(
-                      isDense: true,
-                      border: const OutlineInputBorder(),
-                      labelText: l10n.nameLabel,
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: TextField(
+                    controller: _nameController,
+                    onChanged: (_) {
+                      if (_nameError != null) {
+                        setState(() => _nameError = null);
+                      }
+                    },
+                    decoration: errorState(
+                      context,
+                      InputDecoration(
+                        isDense: true,
+                        border: const OutlineInputBorder(),
+                        labelText: l10n.nameLabel,
+                      ),
+                      _nameError,
                     ),
-                    _nameError,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -6510,6 +6519,7 @@ class _FolderPickerDialogState extends State<FolderPickerDialog> {
                           PathSegment(id: node.id, label: node.name),
                       ],
                       onTap: (index) => _jumpTo(index - 1),
+                      leadingPadding: 12,
                       horizontalPadding: 0,
                     ),
                   ),
@@ -6522,45 +6532,52 @@ class _FolderPickerDialogState extends State<FolderPickerDialog> {
                           : () => _showFolderSortMenu(anchorContext),
                     ),
                   ),
-                  M3eIconButton(
-                    tooltip: l10n.newFolder,
-                    icon: Icons.create_new_folder_outlined,
-                    onPressed: _loading ? null : _mkdir,
+                  Padding(
+                    // 按钮自带 12dp 视觉内缩，右留 12dp 后图标与列表右缘对齐。
+                    padding: const EdgeInsets.only(right: 12),
+                    child: M3eIconButton(
+                      tooltip: l10n.newFolder,
+                      icon: Icons.create_new_folder_outlined,
+                      onPressed: _loading ? null : _mkdir,
+                    ),
                   ),
                 ],
               ),
               const SizedBox(height: 8),
               Expanded(
-                child: _loading
-                    ? const Center(child: M3eLoadingIndicator())
-                    : _error != null
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: _loading
+                      ? const Center(child: M3eLoadingIndicator())
+                      : _error != null
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Text(
+                              l10n.loadFailed(_error!),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        )
+                      : visible.isEmpty
+                      ? Center(
                           child: Text(
-                            l10n.loadFailed(_error!),
-                            textAlign: TextAlign.center,
+                            l10n.noSubfolders,
+                            style: TextStyle(color: scheme.onSurfaceVariant),
                           ),
+                        )
+                      : CustomScrollView(
+                          slivers: [
+                            SegmentedSliverList(
+                              color: scheme.surfaceContainerHighest,
+                              margin: EdgeInsets.zero,
+                              itemCount: visible.length,
+                              itemBuilder: (context, index) =>
+                                  _folderTile(visible[index]),
+                            ),
+                          ],
                         ),
-                      )
-                    : visible.isEmpty
-                    ? Center(
-                        child: Text(
-                          l10n.noSubfolders,
-                          style: TextStyle(color: scheme.onSurfaceVariant),
-                        ),
-                      )
-                    : CustomScrollView(
-                        slivers: [
-                          SegmentedSliverList(
-                            color: scheme.surfaceContainerHighest,
-                            margin: EdgeInsets.zero,
-                            itemCount: visible.length,
-                            itemBuilder: (context, index) =>
-                                _folderTile(visible[index]),
-                          ),
-                        ],
-                      ),
+                ),
               ),
             ],
           ),

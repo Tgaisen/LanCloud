@@ -80,7 +80,7 @@
 | `lanzouNameSortKey` | `core/file_name_collation.dart` | 网盘文件名统一排序键：拉丁字符大小写不敏感、中文按拼音 |
 | `AccountState` | `core/account_state.dart` | 唯一持有 `AccountStore`；`accountStoreProvider` 从它派生 |
 | `AccountLogin` | `core/account_login.dart` | Cookie 登录验证、账号落盘、客户端缓存和网盘缓存切换；通过 `accountStateProvider` 通知账号变化 |
-| `AccountSession` | `core/account_session.dart` | 账号切换与移除的唯一业务入口；由 `AppEnvironment` 构造，页面通过 `accountSessionProvider` 读取 |
+| `AccountSession` | `core/account_session.dart` | 账号切换、移除与账号资料刷新的唯一业务入口；资料刷新强制绕过缓存、按账号串行执行并支持 `CancelToken`，由 `AppEnvironment` 构造，页面通过 `accountSessionProvider` 读取 |
 | `SettingsState` | `core/settings_state.dart` | 唯一持有 `SettingsStore`；`settingsStoreProvider` 从它派生 |
 | `UpdateSettingsState` | `core/update/update_settings_state.dart` | 设置子组：更新通道与自动检查开关的读写边界，持久化仍由 `SettingsStore` 独占 |
 | `NotificationSettingsState` | `core/notification_settings_state.dart` | 设置子组：进度通知与完成通知开关 |
@@ -169,7 +169,7 @@ User-Agent 也迁入 `AdvancedConnectionSettingsTile`；对应 setter 统一同�
 `DownloadDirectorySettingsTile`；默认路径
 解析、目录分类和系统选择器保留在 UI，普通路径与 SAF 字段的互斥写入、旧授权释放
 由 `DownloadDirectorySettingsState` 独占。“我的”页主体已改用 `context.read`，
-仅对 `hideTopBar` 做窄 `context.select`；账号卡片单独订阅登录态、昵称和会员等级，
+仅对 `hideTopBar` 做窄 `context.select`；账号卡片单独订阅登录态、昵称、账号名和会员等级，
 不再因无关应用状态变化重建整页。`RootShell` 使用外壳配置快照和
 一个外壳配置快照 `context.select` 读取，运行中任务数则从 Riverpod 管理器做
 过滤计数，不再因任意账户、传输进度或通知列表变化重建整棵页面分页器。应用根
