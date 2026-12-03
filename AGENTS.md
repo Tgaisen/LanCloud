@@ -48,14 +48,17 @@ C:\Users\Potato\Desktop\LanCloud\tools\agent.cmd help      # 全部动词
 两个 `install-*-android` 都会读取已连接设备的主 ABI，只安装匹配的 APK。
 `build-android --install` 会在本次构建成功后安装匹配 ABI 的新产物；
 `build-android --universal` 用于显式生成不拆 ABI 的 universal APK。
+长任务可追加 `--live` 实时输出原生命令日志，例如
+`agent.cmd test --live`、`agent.cmd coverage --live`、
+`agent.cmd build-android --live --install`；不加时仍只打印摘要。
 本地 `build-*` / `package-*` 会注入 `BUILD_TIME`；`GIT_COMMIT` 只允许由
 GitHub Actions 的 `GITHUB_SHA` 注入。
 
-- **原样执行，不要追加 `| Select-Object`、`2>&1`、`;` 等修饰，也不要带参数。**
+- **原样执行，不要追加 `| Select-Object`、`2>&1`、`;` 等修饰，也不要带无关参数。**
   免批准规则对「整条 PowerShell 脚本」做整串相等匹配（Codex 不拆分 `pwsh -Command`
   里的脚本），所以 `agent.cmd analyze lib\ui\x.dart` 这种带参数的写法同样不匹配，
   会弹一次批准。日常请用无参形式——动作由脚本自己判断（看 git 改动 / 推断测试）。
-  需要更少/更多输出时改脚本，不要在命令行上过滤，否则规则文件会重新膨胀。
+  长任务需要实时输出时只追加脚本定义的 `--live`；常用形式已经登记规则。
 - 规则文件：`~/.codex/rules/default.rules`。里面每条规则都带 `match`/`not_match`
   内联测试，**写错会在加载时直接报错**。改完用
   `codex execpolicy check --rules <该文件> -- <pwsh 路径> -Command "<命令>"`

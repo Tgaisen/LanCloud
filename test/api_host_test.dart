@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -32,6 +33,29 @@ class _UrlAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+class _WaitingCancelAdapter implements HttpClientAdapter {
+  final started = Completer<void>();
+  final List<Uri> uris = [];
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    uris.add(options.uri);
+    started.complete();
+    if (cancelFuture != null) await cancelFuture;
+    throw DioException.requestCancelled(
+      requestOptions: options,
+      reason: '用户取消',
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -47,10 +71,18 @@ void main() {
     LanzouClient.apiBase = 'https://up.woozooo.com';
     expect(LanzouClient.mydiskUrl, 'https://up.woozooo.com/mydisk.php');
     expect(LanzouClient.loginUrl, 'https://up.woozooo.com/account.php');
+    expect(
+      LanzouClient.legacyProfileUrl,
+      'https://up.woozooo.com/myfile.php?item=1&v2',
+    );
 
     LanzouClient.apiBase = 'https://pc.woozooo.com';
     expect(LanzouClient.mydiskUrl, 'https://pc.woozooo.com/mydisk.php');
     expect(LanzouClient.loginUrl, 'https://pc.woozooo.com/account.php');
+    expect(
+      LanzouClient.legacyProfileUrl,
+      'https://pc.woozooo.com/myfile.php?item=1&v2',
+    );
   });
 
   test('上传入口：域名始终跟随接口域名，只有路径可配', () {
@@ -86,7 +118,8 @@ void main() {
       client.dio.httpClientAdapter = adapter;
 
       final info = await client.fetchAccountInfo();
-      expect(info.nickname, '用户');
+      expect(info.nickname, isNull);
+      expect(info.username, isNull);
       expect(info.uploadPolicy.maxFileBytes, kFallbackUploadLimitBytes);
       await client.folderStats('f1');
 
@@ -104,7 +137,7 @@ void main() {
     }
   });
 
-  test('新版个人中心一次请求同时取昵称、大小上限与扩展名', () async {
+  test('账号资料抓取：单次缓存、取消与重新请求', () async {
     final client = LanzouClient(uid: '1');
     final adapter = _UrlAdapter(
       body: '''
@@ -120,13 +153,42 @@ void main() {
 
     final info = await client.fetchAccountInfo();
 
-    expect(adapter.uris, hasLength(1));
-    expect(info.nickname, 'excited233');
+    expect(adapter.uris, hasLength(2));
+    expect(info.nickname, isNull);
+    expect(info.username, 'excited233');
     expect(info.uploadPolicy.maxFileBytes, 200 * 1024 * 1024);
     expect(info.uploadPolicy.allowedExtensions, {'doc', 'zip', 'apk', 'txt'});
     expect(client.uploadPolicy, same(info.uploadPolicy));
 
     await client.fetchAccountInfo();
-    expect(adapter.uris, hasLength(1));
+    expect(adapter.uris, hasLength(2));
+
+    final cancelClient = LanzouClient(uid: '1');
+    final cancelAdapter = _WaitingCancelAdapter();
+    cancelClient.dio.httpClientAdapter = cancelAdapter;
+    final cancelToken = CancelToken();
+    final pending = cancelClient.fetchAccountInfo(cancelToken: cancelToken);
+    await cancelAdapter.started.future;
+    cancelToken.cancel('用户取消');
+    await expectLater(
+      pending,
+      throwsA(
+        isA<DioException>().having(
+          (error) => error.type,
+          'type',
+          DioExceptionType.cancel,
+        ),
+      ),
+    );
+    expect(cancelAdapter.uris, hasLength(1), reason: '取消后不能回退旧页');
+
+    final retryAdapter = _UrlAdapter(
+      body: '''function utcn(){url='https://x.lanzoue.com/u/retry-user?t2';}''',
+    );
+    cancelClient.dio.httpClientAdapter = retryAdapter;
+    final retried = await cancelClient.fetchAccountInfo();
+    expect(retried.username, 'retry-user');
+    expect(retried.nickname, isNull);
+    expect(retryAdapter.uris, hasLength(2), reason: '取消结果不能留在缓存里');
   });
 }

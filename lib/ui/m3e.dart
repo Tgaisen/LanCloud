@@ -1438,6 +1438,266 @@ class M3EIconButtonGroup<T> extends StatelessWidget {
 
 /// ──────────────────── 列表行尾的标准图标按钮 ────────────────────
 
+/// 给可交互表面统一加 M3E 按压弹簧。
+///
+/// [builder] 必须把 [onHighlightChanged] 接到自己的 [InkWell]，并用
+/// [scaleChild] 只包可缩放的内容：
+/// - 按下时内容缩到 [pressedScale]；
+/// - 松开或手势取消时弹回 1；
+/// - 长按被识别时 InkWell 结束高亮，表面同步回位；
+/// - 系统要求少动效或“全局动画”关闭时直接跳变。
+///
+/// [scaleChild] 不能包住 [InkWell]、Material 或卡片容器。让波纹和卡片保持
+/// 原始边界，才能铺满整张卡片；缩放只作用于图标、文字等内容层。
+///
+/// 缩放属于 spatial motion，默认使用 M3E 的 expressive fast spatial 弹簧。
+/// 0.98 是应用自己的轻量反馈值，不是 M3 固定 token。
+typedef M3ePressMotionBuilder = Widget Function(
+  BuildContext context,
+  ValueChanged<bool> onHighlightChanged,
+  Widget Function(Widget child) scaleChild,
+);
+
+class M3ePressMotion extends StatefulWidget {
+  const M3ePressMotion({
+    super.key,
+    required this.builder,
+    this.pressedMotion = core.M3EMotion.expressiveSpatialFast,
+    this.pressedScale = 0.98,
+    this.alignment = Alignment.center,
+  }) : assert(pressedScale > 0 && pressedScale <= 1);
+
+  final M3ePressMotionBuilder builder;
+  final core.M3EMotion pressedMotion;
+  final double pressedScale;
+  final AlignmentGeometry alignment;
+
+  @override
+  State<M3ePressMotion> createState() => _M3ePressMotionState();
+}
+
+class _M3ePressMotionState extends State<M3ePressMotion>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController.unbounded(
+    vsync: this,
+  );
+  bool _pressed = false;
+
+  void _setPressed(bool pressed) {
+    if (!mounted) return;
+    _pressed = pressed;
+    final target = pressed ? 1.0 : 0.0;
+    final reduced = reduceMotionOf(context);
+    if (reduced) {
+      _controller.stop();
+      _controller.value = target;
+      return;
+    }
+    final motion = widget.pressedMotion;
+    _controller.animateWith(
+      SpringSimulation(
+        SpringDescription.withDampingRatio(
+          mass: 1,
+          stiffness: motion.stiffness,
+          ratio: motion.damping,
+        ),
+        _controller.value,
+        target,
+        _controller.velocity,
+      ),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!reduceMotionOf(context) || _controller.isAnimating == false) return;
+    _controller.stop();
+    _controller.value = _pressed ? 1 : 0;
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Widget _scaleChild(Widget child) {
+    return AnimatedBuilder(
+      animation: _controller,
+      child: child,
+      builder: (context, child) {
+        final scale = 1 + (widget.pressedScale - 1) * _controller.value;
+        return Transform.scale(
+          scale: scale,
+          alignment: widget.alignment,
+          transformHitTests: false,
+          child: child,
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return widget.builder(context, _setPressed, _scaleChild);
+  }
+}
+
+/// 列表条目选中时使用的勾选标记。
+///
+/// 普通图标与勾选图标做交叉过渡：
+/// - 缩放使用 [selectedMotion] 的 spatial 弹簧；
+/// - 透明度使用 [effectsMotion] 的 effects 弹簧，不产生回弹；
+/// - 少动效时两个控制器直接跳到目标值。
+class M3eSelectionIcon extends StatefulWidget {
+  const M3eSelectionIcon({
+    super.key,
+    required this.selected,
+    required this.icon,
+    required this.selectedIcon,
+    required this.size,
+    required this.color,
+    required this.selectedColor,
+    this.selectedMotion = core.M3EMotion.expressiveSpatialFast,
+    this.effectsMotion = core.M3EMotion.expressiveEffectsFast,
+  });
+
+  final bool selected;
+  final IconData icon;
+  final IconData selectedIcon;
+  final double size;
+  final Color color;
+  final Color selectedColor;
+  final core.M3EMotion selectedMotion;
+  final core.M3EMotion effectsMotion;
+
+  @override
+  State<M3eSelectionIcon> createState() => _M3eSelectionIconState();
+}
+
+class _M3eSelectionIconState extends State<M3eSelectionIcon>
+    with TickerProviderStateMixin {
+  late final AnimationController _spatial = AnimationController.unbounded(
+    vsync: this,
+    value: widget.selected ? 1 : 0,
+  );
+  late final AnimationController _effects = AnimationController.unbounded(
+    vsync: this,
+    value: widget.selected ? 1 : 0,
+  );
+
+  @override
+  void didUpdateWidget(covariant M3eSelectionIcon oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.selected != oldWidget.selected) {
+      _animate(widget.selected);
+    }
+  }
+
+  void _animate(bool selected) {
+    if (!mounted) return;
+    if (reduceMotionOf(context)) {
+      _snap(selected);
+      return;
+    }
+    _animateController(_spatial, widget.selectedMotion, selected ? 1 : 0);
+    _animateController(_effects, widget.effectsMotion, selected ? 1 : 0);
+  }
+
+  void _animateController(
+    AnimationController controller,
+    core.M3EMotion motion,
+    double target,
+  ) {
+    controller.animateWith(
+      SpringSimulation(
+        SpringDescription.withDampingRatio(
+          mass: 1,
+          stiffness: motion.stiffness,
+          ratio: motion.damping,
+        ),
+        controller.value,
+        target,
+        controller.velocity,
+      ),
+    );
+  }
+
+  void _snap(bool selected) {
+    final target = selected ? 1.0 : 0.0;
+    _spatial.stop();
+    _effects.stop();
+    _spatial.value = target;
+    _effects.value = target;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (reduceMotionOf(context) &&
+        (_spatial.isAnimating || _effects.isAnimating)) {
+      _snap(widget.selected);
+    }
+  }
+
+  @override
+  void dispose() {
+    _spatial.dispose();
+    _effects.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: SizedBox.square(
+        dimension: widget.size,
+        child: AnimatedBuilder(
+          animation: Listenable.merge([_spatial, _effects]),
+          builder: (context, _) {
+            final progress = _effects.value.clamp(0.0, 1.0).toDouble();
+            final spatial = _spatial.value;
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                if (progress < 0.999)
+                  Center(
+                    child: Opacity(
+                      opacity: 1 - progress,
+                      child: Transform.scale(
+                        scale: 1 - 0.18 * spatial,
+                        child: Icon(
+                          widget.icon,
+                          size: widget.size,
+                          color: widget.color,
+                        ),
+                      ),
+                    ),
+                  ),
+                if (progress > 0.001)
+                  Center(
+                    child: Opacity(
+                      opacity: progress,
+                      child: Transform.scale(
+                        scale: 0.82 + 0.18 * spatial,
+                        child: Icon(
+                          widget.selectedIcon,
+                          size: widget.size,
+                          color: widget.selectedColor,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
 /// MD3E 按钮的形状过渡：进度 0 → 1（静止形状 → 目标形状）。
 ///
 /// 形状类动效属于 spatial：用 expressive fast spatial 弹簧（和 M3E 图标

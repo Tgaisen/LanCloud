@@ -73,6 +73,9 @@ void main() {
     await tester.tap(find.text('scan'));
     await tester.pumpAndSettle();
 
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(DialogListGroup), findsOneWidget);
+    expect(find.byType(SheetListGroup), findsNothing);
     expect(find.text(_zh.scanTakePhoto), findsOneWidget);
     expect(find.text(_zh.scanFromGallery), findsOneWidget);
 
@@ -100,7 +103,7 @@ void main() {
       await tester.tap(find.text('scan'));
       await tester.pumpAndSettle();
       expect(source, QrImageSource.gallery, reason: name);
-      expect(find.byType(SheetListGroup), findsNothing, reason: name);
+      expect(find.byType(AlertDialog), findsNothing, reason: name);
     }
   });
 }

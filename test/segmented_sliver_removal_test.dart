@@ -82,8 +82,8 @@ void main() {
     expect(find.text('d'), findsNothing);
   });
 
-  testWidgets('多列：删除多条后幸存条目不重播出现动画', (tester) async {
-    // 900dp → 多列（行会被整体重建，靠 ListEnterGate 兜底）
+  testWidgets('多列：删除多条后幸存条目保持即时显示', (tester) async {
+    // 900dp → 多列，行会被整体重建。
     tester.view.devicePixelRatio = 1.0;
     tester.view.physicalSize = const Size(900, 700);
     addTearDown(tester.view.reset);
@@ -102,7 +102,6 @@ void main() {
                   itemCount: list.length,
                   itemBuilder: (context, index) => Md3ListItem(
                     key: ValueKey('item-${list[index]}'),
-                    index: index,
                     icon: Icons.folder,
                     title: list[index],
                   ),
@@ -120,7 +119,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 40));
 
-    // 行被重建，但这一帧是"列表刚删过条目"，新元素直接显示
+    // 行被重建，但幸存条目直接显示
     expect(itemOpacity(tester, 'e'), 1.0);
     expect(itemOpacity(tester, 'c'), 1.0);
     await tester.pumpAndSettle();

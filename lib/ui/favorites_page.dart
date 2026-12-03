@@ -94,12 +94,6 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
     return true;
   }
 
-  /// 长列表的入场动画：首次载入后播一次，之后滑进来的条目直接显示。
-  late final AnimationController _enter = AnimationController(
-    vsync: this,
-    duration: ListEnterAnimation.duration,
-  );
-
   @override
   bool get wantKeepAlive => true;
 
@@ -132,7 +126,6 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
     }
     _scroll.dispose();
     _search.dispose();
-    _enter.dispose();
     super.dispose();
   }
 
@@ -156,7 +149,6 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
         // 数据已刷新：清掉删除动画标记（清早了会让还没消失的条目反向展开）
         _removing.clear();
       });
-      if (!_enter.isAnimating && _enter.value == 0) _enter.forward();
     } catch (_) {
       // 读取失败时保持已有内容
       if (mounted) setState(() => _loading = false);
@@ -771,7 +763,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
     );
   }
 
-  Widget _tile(FavoriteItem item, {required int index}) {
+  Widget _tile(FavoriteItem item) {
     final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
     final selected = _selected.contains(item.id);
@@ -782,9 +774,6 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
     return Builder(
       builder: (BuildContext rowContext) => Md3ListItem(
         key: ValueKey('favorite-${item.id}'),
-        index: index,
-        // 入场动画由外层 ListEnterAnimation 统一驱动（只播一次）
-        animateIn: false,
         removing: _removing.contains(item.id),
         pulse: _pulse[item.id] ?? 0,
         icon: isFolder ? Icons.folder : iconForFile(item.name),
@@ -1003,18 +992,12 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
                                         ValueKey('favorite-entry-${item.id}'),
                                   ),
                                   itemCount: folders.length,
-                                  itemBuilder: (context, index) =>
-                                      ListEnterAnimation(
-                                        key: ValueKey(
-                                          'favorite-entry-${folders[index].id}',
-                                        ),
-                                        progress: _enter,
-                                        index: index,
-                                        child: _tile(
-                                          folders[index],
-                                          index: index,
-                                        ),
-                                      ),
+                                  itemBuilder: (context, index) => KeyedSubtree(
+                                    key: ValueKey(
+                                      'favorite-entry-${folders[index].id}',
+                                    ),
+                                    child: _tile(folders[index]),
+                                  ),
                                 ),
                                 const SliverToBoxAdapter(
                                   child: SizedBox(height: 20),
@@ -1045,18 +1028,12 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
                                         ValueKey('favorite-entry-${item.id}'),
                                   ),
                                   itemCount: files.length,
-                                  itemBuilder: (context, index) =>
-                                      ListEnterAnimation(
-                                        key: ValueKey(
-                                          'favorite-entry-${files[index].id}',
-                                        ),
-                                        progress: _enter,
-                                        index: index,
-                                        child: _tile(
-                                          files[index],
-                                          index: index,
-                                        ),
-                                      ),
+                                  itemBuilder: (context, index) => KeyedSubtree(
+                                    key: ValueKey(
+                                      'favorite-entry-${files[index].id}',
+                                    ),
+                                    child: _tile(files[index]),
+                                  ),
                                 ),
                               ],
                             ],
@@ -1160,8 +1137,8 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
                   curve: Curves.easeInOut,
                   child: Material(
                     elevation: 0,
-                    // 与网盘页多选条一致：小屏随滚动渐变，大屏保持侧栏同色
-                    color: topBarBackgroundColor(context, scheme),
+                    // 与网盘页多选条一致：小屏随滚动渐变，大屏保持侧栏同色。
+                    color: selectionBarBackgroundColor(context, scheme),
                     child: GestureDetector(
                       behavior: HitTestBehavior.translucent,
                       onTap: _scrollToTop,

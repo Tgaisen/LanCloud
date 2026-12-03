@@ -11,8 +11,6 @@ const kUserAgent =
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
     '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 
-const String kFallbackAccountNickname = '用户';
-
 enum LanzouErrorCode {
   passwordRequired,
   wrongPassword,
@@ -150,6 +148,9 @@ class LanzouClient {
   static String get accountProfileUrl =>
       '$apiBase/mydisk.php?item=profile&action=mypower';
 
+  /// 旧版个人中心：部分功能仍可用，主要提供移动端账户选项。
+  static String get legacyProfileUrl => '$apiBase/myfile.php?item=1&v2';
+
   /// 上传接口路径（接口名）：html5up.php（默认）/ fileup.php。
   ///
   /// 上传只开放**路径**这一个设置：域名永远跟随「网盘接口域名」
@@ -169,7 +170,14 @@ class LanzouClient {
 
   /// 同一个账号客户端在一个接口域名下只抓一次个人中心；登录、启动补资料和
   /// 上传前读取限制会共用这次请求。
-  Future<({String? nickname, String level, LanzouUploadPolicy uploadPolicy})>?
+  Future<
+    ({
+      String? nickname,
+      String? username,
+      String level,
+      LanzouUploadPolicy uploadPolicy,
+    })
+  >?
   _accountInfoRequest;
   String? _accountInfoRequestBase;
   LanzouUploadPolicy _uploadPolicy = LanzouUploadPolicy.fallback;
@@ -830,8 +838,8 @@ class LanzouClient {
 
   // ------------------------------------------------------------------ share
 
-  /// 新版个人中心里的昵称：`utcn()` 中 `/u/<用户名>` 的最后一段。
-  static String? parseProfileNickname(String html) {
+  /// 新版个人中心里的账号名：`utcn()` 中 `/u/<用户名>` 的最后一段。
+  static String? parseProfileUsername(String html) {
     final match = RegExp(
       r'''function\s+utcn\s*\(\s*\)\s*\{[\s\S]*?url\s*=\s*['"]([^'"]+)['"]''',
       caseSensitive: false,
@@ -856,35 +864,45 @@ class LanzouClient {
     }
   }
 
-  /// 从新版个人中心 HTML 里解析昵称与等级。
-  ///
-  /// 新页优先；保留旧页顶栏 / `shownames` 规则，既用于旧链接回退，也让
-  /// 页面改版但仍有旧标记时不丢昵称。
-  static ({String? nickname, String level}) parseAccountInfoHtml(String html) {
-    final profileName = parseProfileNickname(html);
-    final loginName = RegExp(r'<div class="c_topr">\s*([^<]+?)\s*<span')
-        .firstMatch(html)
-        ?.group(1)
-        ?.trim();
-    final fallback = RegExp(r'id="shownames"[^>]*value="([^"]*)"')
-        .firstMatch(html)
-        ?.group(1)
-        ?.trim();
-    final name =
-        profileName ??
-        (loginName != null && loginName.isNotEmpty ? loginName : fallback);
+  /// 旧版文件页里的用户自定义昵称：`input#shownames` 的 `value`。
+  static String? parseLegacyNickname(String html) {
+    final input =
+        RegExp(
+          r'''<input\b[^>]*\bid\s*=\s*(?:"shownames"|'shownames'|shownames)[^>]*>''',
+          caseSensitive: false,
+        ).firstMatch(html)?.group(0) ??
+        '';
+    if (input.isEmpty) return null;
+    final valueMatch = RegExp(
+      r'''\bvalue\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))''',
+      caseSensitive: false,
+    ).firstMatch(input);
+    final value =
+        (valueMatch?.group(1) ?? valueMatch?.group(2) ?? valueMatch?.group(3))
+            ?.trim();
+    return value == null || value.isEmpty ? null : value;
+  }
+
+  /// 从网页顶栏解析用户等级。
+  static String parseAccountInfoLevel(String html) {
     // 等级：昵称旁边那个等级标记（普通用户是 <span class="ulv1">普</span>）。
     // 从顶栏那块往后找，避免误取页面别处的等级图标。
     final topRight = html.indexOf('c_topr');
     final scope = topRight < 0 ? html : html.substring(topRight);
-    final level =
-        RegExp(r'<span[^>]*class="ulv[^"]*"[^>]*>\s*([^<]*?)\s*</span>')
+    return RegExp(r'<span[^>]*class="ulv[^"]*"[^>]*>\s*([^<]*?)\s*</span>')
             .firstMatch(scope)
             ?.group(1)
             ?.trim() ??
         '';
-    return (nickname: name == null || name.isEmpty ? null : name, level: level);
   }
+
+  /// 从同一份 HTML 中提取可能出现的账号名、昵称与等级。
+  static ({String? nickname, String? username, String level})
+  parseAccountInfoHtml(String html) => (
+    nickname: parseLegacyNickname(html),
+    username: parseProfileUsername(html),
+    level: parseAccountInfoLevel(html),
+  );
 
   /// 解析新版个人中心里的单文件上限；找不到或格式异常时回退到 100 MB。
   static int parseUploadLimitBytes(String html) {
@@ -940,60 +958,99 @@ class LanzouClient {
         allowedExtensions: parseAllowedUploadExtensions(html),
       );
 
-  /// 网页版个人中心信息：昵称、等级、单文件上限与上传白名单。
+  /// 网页版账号资料：昵称、账号名、等级、单文件上限与上传白名单。
   ///
-  /// 新版页只请求一次。昵称解析失败时才回退旧版页补昵称 / 等级；大小和
-  /// 白名单不会从旧页重试。最终仍取不到昵称时使用「用户」占位。
-  Future<({String? nickname, String level, LanzouUploadPolicy uploadPolicy})>
-  fetchAccountInfo({bool refresh = false}) {
+  /// 新版个人中心提供账号名、等级和上传规则；旧版文件页始终补一次昵称。
+  /// 两页独立失败，取不到的身份字段返回 null，由界面决定占位文案。
+  Future<
+    ({
+      String? nickname,
+      String? username,
+      String level,
+      LanzouUploadPolicy uploadPolicy,
+    })
+  >
+  fetchAccountInfo({bool refresh = false, CancelToken? cancelToken}) {
     if (!refresh &&
         _accountInfoRequest != null &&
         _accountInfoRequestBase == apiBase) {
       return _accountInfoRequest!;
     }
     _accountInfoRequestBase = apiBase;
-    final request = _loadAccountInfo();
-    _accountInfoRequest = request;
-    return request;
+    final request = _loadAccountInfo(cancelToken: cancelToken);
+    late final Future<
+      ({
+        String? nickname,
+        String? username,
+        String level,
+        LanzouUploadPolicy uploadPolicy,
+      })
+    >
+    tracked;
+    tracked = request.then(
+      (info) => info,
+      onError: (Object error, StackTrace stack) {
+        if (identical(_accountInfoRequest, tracked)) {
+          _accountInfoRequest = null;
+          _accountInfoRequestBase = null;
+        }
+        Error.throwWithStackTrace(error, stack);
+      },
+    );
+    _accountInfoRequest = tracked;
+    return tracked;
   }
 
-  Future<({String? nickname, String level, LanzouUploadPolicy uploadPolicy})>
-  _loadAccountInfo() async {
+  Future<
+    ({
+      String? nickname,
+      String? username,
+      String level,
+      LanzouUploadPolicy uploadPolicy,
+    })
+  >
+  _loadAccountInfo({CancelToken? cancelToken}) async {
     String? nickname;
+    String? username;
     var level = '';
     var uploadPolicy = LanzouUploadPolicy.fallback;
     try {
       final resp = await dio.get<String>(
         accountProfileUrl,
         options: _options(referer: '$apiBase/mydisk.php'),
+        cancelToken: cancelToken,
       );
       final html = resp.data ?? '';
       if (html.isNotEmpty && !html.contains('网盘用户登录')) {
         final parsed = parseAccountInfoHtml(html);
-        nickname = parsed.nickname;
+        username = parsed.username;
         level = parsed.level;
         uploadPolicy = parseUploadPolicyHtml(html);
       }
+    } on DioException catch (error) {
+      if (error.type == DioExceptionType.cancel) rethrow;
     } catch (_) {}
 
-    if (nickname == null) {
-      try {
-        final legacy = await dio.get<String>(
-          '$apiBase/myfile.php?item=1&v2',
-          options: _options(referer: '$apiBase/mydisk.php'),
-        );
-        final html = legacy.data ?? '';
-        if (html.isNotEmpty && !html.contains('网盘用户登录')) {
-          final parsed = parseAccountInfoHtml(html);
-          nickname = parsed.nickname;
-          if (level.isEmpty) level = parsed.level;
-        }
-      } catch (_) {}
-    }
+    try {
+      final legacy = await dio.get<String>(
+        legacyProfileUrl,
+        options: _options(referer: '$apiBase/mydisk.php'),
+        cancelToken: cancelToken,
+      );
+      final html = legacy.data ?? '';
+      if (html.isNotEmpty && !html.contains('网盘用户登录')) {
+        final parsed = parseAccountInfoHtml(html);
+        nickname = parsed.nickname;
+        if (level.isEmpty) level = parsed.level;
+      }
+    } on DioException catch (error) {
+      if (error.type == DioExceptionType.cancel) rethrow;
+    } catch (_) {}
 
     _uploadPolicy = uploadPolicy;
     return (
-      nickname: nickname ?? kFallbackAccountNickname,
+      nickname: nickname,
+      username: username,
       level: level,
       uploadPolicy: uploadPolicy,
     );

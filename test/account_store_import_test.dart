@@ -56,7 +56,7 @@ Future<AccountStore> storeWith(List<Account> accounts, {String? active}) async {
   final store = AccountStore(
     _MemoryStorage({
       'lancloud_accounts':
-          '[${accounts.map((a) => '{"uid":"${a.uid}","cookie":"${a.cookie}","nickname":"${a.nickname}"}').join(',')}]',
+          '[${accounts.map((a) => '{"uid":"${a.uid}","cookie":"${a.cookie}","nickname":"${a.nickname}","username":"${a.username}"}').join(',')}]',
       'lancloud_active_uid': ?active,
     }),
   );
@@ -73,9 +73,28 @@ void main() {
     expect(lanCloudSecureStorage.aOptions.toMap()['migrateWithBackup'], 'true');
   });
 
+  test('旧账号 JSON：历史 nickname 迁入账号名，昵称等待重新抓取', () async {
+    final store = AccountStore(
+      _MemoryStorage({
+        'lancloud_accounts': '[{"uid":"556911","cookie":"c1","nickname":"legacy-user","level":"普"}]',
+      }),
+    );
+    await store.load();
+
+    final account = store.byUid('556911')!;
+    expect(account.username, 'legacy-user');
+    expect(account.nickname, isEmpty);
+    expect(account.level, '普');
+  });
+
   test('恢复账号：本机已有 Cookie 不被旧备份覆盖', () async {
     final store = await storeWith([
-      Account(uid: '556911', cookie: '新会话', nickname: 'excited233'),
+      Account(
+        uid: '556911',
+        cookie: '新会话',
+        nickname: '昵称',
+        username: 'excited233',
+      ),
     ], active: '556911');
 
     await store.importAccounts([
@@ -83,6 +102,8 @@ void main() {
     ]);
 
     expect(store.byUid('556911')!.cookie, '新会话');
+    expect(store.byUid('556911')!.nickname, '昵称');
+    expect(store.byUid('556911')!.username, 'excited233');
   });
 
   test('恢复账号：本机没有 Cookie 时补上，本地没有的账号才会新增', () async {
@@ -96,6 +117,9 @@ void main() {
 
     expect(store.byUid('556911')!.cookie, 'c1');
     expect(store.byUid('523441')!.cookie, 'c2');
+    expect(store.byUid('556911')!.username, '账号一');
+    expect(store.byUid('556911')!.nickname, isEmpty);
+    expect(store.byUid('523441')!.username, '账号二');
     // 备份里没带 Cookie 的账号恢复不进来（没有凭据没法登录）
     expect(store.byUid('999999'), isNull);
   });
@@ -120,22 +144,46 @@ void main() {
 
   test('用户等级：落盘、备份往返，空值不覆盖已有等级', () async {
     final store = await storeWith([
-      Account(uid: '556911', cookie: 'c1'),
+      Account(
+        uid: '556911',
+        cookie: 'c1',
+        nickname: '旧昵称',
+        username: 'old-user',
+      ),
     ], active: '556911');
 
-    // 截取到等级后落盘
-    await store.setLevel('556911', '白');
+    // 一次资料更新同时落盘昵称、账号名与等级
+    expect(
+      await store.updateProfile(
+        '556911',
+        nickname: '新昵称',
+        username: 'new-user',
+        level: '白',
+      ),
+      isTrue,
+    );
+    expect(store.byUid('556911')!.nickname, '新昵称');
+    expect(store.byUid('556911')!.username, 'new-user');
     expect(store.byUid('556911')!.level, '白');
     // 没取到（空串）不覆盖
     await store.setLevel('556911', '');
     expect(store.byUid('556911')!.level, '白');
 
-    // 备份导出带等级，恢复时合并进本机账号
+    // 备份导出带昵称 / 账号名 / 等级，恢复时合并进本机账号
+    expect(store.exportAccounts().first['nickname'], '新昵称');
+    expect(store.exportAccounts().first['username'], 'new-user');
     expect(store.exportAccounts().first['level'], '白');
     await store.importAccounts([
-      {'uid': '556911', 'nickname': '土豆', 'level': '普'},
+      {
+        'uid': '556911',
+        'nickname': '土豆',
+        'username': 'potato-user',
+        'level': '普',
+      },
       {'uid': '999999', 'cookie': 'c9', 'level': '白'},
     ]);
+    expect(store.byUid('556911')!.nickname, '土豆');
+    expect(store.byUid('556911')!.username, 'potato-user');
     expect(store.byUid('556911')!.level, '普');
     expect(store.byUid('999999')!.level, '白');
   });

@@ -563,6 +563,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
       _loadingMore = false;
       _error = null;
     });
+    _playEnterAnimation(animate: true);
     _clearDirectoryOrigin();
     _restoreFolderOffset(originId);
     return true;
@@ -578,7 +579,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
       _loadingMore = false;
       _error = null;
     });
-    unawaited(_load(force: true));
+    unawaited(_load(force: true, animateEnter: true));
   }
 
   /// 局部刷新：保持当前列表可见，拉取完成后按差异播放新增/移除动画。
@@ -838,13 +839,13 @@ class _DrivePageState extends ConsumerState<DrivePage>
     );
   }
 
-  /// 内容就绪：恢复不透明度并播放一次错峰出现动画。
-  void _playEnterAnimation() {
+  /// 内容就绪：只有联网取得的新快照才播放一次错峰出现动画。
+  void _playEnterAnimation({required bool animate}) {
     // 在本次动画开始时固定分组数量。自动补页可能紧接着追加条目；
     // 继续用新总数重算步长会让正在播放的条目突然跳变。
     _enterFolderCount = math.max(1, _folders.length);
     _enterFileCount = math.max(1, _files.length);
-    if (!_animationsEnabled) {
+    if (!animate || !_animationsEnabled) {
       _enterAnim.value = 1;
       return;
     }
@@ -950,7 +951,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
       return true;
     }
     if (_path.isNotEmpty) {
-      await _jumpTo(_path.length - 2, supersede: true);
+      await _jumpTo(_path.length - 2, supersede: true, animateCached: true);
       return true;
     }
     // 根目录没有上一级可去：先停掉在途请求，再交给外壳决定切页或退出。
@@ -997,7 +998,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
     }
   }
 
-  Future<void> _load({bool force = false}) async {
+  Future<void> _load({bool force = false, bool animateEnter = false}) async {
     final client = _activeClient();
     if (client == null) return;
     _cancelListingRequest();
@@ -1021,7 +1022,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
         _autoRetriesLeft = _maxAutoRetries;
         _error = null;
       });
-      _playEnterAnimation();
+      _playEnterAnimation(animate: animateEnter);
       if (_cacheSettings.loadAllPages && _hasMore) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _loadAllRemaining();
@@ -1070,7 +1071,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
         _pulsingFiles.clear();
         _pulsingFolders.clear();
       });
-      _playEnterAnimation();
+      _playEnterAnimation(animate: animateEnter || !force);
       // 目录内容不足一屏时继续补页，让「已经到底了」立刻可见
       if (!listing.canceled) {
         _fillViewportIfNeeded();
@@ -1456,7 +1457,11 @@ class _DrivePageState extends ConsumerState<DrivePage>
     }
   }
 
-  Future<void> _jumpTo(int index, {bool supersede = false}) async {
+  Future<void> _jumpTo(
+    int index, {
+    bool supersede = false,
+    bool animateCached = false,
+  }) async {
     if (_directorySwitching && !supersede) return;
     final navGeneration = ++_directoryNavGeneration;
     _directorySwitching = true;
@@ -1477,7 +1482,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
         _searchController.clear();
         _pendingDirectoryId = null;
       });
-      await _load();
+      await _load(animateEnter: animateCached);
       if (!mounted || navGeneration != _directoryNavGeneration) return;
       _restoreFolderOffset(targetId);
     } finally {
@@ -3883,9 +3888,9 @@ class _DrivePageState extends ConsumerState<DrivePage>
                     opacity: _selAnim.value,
                     child: Material(
                       elevation: 0,
-                      // 与顶栏同一底色：小屏跟随滚动渐变色，大屏（侧栏布局）
-                      // 固定 surfaceContainer，多选条不会和 AppBar 出现色差
-                      color: topBarBackgroundColor(
+                      // 多选条需要独立不透明底：小屏跟随滚动渐变色，大屏
+                      // 固定侧栏同色 surfaceContainer。
+                      color: selectionBarBackgroundColor(
                         context,
                         Theme.of(context).colorScheme,
                       ),
@@ -4181,7 +4186,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
                 // 点当前目录 = 刷新；点上一级 = 返回该目录
                 onTap: (index) => index == _path.length
                     ? _reloadAfterChange()
-                    : _jumpTo(index - 1, supersede: true),
+                    : _jumpTo(index - 1, supersede: true, animateCached: true),
               ),
             ),
           ),
@@ -4475,7 +4480,9 @@ class _DrivePageState extends ConsumerState<DrivePage>
     // 只在选中时标注，普通浏览时不额外读「未选中」。
     // 网格卡片自己在卡片内标注（见 [_FolderTile]）：包在卡片外会另生成一颗
     // 没有 label 的独立节点，TalkBack 聚焦的是可点节点，就读不到「已选中」了。
-    return selected && !grid ? Semantics(selected: true, child: item) : item;
+    return grid
+        ? item
+        : Semantics(selected: selected ? true : null, child: item);
   }
 
   /// 单个文件条目的动画包装。
@@ -4534,7 +4541,9 @@ class _DrivePageState extends ConsumerState<DrivePage>
             ),
     );
     // 同上：网格卡片自己在卡片内标注（见 [_FileTile]）
-    return selected && !grid ? Semantics(selected: true, child: item) : item;
+    return grid
+        ? item
+        : Semantics(selected: selected ? true : null, child: item);
   }
 }
 
@@ -4759,82 +4768,91 @@ class _FolderTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      // 与列表项（Md3ListItem）同底色
-      color: selected ? scheme.primaryContainer : scheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      // 选中态标在可点节点外层：读屏聚焦卡片本体时能听到「已选中」。
-      // 注意不能包进 InkWell 里面（内容层）：那样整张卡片的文字会并进
-      // ⋯ 按钮那颗节点，卡片本体反而成了没有 label 的节点，读屏进不去。
-      child: Semantics(
-        // 只在选中时标注：普通浏览不额外读「未选中」
-        selected: selected ? true : null,
-        child: InkWell(
-          onTap: onTap,
-          onLongPress: onLongPress,
-          // 鼠标右键 = 点 ⋯ 菜单（同一套操作；多选时和 ⋯ 一起失效）
-          onSecondaryTapUp: selecting
-              ? null
-              : (TapUpDetails details) =>
-                    onMenu(context, pointerPosition: details.globalPosition),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 8, 4, 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+    return M3ePressMotion(
+      builder: (context, onHighlightChanged, scaleChild) => Card(
+        clipBehavior: Clip.antiAlias,
+        // 与列表项（Md3ListItem）同底色
+        color: selected ? scheme.primaryContainer : scheme.surfaceContainerLow,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        // 选中态标在可点节点外层：读屏聚焦卡片本体时能听到「已选中」。
+        // 注意不能包进 InkWell 里面（内容层）：那样整张卡片的文字会并进
+        // ⋯ 按钮那颗节点，卡片本体反而成了没有 label 的节点，读屏进不去。
+        child: Semantics(
+          // 只在选中时标注：普通浏览不额外读「未选中」
+          selected: selected ? true : null,
+          child: InkWell(
+            onTap: onTap,
+            onLongPress: onLongPress,
+            onHighlightChanged: onHighlightChanged,
+            // 鼠标右键 = 点 ⋯ 菜单（同一套操作；多选时和 ⋯ 一起失效）
+            onSecondaryTapUp: selecting
+                ? null
+                : (TapUpDetails details) =>
+                      onMenu(context, pointerPosition: details.globalPosition),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 4, 10),
+              child: scaleChild(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    IconBoxTap(
-                      onTap: iconTapFor(
-                        selected: selected,
-                        onTap: onTap,
-                        onLongPress: onLongPress,
-                      ),
-                      child: Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          // 与文件项同款的图标块底色（只有图标颜色不同）
-                          color: selected
-                              ? scheme.surface
-                              : scheme.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(12),
+                    Row(
+                      children: [
+                        IconBoxTap(
+                          onTap: iconTapFor(
+                            selected: selected,
+                            onTap: onTap,
+                            onLongPress: onLongPress,
+                          ),
+                          child: Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              // 与文件项同款的图标块底色（只有图标颜色不同）
+                              color: selected
+                                  ? scheme.surface
+                                  : scheme.surfaceContainerHigh,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: M3eSelectionIcon(
+                              selected: selected,
+                              icon: Icons.folder,
+                              selectedIcon: Icons.check_circle,
+                              size: 21,
+                              color: scheme.primary,
+                              selectedColor: scheme.primary,
+                            ),
+                          ),
                         ),
-                        child: Icon(
-                          selected ? Icons.check_circle : Icons.folder,
-                          size: 21,
-                          color: scheme.primary,
+                        const Spacer(),
+                        // 多选时只隐藏不占位变化：条目高度 / 文字宽度保持一致
+                        HideKeepingSpace(
+                          hidden: selecting,
+                          child: Builder(
+                            builder: (BuildContext buttonContext) =>
+                                M3eIconButton(
+                                  tooltip: context.l10n.folderActions,
+                                  icon: Icons.more_vert,
+                                  onPressed: () => onMenu(buttonContext),
+                                ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                     const Spacer(),
-                    // 多选时只隐藏不占位变化：条目高度 / 文字宽度保持一致
-                    HideKeepingSpace(
-                      hidden: selecting,
-                      child: Builder(
-                        builder: (BuildContext buttonContext) => M3eIconButton(
-                          tooltip: context.l10n.folderActions,
-                          icon: Icons.more_vert,
-                          onPressed: () => onMenu(buttonContext),
-                        ),
-                      ),
+                    Text(
+                      folder.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyMedium,
                     ),
+                    if (folder.hasPwd)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 2),
+                        child: Icon(Icons.lock_outline, size: 14),
+                      ),
                   ],
                 ),
-                const Spacer(),
-                Text(
-                  folder.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-                if (folder.hasPwd)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 2),
-                    child: Icon(Icons.lock_outline, size: 14),
-                  ),
-              ],
+              ),
             ),
           ),
         ),
@@ -4873,107 +4891,112 @@ class _FileTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      // 与列表项（Md3ListItem）同底色
-      color: selected ? scheme.primaryContainer : scheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      // 选中态标在可点节点外层：读屏聚焦卡片本体时能听到「已选中」。
-      // 注意不能包进 InkWell 里面（内容层）：那样整张卡片的文字会并进
-      // ⋯ 按钮那颗节点，卡片本体反而成了没有 label 的节点，读屏进不去。
-      child: Semantics(
-        // 只在选中时标注：普通浏览不额外读「未选中」
-        selected: selected ? true : null,
-        child: InkWell(
-          onTap: onTap,
-          onLongPress: onLongPress,
-          // 鼠标右键 = 点 ⋯ 菜单（同一套操作；多选时和 ⋯ 一起失效）
-          onSecondaryTapUp: selecting
-              ? null
-              : (TapUpDetails details) =>
-                    onMenu(context, pointerPosition: details.globalPosition),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 8, 4, 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+    return M3ePressMotion(
+      builder: (context, onHighlightChanged, scaleChild) => Card(
+        clipBehavior: Clip.antiAlias,
+        // 与列表项（Md3ListItem）同底色
+        color: selected ? scheme.primaryContainer : scheme.surfaceContainerLow,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        // 选中态标在可点节点外层：读屏聚焦卡片本体时能听到「已选中」。
+        // 注意不能包进 InkWell 里面（内容层）：那样整张卡片的文字会并进
+        // ⋯ 按钮那颗节点，卡片本体反而成了没有 label 的节点，读屏进不去。
+        child: Semantics(
+          // 只在选中时标注：普通浏览不额外读「未选中」
+          selected: selected ? true : null,
+          child: InkWell(
+            onTap: onTap,
+            onLongPress: onLongPress,
+            onHighlightChanged: onHighlightChanged,
+            // 鼠标右键 = 点 ⋯ 菜单（同一套操作；多选时和 ⋯ 一起失效）
+            onSecondaryTapUp: selecting
+                ? null
+                : (TapUpDetails details) =>
+                      onMenu(context, pointerPosition: details.globalPosition),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 4, 10),
+              child: scaleChild(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    IconBoxTap(
-                      onTap: iconTapFor(
-                        selected: selected,
-                        onTap: onTap,
-                        onLongPress: onLongPress,
-                      ),
-                      child: Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? scheme.surface
-                              : scheme.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(12),
+                    Row(
+                      children: [
+                        IconBoxTap(
+                          onTap: iconTapFor(
+                            selected: selected,
+                            onTap: onTap,
+                            onLongPress: onLongPress,
+                          ),
+                          child: Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? scheme.surface
+                                  : scheme.surfaceContainerHigh,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: M3eSelectionIcon(
+                              selected: selected,
+                              icon: iconForFile(file.name),
+                              selectedIcon: Icons.check_circle,
+                              size: 21,
+                              color: fileIconColor(
+                                file.name,
+                                brightness: scheme.brightness,
+                              ),
+                              selectedColor: scheme.primary,
+                            ),
+                          ),
                         ),
-                        child: Icon(
-                          selected
-                              ? Icons.check_circle
-                              : iconForFile(file.name),
-                          size: 21,
-                          color: selected
-                              ? scheme.primary
-                              : fileIconColor(
-                                  file.name,
-                                  brightness: scheme.brightness,
+                        const Spacer(),
+                        HideKeepingSpace(
+                          hidden: selecting,
+                          child: Builder(
+                            builder: (BuildContext buttonContext) =>
+                                M3eIconButton(
+                                  tooltip: context.l10n.fileActions,
+                                  icon: Icons.more_vert,
+                                  onPressed: () => onMenu(buttonContext),
                                 ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                     const Spacer(),
-                    HideKeepingSpace(
-                      hidden: selecting,
-                      child: Builder(
-                        builder: (BuildContext buttonContext) => M3eIconButton(
-                          tooltip: context.l10n.fileActions,
-                          icon: Icons.more_vert,
-                          onPressed: () => onMenu(buttonContext),
+                    Text(
+                      file.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    // 密码图标和大小同一行：文件名占满两行时，两者各占一行会把大小顶到
+                    // 卡片边缘。图标跟着 bodySmall 的字号走（12dp），和大小文本观感一致。
+                    Row(
+                      children: [
+                        // 网格状态行从标题左缘开始；与密码锁之间仍保留 4dp。
+                        DownloadMarkIcon(
+                          markKey: downloadKey,
+                          size: 12,
+                          gap: 0,
+                          trailingGap: 4,
                         ),
-                      ),
+                        if (file.hasPwd) ...[
+                          const Icon(Icons.lock_outline, size: 12),
+                          const SizedBox(width: 4),
+                        ],
+                        Flexible(
+                          child: Text(
+                            prettyLzSize(file.size),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-                const Spacer(),
-                Text(
-                  file.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-                // 密码图标和大小同一行：文件名占满两行时，两者各占一行会把大小顶到
-                // 卡片边缘。图标跟着 bodySmall 的字号走（12dp），和大小文本观感一致。
-                Row(
-                  children: [
-                    // 网格状态行从标题左缘开始；与密码锁之间仍保留 4dp。
-                    DownloadMarkIcon(
-                      markKey: downloadKey,
-                      size: 12,
-                      gap: 0,
-                      trailingGap: 4,
-                    ),
-                    if (file.hasPwd) ...[
-                      const Icon(Icons.lock_outline, size: 12),
-                      const SizedBox(width: 4),
-                    ],
-                    Flexible(
-                      child: Text(
-                        prettyLzSize(file.size),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -5031,109 +5054,117 @@ class _DriveRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
       // 选中时圆角跟着做形状过渡（shape morph）
-      child: TweenAnimationBuilder<double>(
-        tween: Tween<double>(begin: 18, end: selected ? 14 : 18),
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-        builder: (context, radius, child) => Material(
-          color: selected ? scheme.primaryContainer : Colors.transparent,
-          borderRadius: BorderRadius.circular(radius),
-          clipBehavior: Clip.antiAlias,
-          child: child,
-        ),
-        child: InkWell(
-          onTap: onTap,
-          onLongPress: onLongPress,
-          // 鼠标右键 = 点 ⋯ 菜单（同一套操作；多选时和 ⋯ 一起失效）
-          onSecondaryTapUp: selecting
-              ? null
-              : (TapUpDetails details) =>
-                    onMenu(context, pointerPosition: details.globalPosition),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 8, 2, 8),
-            child: Row(
-              children: [
-                IconBoxTap(
-                  onTap: iconTapFor(
-                    selected: selected,
-                    onTap: onTap,
-                    onLongPress: onLongPress,
-                  ),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? scheme.surface
-                          : scheme.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(selected ? 14 : 12),
-                    ),
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 200),
-                      child: Icon(
-                        selected ? Icons.check_circle : icon,
-                        key: ValueKey(selected),
-                        size: 22,
-                        color: selected
-                            ? scheme.primary
-                            : iconColor ?? scheme.onSurfaceVariant,
+      child: M3ePressMotion(
+        builder: (context, onHighlightChanged, scaleChild) =>
+            TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 18, end: selected ? 14 : 18),
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              builder: (context, radius, child) => Material(
+                color: selected ? scheme.primaryContainer : Colors.transparent,
+                borderRadius: BorderRadius.circular(radius),
+                clipBehavior: Clip.antiAlias,
+                child: child,
+              ),
+              child: InkWell(
+                onTap: onTap,
+                onLongPress: onLongPress,
+                onHighlightChanged: onHighlightChanged,
+                // 鼠标右键 = 点 ⋯ 菜单（同一套操作；多选时和 ⋯ 一起失效）
+                onSecondaryTapUp: selecting
+                    ? null
+                    : (TapUpDetails details) => onMenu(
+                        context,
+                        pointerPosition: details.globalPosition,
                       ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyLarge,
-                      ),
-                      if (subtitle.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Text(
-                            subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 8, 2, 8),
+                  child: scaleChild(
+                    Row(
+                      children: [
+                        IconBoxTap(
+                          onTap: iconTapFor(
+                            selected: selected,
+                            onTap: onTap,
+                            onLongPress: onLongPress,
+                          ),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 220),
+                            curve: Curves.easeOutCubic,
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? scheme.surface
+                                  : scheme.surfaceContainerHigh,
+                              borderRadius: BorderRadius.circular(
+                                selected ? 14 : 12,
+                              ),
+                            ),
+                            child: M3eSelectionIcon(
+                              selected: selected,
+                              icon: icon,
+                              selectedIcon: Icons.check_circle,
+                              size: 22,
+                              color: iconColor ?? scheme.onSurfaceVariant,
+                              selectedColor: scheme.primary,
                             ),
                           ),
                         ),
-                    ],
-                  ),
-                ),
-                if (downloadKey != null)
-                  DownloadMarkIcon(markKey: downloadKey!, size: 16),
-                if (locked)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 4),
-                    child: Icon(
-                      Icons.lock_outline,
-                      size: 16,
-                      color: scheme.onSurfaceVariant,
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyLarge,
+                              ),
+                              if (subtitle.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text(
+                                    subtitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        if (downloadKey != null)
+                          DownloadMarkIcon(markKey: downloadKey!, size: 16),
+                        if (locked)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 4),
+                            child: Icon(
+                              Icons.lock_outline,
+                              size: 16,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        HideKeepingSpace(
+                          hidden: selecting,
+                          child: Builder(
+                            builder: (BuildContext buttonContext) =>
+                                M3eIconButton(
+                                  tooltip: menuTooltip,
+                                  icon: Icons.more_vert,
+                                  onPressed: () => onMenu(buttonContext),
+                                ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                HideKeepingSpace(
-                  hidden: selecting,
-                  child: Builder(
-                    builder: (BuildContext buttonContext) => M3eIconButton(
-                      tooltip: menuTooltip,
-                      icon: Icons.more_vert,
-                      onPressed: () => onMenu(buttonContext),
-                    ),
-                  ),
                 ),
-              ],
+              ),
             ),
-          ),
-        ),
       ),
     );
   }
@@ -6444,27 +6475,36 @@ class _FolderPickerDialogState extends State<FolderPickerDialog> {
       context,
       child: AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        // 横向留白下沉到具体内容：路径栏视口一直延伸到弹窗左边缘，
+        // 滑动时胶囊可贴边裁切；首段文字再由 PathBar 的内部留白对齐标题。
+        contentPadding: const EdgeInsets.only(top: 16, bottom: 24),
         title: Text(l10n.chooseTargetFolder),
         content: SizedBox(
-          width: 360,
+          // 横向内容边距下沉后宽度补回，保持弹窗原宽度。
+          width: 408,
           height: math.min(440.0, MediaQuery.sizeOf(context).height * 0.55),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (widget.initialName != null) ...[
-                TextField(
-                  controller: _nameController,
-                  onChanged: (_) {
-                    if (_nameError != null) setState(() => _nameError = null);
-                  },
-                  decoration: errorState(
-                    context,
-                    InputDecoration(
-                      isDense: true,
-                      border: const OutlineInputBorder(),
-                      labelText: l10n.nameLabel,
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: TextField(
+                    controller: _nameController,
+                    onChanged: (_) {
+                      if (_nameError != null) {
+                        setState(() => _nameError = null);
+                      }
+                    },
+                    decoration: errorState(
+                      context,
+                      InputDecoration(
+                        isDense: true,
+                        border: const OutlineInputBorder(),
+                        labelText: l10n.nameLabel,
+                      ),
+                      _nameError,
                     ),
-                    _nameError,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -6479,6 +6519,7 @@ class _FolderPickerDialogState extends State<FolderPickerDialog> {
                           PathSegment(id: node.id, label: node.name),
                       ],
                       onTap: (index) => _jumpTo(index - 1),
+                      leadingPadding: 12,
                       horizontalPadding: 0,
                     ),
                   ),
@@ -6491,45 +6532,52 @@ class _FolderPickerDialogState extends State<FolderPickerDialog> {
                           : () => _showFolderSortMenu(anchorContext),
                     ),
                   ),
-                  M3eIconButton(
-                    tooltip: l10n.newFolder,
-                    icon: Icons.create_new_folder_outlined,
-                    onPressed: _loading ? null : _mkdir,
+                  Padding(
+                    // 按钮自带 12dp 视觉内缩，右留 12dp 后图标与列表右缘对齐。
+                    padding: const EdgeInsets.only(right: 12),
+                    child: M3eIconButton(
+                      tooltip: l10n.newFolder,
+                      icon: Icons.create_new_folder_outlined,
+                      onPressed: _loading ? null : _mkdir,
+                    ),
                   ),
                 ],
               ),
               const SizedBox(height: 8),
               Expanded(
-                child: _loading
-                    ? const Center(child: M3eLoadingIndicator())
-                    : _error != null
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: _loading
+                      ? const Center(child: M3eLoadingIndicator())
+                      : _error != null
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Text(
+                              l10n.loadFailed(_error!),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        )
+                      : visible.isEmpty
+                      ? Center(
                           child: Text(
-                            l10n.loadFailed(_error!),
-                            textAlign: TextAlign.center,
+                            l10n.noSubfolders,
+                            style: TextStyle(color: scheme.onSurfaceVariant),
                           ),
+                        )
+                      : CustomScrollView(
+                          slivers: [
+                            SegmentedSliverList(
+                              color: scheme.surfaceContainerHighest,
+                              margin: EdgeInsets.zero,
+                              itemCount: visible.length,
+                              itemBuilder: (context, index) =>
+                                  _folderTile(visible[index]),
+                            ),
+                          ],
                         ),
-                      )
-                    : visible.isEmpty
-                    ? Center(
-                        child: Text(
-                          l10n.noSubfolders,
-                          style: TextStyle(color: scheme.onSurfaceVariant),
-                        ),
-                      )
-                    : CustomScrollView(
-                        slivers: [
-                          SegmentedSliverList(
-                            color: scheme.surfaceContainerHighest,
-                            margin: EdgeInsets.zero,
-                            itemCount: visible.length,
-                            itemBuilder: (context, index) =>
-                                _folderTile(visible[index]),
-                          ),
-                        ],
-                      ),
+                ),
               ),
             ],
           ),

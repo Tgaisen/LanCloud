@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:animations/animations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
@@ -198,29 +199,14 @@ class TransfersPage extends ConsumerStatefulWidget {
 class _TransfersPageState extends ConsumerState<TransfersPage>
     with AutomaticKeepAliveClientMixin, TickerProviderStateMixin {
   static const _anim = Duration(milliseconds: 200);
+  static const _tabTransitionDuration = Duration(milliseconds: 300);
 
   /// 传输页默认展示下载列表。
   int _tab = 1;
 
-  /// 上传 / 下载切换时列表淡入
-  late final AnimationController _tabAnim = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 220),
-    value: 1,
-  );
-  late final Animation<double> _tabFade = CurvedAnimation(
-    parent: _tabAnim,
-    curve: Curves.easeOutCubic,
-  );
-
-  /// 列表入场动画：只在首次加载 / 切换上传下载时整组播一次，
-  /// 滑动时懒构建出来的条目不再重播（与收藏页一致，改用共享进度驱动）；
-  /// 切走再切回本视图也不重播（页面保活，动画状态与其它页一样保留）。
-  late final AnimationController _enter = AnimationController(
-    vsync: this,
-    duration: ListEnterAnimation.duration,
-  );
-  final ScrollController _scroll = ScrollController();
+  /// 上传 / 下载各自保留滚动位置；切换转场期间旧、新滚动视图会短暂并存。
+  final Map<TransferKind, double> _scrollOffsets = {};
+  int _scrollToTopRevision = 0;
   bool _selecting = false;
   bool _bulkResumeRunning = false;
   final Set<String> _selected = {};
@@ -234,15 +220,6 @@ class _TransfersPageState extends ConsumerState<TransfersPage>
   /// 外壳导航状态：dispose 里不能再读 context，退出多选要用它。
   late final NavigationState _navigation;
 
-  /// 整组入场动画：系统要求少动效时直接显示（不做错峰淡入 / 位移）。
-  void _replayEnter() {
-    if (reduceMotionOf(context)) {
-      _enter.value = 1;
-      return;
-    }
-    _enter.forward(from: 0);
-  }
-
   @override
   bool get wantKeepAlive => true;
 
@@ -250,10 +227,6 @@ class _TransfersPageState extends ConsumerState<TransfersPage>
   void initState() {
     super.initState();
     _navigation = ref.read(navigationStateProvider);
-    // 首次加载：整组播一次入场动画（之后只在切换上传 / 下载时重播）
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _replayEnter();
-    });
   }
 
   @override
@@ -262,9 +235,6 @@ class _TransfersPageState extends ConsumerState<TransfersPage>
       _navigation.setSelectionMode(false);
       _navigation.onRequestExitSelection = null;
     }
-    _tabAnim.dispose();
-    _enter.dispose();
-    _scroll.dispose();
     super.dispose();
   }
 
@@ -334,12 +304,7 @@ class _TransfersPageState extends ConsumerState<TransfersPage>
 
   /// 点顶栏空白处回到列表顶部（与网盘页一致）。
   void _scrollToTop() {
-    if (!_scroll.hasClients) return;
-    _scroll.animateTo(
-      0,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeOut,
-    );
+    setState(() => _scrollToTopRevision++);
   }
 
   void _invertSelection() {
@@ -989,6 +954,7 @@ class _TransfersPageState extends ConsumerState<TransfersPage>
     final l10n = context.l10n;
     final headerHeight =
         MediaQuery.paddingOf(context).top + kToolbarHeight + 58;
+    final activeKind = _kind;
     final tasks = _tasksOf(manager);
     final selectedCount = _selected.length;
     final uploadTab = _kind == TransferKind.upload;
@@ -1026,6 +992,30 @@ class _TransfersPageState extends ConsumerState<TransfersPage>
           (t) => _selected.contains(t.id) && t.status == TransferStatus.failed,
         )
         .length;
+    final listSliver = _TransferListSliver(
+      kind: activeKind,
+      manager: manager,
+      tasks: tasks,
+      selecting: _selecting,
+      selected: _selected,
+      removing: _removing,
+      pulse: _pulse,
+      onToggle: _toggleSelected,
+      onLongPress: _enterSelection,
+      onMenu: _taskMenu,
+      onRemove: (task) => _removeTask(task),
+      openFile: widget.openFile ?? openFileWithSystem,
+      onCancelActive: _cancelActive,
+      onClearCompleted: _clearCompletedSection,
+      onClearFailed: _clearFailedSection,
+      onClearSkipped: _clearSkippedSection,
+      onClearPending: _clearPendingSection,
+      onUploadPending: _uploadPendingSection,
+      onSelectTasks: _selectSection,
+      onPauseAll: _pauseAll,
+      onResumeAll: _resumeAll,
+      bulkResumeRunning: _bulkResumeRunning,
+    );
     return PopScope(
       // 独立页面（_openView 打开的二级路由）没有外壳的返回处理：
       // 多选状态下返回先退出多选；位于底栏（首个路由）时交给外壳统一处理。
@@ -1049,55 +1039,31 @@ class _TransfersPageState extends ConsumerState<TransfersPage>
                 onBarsHidden: hideTopBar
                     ? navigation.setTopBarHideFromScroll
                     : null,
-                // 列表快速滑动条（可拖拽）
-                child: FastScrollbar(
-                  controller: _scroll,
-                  // 顶栏（含上传/下载分段条）是浮层：滑块从它下方开始
-                  padding: EdgeInsets.only(
-                    top: headerHeight,
-                    bottom: shellBottomBarInset(context),
-                  ),
-                  child: CustomScrollView(
-                    controller: _scroll,
-                    slivers: [
-                      // 顶栏不占布局，这里留出等高占位
-                      SliverToBoxAdapter(child: SizedBox(height: headerHeight)),
-                      SliverFadeTransition(
-                        opacity: _tabFade,
-                        sliver: _TransferListSliver(
-                          kind: _kind,
-                          manager: manager,
-                          tasks: tasks,
-                          selecting: _selecting,
-                          selected: _selected,
-                          removing: _removing,
-                          pulse: _pulse,
-                          enter: _enter,
-                          onToggle: _toggleSelected,
-                          onLongPress: _enterSelection,
-                          onMenu: _taskMenu,
-                          onRemove: (task) => _removeTask(task),
-                          openFile: widget.openFile ?? openFileWithSystem,
-                          onCancelActive: _cancelActive,
-                          onClearCompleted: _clearCompletedSection,
-                          onClearFailed: _clearFailedSection,
-                          onClearSkipped: _clearSkippedSection,
-                          onClearPending: _clearPendingSection,
-                          onUploadPending: _uploadPendingSection,
-                          onSelectTasks: _selectSection,
-                          onPauseAll: _pauseAll,
-                          onResumeAll: _resumeAll,
-                          bulkResumeRunning: _bulkResumeRunning,
-                        ),
-                      ),
-                      // 底栏盖在正文上方（extendBody）时，补足列表末尾留白
-                      // 空列表时不要加：占满高度的空状态已经算好可见区域，
-                      // 再加这份留白会让「暂无上传任务」这类提示能往下滑
-                      if (tasks.isNotEmpty)
-                        SliverToBoxAdapter(
-                          child: SizedBox(height: shellBottomBarInset(context)),
-                        ),
-                    ],
+                child: PageTransitionSwitcher(
+                  duration: reduceMotionOf(context)
+                      ? Duration.zero
+                      : _tabTransitionDuration,
+                  layoutBuilder: (entries) =>
+                      Stack(fit: StackFit.expand, children: entries),
+                  transitionBuilder:
+                      (child, primaryAnimation, secondaryAnimation) =>
+                          FadeThroughTransition(
+                            animation: primaryAnimation,
+                            secondaryAnimation: secondaryAnimation,
+                            fillColor: Colors.transparent,
+                            child: child,
+                          ),
+                  child: _TransferScrollPane(
+                    key: ValueKey(activeKind),
+                    listSliver: listSliver,
+                    headerHeight: headerHeight,
+                    bottomInset: shellBottomBarInset(context),
+                    hasTasks: tasks.isNotEmpty,
+                    initialOffset: _scrollOffsets[activeKind] ?? 0,
+                    scrollToTopRevision: _scrollToTopRevision,
+                    onOffsetChanged: (offset) {
+                      _scrollOffsets[activeKind] = offset;
+                    },
                   ),
                 ),
               ),
@@ -1148,14 +1114,6 @@ class _TransfersPageState extends ConsumerState<TransfersPage>
                                 if (value == _tab) return;
                                 if (_selecting) _exitSelection();
                                 setState(() => _tab = value);
-                                if (reduceMotionOf(context)) {
-                                  // 少动效：切上传 / 下载直接到位
-                                  _tabAnim.value = 1;
-                                } else {
-                                  _tabAnim.forward(from: 0);
-                                }
-                                // 切换上传 / 下载：整组重播一次入场动画
-                                _replayEnter();
                               },
                               labelOf: (value) => Text(
                                 value == 1 ? l10n.download : l10n.upload,
@@ -1187,8 +1145,8 @@ class _TransfersPageState extends ConsumerState<TransfersPage>
                   curve: Curves.easeInOut,
                   child: Material(
                     elevation: 0,
-                    // 与网盘页多选条一致：小屏随滚动渐变，大屏保持侧栏同色
-                    color: topBarBackgroundColor(context, scheme),
+                    // 与网盘页多选条一致：小屏随滚动渐变，大屏保持侧栏同色。
+                    color: selectionBarBackgroundColor(context, scheme),
                     // 显式高度：Stack 的 Positioned 不提供高度约束
                     child: GestureDetector(
                       behavior: HitTestBehavior.translucent,
@@ -1287,6 +1245,90 @@ class _TransfersPageState extends ConsumerState<TransfersPage>
   }
 }
 
+/// 单个传输 Tab 的滚动正文。
+///
+/// 每个 PageTransitionSwitcher child 自己持有控制器，确保 Fade Through 期间
+/// 旧、新列表并存时不会把同一个 ScrollController 挂到两个 ScrollView 上。
+class _TransferScrollPane extends StatefulWidget {
+  const _TransferScrollPane({
+    super.key,
+    required this.listSliver,
+    required this.headerHeight,
+    required this.bottomInset,
+    required this.hasTasks,
+    required this.initialOffset,
+    required this.scrollToTopRevision,
+    required this.onOffsetChanged,
+  });
+
+  final Widget listSliver;
+  final double headerHeight;
+  final double bottomInset;
+  final bool hasTasks;
+  final double initialOffset;
+  final int scrollToTopRevision;
+  final ValueChanged<double> onOffsetChanged;
+
+  @override
+  State<_TransferScrollPane> createState() => _TransferScrollPaneState();
+}
+
+class _TransferScrollPaneState extends State<_TransferScrollPane> {
+  late final ScrollController _scroll = ScrollController(
+    initialScrollOffset: widget.initialOffset,
+  )..addListener(_rememberOffset);
+
+  void _rememberOffset() {
+    if (_scroll.hasClients) widget.onOffsetChanged(_scroll.offset);
+  }
+
+  @override
+  void didUpdateWidget(covariant _TransferScrollPane oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.scrollToTopRevision == oldWidget.scrollToTopRevision) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      _scroll.animateTo(
+        0,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _scroll
+      ..removeListener(_rememberOffset)
+      ..dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FastScrollbar(
+      controller: _scroll,
+      // 顶栏（含上传/下载分段条）是浮层：滑块从它下方开始
+      padding: EdgeInsets.only(
+        top: widget.headerHeight,
+        bottom: widget.bottomInset,
+      ),
+      child: CustomScrollView(
+        controller: _scroll,
+        slivers: [
+          // 顶栏不占布局，这里留出等高占位
+          SliverToBoxAdapter(child: SizedBox(height: widget.headerHeight)),
+          widget.listSliver,
+          // 底栏盖在正文上方（extendBody）时，补足列表末尾留白。
+          // 空列表的占位已经算好可见区域，不要再加这份留白。
+          if (widget.hasTasks)
+            SliverToBoxAdapter(child: SizedBox(height: widget.bottomInset)),
+        ],
+      ),
+    );
+  }
+}
+
 class _TransferListSliver extends StatelessWidget {
   const _TransferListSliver({
     required this.kind,
@@ -1296,7 +1338,6 @@ class _TransferListSliver extends StatelessWidget {
     required this.selected,
     required this.removing,
     required this.pulse,
-    required this.enter,
     required this.onToggle,
     required this.onLongPress,
     required this.onMenu,
@@ -1326,8 +1367,6 @@ class _TransferListSliver extends StatelessWidget {
   /// 单项修改后的高亮闪烁计数，按任务 id 索引。
   final Map<String, int> pulse;
 
-  /// 列表入场动画的共享进度（只播一次，懒加载进来的条目不重播）。
-  final Animation<double> enter;
   final void Function(String id) onToggle;
   final void Function({String? taskId}) onLongPress;
 
@@ -1513,27 +1552,21 @@ class _TransferListSliver extends StatelessWidget {
                 (t) => ValueKey('transfer-${t.id}'),
               ),
               itemCount: active.length,
-              itemBuilder: (context, index) => ListEnterAnimation(
-                // key 挂在最外层：sliver 靠它把条目认回来（见 findChildIndexCallback）
+              itemBuilder: (context, index) => _TransferTile(
                 key: ValueKey('transfer-${active[index].id}'),
-                progress: enter,
-                index: index,
-                child: _TransferTile(
-                  task: active[index],
-                  manager: manager,
-                  onRemove: onRemove,
-                  index: index,
-                  removing: removing.contains(active[index].id),
-                  pulse: pulse[active[index].id] ?? 0,
-                  selecting: selecting,
-                  selected: selected.contains(active[index].id),
-                  onTap: () => _handleTap(context, active[index]),
-                  onLongPress: () => onLongPress(taskId: active[index].id),
-                  onMenu: (anchorContext, {pointerPosition}) => onMenu(
-                    active[index],
-                    anchorContext,
-                    pointerPosition: pointerPosition,
-                  ),
+                task: active[index],
+                manager: manager,
+                onRemove: onRemove,
+                removing: removing.contains(active[index].id),
+                pulse: pulse[active[index].id] ?? 0,
+                selecting: selecting,
+                selected: selected.contains(active[index].id),
+                onTap: () => _handleTap(context, active[index]),
+                onLongPress: () => onLongPress(taskId: active[index].id),
+                onMenu: (anchorContext, {pointerPosition}) => onMenu(
+                  active[index],
+                  anchorContext,
+                  pointerPosition: pointerPosition,
                 ),
               ),
             ),
@@ -1572,26 +1605,21 @@ class _TransferListSliver extends StatelessWidget {
                 (t) => ValueKey('transfer-${t.id}'),
               ),
               itemCount: pending.length,
-              itemBuilder: (context, index) => ListEnterAnimation(
+              itemBuilder: (context, index) => _TransferTile(
                 key: ValueKey('transfer-${pending[index].id}'),
-                progress: enter,
-                index: index,
-                child: _TransferTile(
-                  task: pending[index],
-                  manager: manager,
-                  onRemove: onRemove,
-                  index: index,
-                  removing: removing.contains(pending[index].id),
-                  pulse: pulse[pending[index].id] ?? 0,
-                  selecting: selecting,
-                  selected: selected.contains(pending[index].id),
-                  onTap: () => _handleTap(context, pending[index]),
-                  onLongPress: () => onLongPress(taskId: pending[index].id),
-                  onMenu: (anchorContext, {pointerPosition}) => onMenu(
-                    pending[index],
-                    anchorContext,
-                    pointerPosition: pointerPosition,
-                  ),
+                task: pending[index],
+                manager: manager,
+                onRemove: onRemove,
+                removing: removing.contains(pending[index].id),
+                pulse: pulse[pending[index].id] ?? 0,
+                selecting: selecting,
+                selected: selected.contains(pending[index].id),
+                onTap: () => _handleTap(context, pending[index]),
+                onLongPress: () => onLongPress(taskId: pending[index].id),
+                onMenu: (anchorContext, {pointerPosition}) => onMenu(
+                  pending[index],
+                  anchorContext,
+                  pointerPosition: pointerPosition,
                 ),
               ),
             ),
@@ -1625,26 +1653,21 @@ class _TransferListSliver extends StatelessWidget {
                 (t) => ValueKey('transfer-${t.id}'),
               ),
               itemCount: skipped.length,
-              itemBuilder: (context, index) => ListEnterAnimation(
+              itemBuilder: (context, index) => _TransferTile(
                 key: ValueKey('transfer-${skipped[index].id}'),
-                progress: enter,
-                index: index,
-                child: _TransferTile(
-                  task: skipped[index],
-                  manager: manager,
-                  onRemove: onRemove,
-                  index: index,
-                  removing: removing.contains(skipped[index].id),
-                  pulse: pulse[skipped[index].id] ?? 0,
-                  selecting: selecting,
-                  selected: selected.contains(skipped[index].id),
-                  onTap: () => _handleTap(context, skipped[index]),
-                  onLongPress: () => onLongPress(taskId: skipped[index].id),
-                  onMenu: (anchorContext, {pointerPosition}) => onMenu(
-                    skipped[index],
-                    anchorContext,
-                    pointerPosition: pointerPosition,
-                  ),
+                task: skipped[index],
+                manager: manager,
+                onRemove: onRemove,
+                removing: removing.contains(skipped[index].id),
+                pulse: pulse[skipped[index].id] ?? 0,
+                selecting: selecting,
+                selected: selected.contains(skipped[index].id),
+                onTap: () => _handleTap(context, skipped[index]),
+                onLongPress: () => onLongPress(taskId: skipped[index].id),
+                onMenu: (anchorContext, {pointerPosition}) => onMenu(
+                  skipped[index],
+                  anchorContext,
+                  pointerPosition: pointerPosition,
                 ),
               ),
             ),
@@ -1678,26 +1701,21 @@ class _TransferListSliver extends StatelessWidget {
                 (t) => ValueKey('transfer-${t.id}'),
               ),
               itemCount: failed.length,
-              itemBuilder: (context, index) => ListEnterAnimation(
+              itemBuilder: (context, index) => _TransferTile(
                 key: ValueKey('transfer-${failed[index].id}'),
-                progress: enter,
-                index: index,
-                child: _TransferTile(
-                  task: failed[index],
-                  manager: manager,
-                  onRemove: onRemove,
-                  index: index,
-                  removing: removing.contains(failed[index].id),
-                  pulse: pulse[failed[index].id] ?? 0,
-                  selecting: selecting,
-                  selected: selected.contains(failed[index].id),
-                  onTap: () => _handleTap(context, failed[index]),
-                  onLongPress: () => onLongPress(taskId: failed[index].id),
-                  onMenu: (anchorContext, {pointerPosition}) => onMenu(
-                    failed[index],
-                    anchorContext,
-                    pointerPosition: pointerPosition,
-                  ),
+                task: failed[index],
+                manager: manager,
+                onRemove: onRemove,
+                removing: removing.contains(failed[index].id),
+                pulse: pulse[failed[index].id] ?? 0,
+                selecting: selecting,
+                selected: selected.contains(failed[index].id),
+                onTap: () => _handleTap(context, failed[index]),
+                onLongPress: () => onLongPress(taskId: failed[index].id),
+                onMenu: (anchorContext, {pointerPosition}) => onMenu(
+                  failed[index],
+                  anchorContext,
+                  pointerPosition: pointerPosition,
                 ),
               ),
             ),
@@ -1732,26 +1750,21 @@ class _TransferListSliver extends StatelessWidget {
               ),
               // 与收藏页同色（SegmentedList 默认 surfaceContainerLow）
               itemCount: completed.length,
-              itemBuilder: (context, index) => ListEnterAnimation(
+              itemBuilder: (context, index) => _TransferTile(
                 key: ValueKey('transfer-${completed[index].id}'),
-                progress: enter,
-                index: index,
-                child: _TransferTile(
-                  task: completed[index],
-                  manager: manager,
-                  onRemove: onRemove,
-                  index: index,
-                  removing: removing.contains(completed[index].id),
-                  pulse: pulse[completed[index].id] ?? 0,
-                  selecting: selecting,
-                  selected: selected.contains(completed[index].id),
-                  onTap: () => _handleTap(context, completed[index]),
-                  onLongPress: () => onLongPress(taskId: completed[index].id),
-                  onMenu: (anchorContext, {pointerPosition}) => onMenu(
-                    completed[index],
-                    anchorContext,
-                    pointerPosition: pointerPosition,
-                  ),
+                task: completed[index],
+                manager: manager,
+                onRemove: onRemove,
+                removing: removing.contains(completed[index].id),
+                pulse: pulse[completed[index].id] ?? 0,
+                selecting: selecting,
+                selected: selected.contains(completed[index].id),
+                onTap: () => _handleTap(context, completed[index]),
+                onLongPress: () => onLongPress(taskId: completed[index].id),
+                onMenu: (anchorContext, {pointerPosition}) => onMenu(
+                  completed[index],
+                  anchorContext,
+                  pointerPosition: pointerPosition,
                 ),
               ),
             ),
@@ -1766,6 +1779,7 @@ class _TransferListSliver extends StatelessWidget {
 /// 进行中在下方显示进度条。
 class _TransferTile extends StatelessWidget {
   const _TransferTile({
+    super.key,
     required this.task,
     required this.manager,
     required this.onRemove,
@@ -1774,7 +1788,6 @@ class _TransferTile extends StatelessWidget {
     required this.onTap,
     required this.onLongPress,
     required this.onMenu,
-    this.index = 0,
     this.removing = false,
     this.pulse = 0,
   });
@@ -1790,7 +1803,6 @@ class _TransferTile extends StatelessWidget {
   /// 点 ⋯ / 鼠标右键：打开条目菜单（锚点分别为按钮 / 整行）。
   final void Function(BuildContext anchorContext, {Offset? pointerPosition})
   onMenu;
-  final int index;
   final bool removing;
   final int pulse;
 
@@ -1907,9 +1919,6 @@ class _TransferTile extends StatelessWidget {
     return Builder(
       builder: (BuildContext rowContext) => Md3ListItem(
         key: ValueKey('transfer-${task.id}'),
-        index: index,
-        // 入场动画由外层 ListEnterAnimation 统一驱动（只播一次）
-        animateIn: false,
         removing: removing,
         pulse: pulse,
         icon: iconForFile(task.name),

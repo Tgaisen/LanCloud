@@ -11,6 +11,7 @@ import '../core/webview_diagnostics.dart';
 import '../l10n/l10n.dart';
 import 'app_icons.dart';
 import 'common.dart';
+import 'lanzou_mobile_profile_compat.dart';
 import 'm3e.dart';
 
 /// 统一 WebView 页：个人中心与分享页在应用内打开，
@@ -27,11 +28,13 @@ class WebPage extends StatefulWidget {
     required this.title,
     required this.url,
     this.cookie,
+    this.enableLanzouMobileProfileCompatibility = false,
   });
 
   final String title;
   final String url;
   final String? cookie;
+  final bool enableLanzouMobileProfileCompatibility;
 
   @override
   State<WebPage> createState() => _WebPageState();
@@ -224,6 +227,9 @@ class _WebPageState extends State<WebPage> {
                 Offstage(
                   offstage: !_entered || _snapshot != null,
                   child: InAppWebView(
+                    initialUserScripts: lanzouMobileProfileUserScripts(
+                      enabled: widget.enableLanzouMobileProfileCompatibility,
+                    ),
                     initialSettings: InAppWebViewSettings(
                       javaScriptEnabled: true,
                       domStorageEnabled: true,
@@ -236,6 +242,12 @@ class _WebPageState extends State<WebPage> {
                     onWebViewCreated: (controller) {
                       _diagnostics.created();
                       _controller = controller;
+                      if (widget.enableLanzouMobileProfileCompatibility) {
+                        controller.addJavaScriptHandler(
+                          handlerName: lanzouMobileProfileToastHandler,
+                          callback: _handleLanzouMobileProfileToast,
+                        );
+                      }
                       if (_loadStarted) return;
                       _loadStarted = true;
                       unawaited(_loadWithCookie(controller));
@@ -314,6 +326,12 @@ class _WebPageState extends State<WebPage> {
         ),
       ),
     );
+  }
+
+  Object? _handleLanzouMobileProfileToast(List<Object?> arguments) {
+    final message = lanzouMobileProfileToastMessage(arguments);
+    if (message != null && mounted) showAppToast(context, message);
+    return null;
   }
 }
 

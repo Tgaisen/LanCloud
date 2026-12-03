@@ -165,7 +165,6 @@ class _SameNamedFilesSheetState extends State<_SameNamedFilesSheet> {
     return _DuplicateFileTile(
       key: ValueKey('same-name-file-${file.id}'),
       file: file,
-      index: index,
       selected: _selected.contains(file.id),
       onTap: () => _toggleFile(file.id),
     );
@@ -240,13 +239,11 @@ class _DuplicateFileTile extends StatelessWidget {
   const _DuplicateFileTile({
     super.key,
     required this.file,
-    required this.index,
     required this.selected,
     required this.onTap,
   });
 
   final LzFile file;
-  final int index;
   final bool selected;
   final VoidCallback onTap;
 
@@ -261,8 +258,6 @@ class _DuplicateFileTile extends StatelessWidget {
         title: file.name,
         subtitle: lzFileListSubtitle(context, file),
         selected: selected,
-        index: index,
-        animateIn: false,
         onTap: onTap,
       ),
     );

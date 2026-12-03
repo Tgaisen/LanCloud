@@ -134,12 +134,7 @@ class _HomePageState extends ConsumerState<HomePage>
   }
 
   /// 快速访问条目：名称 + 该目录路径，右侧 ⋯ 打开菜单。
-  Widget _quickItem(
-    BuildContext context,
-    PinItem item, {
-    required bool first,
-    required int index,
-  }) {
+  Widget _quickItem(BuildContext context, PinItem item, {required bool first}) {
     final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
     final removing = _removingQuick.contains(item.ref);
@@ -148,7 +143,6 @@ class _HomePageState extends ConsumerState<HomePage>
     return Builder(
       builder: (BuildContext rowContext) => Md3ListItem(
         key: ValueKey('quick-${item.ref}'),
-        index: index,
         removing: removing,
         icon: Icons.folder,
         iconColor: scheme.primary,
@@ -183,7 +177,6 @@ class _HomePageState extends ConsumerState<HomePage>
     return Builder(
       builder: (BuildContext rowContext) => Md3ListItem(
         key: ValueKey('recent-${item.ref}'),
-        index: i,
         removing: _removingRecents.contains(item.ref),
         icon: isFolder ? Icons.folder : iconForFile(item.name),
         iconColor: isFolder
@@ -679,7 +672,6 @@ class _HomePageState extends ConsumerState<HomePage>
                                           context,
                                           _quick[i],
                                           first: i == 0,
-                                          index: i,
                                         ),
                                     ],
                                   ),
