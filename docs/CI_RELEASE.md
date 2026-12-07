@@ -61,7 +61,7 @@ gh workflow run release.yml -f draft=true -f replace_draft=true
 2. 提交并推送到 `main`。
 3. 等待 `Release` workflow 的校验、Android、Windows、发布四个任务全部成功。
 4. 打开 [Releases](https://github.com/Tgaisen/LanCloud/releases)，检查四个
-   二进制产物、`SHA256SUMS.txt` 和发布说明，确认后点击发布。
+   二进制产物和发布说明，确认后点击发布。
 
 如果构建失败，修复后重新运行整个 workflow；详见下面的常见问题。
 
@@ -202,18 +202,17 @@ minor/patch 更新互相阻塞。
 
 ## 产物
 
-成功后会得到四个二进制产物和一个校验和文件：
+成功后会得到四个二进制产物：
 
 ```text
 LanCloud_android_<版本>_arm64-v8a.apk
 LanCloud_android_<版本>_armeabi-v7a.apk
 LanCloud_android_<版本>_x86_64.apk
 LanCloud_windows_<版本>_x64_portable.zip
-SHA256SUMS.txt
 ```
 
-`SHA256SUMS.txt` 按标准 `sha256sum` 格式记录全部二进制产物的 SHA-256，并在
-上传后与 Release 中的文件清单一起核对。
+GitHub Release 页面会直接展示每个资产的 SHA-256，因此不再额外生成和上传
+`SHA256SUMS.txt`。重跑已有 draft 时，发布会清理历史遗留的校验和文件。
 
 Windows 产物是绿色便携版，解压后运行；内嵌网页功能仍需要系统安装 WebView2
 运行时。构建目录中的 `lancloud.exe.WebView2` 属于本机运行数据，不会被打进
@@ -288,8 +287,8 @@ workflow。
 CI 使用托管 runner，不需要本地配置。
 
 **Release 是 draft，怎么发布**：打开 Releases 页面，检查四个二进制产物、
-`SHA256SUMS.txt` 和发布说明（默认自动生成）后点击发布。draft 不会被普通
-用户看到，也不会被更新检查当作正式版本。
+发布说明（默认自动生成）后点击发布。draft 不会被普通用户看到，也不会被更新
+检查当作正式版本。
 
 **构建很慢或看起来没有日志**：首次运行要下载 SDK、Gradle 和 Flutter 引擎，
 构建步骤可能长时间没有新日志。当前实测整条流程约 13–20 分钟，先看 job

@@ -8,6 +8,7 @@ import 'package:lancloud/ui/backup_options_page.dart';
 import 'package:lancloud/ui/common.dart';
 import 'package:lancloud/ui/licenses_page.dart';
 import 'package:lancloud/ui/profile_page.dart';
+import 'package:lancloud/ui/top_level_transition.dart';
 
 import 'package:lancloud/l10n/delegates.dart';
 
@@ -361,7 +362,7 @@ void main() {
     expect(app.navigation.topBarHide.value, 0);
   });
 
-  testWidgets('大屏右窗格：同级切换用 FadeThrough，层级进出用 SharedAxis', (tester) async {
+  testWidgets('大屏右窗格：同级切换用 TopLevel，层级进出用 SharedAxis', (tester) async {
     tester.view.physicalSize = const Size(1200, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -379,12 +380,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(
-      tester
-          .widget<FadeThroughTransition>(find.byType(FadeThroughTransition))
-          .fillColor,
-      Colors.transparent,
+    expect(find.byType(TopLevelTransition), findsOneWidget);
+    final switcher = tester.widget<PageTransitionSwitcher>(
+      find.byType(PageTransitionSwitcher),
     );
+    expect(switcher.duration, kTopLevelTransitionDuration);
     expect(find.byKey(const ValueKey('profile-detail-card')), findsOneWidget);
     final contentClipFinder = find.byKey(
       const ValueKey('profile-detail-content-clip'),
@@ -406,31 +406,27 @@ void main() {
       findsOneWidget,
     );
 
-    // 同级类别切换无方向性，使用 Fade Through。
+    // 同级类别切换使用 Top level 视觉。
     await tester.tap(find.text('行为与权限'));
     await tester.pump();
-    expect(find.byType(FadeThroughTransition), findsNWidgets(2));
-    for (final transition in tester.widgetList<FadeThroughTransition>(
-      find.byType(FadeThroughTransition),
-    )) {
-      expect(transition.fillColor, Colors.transparent);
-    }
+    expect(find.byType(TopLevelTransition), findsNWidgets(2));
     expect(
       find.descendant(
-        of: find.byType(FadeThroughTransition),
+        of: find.byType(TopLevelTransition),
         matching: find.byKey(const ValueKey('profile-detail-card')),
       ),
       findsNWidgets(2),
     );
     expect(
-      tester
-          .widget<PageTransitionSwitcher>(find.byType(PageTransitionSwitcher))
-          .reverse,
-      isFalse,
+      find.descendant(
+        of: find.byType(TopLevelTransition),
+        matching: find.byType(ScaleTransition),
+      ),
+      findsNothing,
     );
     await tester.pumpAndSettle();
 
-    // 类别 → 二级页是前进导航，使用水平 Shared Axis。
+    // 类别 → 二级页是层级前进，使用水平 Shared Axis。
     await tester.tap(find.text('传输与连接'));
     await tester.pumpAndSettle();
     final advancedTile = find.widgetWithText(ListTile, '高级覆盖项');

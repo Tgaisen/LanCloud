@@ -28,12 +28,13 @@ import 'm3e.dart';
 import 'reduce_motion.dart';
 import 'scroll_tint.dart';
 import 'settings_page.dart';
+import 'top_level_transition.dart';
 import 'update_page.dart';
 import 'web_page.dart';
 
 enum _ProfileDeepPage { backupOptions, licenseDetail }
 
-enum _ProfilePaneTransition { fadeThrough, forward, backward }
+enum _ProfilePaneTransition { topLevel, forward, backward }
 
 enum _AccountSwitcherAction { updateCurrentAccount }
 
@@ -158,8 +159,8 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
 
   LicensePackageGroup? _licensePackage;
 
-  /// 同级内容用 Fade Through；进入 / 返回层级用横向 Shared Axis。
-  _ProfilePaneTransition _paneTransition = _ProfilePaneTransition.fadeThrough;
+  /// 同级内容使用 Top level；进入 / 返回多级页使用横向 Shared Axis。
+  _ProfilePaneTransition _paneTransition = _ProfilePaneTransition.topLevel;
   late final Map<
     _ProfilePaneTransition,
     PageTransitionSwitcherTransitionBuilder
@@ -204,26 +205,12 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
   void initState() {
     super.initState();
     _paneTransitionBuilders = {
-      _ProfilePaneTransition.fadeThrough: _buildFadeThroughPaneTransition,
+      _ProfilePaneTransition.topLevel: topLevelTransitionBuilder,
       _ProfilePaneTransition.forward: _buildSharedAxisPaneTransition,
       _ProfilePaneTransition.backward: _buildSharedAxisPaneTransition,
     };
     _navigation = ref.read(navigationStateProvider);
     _subPageProgress.addListener(_onSubPageProgress);
-  }
-
-  Widget _buildFadeThroughPaneTransition(
-    Widget child,
-    Animation<double> primaryAnimation,
-    Animation<double> secondaryAnimation,
-  ) {
-    return FadeThroughTransition(
-      animation: primaryAnimation,
-      secondaryAnimation: secondaryAnimation,
-      // 右窗格本体由外层圆角卡片绘制，方形实色会盖住四角。
-      fillColor: Colors.transparent,
-      child: child,
-    );
   }
 
   Widget _buildSharedAxisPaneTransition(
@@ -303,7 +290,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
       _detail = detail;
       // 换类别 = 回到类别层（关掉可能开着的二级页）
       _subPage = null;
-      _paneTransition = _ProfilePaneTransition.fadeThrough;
+      _paneTransition = _ProfilePaneTransition.topLevel;
       // 切换窗格内容时收掉搜索：搜索只服务于「当前设置类别」
       _searching = false;
       _search.clear();
@@ -933,9 +920,8 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
                     onBarsHidden: hideTopBar
                         ? navigation.setTopBarHideFromScroll
                         : null,
-                    // 卡片底与内容必须作为同一个过渡层：同级内容使用官方
-                    // Fade Through，进入 / 返回层级使用横向 Shared Axis。
-                    // 这样旧窗格整体淡出，新窗格连同圆角卡片一起进入。
+                    // 卡片底与内容必须作为同一个过渡层：同级内容使用 Top level，
+                    // 进入 / 返回多级页时使用横向 Shared Axis。
                     // 外面包的 Focus 是「右窗格内容的焦点落点」：切类别 /
                     // 进二级页后键盘焦点移到这里（见 _focusDetailPane），
                     // skipTraversal：它不占 Tab 位置，Tab 直接进新内容
@@ -945,6 +931,8 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
                       child: PageTransitionSwitcher(
                         duration: reduceMotionOf(context)
                             ? Duration.zero
+                            : _paneTransition == _ProfilePaneTransition.topLevel
+                            ? kTopLevelTransitionDuration
                             : const Duration(milliseconds: 300),
                         reverse:
                             _paneTransition == _ProfilePaneTransition.backward,

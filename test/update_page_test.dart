@@ -97,9 +97,10 @@ void main() {
     expect(find.text('版本信息'), findsOneWidget);
     expect(find.text('$appVersion ($appBuild)'), findsOneWidget);
     expect(find.text('更新日志'), findsOneWidget);
-    // 列表组 2：通道默认跟随安装版本类型（当前安装包是测试版）
+    // 列表组 2：通道默认跟随安装版本类型
+    final defaultChannel = isPrereleaseVersion(appVersion) ? '测试版' : '正式版';
     expect(find.text('更新通道'), findsOneWidget);
-    expect(find.text('测试版'), findsOneWidget);
+    expect(find.text(defaultChannel), findsOneWidget);
     expect(find.text('自动检查更新'), findsOneWidget);
 
     // 版本信息点开的是关于页那个构建信息弹窗
@@ -379,14 +380,24 @@ void main() {
     expect(harness.updates.status, UpdateStatus.available);
     expect(calls, 1);
 
+    final initialChannel =
+        harness.environment.settingsState.store.updateChannel;
+    final nextChannel = initialChannel == 'stable' ? 'beta' : 'stable';
+    final nextChannelLabel = nextChannel == 'stable' ? '正式版' : '测试版';
+
     await tester.tap(find.text('更新通道'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
-    await tester.tap(find.text('正式版'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text(nextChannelLabel),
+      ),
+    );
     await tester.pumpAndSettle();
 
-    expect(harness.environment.settingsState.store.updateChannel, 'stable');
-    expect(find.text('正式版'), findsOneWidget);
+    expect(harness.environment.settingsState.store.updateChannel, nextChannel);
+    expect(find.text(nextChannelLabel), findsOneWidget);
     // 旧通道的结果被清掉：回到未检测更新，且没有偷偷再请求
     expect(harness.updates.status, UpdateStatus.idle);
     expect(find.text('未检测更新'), findsOneWidget);

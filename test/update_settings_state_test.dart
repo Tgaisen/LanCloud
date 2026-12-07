@@ -11,13 +11,14 @@ void main() {
     final settings = SettingsStore();
     final state = UpdateSettingsState(settings);
 
-    await state.setChannel('stable');
+    final nextChannel = settings.updateChannel == 'stable' ? 'beta' : 'stable';
+    expect(await state.setChannel(nextChannel), isTrue);
     await state.setAutoCheck(false);
 
     expect(state.revision.value, 2);
-    expect(state.channel, 'stable');
+    expect(state.channel, nextChannel);
     expect(state.autoCheck, isFalse);
-    expect(settings.updateChannel, 'stable');
+    expect(settings.updateChannel, nextChannel);
     expect(settings.updateAutoCheck, isFalse);
   });
 

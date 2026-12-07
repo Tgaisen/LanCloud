@@ -124,19 +124,6 @@ if (!$DryRun) {
       Fail "产物缺失：$asset"
     }
   }
-
-  $checksumLines = foreach ($asset in $Assets) {
-    $hash = Get-FileSha256 -Path $asset
-    $name = Split-Path -Leaf $asset
-    "$hash  $name"
-  }
-  $checksumPath = Join-Path $AssetsDir 'SHA256SUMS.txt'
-  [IO.File]::WriteAllText(
-    $checksumPath,
-    (($checksumLines -join "`n") + "`n"),
-    [Text.UTF8Encoding]::new($false)
-  )
-  $Assets += $checksumPath
 }
 
 Info "发布版本 $($version.Name)（tag $Tag）"
@@ -257,18 +244,17 @@ if ($version.IsPrerelease) {
 
 if ($existingRelease) {
   Info "补齐已有草稿 Release：$Tag"
-  if ($ReplaceDraft) {
-    $expectedNames = @($Assets | ForEach-Object { Split-Path -Leaf $_ })
-    if ($expectedNames -notcontains 'SHA256SUMS.txt') {
-      $expectedNames += 'SHA256SUMS.txt'
-    }
-    foreach ($asset in @($existingRelease.assets)) {
-      if ($expectedNames -notcontains $asset.name) {
-        Info "删除旧 draft 产物：$($asset.name)"
-        Invoke-ReleaseTool -Exe $gh -Arguments @(
-          'release', 'delete-asset', $Tag, $asset.name, '--yes'
-        ) -DryRun:$DryRun
-      }
+  $expectedNames = @($Assets | ForEach-Object { Split-Path -Leaf $_ })
+  foreach ($asset in @($existingRelease.assets)) {
+    $shouldRemove = (
+      $asset.name -eq 'SHA256SUMS.txt' -or
+      ($ReplaceDraft -and $expectedNames -notcontains $asset.name)
+    )
+    if ($shouldRemove) {
+      Info "删除旧 draft 产物：$($asset.name)"
+      Invoke-ReleaseTool -Exe $gh -Arguments @(
+        'release', 'delete-asset', $Tag, $asset.name, '--yes'
+      ) -DryRun:$DryRun
     }
   }
   Invoke-ReleaseTool -Exe $gh -Arguments (@(
@@ -341,6 +327,9 @@ foreach ($asset in $Assets) {
   if ($uploadedNames -notcontains $name) {
     Fail "Release 中缺少产物：$name"
   }
+}
+if ($uploadedNames -contains 'SHA256SUMS.txt') {
+  Fail "Release 中不应包含 SHA256SUMS.txt：$Tag"
 }
 
 $draftText = if ($release.isDraft) { 'draft' } else { '已发布' }

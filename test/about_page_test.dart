@@ -6,6 +6,7 @@ import 'package:lancloud/core/app_environment.dart';
 import 'package:lancloud/core/app_info.dart';
 import 'package:lancloud/core/navigation_appearance_settings_state.dart';
 import 'package:lancloud/core/navigation_state.dart';
+import 'package:lancloud/core/update/release_info.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/ui/about_page.dart';
 import 'package:lancloud/ui/app_icons.dart' as app_icons;
@@ -143,7 +144,10 @@ void main() {
         .widget<SelectableText>(find.byType(SelectableText))
         .data!;
     expect(text, contains('App version: $appVersion'));
-    expect(text, contains('Build: $appBuild (pre-release)'));
+    final releaseStage = isPrereleaseVersion(appVersion)
+        ? 'pre-release'
+        : 'release';
+    expect(text, contains('Build: $appBuild ($releaseStage)'));
     expect(text, contains('Version code: 260107210'));
     expect(text, contains('Package: '));
     expect(text, contains('(Debug)'));
