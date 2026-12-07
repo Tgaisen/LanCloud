@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:animations/animations.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
 import 'package:flutter/services.dart';
@@ -56,6 +55,7 @@ import 'ui/system_ui.dart';
 import 'ui/transfers_page.dart';
 import 'ui/transfer_running_count.dart';
 import 'ui/app_icons.dart';
+import 'ui/top_level_transition.dart';
 import 'ui/update_prompt.dart';
 
 /// SnackBar 在大屏上的最大宽度。小屏不设置固定宽度，继续使用浮动 SnackBar
@@ -490,7 +490,7 @@ class _RootShellState extends ConsumerState<RootShell>
   List<int> _ids = const <int>[];
   bool _navConfigPending = false;
 
-  /// 当前选中的视图下标。程序化 Fade Through 刚开始时可以先选中目标，
+  /// 当前选中的视图下标。程序化 Top level 过渡刚开始时可以先选中目标，
   /// 但 PageView 仍停留在 [_displayedIndex]。
   int _index = 0;
 
@@ -532,8 +532,8 @@ class _RootShellState extends ConsumerState<RootShell>
   double _cardTopFrom = 0;
   double _cardTopTo = 0;
 
-  /// Fade Through 的主动画负责新内容淡入并轻微放大；副动画只负责旧内容
-  /// 在前 30% 时淡出。两者共享同一个 PageView，避免为了动画卸载页面。
+  /// Top level 的主动画负责新内容淡入；副动画只负责旧内容在前 35% 时淡出。
+  /// 两者共享同一个 PageView，避免为了动画卸载页面。
   late final AnimationController _pageInAnim = AnimationController(
     vsync: this,
     value: 1,
@@ -541,7 +541,7 @@ class _RootShellState extends ConsumerState<RootShell>
   late final AnimationController _pageOutAnim = AnimationController(
     vsync: this,
   );
-  bool _fadeThroughRunning = false;
+  bool _topLevelTransitionRunning = false;
 
   double get _animatedCardTop {
     final t = Curves.easeOutCubic.transform(_cardTopAnim.value);
@@ -704,7 +704,7 @@ class _RootShellState extends ConsumerState<RootShell>
         return;
       }
       if (!_appearance.swipeTabs) {
-        unawaited(_runFadeThroughTabs());
+        unawaited(_runTopLevelTabs());
         return;
       }
       _pageController
@@ -725,22 +725,22 @@ class _RootShellState extends ConsumerState<RootShell>
     }
   }
 
-  bool get _shouldFadeThroughTabs =>
+  bool get _shouldAnimateTopLevelTabs =>
       !_appearance.swipeTabs && !reduceMotionOf(context);
 
-  /// 横滑关闭时使用的顶部导航切换：
+  /// 横滑关闭时使用的 Top level 导航切换：
   ///
-  /// 先让当前页淡出，完全不可见后直接跳到目标页，再由官方
-  /// [FadeThroughTransition] 的进入段淡入并轻微放大。PageView 始终是同一棵
-  /// 子树，因此各页面 State、滚动位置和 KeepAlive 语义都保持不变。
-  Future<void> _runFadeThroughTabs() async {
-    if (_fadeThroughRunning) return;
-    _fadeThroughRunning = true;
+  /// 先让当前页淡出，完全不可见后直接跳到目标页，再让新页独立淡入。
+  /// PageView 始终是同一棵子树，因此各页面 State、滚动位置和 KeepAlive
+  /// 语义都保持不变。
+  Future<void> _runTopLevelTabs() async {
+    if (_topLevelTransitionRunning) return;
+    _topLevelTransitionRunning = true;
     try {
       while (mounted && _displayedIndex != _index) {
         _pageInAnim.value = 1;
         _pageOutAnim.value = 0;
-        if (!_shouldFadeThroughTabs || !_pageController.hasClients) {
+        if (!_shouldAnimateTopLevelTabs || !_pageController.hasClients) {
           final target = _index;
           if (_pageController.hasClients) {
             _pageController.jumpToPage(target);
@@ -751,15 +751,15 @@ class _RootShellState extends ConsumerState<RootShell>
           break;
         }
 
-        // 官方 Fade Through 的退出段固定占 30%。这里先驱动副动画到该
-        // 边界，使旧页完全透明，再在同一帧换页。
+        // Top level 的退出段占 35%。先把副动画推进到该边界，使旧页完全
+        // 透明，再在同一帧换页。
         await _pageOutAnim.animateTo(
-          0.3,
-          duration: const Duration(milliseconds: 90),
+          kTopLevelExitFraction,
+          duration: kTopLevelExitDuration,
           curve: Curves.linear,
         );
         if (!mounted) return;
-        if (!_shouldFadeThroughTabs || !_pageController.hasClients) {
+        if (!_shouldAnimateTopLevelTabs || !_pageController.hasClients) {
           final target = _index;
           if (_pageController.hasClients) {
             _pageController.jumpToPage(target);
@@ -770,18 +770,18 @@ class _RootShellState extends ConsumerState<RootShell>
 
         final target = _index;
         _pageController.jumpToPage(target);
-        // 从 30% 边界开始进入段，正好跳过官方组件等待旧页消失的前 30%。
-        _pageInAnim.value = 0.3;
+        // 从 35% 边界开始进入段，跳过新内容保持透明的退出阶段。
+        _pageInAnim.value = kTopLevelExitFraction;
         _pageOutAnim.value = 0;
         setState(() => _displayedIndex = target);
         await _pageInAnim.animateTo(
           1,
-          duration: const Duration(milliseconds: 210),
+          duration: kTopLevelEnterDuration,
           curve: Curves.linear,
         );
       }
     } finally {
-      _fadeThroughRunning = false;
+      _topLevelTransitionRunning = false;
       if (mounted) {
         _pageInAnim.value = 1;
         _pageOutAnim.value = 0;
@@ -1278,7 +1278,7 @@ class _RootShellState extends ConsumerState<RootShell>
     final bodyColor = Theme.of(context).scaffoldBackgroundColor;
     final keyed = KeyedSubtree(
       key: ValueKey('shell-${shell.activeUid}'),
-      // 横向滑动切换视图；设置里可关闭手势，关闭后由 Fade Through
+      // 横向滑动切换视图；设置里可关闭手势，关闭后由 Top level
       // 负责程序化切页。
       child: PageView(
         key: _pageViewKey,
@@ -1463,14 +1463,11 @@ class _RootShellState extends ConsumerState<RootShell>
                 builder: (context, pageView) {
                   final hide = _navigation.topBarHide.value;
                   final t = shell.hideTopBar ? hide.clamp(0.0, 1.0) : 0.0;
-                  return FadeThroughTransition(
+                  return TopLevelTransition(
                     animation: _pageInAnim,
                     secondaryAnimation: _pageOutAnim,
-                    // 只让窗格视觉层参与 Fade Through；下层 Scaffold 的
-                    // surfaceContainer 导航区保持静止。
-                    fillColor: Colors.transparent,
                     // 圆角卡片和 PageView 必须放在同一过渡层里，这样
-                    // 高度在完全透明时切换，再随新窗格一起放大入场。
+                    // 高度在完全透明时切换，再随新窗格一起淡入。
                     child: Stack(
                       children: [
                         if (largeLayout)

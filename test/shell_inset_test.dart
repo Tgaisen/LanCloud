@@ -1,4 +1,3 @@
-import 'package:animations/animations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,6 +25,7 @@ import 'package:lancloud/ui/common.dart';
 import 'package:lancloud/ui/favorites_page.dart';
 import 'package:lancloud/ui/profile_page.dart';
 import 'package:lancloud/ui/scroll_tint.dart';
+import 'package:lancloud/ui/top_level_transition.dart';
 import 'package:lancloud/ui/transfers_page.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -239,22 +239,17 @@ void main() {
     await tester.pumpAndSettle();
 
     final pager = tester.widget<PageView>(find.byType(PageView)).controller!;
-    expect(
-      tester
-          .widget<FadeThroughTransition>(find.byType(FadeThroughTransition))
-          .fillColor,
-      Colors.transparent,
-    );
+    expect(find.byType(TopLevelTransition), findsOneWidget);
     expect(
       find.descendant(
-        of: find.byType(FadeThroughTransition),
+        of: find.byType(TopLevelTransition),
         matching: find.byType(PageView),
       ),
       findsOneWidget,
     );
     expect(
       find.descendant(
-        of: find.byType(FadeThroughTransition),
+        of: find.byType(TopLevelTransition),
         matching: find.byKey(const ValueKey('shell-body-card')),
       ),
       findsOneWidget,
@@ -283,11 +278,11 @@ void main() {
 
     await tester.tap(transfersDestination);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 45));
+    await tester.pump(const Duration(milliseconds: 69));
     expect(pager.page, 0);
     expect(cardTop(), homeTop);
 
-    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 20));
     await tester.pump();
     expect(pager.page, 2);
     expect(cardTop(), closeTo(homeTop + kTransfersTabBarHeight, 0.01));
