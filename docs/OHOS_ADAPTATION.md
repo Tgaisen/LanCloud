@@ -146,6 +146,7 @@ lib/
 android/                # Android 平台入口和通道实现
 ios/                    # iOS 平台入口
 windows/                # Windows 平台入口
+linux/                  # Linux 平台入口（保留，不进入验收）
 ohos/                   # HarmonyOS/ArkTS 工程（适配后新增）
 ```
 

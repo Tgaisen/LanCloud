@@ -16,7 +16,7 @@
 
 ### Git 与基线
 
-- 仓库：`C:\Users\Potato\Desktop\LanCloud`
+- 仓库：当前工作区 checkout
 - 分支：`codex/platform-capabilities-batch1`
 - 平台适配功能基线：`ff3ea87 fix(share): 按能力显示文件分享入口`
 - 后续完成提交：

@@ -27,18 +27,18 @@
 ——会用到另一套环境（`flutter doctor` 报的是 Android Studio 自带的 JDK 25），出问题极难排查。
 
 ```powershell
-C:\Users\Potato\Desktop\LanCloud\tools\agent.cmd analyze   # 有未提交改动→只分析它们；否则全量
-C:\Users\Potato\Desktop\LanCloud\tools\agent.cmd test      # 自动推断受影响的测试；推断不出→全量
-C:\Users\Potato\Desktop\LanCloud\tools\agent.cmd coverage  # 全量测试并生成 coverage\lcov.info
-C:\Users\Potato\Desktop\LanCloud\tools\agent.cmd golden-update   # 更新 Windows golden 基准图
-C:\Users\Potato\Desktop\LanCloud\tools\agent.cmd integration-test # 默认在 Windows 跑 integration_test
-C:\Users\Potato\Desktop\LanCloud\tools\agent.cmd format    # 格式化 lib / test / integration_test / tool，与 CI 一致
-C:\Users\Potato\Desktop\LanCloud\tools\agent.cmd gen-l10n  # 改完 arb 之后
-C:\Users\Potato\Desktop\LanCloud\tools\agent.cmd build-android  # 默认 debug + 拆 ABI
-C:\Users\Potato\Desktop\LanCloud\tools\agent.cmd build-windows  # 默认 debug
-C:\Users\Potato\Desktop\LanCloud\tools\agent.cmd package-android
-C:\Users\Potato\Desktop\LanCloud\tools\agent.cmd package-windows
-C:\Users\Potato\Desktop\LanCloud\tools\agent.cmd help      # 全部动词
+tools\agent.cmd analyze   # 有未提交改动→只分析它们；否则全量
+tools\agent.cmd test      # 自动推断受影响的测试；推断不出→全量
+tools\agent.cmd coverage  # 全量测试并生成 coverage\lcov.info
+tools\agent.cmd golden-update   # 更新 Windows golden 基准图
+tools\agent.cmd integration-test # 默认在 Windows 跑 integration_test
+tools\agent.cmd format    # 格式化 lib / test / integration_test / tool，与 CI 一致
+tools\agent.cmd gen-l10n  # 改完 arb 之后
+tools\agent.cmd build-android  # 默认 debug + 拆 ABI
+tools\agent.cmd build-windows  # 默认 debug
+tools\agent.cmd package-android
+tools\agent.cmd package-windows
+tools\agent.cmd help      # 全部动词
 ```
 
 其他动词：`pub-get`、`golden-update`、`integration-test`、
@@ -138,7 +138,8 @@ tools/                 Windows 工具链、Agent、构建和发布入口
 - `pubspec.yaml` 与 `lib/core/app_info.dart` 的版本行
 - `android/gradle.properties` 里的 `force-version-code-ignoring-abi`
 - `lib/core/third_party_licenses.dart` 的登记结构（许可证合规）
-- `analysis_options.yaml` 的 `exclude` 列表
+- `analysis_options.yaml` 的 `exclude` 列表；其中 Android、iOS、Windows、
+  Linux 原生平台目录排除是有意配置，不要增删
 
 ## 完成定义（DoD）
 

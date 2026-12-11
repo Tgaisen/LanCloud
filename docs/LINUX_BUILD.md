@@ -17,18 +17,18 @@ sudo apt-get install \
   gnome-keyring libsecret-tools fonts-noto-cjk
 ```
 
-Flutter 必须使用 Linux SDK，不能使用 `/mnt/c` 下的 Windows SDK。例如：
+Flutter 必须使用 Linux SDK，不能使用 Windows 挂载目录下的 SDK。例如：
 
 ```bash
-/home/potato/development/flutter/bin/flutter --version
+$FLUTTER_ROOT/bin/flutter --version
 ```
 
 ## 构建
 
 ```bash
-cd /mnt/c/Users/Potato/Desktop/LanCloud
-/home/potato/development/flutter/bin/flutter pub get --enforce-lockfile
-/home/potato/development/flutter/bin/flutter build linux --release --no-pub
+cd /path/to/LanCloud
+$FLUTTER_ROOT/bin/flutter pub get --enforce-lockfile
+$FLUTTER_ROOT/bin/flutter build linux --release --no-pub
 ```
 
 产物位于：
@@ -57,5 +57,5 @@ Linux `pub get` 会改写被忽略的 `.dart_tool/package_config.json`。完成 
 构建后，必须先恢复 Windows package config：
 
 ```powershell
-C:\Users\Potato\Desktop\LanCloud\tools\agent.cmd pub-get --enforce-lockfile
+tools\agent.cmd pub-get --enforce-lockfile
 ```
