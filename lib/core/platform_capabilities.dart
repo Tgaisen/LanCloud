@@ -16,7 +16,7 @@ enum UpdateArtifact { none, androidApk, windowsPortable }
 /// 当前 Dart 实现能否安全执行的静态平台能力。
 ///
 /// 这里只描述平台矩阵。通知权限、生物识别硬件、动态色实际可用性等运行时
-/// 状态不进入本对象；Android SDK、ABI 等底层探测继续由 `PlatformSupport`
+/// 状态不进入本对象；Android ABI 等底层探测继续由 `PlatformSupport`
 /// 负责。
 @immutable
 final class PlatformCapabilities {

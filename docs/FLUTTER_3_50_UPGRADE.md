@@ -156,6 +156,6 @@ dev.flutter.plugins.integration_test.IntegrationTestPlugin
 ## 仍需留意
 
 - `desktop_drop` 和 `m3e_core` 仍会触发 KGP 未来兼容警告。
-- `flutter_inappwebview 6.2.0-beta.3` 的 Android / Windows 原生路径需要通过实机回归。
+- `webview_all 1.5.5` 的 Android / Windows 原生路径需要通过实机回归。
 - iOS 不在当前产品验收范围内，升级 Flutter 不改变这一约定。
 - OHOS 仍固定在自己的 Flutter 3.47 社区适配线，不要与官方 Flutter 3.50 升级混在一起。

@@ -13,9 +13,11 @@ import 'package:lancloud/core/transfer/transfer_manager.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/l10n/delegates.dart';
 import 'package:lancloud/ui/home_page.dart';
+import 'package:lancloud/ui/lanzou_webview.dart';
 import 'package:lancloud/ui/login_page.dart';
 import 'package:lancloud/ui/profile_page.dart';
 import 'package:lancloud/ui/transfers_page.dart';
+import 'package:lancloud/ui/web_page.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -122,6 +124,62 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getInt('terms_accepted_version'), isNotNull);
     });
+  });
+
+  group('WebPage', () {
+    testWidgets('should initialize the Windows WebView plugin', (tester) async {
+      tester.view
+        ..physicalSize = const Size(800, 600)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      String? receivedCookie;
+      server.listen((request) async {
+        receivedCookie = request.headers.value(HttpHeaders.cookieHeader);
+        request.response.headers.contentType = ContentType.html;
+        request.response.write(
+          '<!doctype html><title>LanCloud</title><body>smoke</body>',
+        );
+        await request.response.close();
+      });
+      final url = Uri(
+        scheme: 'http',
+        host: InternetAddress.loopbackIPv4.address,
+        port: server.port,
+        path: '/',
+      ).toString();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: appLocalizationsDelegates,
+          home: WebPage(
+            title: 'WebView smoke',
+            url: url,
+            cookie: 'ylogin=556911; phpdisk_info=smoke',
+          ),
+        ),
+      );
+      await _pumpUntilFound(tester, find.byType(LanCloudWebView));
+      for (
+        var attempt = 0;
+        attempt < 100 && receivedCookie == null;
+        attempt++
+      ) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      expect(find.byType(LanCloudWebView), findsOneWidget);
+      expect(receivedCookie, contains('ylogin=556911'));
+      expect(receivedCookie, contains('phpdisk_info=smoke'));
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    }, skip: !Platform.isWindows);
   });
 }
 

@@ -16,6 +16,7 @@
 | `docs/RIVERPOD_MIGRATION_ASSESSMENT.md` | 需要了解 Riverpod 迁移决策与历史；当前状态约定以本文件和架构文档为准 |
 | `docs/FLUTTER_3_50_UPGRADE.md` | 升级 Flutter、Material 组件栈、Android 构建工具或本地化生成器 |
 | `docs/DEVICE_ACCEPTANCE.md` | Android 系统选择器、运行时权限、深链或 Share Inbox 相关改动 |
+| `docs/LINUX_BUILD.md` | 修改 Linux 平台壳、WebView Linux 后端或在 WSL 中构建运行 |
 
 ## 工具链：唯一入口是 `tools\agent.cmd`
 
@@ -106,6 +107,8 @@ tools/                 Windows 工具链、Agent、构建和发布入口
 - Flutter 3.50 起 Material / Cupertino 设计库正式从框架弃用：用
   `package:material_ui/material_ui.dart` 和 `package:cupertino_ui/cupertino_ui.dart`，
   不存在 `package:flutter/material.dart` 这个导入。MD3E 控件从 `ui/m3e.dart` 取。
+- `webview_all` 精确锁定 `1.5.5`；升级前必须回归 Android/Windows 的 Cookie、
+  JS Channel、个人中心用户脚本和 Windows WebView2。Linux 仍不进入验收范围。
 - 新增第三方依赖：**先问人**，不要直接 `pub add`。
 
 ## 代码约定（从现有代码归纳，不是理想规范）

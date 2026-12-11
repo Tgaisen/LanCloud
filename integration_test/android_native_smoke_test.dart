@@ -1,19 +1,18 @@
 import 'dart:io';
 
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:lancloud/core/foreground_task_coordinator.dart';
 import 'package:lancloud/core/app_permissions.dart';
 import 'package:lancloud/core/notifications.dart';
 import 'package:lancloud/core/platform_capabilities.dart';
-import 'package:lancloud/core/platform_support.dart';
 import 'package:lancloud/core/saf_storage.dart';
 import 'package:lancloud/core/shared_downloads_storage.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/l10n/delegates.dart';
 import 'package:lancloud/main.dart';
+import 'package:lancloud/ui/lanzou_webview.dart';
 import 'package:lancloud/ui/web_page.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -26,9 +25,6 @@ void main() {
         ..physicalSize = const Size(400, 800)
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-
-      await PlatformSupport.loadAndroidSdkInt();
-      expect(PlatformSupport.androidSdkIntCached, greaterThanOrEqualTo(29));
 
       await tester.pumpWidget(
         MaterialApp(
@@ -44,9 +40,9 @@ void main() {
           ),
         ),
       );
-      await _pumpUntilFound(tester, find.byType(InAppWebView));
+      await _pumpUntilFound(tester, find.byType(LanCloudWebView));
 
-      expect(find.byType(InAppWebView), findsOneWidget);
+      expect(find.byType(LanCloudWebView), findsOneWidget);
       expect(find.text('WebView smoke'), findsOneWidget);
       expect(tester.takeException(), isNull);
 

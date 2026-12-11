@@ -92,7 +92,7 @@ if (!$nuget) {
 }
 if (!$nuget) {
   Fail @'
-PATH 里找不到 nuget.exe（flutter_inappwebview 的 Windows 构建会用它拉 WebView2 SDK）。
+PATH 里找不到 nuget.exe（webview_all 的 Windows 构建会用它拉 WebView2 SDK）。
 装到用户目录并加入 PATH（新开终端后生效）：
   New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\Programs\nuget" | Out-Null
   Invoke-WebRequest https://dist.nuget.org/win-x86-commandline/latest/nuget.exe -OutFile "$env:LOCALAPPDATA\Programs\nuget\nuget.exe"

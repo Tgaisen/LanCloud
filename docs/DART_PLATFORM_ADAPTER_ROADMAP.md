@@ -42,7 +42,9 @@
   为系统强调色，更新产物为 portable ZIP。
 - iOS：只有系统另存为、私有移动临时目录和移动 UA 为 true；其余可选能力继续
   fail closed。普通文件选择/保存仍需构建和真机验收。
-- macOS/Linux：只记录保守形态，可选能力关闭；仓库没有对应平台工程。
+- macOS：只记录保守形态，可选能力关闭；仓库没有对应平台工程。
+- Linux：已保留 Flutter 平台壳和 WebKitGTK WebView，但功能验收未启动；静态能力
+  矩阵继续保守关闭。
 - 未知 `TargetPlatform`：所有可选能力关闭。
 
 通知权限、生物识别硬件和动态色实际可用性仍属于运行时探测，不进入静态能力
@@ -79,9 +81,10 @@
   批次；单批最多 5 个文件。
 - 修改跨 `core × ui` 前，先给出文件清单、Android/Windows/iOS 行为变化、
   测试方案和遗留风险，等待明确确认。
-- `PlatformSupport` 不删除；Android SDK、ABI、WebView 合成方式和低层通道
+- `PlatformSupport` 不删除；Android ABI 和低层通道
   判断继续保留。
-- 没有 `ohos/`、`macos/`、`linux/` 工程，不创建对应目录；没有原生实现时
+- 没有 `ohos/`、`macos/` 工程，不创建对应目录；`linux/` 仅保留平台壳，
+  没有原生实现时
   不提前翻转能力值。
 - 以下工作需要原生工程与真机验收，不属于本轮 Dart 路线：iOS 自定义通道、
   Share Extension、App Group、Universal Links、Darwin 通知、后台模式；
@@ -209,7 +212,7 @@ final platformCapabilitiesProvider = Provider<PlatformCapabilities>(
 - `lib/core/platform_capabilities.dart`
 - `test/platform_capabilities_test.dart`
 
-`PlatformSupport` 继续保留 Android SDK、ABI 和 WebView 合成方式等低层探测或实现
+`PlatformSupport` 继续保留 Android ABI 等低层探测或实现
 细节，不要求把现有类删除。能力对象负责“产品是否提供”，`PlatformSupport` 负责
 “系统 API 返回什么”。
 

@@ -1,4 +1,3 @@
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/ui/lanzou_mobile_profile_compat.dart';
 
@@ -32,19 +31,14 @@ void main() {
       lanzouMobileProfileCompatibilityScript,
       contains(lanzouMobileProfileToastHandler),
     );
-  });
-
-  test('兼容脚本只在移动端个人中心启用，并在文档加载完成后注入', () {
-    expect(lanzouMobileProfileUserScripts(enabled: false), isNull);
-
-    final scripts = lanzouMobileProfileUserScripts(enabled: true);
-    expect(scripts, hasLength(1));
     expect(
-      scripts!.single.injectionTime,
-      UserScriptInjectionTime.AT_DOCUMENT_END,
+      lanzouMobileProfileCompatibilityScript,
+      contains('channel.postMessage(message)'),
     );
-    expect(scripts.single.forMainFrameOnly, isTrue);
-    expect(scripts.single.source, lanzouMobileProfileCompatibilityScript);
+    expect(
+      lanzouMobileProfileCompatibilityScript,
+      isNot(contains('flutter_inappwebview')),
+    );
   });
 
   test('Toast 只接受非空字符串并去除首尾空白', () {

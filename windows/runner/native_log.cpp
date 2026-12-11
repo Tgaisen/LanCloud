@@ -17,12 +17,12 @@
 #define FLUTTER_ENGINE_VERSION "unknown"
 #endif
 
-#ifndef INAPPWEBVIEW_VERSION
-#define INAPPWEBVIEW_VERSION "unknown"
+#ifndef WEBVIEW_ALL_VERSION
+#define WEBVIEW_ALL_VERSION "unknown"
 #endif
 
-#ifndef INAPPWEBVIEW_WINDOWS_VERSION
-#define INAPPWEBVIEW_WINDOWS_VERSION "unknown"
+#ifndef WEBVIEW_ALL_WINDOWS_VERSION
+#define WEBVIEW_ALL_WINDOWS_VERSION "unknown"
 #endif
 
 namespace {
@@ -294,15 +294,15 @@ void NativeLog::LogStartupEnvironment() {
   Info("native-env", "os=" + OsVersion() + " arch=" + Architecture() +
                          " app=" FLUTTER_VERSION +
                          " flutter_engine=" FLUTTER_ENGINE_VERSION +
-                         " inappwebview=" INAPPWEBVIEW_VERSION +
-                         " windows_plugin=" INAPPWEBVIEW_WINDOWS_VERSION);
+                         " webview_all=" WEBVIEW_ALL_VERSION +
+                         " windows_plugin=" WEBVIEW_ALL_WINDOWS_VERSION);
   Info("native-env", "webview2_runtime=" + WebView2RuntimeVersion());
   LogFileInfo(L"MSVCP140.dll");
   LogFileInfo(L"VCRUNTIME140.dll");
   LogFileInfo(L"VCRUNTIME140_1.dll");
   LogFileInfo(L"VCRUNTIME140_threads.dll");
   LogFileInfo(L"flutter_windows.dll");
-  LogFileInfo(L"flutter_inappwebview_windows_plugin.dll");
+  LogFileInfo(L"webview_all_windows_plugin.dll");
   LogFileInfo(L"WebView2Loader.dll");
 }
 

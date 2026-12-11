@@ -74,10 +74,10 @@ function(read_pubspec_lock_version package_name output_variable)
   set(${output_variable} "${package_version}" PARENT_SCOPE)
 endfunction()
 
-read_pubspec_lock_version("flutter_inappwebview" INAPPWEBVIEW_VERSION)
-read_pubspec_lock_version("flutter_inappwebview_windows" INAPPWEBVIEW_WINDOWS_VERSION)
-target_compile_definitions(${BINARY_NAME} PRIVATE "INAPPWEBVIEW_VERSION=\"${INAPPWEBVIEW_VERSION}\"")
-target_compile_definitions(${BINARY_NAME} PRIVATE "INAPPWEBVIEW_WINDOWS_VERSION=\"${INAPPWEBVIEW_WINDOWS_VERSION}\"")
+read_pubspec_lock_version("webview_all" WEBVIEW_ALL_VERSION)
+read_pubspec_lock_version("webview_all_windows" WEBVIEW_ALL_WINDOWS_VERSION)
+target_compile_definitions(${BINARY_NAME} PRIVATE "WEBVIEW_ALL_VERSION=\"${WEBVIEW_ALL_VERSION}\"")
+target_compile_definitions(${BINARY_NAME} PRIVATE "WEBVIEW_ALL_WINDOWS_VERSION=\"${WEBVIEW_ALL_WINDOWS_VERSION}\"")
 
 # Disable Windows macros that collide with C++ standard library functions.
 target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
