@@ -30,10 +30,9 @@
 
 - [x] **Android** `7+`
 - [x] **Windows** `10 1809 17763+`
-- [ ] **Linux** `保留平台壳；本地预览，不进入验收与发布`
-- [ ] **iOS** `保留目录，不进入验收与发布`
-- [ ] HarmonyOS NEXT `早期技术验证阶段`
-- [ ] 其余平台无计划
+- [ ] **Linux**
+- [ ] **HarmonyOS NEXT**
+- [ ] 其余平台暂无计划
 
 > HarmonyOS NEXT 未来数月将维持搁置状态。因目前 Flutter OpenHarmony 适配的[主要社区](https://atomgit.com/CPF-Flutter/flutter_flutter)暂未适配 Flutter 3.47，而社区分支版本经测试性能表现欠佳，且无法对齐部分关键功能。
 
@@ -49,8 +48,9 @@
 ├─ tool/                Dart 仓库工具，由 dart run 调用
 ├─ tools/               Windows 开发、构建与发布脚本
 ├─ .github/             Workflow、复合 Action 与 Release 分类
-├─ android/ windows/    产品构建平台
-├─ linux/               保留平台壳，可本地预览，不进入验收与发布
+├─ android/             Android 构建平台
+├─ windows/             Windows 构建平台
+├─ linux/               保留目录，当前不在验收范围
 ├─ ios/                 保留目录，当前不在验收范围
 ├─ assets/              图标、截图等应用资源
 └─ docs/                架构、协议、版本与发布说明
@@ -65,8 +65,6 @@
 
 - **Android**：优先选择 `arm64-v8a`；旧设备选 `armeabi-v7a`；模拟器选 `x86_64`。
 - **Windows**：目前提供便携版 `x64_portable`，需下载解压后使用；运行需要 [WebView2 运行时](https://developer.microsoft.com/zh-cn/microsoft-edge/webview2/)，如缺乏，则无法打开网页登录 / 分享浏览等内嵌网页。
-- **Linux**：当前不提供 Release 分发包；仓库保留 `linux/` 平台壳，可按
-  [docs/LINUX_BUILD.md](docs/LINUX_BUILD.md) 在 WSL 中本地构建预览。
 
 ## 构建
 
@@ -128,8 +126,8 @@ tools\agent.cmd package-windows
 
 ### Linux（本地预览）
 
-Linux 使用 WebKitGTK 4.1，不在当前产品验收和发布范围内。依赖、WSL 构建和
-WSLg 运行步骤见 [docs/LINUX_BUILD.md](docs/LINUX_BUILD.md)。
+Linux 使用 WebKitGTK 4.1，不在当前产品验收和发布范围内。仓库保留 `linux/` 平台壳，可在本地构建预览。
+细节见 [docs/LINUX_BUILD.md](docs/LINUX_BUILD.md)。
 
 ### 发布
 
