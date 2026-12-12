@@ -19,6 +19,7 @@
 | `tools\agent.cmd test` | 增量（Linux 文件分享定位复用，1 个测试文件） | **6 tests, all passed** | 约 9 s |
 | `tools\agent.cmd test` | 增量（Linux 默认与自定义下载目录，2 个测试文件） | **10 tests, all passed** | 约 10 s |
 | `tools\agent.cmd test` | 增量（Linux 下载文件名与路径安全，4 个测试文件） | **26 tests, all passed** | 约 15 s |
+| `tools\agent.cmd test` | 增量（Linux 取消下载与断点清理，1 个测试文件） | **3 tests, all passed** | 约 8 s |
 | `tools\agent.cmd format` | WebView/Cookie 迁移 | 423 files，0 changed | 约 6 s |
 | `tools\agent.cmd analyze` | 全量 | No issues found | 约 15–22 s |
 | `tools\agent.cmd analyze` | 增量（移动端个人中心 WebView 兼容层，3 个 Dart 文件） | No issues found | 约 8 s |
@@ -47,9 +48,9 @@
 不要把增量结果当成全量结论。本次 Flutter 3.50.3 升级涉及的 4 个 Dart 文件
 增量分析通过；最近一次全量分析基线来自 Flutter 3.50.0，仍为 No issues found。
 
-普通测试用例总数为 1127，包含 4 项 Windows golden 测试；最近一次全量覆盖
+普通测试用例总数为 1128，包含 4 项 Windows golden 测试；最近一次全量覆盖
 运行 1125 项全部通过。另有 4 项 Windows integration smoke，独立通过且不计入
-1127。既有基线包含降级数据库幂等迁移、
+1128。既有基线包含降级数据库幂等迁移、
 Windows 数据目录入口、全量数据清理、传输取消与启动补清理覆盖；
 此前相比 `ff3ea87` 的 1061 项增加了目录与拖拽、Golden、
 首次启动 integration 等覆盖；
@@ -84,7 +85,7 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
 | `lib` 总行数 | 67,953 |
 | `test` 测试文件 | 233 个 `*_test.dart` + 7 个 `test/support/*.dart` |
 | `test` 总行数 | 43,456 |
-| `test` 用例数 | 1127 |
+| `test` 用例数 | 1128 |
 | `integration_test` 文件 / 用例 | 3 / 9（Windows 4 项 + Android 原生 5 项） |
 | `lib/ui` 平铺文件 | 68 |
 | `lib/core` | 65 个平铺文件 + 6 个子系统目录 |
@@ -105,7 +106,7 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
 
 ## 测试安全网
 
-- 当前用例总数为 1127；最近一次 Windows 全量 1125 项全部通过；
+- 当前用例总数为 1128；最近一次 Windows 全量 1125 项全部通过；
   平台能力矩阵与 UI、
   扫码、分享、文件、下载、启动、系统分享、系统设置、更新交付、本地通知门控
   通知设置可见性、缓存清理、设备信息分支、WebView 登录 UA、动态色来源路由
@@ -183,8 +184,9 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
 - Linux 清除数据弹窗已显示“数据目录”和“危险区”，并隐藏 Windows 注册表项；
   应用数据目录实际打开 `~/.local/share/com.lancloud.lancloud`，日志目录实际
   打开 XDG Documents 下的 `logs`。补删标记优先放在用户私有的
-  `XDG_RUNTIME_DIR`，避免共享 `/tmp` 名称碰撞。危险区文案与取消流程已验证，
-  真实用户数据删除未执行。
+  `XDG_RUNTIME_DIR`，避免共享 `/tmp` 名称碰撞。真实“删除所有数据”已执行：
+  应用退出，应用数据目录、数据库、偏好与自有日志全部删除，补删标记已清理；
+  冷启动回到首次协议页，外部下载文件保持不变。
 - Linux `local_auth` 不支持的策略已明确：`CookieAuth` 在接触插件前返回
   `unavailable`，“显示 Cookie”行禁用并展示不可用原因，不显示 Cookie。
 - Linux 文件分享的桌面定位已复用 `SystemOpenAdapter`；真机分享已下载文件时，
@@ -194,6 +196,8 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
 - Linux 下载文件名已做 basename 收敛，`../` 不能越出下载目录；中文、空格、
   多扩展名和重名生成 `name(1).ext` 均有专项测试，取消下载继续由现有传输/页面
   测试覆盖。
+- Linux 固定目录运行中取消下载已验证：任务移除、`.part` 断点文件删除，
+  不残留最终文件；分享页取消入口与传输管理器清理均有测试。
 - 以上只证明构建与安装链路正常；登录、分享解析、后台传输、备份恢复、返回手势、
   Windows 拖放等人工功能验收仍需单独记录。
 
@@ -235,9 +239,8 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
   重复启动时呈现已有窗口；用户已确认不会创建新窗口，更完整的并发数据场景
   仍待人工验收。Linux 另存为、文件/目录拖放和终态通知已通过真机验证；
   `local_auth` 没有 Linux 实现，查看 Cookie 已明确 fail closed 并禁用入口。
-  清除数据入口、目录打开、默认下载和自定义下载目录已通过真机验证，删除全部
-  真实用户数据仍需在备份后单独验收；这些均不应因为“常规功能初步可用”提前
-  视为已验收。人工验收清单见
+  清除数据入口、目录打开、真实全量删除、默认下载和自定义下载目录已通过真机
+  验证；这些仍不应因为“常规功能初步可用”提前视为正式产品验收。人工验收清单见
   [LINUX_ACCEPTANCE.md](LINUX_ACCEPTANCE.md)。
 - Windows OverlayPortal/UIA 上游间歇风险继续观察，不误判为业务回归。
 - 日志清理已增加 Windows 临时目录有界重试，清理用例也会等待目录可见性与

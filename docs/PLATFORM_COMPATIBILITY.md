@@ -237,7 +237,7 @@ Linux 标为非正式验收，原因不是主流程不可用，而是桌面系�
 | --- | --- | --- | --- |
 | 构建与启动 | Flutter Linux + WebKitGTK + FFI SQLite | 已真机运行；无 CI 和发布产物 | P2 |
 | WebView 登录 / 个人中心 | `webview_all`、Cookie、JS Channel | 初步可用；补真实蓝奏云账号、保存流程与长页面回归 | P1 |
-| 文件选择与下载 | `file_picker`、Downloads/LanCloud、普通路径 | 默认/自定义目录、重名、中文/空格、多扩展名与路径穿越防护已覆盖；继续补端到端取消 | **P1 路径完成** |
+| 文件选择与下载 | `file_picker`、Downloads/LanCloud、普通路径 | 默认/自定义目录、重名、特殊字符、路径穿越和运行中取消清理均已覆盖 | **P1 完成** |
 | 打开文件 / 定位文件夹 | `MacOSSystemOpenAdapter` / `LinuxSystemOpenAdapter` | macOS 保持 `open`；Linux 优先 `xdg-open` 并回退 `gio open`，单元测试已覆盖，Ubuntu 真机 UI 待验收 | **P0 部分完成** |
 | “另存为” | `file_picker.saveFile` + XDG portal | Linux 能力已开启；运行日志通过门户保存并核对内容，备份导出复用同一路径 | **P1 已完成** |
 | 单实例 | Linux runner 使用 `GtkApplication` 唯一性 | 第二次启动已转发 `Activate` 并退出；用户真机确认不创建新窗口，并发数据场景待专项验收 | **P0 已完成** |
@@ -245,7 +245,7 @@ Linux 标为非正式验收，原因不是主流程不可用，而是桌面系�
 | 本地通知 | `flutter_local_notifications` + `LinuxInitializationSettings` | Linux 已初始化并发送真实终态通知；无声音、默认动作“打开”，常驻进度保持关闭 | **P1 已完成** |
 | 安全存储 | `flutter_secure_storage_linux` + Secret Service | 真机依赖 libsecret/keyring；补注销、锁屏和迁移验收 | P1 |
 | 查看 Cookie 验证 | `local_auth` + `CookieAuth` 平台守卫 | Linux 已在插件调用前 fail closed，入口禁用并说明原因；未来如需启用再引入桌面认证方案 | **P1 策略完成** |
-| 应用数据目录 / 全量清理 | `PlatformAppDataResetService` + 桌面目录打开端口 | Linux 入口已显示，目录已真机打开；补删标记使用 XDG runtime，真实全量删除待备份后验收 | **P1 入口完成** |
+| 应用数据目录 / 全量清理 | `PlatformAppDataResetService` + 桌面目录打开端口 | Linux 入口、目录打开与真实全量删除均已通过；补删标记使用 XDG runtime | **P1 完成** |
 | 系统分享 | 桌面文本走剪贴板，文件走“定位” | 文本可用；文件定位已复用 `SystemOpenAdapter` 并真机打开所在目录，无原生分享面板 | **P1 定位完成** |
 | 深链 / 分享收件箱 | 无 Linux 原生入口 | 需要 `.desktop` MIME/URL handler 和单实例转发 | P2 |
 | 应用图标 / 桌面入口 | Linux runner 只有可执行文件 | 需要安装包、`.desktop`、图标和 desktop database 更新 | P2 |
@@ -309,7 +309,7 @@ Linux 标为非正式验收，原因不是主流程不可用，而是桌面系�
   和数据库 smoke，并经用户真机确认不会创建新窗口；后续继续完成真实 UI
   打开/定位和数据并发验收。Linux `file_picker.saveFile` 已通过日志导出真机
   验证，备份导出复用该路径。
-- 第二阶段继续开启并验收已有实现：真实全量删除和剩余文件边界场景。
+- 第二阶段继续开启并验收已有实现：安全存储与剩余 WebView/下载回归。
 - 第三阶段处理产品级桌面集成：`.desktop`、图标、MIME/URL handler、分享收件、
   原生分享面板、动态色、可选桌面身份验证、更新与安装包格式。
 - 在完成正式验收前，Linux 仍不进入 CI 或产品发布产物；能力矩阵继续只开启
@@ -323,7 +323,7 @@ Linux 标为非正式验收，原因不是主流程不可用，而是桌面系�
 | 剩余 10 个文件、16 处 `PlatformSupport` 分支 getter | 已确认均为低层实现或 adapter factory；新增平台时仍可能误复用 | 默认保留；只在出现明确产品语义或新平台实现时拆窄接口 |
 | Darwin 通知初始化尚未接入 | iOS/macOS 即使接入目标也无法正常发本地通知 | 增加 Darwin 初始化与权限分支 |
 | 全桌面平台共用“分享 = 复制文本/定位文件” | macOS 会失去原生分享体验 | 增加桌面分享能力适配，保留降级 |
-| Linux 已有初步真机反馈但未系统验收 | 打开文件/定位、单实例、另存为、文件/目录拖放、终态通知、清理入口、Cookie 安全降级、文件分享定位、下载目录与路径安全已接入并通过基础验证，但打开/定位 UI、真实全量删除和原生分享面板仍有已知差异 | 先完成打开/定位 UI 与真实全量删除验收，再逐项开启能力并建立验收清单 |
+| Linux 已有初步真机反馈但未系统验收 | 打开文件/定位、单实例、另存为、文件/目录拖放、终态通知、清理入口、真实全量删除、Cookie 安全降级、文件分享定位、下载目录、路径安全与取消清理已接入并通过基础验证，但打开/定位 UI 和原生分享面板仍有已知差异 | 先完成打开/定位 UI 验收，再继续 WebView、安全存储与安装包等专项 |
 | HAP 与 APK 更新语义不同 | 直接复用更新服务会向鸿蒙用户展示错误制品 | 使用独立 `UpdateAdapter` 和发布通道 |
 | 后台自动任务只在启动/回前台补检 | 用户可能误以为关闭应用后仍会定时执行 | 在 UI、文档和商店说明中保持同一承诺 |
 

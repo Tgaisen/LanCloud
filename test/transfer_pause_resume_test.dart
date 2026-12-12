@@ -65,6 +65,53 @@ void main() {
       expect(downloader.calls, 2);
     });
 
+    test('should 在 Linux 固定目录取消下载后清理断点文件', () async {
+      final tempDir = Directory.systemTemp.createTempSync(
+        'lancloud-transfer-cancel',
+      );
+      addTearDown(() async {
+        try {
+          await tempDir.delete(recursive: true);
+        } catch (_) {}
+      });
+      final payload = List<int>.generate(2048, (index) => index % 181);
+      final downloader = PausingDownloader(payload);
+      final manager = TransferManager.withDependencies(
+        TransferDependencies(
+          store: FakeTransferStore(),
+          accounts: FakeTransferAccountPort(),
+          download: FakeTransferDownloadPort(tempDir.path),
+          settings: StoreTransferSettingsPort(
+            SettingsStore()..maxDownloads = 1,
+          ),
+        ),
+        downloader: downloader,
+      );
+      addTearDown(manager.dispose);
+
+      manager.addDownload(
+        url: 'https://cdn.example/file',
+        name: '蓝云 报告.zip',
+        size: payload.length,
+      );
+      final task = manager.tasks.single;
+      await downloader.started.future;
+      final partialPath = p.join(tempDir.path, '${task.id}.part');
+      expect(await File(partialPath).exists(), isTrue);
+
+      manager.cancel(task.id);
+      await downloader.paused.future;
+      await waitForTransferCondition(() => task.removed);
+
+      expect(manager.tasks, isEmpty);
+      for (var attempt = 0; attempt < 200; attempt++) {
+        if (!await File(partialPath).exists()) break;
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(await File(partialPath).exists(), isFalse);
+      expect(task.savedPath, isNull);
+    });
+
     test('should 在 TransferManager 内解析缺失直链后开始下载', () async {
       final tempDir = Directory.systemTemp.createTempSync(
         'lancloud-transfer-resolve',

@@ -105,7 +105,7 @@
    - Linux `file_picker.saveFile` 已开启并通过日志导出真机验证；继续验收
      普通下载目录和自定义目录已完成。
    - `desktop_drop` 文件与目录拖入已开启并完成真机上传验证。
-   - XDG 应用数据目录、日志目录与清理入口已完成；真实全量删除待用户备份后验收。
+   - XDG 应用数据目录、日志目录、清理入口与真实全量删除均已完成。
    - `flutter_local_notifications` 的 Linux 初始化和终态通知已完成并验证。
 3. **P1：安全与系统集成**
    - Secret Service 可用性、账号迁移和注销清理。
@@ -142,6 +142,8 @@
 | Linux P1F | ✅ 完成 | 文件分享的桌面定位通过 `SystemOpenAdapter` 复用 Linux 打开实现，真机路径验证通过 |
 | Linux P1G | ✅ 完成 | 默认下载目录和自定义目录均已在 Linux 真机验证，实际下载文件成功保存 |
 | Linux P1H | ✅ 完成 | Linux 下载路径收敛到 basename，重名、中文、空格与多扩展名测试通过 |
+| Linux P1I | ✅ 完成 | 运行中取消下载后任务移除、断点文件清理且无最终文件残留 |
+| Linux P1J | ✅ 完成 | 真机执行删除所有数据：进程退出、本机数据清空、冷启动不恢复账号 |
 
 当前仍有 10 个 Dart 文件引用 `PlatformSupport` 的分支
 getter，共 16 处：`isDesktop` 3 处、`isWindows` 9 处、`isAndroid` 4 处、
