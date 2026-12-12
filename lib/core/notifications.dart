@@ -296,8 +296,16 @@ class NotificationService
         // 没有这个路径，Windows 的 toast 就不显示应用图标
         iconPath: await _windowsIconPath(),
       );
+      final linux = LinuxInitializationSettings(
+        defaultActionName: i18n?.open ?? '打开',
+        defaultSuppressSound: true,
+      );
       await _plugin.initialize(
-        settings: InitializationSettings(android: android, windows: windows),
+        settings: InitializationSettings(
+          android: android,
+          linux: linux,
+          windows: windows,
+        ),
         onDidReceiveNotificationResponse: (response) {
           _handlePayload(response.payload);
         },

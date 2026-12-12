@@ -142,7 +142,7 @@ final class PlatformCapabilities {
     supportsDocumentProviderUpload: false,
     supportsIncomingShare: false,
     supportsForegroundTask: false,
-    supportsLocalNotifications: false,
+    supportsLocalNotifications: true,
     supportsPersistentProgressNotifications: false,
     supportsEdgeToEdgeSystemUi: false,
     supportsSystemShare: false,

@@ -123,7 +123,7 @@ Dart 侧可先实施的拆分、能力开关和分批改造计划见
 | 识别剪贴板中的蓝奏云链接 | ✅ 默认关闭，回前台时读取 | ✅ | ◐ Flutter 剪贴板路径可复用，待桌面生命周期验收 | — 共享逻辑可复用 | ◐ 共享逻辑可复用，系统剪贴板提示待验收 | — 共享逻辑可复用 |
 | 打开外部网页 | ✅ 优先 Custom Tabs，失败回退默认浏览器 | ✅ 默认浏览器 | ✅ `url_launcher` 默认浏览器；依赖系统 URL handler | — 系统浏览器/Ability | ◐ 默认浏览器路径可复用 | — 默认浏览器 |
 | 生物识别/锁屏验证 | ✅ | ✅ Windows Hello 路径 | ○ `local_auth` 当前无 Linux 平台实现 | — 需 `local_auth` OHOS 适配 | ◐ 插件可走 Face ID/密码；缺 Face ID 用途声明，未验收 | — 插件声明支持，无工程 |
-| 本地通知 | ✅ 传输进度、完成、收藏检测/更新、WebDAV 进度 | ✅ 完成/失败和收藏更新提醒；不显示常驻进度，进度设置入口隐藏 | ○ 通知插件声明支持 Linux，但服务尚未初始化 Linux，能力关闭 | — 基础通知优先，进度能力待验证 | ○ `supportsLocalNotifications=false`；Darwin 初始化未接入 | ○ 未初始化 |
+| 本地通知 | ✅ 传输进度、完成、收藏检测/更新、WebDAV 进度 | ✅ 完成/失败和收藏更新提醒；不显示常驻进度，进度设置入口隐藏 | ✅ 终态和收藏更新通知；无声音、默认动作“打开”，常驻进度关闭 | — 基础通知优先，进度能力待验证 | ○ `supportsLocalNotifications=false`；Darwin 初始化未接入 | ○ 未初始化 |
 | 通知权限管理 | ✅ | N/A | N/A | — | ○ 能力关闭；设置入口隐藏 | — |
 | 安装未知来源应用 | ✅ | N/A | N/A | — HAP 不能复用 APK 安装流程 | N/A | N/A |
 | 忽略电池优化 | ✅ | N/A | N/A | — | N/A | N/A |
@@ -238,7 +238,7 @@ Linux 标为非正式验收，原因不是主流程不可用，而是桌面系�
 | “另存为” | `file_picker.saveFile` + XDG portal | Linux 能力已开启；运行日志通过门户保存并核对内容，备份导出复用同一路径 | **P1 已完成** |
 | 单实例 | Linux runner 使用 `GtkApplication` 唯一性 | 第二次启动已转发 `Activate` 并退出；用户真机确认不创建新窗口，并发数据场景待专项验收 | **P0 已完成** |
 | 拖放上传 | `desktop_drop` + 统一目录展开 | Linux 已开启；普通文件与目录拖入均通过真机上传，拖拽文本仍关闭 | **P1 已完成** |
-| 本地通知 | `flutter_local_notifications` 声明支持 Linux | `NotificationService` 只初始化 Android/Windows，未提供 Linux settings | P1 |
+| 本地通知 | `flutter_local_notifications` + `LinuxInitializationSettings` | Linux 已初始化并发送真实终态通知；无声音、默认动作“打开”，常驻进度保持关闭 | **P1 已完成** |
 | 安全存储 | `flutter_secure_storage_linux` + Secret Service | 真机依赖 libsecret/keyring；补注销、锁屏和迁移验收 | P1 |
 | 查看 Cookie 验证 | `local_auth` | 当前无 Linux 平台实现，会回退为不可用；需桌面认证方案或明确定义降级策略 | P1 |
 | 应用数据目录 / 全量清理 | `PlatformAppDataResetService` | 打开目录和“删除所有数据”入口按 Windows 隐藏；Linux 应使用 XDG 目录与 `gio`/文件管理器 | P1 |
@@ -305,8 +305,7 @@ Linux 标为非正式验收，原因不是主流程不可用，而是桌面系�
   和数据库 smoke，并经用户真机确认不会创建新窗口；后续继续完成真实 UI
   打开/定位和数据并发验收。Linux `file_picker.saveFile` 已通过日志导出真机
   验证，备份导出复用该路径。
-- 第二阶段继续开启并验收已有实现：下载目录、Linux 本地通知、XDG 应用数据
-  目录和全量清理。
+- 第二阶段继续开启并验收已有实现：下载目录、XDG 应用数据目录和全量清理。
 - 第三阶段处理产品级桌面集成：`.desktop`、图标、MIME/URL handler、分享收件、
   动态色、安全查看 Cookie、更新与安装包格式。
 - 在完成正式验收前，Linux 仍不进入 CI 或产品发布产物；能力矩阵继续只开启
@@ -318,9 +317,9 @@ Linux 标为非正式验收，原因不是主流程不可用，而是桌面系�
 | --- | --- | --- |
 | iOS `file_picker` 普通选择/保存未构建验收 | 共享测试通过不代表 iOS 权限、sandbox 与文件 URI 行为已验证 | 做 iOS 构建和真机文件读写验收后再评估发布 |
 | 剩余 10 个文件、16 处 `PlatformSupport` 分支 getter | 已确认均为低层实现或 adapter factory；新增平台时仍可能误复用 | 默认保留；只在出现明确产品语义或新平台实现时拆窄接口 |
-| 通知初始化只声明 Android/Windows | iOS/macOS 即使接入目标也无法正常发本地通知 | 增加 Darwin 初始化与权限分支 |
+| Darwin 通知初始化尚未接入 | iOS/macOS 即使接入目标也无法正常发本地通知 | 增加 Darwin 初始化与权限分支 |
 | 全桌面平台共用“分享 = 复制文本/定位文件” | macOS 会失去原生分享体验 | 增加桌面分享能力适配，保留降级 |
-| Linux 已有初步真机反馈但未系统验收 | 打开文件/定位、单实例、另存为和文件/目录拖放已接入并通过基础验证，但打开/定位 UI、通知和分享仍有已知差异 | 先完成打开/定位 UI 验收，再逐项开启能力并建立验收清单 |
+| Linux 已有初步真机反馈但未系统验收 | 打开文件/定位、单实例、另存为、文件/目录拖放和终态通知已接入并通过基础验证，但打开/定位 UI 和分享仍有已知差异 | 先完成打开/定位 UI 验收，再逐项开启能力并建立验收清单 |
 | HAP 与 APK 更新语义不同 | 直接复用更新服务会向鸿蒙用户展示错误制品 | 使用独立 `UpdateAdapter` 和发布通道 |
 | 后台自动任务只在启动/回前台补检 | 用户可能误以为关闭应用后仍会定时执行 | 在 UI、文档和商店说明中保持同一承诺 |
 

@@ -117,7 +117,7 @@ void main() {
       );
     });
 
-    test('应该为 Linux 只开启已实现的文件另存为与桌面拖拽', () {
+    test('应该为 Linux 只开启已实现的桌面能力', () {
       _expectCapabilities(
         PlatformCapabilities.forPlatform(TargetPlatform.linux),
         const PlatformCapabilities(
@@ -127,7 +127,7 @@ void main() {
           supportsDocumentProviderUpload: false,
           supportsIncomingShare: false,
           supportsForegroundTask: false,
-          supportsLocalNotifications: false,
+          supportsLocalNotifications: true,
           supportsPersistentProgressNotifications: false,
           supportsEdgeToEdgeSystemUi: false,
           supportsSystemShare: false,

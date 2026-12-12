@@ -13,6 +13,7 @@
 | `tools\agent.cmd test` | 增量（WebView/Cookie 迁移收口，28 个测试文件） | **176 tests, all passed** | 约 24 s |
 | `tools\agent.cmd test` | 增量（Linux 系统文件打开 adapter，1 个测试文件） | **8 tests, all passed** | 约 13 s |
 | `tools\agent.cmd test` | 增量（Linux 桌面拖拽与目录展开，24 个测试文件） | **167 tests, all passed** | 约 27 s |
+| `tools\agent.cmd test` | 增量（Linux 本地通知能力，31 个测试文件） | **195 tests, all passed** | 约 26 s |
 | `tools\agent.cmd format` | WebView/Cookie 迁移 | 423 files，0 changed | 约 6 s |
 | `tools\agent.cmd analyze` | 全量 | No issues found | 约 15–22 s |
 | `tools\agent.cmd analyze` | 增量（移动端个人中心 WebView 兼容层，3 个 Dart 文件） | No issues found | 约 8 s |
@@ -171,6 +172,9 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
   多次保存结果 SHA-256 一致。
 - Linux 桌面拖拽已在 Ubuntu 真机完成普通文件与目录验收：单文件拖入得到 1 个
   文件，目录拖入递归展开为 2 个文件，全部上传成功；Linux 拖拽文本仍保持关闭。
+- Linux 本地通知已通过真实 D-Bus 冒烟：`NotificationService` 初始化成功，
+  `org.freedesktop.Notifications.Notify` 收到带“打开”动作、无声音的终态通知；
+  常驻进度通知仍关闭。
 - 以上只证明构建与安装链路正常；登录、分享解析、后台传输、备份恢复、返回手势、
   Windows 拖放等人工功能验收仍需单独记录。
 
@@ -210,9 +214,9 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
   `gio open`，单元测试已覆盖命令、文件缺失、无关联程序与定位目录；真实 UI
   打开/定位仍待人工验收。Linux runner 已启用 `GtkApplication` 唯一性，并在
   重复启动时呈现已有窗口；用户已确认不会创建新窗口，更完整的并发数据场景
-  仍待人工验收。Linux 另存为与文件/目录拖放已通过真机验证；通知尚未初始化
-  Linux 后端，`local_auth` 也没有 Linux 实现；这些均不应因为“常规功能初步
-  可用”提前视为已验收。人工验收清单见
+  仍待人工验收。Linux 另存为、文件/目录拖放和终态通知已通过真机验证；
+  `local_auth` 没有 Linux 实现；这些均不应因为“常规功能初步可用”提前视为
+  已验收。人工验收清单见
   [LINUX_ACCEPTANCE.md](LINUX_ACCEPTANCE.md)。
 - Windows OverlayPortal/UIA 上游间歇风险继续观察，不误判为业务回归。
 - 日志清理已增加 Windows 临时目录有界重试，清理用例也会等待目录可见性与
