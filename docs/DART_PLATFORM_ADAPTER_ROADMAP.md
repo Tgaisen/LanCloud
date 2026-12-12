@@ -145,6 +145,7 @@
 | Linux P1I | ✅ 完成 | 运行中取消下载后任务移除、断点文件清理且无最终文件残留 |
 | Linux P1J | ✅ 完成 | 真机执行删除所有数据：进程退出、本机数据清空、冷启动不恢复账号 |
 | Linux P1K | ✅ 完成 | TXT/PDF/PNG/ZIP、目录定位和无关联文件均通过真实 adapter smoke；launcher 不再阻塞 |
+| Linux P1L | ✅ 初步完成 | 真实账号登录、Cookie 落盘、桌面/移动个人中心、中文昵称保存与冷启动恢复均通过 |
 
 当前仍有 10 个 Dart 文件引用 `PlatformSupport` 的分支
 getter，共 16 处：`isDesktop` 3 处、`isWindows` 9 处、`isAndroid` 4 处、
