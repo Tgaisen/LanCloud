@@ -40,6 +40,41 @@ build/linux/x64/release/bundle/
 `pubspec.yaml` 已为 Linux 配置系统 SQLite；`linux/CMakeLists.txt` 显式固定
 bundle 安装前缀，兼容 CMake 4.x。
 
+bundle 同时包含桌面入口和应用图标，布局如下：
+
+```text
+bundle/
+├── lancloud
+├── data/
+├── lib/
+└── share/
+    ├── applications/com.lancloud.lancloud.desktop
+    └── icons/hicolor/
+        ├── 192x192/apps/com.lancloud.lancloud.png
+        └── scalable/apps/com.lancloud.lancloud.svg
+```
+
+当前没有安装包，`.desktop` 的 `Exec` 指向构建时 bundle 的绝对路径；移动 bundle
+后需要重新构建。该入口属于 Linux 本地预览 bundle，不代表 Linux 已进入正式
+发布范围。
+
+在 Ubuntu 上可执行以下基础验证：
+
+```bash
+bundle=build/linux/x64/release/bundle
+desktop-file-validate \
+  "$bundle/share/applications/com.lancloud.lancloud.desktop"
+update-desktop-database "$bundle/share/applications"
+test -x "$bundle/lancloud"
+test -f "$bundle/share/icons/hicolor/192x192/apps/com.lancloud.lancloud.png"
+test -f "$bundle/share/icons/hicolor/scalable/apps/com.lancloud.lancloud.svg"
+```
+
+`desktop-file-validate` 应无输出；`update-desktop-database` 应正常退出。本批没有
+声明 `MimeType`，因此不会注册蓝奏云链接或文件类型，MIME cache 为空是预期结果。
+图标通过 XDG hicolor 主题解析；当前 bundle 不携带自己的 `index.theme`，避免
+覆盖系统 hicolor 主题。
+
 ## WSLg 运行
 
 确保 D-Bus 用户会话和 `gnome-keyring` 已经运行，然后执行：
