@@ -5,6 +5,22 @@
 >
 > 历史数字只代表对应提交时点，不应直接作为当前仓库状态。
 
+## 2026-12-12 WebView 统一迁移与 Linux 平台壳
+
+- 将 `flutter_inappwebview 6.2.0-beta.3` 统一替换为 `webview_all 1.5.5`；
+  Android、Windows、Linux 共用同一套登录页和个人中心 WebView 适配层。
+- 新增 [`lanzou_webview.dart`](../lib/ui/lanzou_webview.dart) 适配入口：
+  统一处理 Cookie 写入校验、
+  导航回调、User-Agent、JS Channel 和个人中心用户脚本。
+- 新增 `lib/core/cookie_header.dart`，把 Cookie 请求头解析/序列化从页面逻辑
+  中抽离；移除仅服务于旧插件的 Android SDK 预热与 Hybrid Composition 分支。
+- 创建 `linux/` Flutter 平台壳，Linux 使用 WebKitGTK 4.1；仍不纳入 Android、
+  Windows 的产品验收或发布范围。
+- 验证结果：全量 coverage **1113 tests all passed**（约 4 min 54 s），生产代码
+  行覆盖 80.2%；Windows integration **4 passed / 5 skipped**，新增本地 HTTP
+  Cookie 注入 smoke；Android debug 三 ABI、Windows debug 和 Linux x64 release
+  均构建成功，Linux 已在 WSLg 启动。
+
 ## 2026-11-22 覆盖率审计与备份 integration
 
 - 新增 `tools\agent.cmd coverage`，默认跑全量测试并生成

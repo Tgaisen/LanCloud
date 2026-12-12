@@ -16,6 +16,7 @@
 | `docs/RIVERPOD_MIGRATION_ASSESSMENT.md` | 需要了解 Riverpod 迁移决策与历史；当前状态约定以本文件和架构文档为准 |
 | `docs/FLUTTER_3_50_UPGRADE.md` | 升级 Flutter、Material 组件栈、Android 构建工具或本地化生成器 |
 | `docs/DEVICE_ACCEPTANCE.md` | Android 系统选择器、运行时权限、深链或 Share Inbox 相关改动 |
+| `docs/LINUX_BUILD.md` | 修改 Linux 平台壳、WebView Linux 后端或在 WSL 中构建运行 |
 
 ## 工具链：唯一入口是 `tools\agent.cmd`
 
@@ -26,18 +27,18 @@
 ——会用到另一套环境（`flutter doctor` 报的是 Android Studio 自带的 JDK 25），出问题极难排查。
 
 ```powershell
-C:\Users\Potato\Desktop\LanCloud\tools\agent.cmd analyze   # 有未提交改动→只分析它们；否则全量
-C:\Users\Potato\Desktop\LanCloud\tools\agent.cmd test      # 自动推断受影响的测试；推断不出→全量
-C:\Users\Potato\Desktop\LanCloud\tools\agent.cmd coverage  # 全量测试并生成 coverage\lcov.info
-C:\Users\Potato\Desktop\LanCloud\tools\agent.cmd golden-update   # 更新 Windows golden 基准图
-C:\Users\Potato\Desktop\LanCloud\tools\agent.cmd integration-test # 默认在 Windows 跑 integration_test
-C:\Users\Potato\Desktop\LanCloud\tools\agent.cmd format    # 格式化 lib / test / integration_test / tool，与 CI 一致
-C:\Users\Potato\Desktop\LanCloud\tools\agent.cmd gen-l10n  # 改完 arb 之后
-C:\Users\Potato\Desktop\LanCloud\tools\agent.cmd build-android  # 默认 debug + 拆 ABI
-C:\Users\Potato\Desktop\LanCloud\tools\agent.cmd build-windows  # 默认 debug
-C:\Users\Potato\Desktop\LanCloud\tools\agent.cmd package-android
-C:\Users\Potato\Desktop\LanCloud\tools\agent.cmd package-windows
-C:\Users\Potato\Desktop\LanCloud\tools\agent.cmd help      # 全部动词
+tools\agent.cmd analyze   # 有未提交改动→只分析它们；否则全量
+tools\agent.cmd test      # 自动推断受影响的测试；推断不出→全量
+tools\agent.cmd coverage  # 全量测试并生成 coverage\lcov.info
+tools\agent.cmd golden-update   # 更新 Windows golden 基准图
+tools\agent.cmd integration-test # 默认在 Windows 跑 integration_test
+tools\agent.cmd format    # 格式化 lib / test / integration_test / tool，与 CI 一致
+tools\agent.cmd gen-l10n  # 改完 arb 之后
+tools\agent.cmd build-android  # 默认 debug + 拆 ABI
+tools\agent.cmd build-windows  # 默认 debug
+tools\agent.cmd package-android
+tools\agent.cmd package-windows
+tools\agent.cmd help      # 全部动词
 ```
 
 其他动词：`pub-get`、`golden-update`、`integration-test`、
@@ -106,6 +107,8 @@ tools/                 Windows 工具链、Agent、构建和发布入口
 - Flutter 3.50 起 Material / Cupertino 设计库正式从框架弃用：用
   `package:material_ui/material_ui.dart` 和 `package:cupertino_ui/cupertino_ui.dart`，
   不存在 `package:flutter/material.dart` 这个导入。MD3E 控件从 `ui/m3e.dart` 取。
+- `webview_all` 精确锁定 `1.5.5`；升级前必须回归 Android/Windows 的 Cookie、
+  JS Channel、个人中心用户脚本和 Windows WebView2。Linux 仍不进入验收范围。
 - 新增第三方依赖：**先问人**，不要直接 `pub add`。
 
 ## 代码约定（从现有代码归纳，不是理想规范）
@@ -135,7 +138,8 @@ tools/                 Windows 工具链、Agent、构建和发布入口
 - `pubspec.yaml` 与 `lib/core/app_info.dart` 的版本行
 - `android/gradle.properties` 里的 `force-version-code-ignoring-abi`
 - `lib/core/third_party_licenses.dart` 的登记结构（许可证合规）
-- `analysis_options.yaml` 的 `exclude` 列表
+- `analysis_options.yaml` 的 `exclude` 列表；其中 Android、iOS、Windows、
+  Linux 原生平台目录排除是有意配置，不要增删
 
 ## 完成定义（DoD）
 

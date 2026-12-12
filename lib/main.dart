@@ -17,7 +17,6 @@ import 'core/favorites/favorite_monitor.dart';
 import 'core/incoming_links.dart';
 import 'core/notifications.dart';
 import 'core/platform_capabilities.dart';
-import 'core/platform_support.dart';
 import 'core/share_inbox.dart';
 import 'core/shared_downloads_gateway.dart';
 import 'core/system_motion.dart';
@@ -85,14 +84,6 @@ Future<void> main() async {
   // 非 edgeToEdge 模式在 API 36 上会被系统忽略，这里保持与系统一致。
   // 桌面端没有系统栏，iOS 当前也不走 Android 的 edge-to-edge 初始化。
   unawaited(initializePlatformSystemUi());
-  // 平台能力预热：Android SDK 级别（WebView 的合成方式按它判定，
-  // 见 web_page.dart / web_login_page.dart）。留一行日志，
-  // 排查「为什么这台设备的 WebView 表现不同」时能对上号。
-  unawaited(
-    PlatformSupport.loadAndroidSdkInt().then((value) {
-      if (value != null) debugPrint('[LanCloud] androidSdkInt=$value');
-    }),
-  );
   // 运行日志：把异常与 debugPrint 写进本机文件，用户可在设置-隐私里导出
   await AppLog.instance.init();
   final defaultOnError = FlutterError.onError;

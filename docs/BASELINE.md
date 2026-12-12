@@ -1,6 +1,6 @@
 # 回归基线
 
-> 当前快照日期：2026-12-03。
+> 当前快照日期：2026-12-12。
 >
 > 本文件只记录当前仓库状态；逐次迁移和增量测试历史见
 > [BASELINE_HISTORY.md](BASELINE_HISTORY.md)。
@@ -9,6 +9,9 @@
 
 | 命令 | 口径 | 结果 | 耗时 |
 | --- | --- | --- | --- |
+| `tools\agent.cmd test` | 全量（Windows，Flutter 3.50.3 升级后） | **1113 tests, all passed** | 约 3 min 52 s |
+| `tools\agent.cmd test` | 增量（WebView/Cookie 迁移收口，28 个测试文件） | **176 tests, all passed** | 约 24 s |
+| `tools\agent.cmd format` | WebView/Cookie 迁移 | 423 files，0 changed | 约 6 s |
 | `tools\agent.cmd analyze` | 全量 | No issues found | 约 15–22 s |
 | `tools\agent.cmd analyze` | 增量（移动端个人中心 WebView 兼容层，3 个 Dart 文件） | No issues found | 约 8 s |
 | `tools\agent.cmd analyze` | 增量（顶部切页与右窗格动效，2 个 Dart 文件） | No issues found | 约 19 s |
@@ -22,19 +25,23 @@
 | `tools\agent.cmd test` | 增量（Golden，2 个测试文件） | **4 tests, all passed** | 约 13 s |
 | `tools\agent.cmd test` | 增量（测试基座与拆分文件，41 个测试文件） | **339 tests, all passed** | 约 1 min 8 s |
 | `tools\agent.cmd test` | 增量（file_picker 目录 URI，1 个测试文件） | **4 tests, all passed** | 约 9 s |
-| `tools\agent.cmd coverage` | 全量（Windows，含 Golden） | **1111 tests, all passed**；生产代码行覆盖 80.1% | 约 4 min 2 s |
-| `tools\agent.cmd integration-test` | Windows；Android-only 用例跳过 | **3 tests passed, 5 skipped** | 缓存构建约 1 min 8 s |
+| `tools\agent.cmd coverage` | 全量（Windows，含 Golden；WebView 迁移后） | **1113 tests, all passed**；生产代码行覆盖 80.2% | 约 4 min 54 s |
+| `tools\agent.cmd integration-test windows` | Windows；新增 WebView2 + Cookie smoke，Android-only 用例跳过 | **4 tests passed, 5 skipped** | 缓存构建约 1 min 53 s |
 | `tools\agent.cmd integration-test emulator-5554` | Android 17 / API 37，逐文件验证 | `app_smoke` 2/2、备份 1/1、Android 原生 5/5 | 构建约 2–4 min |
 | `tools\agent.cmd format` | 移动端个人中心 WebView 兼容层 | 420 files，0 changed | 约 3 s |
 | `tools\agent.cmd build-android` | debug，拆分 ABI | `app-<abi>-debug.apk` | 首次构建约 5 min 46 s |
+| `tools\agent.cmd build-android` | debug，拆分 ABI；`webview_all` 迁移后 | `app-<abi>-debug.apk` | 约 6 min 33 s |
+| `tools\agent.cmd build-android` | debug；移除 Android SDK 预热后的二次增量构建 | `app-<abi>-debug.apk` | 约 3 min 32 s |
+| `tools\agent.cmd build-windows` | debug；`webview_all` 迁移后 | `lancloud.exe` | 约 3 min 10 s |
 | `tools\agent.cmd build-android --release --universal` | release，含插件注册兼容步骤 | `app-release.apk`（74.8 MB） | 约 4 min 17 s |
 
 当前分析结果为 0 issue 是硬基线。出现红灯时，先判断是否为本次改动引入；
-不要把增量结果当成全量结论。Flutter 3.50.0 下全量分析已重跑并通过。
+不要把增量结果当成全量结论。本次 Flutter 3.50.3 升级涉及的 4 个 Dart 文件
+增量分析通过；最近一次全量分析基线来自 Flutter 3.50.0，仍为 No issues found。
 
-普通测试用例总数为 1112，包含 4 项 Windows golden 测试；当前全量覆盖结果
-仍为改动前 1111 项全部通过，本轮新增用例只跑了增量。另有 3 项 Windows
-integration smoke，独立通过且不计入 1112。既有基线包含降级数据库幂等迁移、
+普通测试用例总数为 1114，包含 4 项 Windows golden 测试；最近一次全量覆盖
+运行 1113 项全部通过。另有 4 项 Windows integration smoke，独立通过且不计入
+1114。既有基线包含降级数据库幂等迁移、
 Windows 数据目录入口、全量数据清理、传输取消与启动补清理覆盖；
 此前相比 `ff3ea87` 的 1061 项增加了目录与拖拽、Golden、
 首次启动 integration 等覆盖；
@@ -65,20 +72,21 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
 
 | 指标 | 当前值 |
 | --- | ---: |
-| `lib` Dart 文件 | 175 |
-| `lib` 总行数 | 67,909 |
+| `lib` Dart 文件 | 178 |
+| `lib` 总行数 | 67,953 |
 | `test` 测试文件 | 233 个 `*_test.dart` + 7 个 `test/support/*.dart` |
-| `test` 总行数 | 43,437（测试 41,778 + 辅助 1,659） |
-| `test` 用例数 | 1112 |
-| `integration_test` 文件 / 用例 | 3 / 8（Windows 3 项 + Android 原生 5 项） |
-| `lib/ui` 平铺文件 | 66 |
-| `lib/core` | 64 个平铺文件 + 6 个子系统目录 |
+| `test` 总行数 | 43,456 |
+| `test` 用例数 | 1114 |
+| `integration_test` 文件 / 用例 | 3 / 9（Windows 4 项 + Android 原生 5 项） |
+| `lib/ui` 平铺文件 | 68 |
+| `lib/core` | 65 个平铺文件 + 6 个子系统目录 |
 | 文案（`app_zh.arb`） | 1,830 行 |
 
 ## 工具链与依赖
 
-- Flutter `3.50.0` stable / Dart `3.14.0` / DevTools `2.61.0`。
+- Flutter `3.50.3` stable / Dart `3.14.3` / DevTools `2.61.0`。
 - `flutter_riverpod: ^3.5.0`。
+- `webview_all: 1.5.5`，替换 `flutter_inappwebview`；Linux 使用 WebKitGTK 4.1。
 - `animations: ^3.0.0`（Flutter 官方包，用于顶部导航 Fade Through 与右窗格 Shared Axis）。
 - `integration_test` 作为 Flutter SDK 开发依赖接入；未引入第三方测试框架。
 - `provider` 依赖和 `ChangeNotifierProvider` 已移除。
@@ -89,12 +97,12 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
 
 ## 测试安全网
 
-- 当前用例总数为 1112；最近一次 Windows 覆盖率全量 1111 项全部通过；
+- 当前用例总数为 1114；最近一次 Windows 覆盖率全量 1113 项全部通过；
   平台能力矩阵与 UI、
   扫码、分享、文件、下载、启动、系统分享、系统设置、更新交付、本地通知门控
   通知设置可见性、缓存清理、设备信息分支、WebView 登录 UA、动态色来源路由
   鼠标滚动条、自适应菜单、分栏宽度及文件分享入口语义已由全量测试覆盖；
-  项目已有 4 个 Windows golden test、3 个跨平台 integration smoke，以及
+  项目已有 4 个 Windows golden test、4 个 Windows integration smoke，以及
   5 个 Android-only 原生插件 smoke。
 - Golden 覆盖 `SectionHeader` 与 `EmptyHint` 的明暗主题，固定 DPR 1 和中文
   locale；当前基准图在 Windows 生成，其他平台跳过，避免字体与光栅差异造成
@@ -108,7 +116,7 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
 - Integration smoke 使用 `AppEnvironment` 和现有测试宿主，不运行生产
   `main()`；数据库目录强制指向用例创建的临时目录并在结束时清理。
 - 最近一次覆盖率审计排除生成的 `app_localizations*.dart` 后，生产代码行覆盖
-  为 80.1%（`core` 80.4%、`ui` 81.1%）。该结果只作诊断，不作为硬门禁。
+  为 80.2%。该结果只作诊断，不作为硬门禁。
 - Android 17 / API 37 模拟器上，`app_smoke_test.dart` 2 项、
   `backup_roundtrip_test.dart` 1 项和 `android_native_smoke_test.dart` 5 项
   分别通过；目录级一次运行曾因模拟器掉线和 Gradle daemon 退出未完成，
@@ -131,13 +139,23 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
 
 ## 构建与安装快照
 
-- Android：Flutter 3.50.0 下 debug APK 构建成功。此前 3.47.9 下已在
+- Android：Flutter 3.50.3 下 debug 三 ABI、profile APK（105.4 MB）和 release
+  APK（75.4 MB）构建成功。debug 包名均为 `com.lancloud.lancloud.debug`，
+  versionCode 分别为 armeabi-v7a `260104999`、arm64-v8a `260107999`、
+  x86_64 `260108999`；profile 包名为 `com.lancloud.lancloud.profile`，
+  release 包名为 `com.lancloud.lancloud`。此前 3.47.9 下已在
   `NOH AN00`（Android 12 / API 31 / arm64）覆盖安装成功，保留应用数据。
 - Android arm64 release / profile / debug 三档在 3.47.9 下均构建成功；
-  3.50.0 的 release / profile 构建仍待 CI 或人工补跑。
+  3.50.3 的 profile / universal release 已本地补跑，拆 ABI release 仍由 CI 覆盖。
 - Windows：x64 Release 构建成功，已启动 `lancloud.exe` 验证进程可正常运行。
+- Flutter 3.50.3 下 Windows Debug 构建成功；Windows integration smoke
+  `4 passed / 5 skipped`，跳过项均为 Android-only 用例。
+- Windows Debug 在 `webview_all 1.5.5` 迁移后构建成功；Windows integration
+  smoke 已实际初始化 WebView2，并通过本地 HTTP 服务验证 Cookie 先写入再导航。
 - Windows x64 release / profile / debug 三档均构建成功；文件描述、产品名与
   构建类型图标已通过 EXE 产物核对。
+- Linux x64 Release 在 WSL2 / Ubuntu 26.04 下构建成功，并通过 WSLg 启动冒烟；
+  Linux 不属于产品验收或发布范围。
 - 以上只证明构建与安装链路正常；登录、分享解析、后台传输、备份恢复、返回手势、
   Windows 拖放等人工功能验收仍需单独记录。
 
@@ -147,7 +165,8 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
   当前覆盖布局、尺寸、间距与颜色，不覆盖真实字形。若后续需要文字级视觉回归，
   应单独评估统一测试字体及其许可证。
 - Integration smoke 当前覆盖 `RootShell` 主标签切换、首次启动条款门到
-  RootShell / 登录页，以及收藏夹的本地备份导出与恢复 round-trip；尚未覆盖
+  RootShell / 登录页、Windows WebView2 初始化，以及收藏夹的本地备份导出与恢复
+  round-trip；尚未覆盖
   生产 `main()` 启动、真实账号网络请求、通知、前台服务、WebDAV 或文件选择
   等原生链路。
 - Android-only smoke 当前覆盖 WebView、通知 channel、权限状态、MediaStore
@@ -161,18 +180,18 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
   Android 测试或人工验收，不能只看行覆盖数字判断风险。
 - Android 构建仍对 `desktop_drop`、`m3e_core` 报 Kotlin Gradle Plugin（KGP）
   未来兼容警告；当前不影响构建，后续插件升级时需要处理。
-- Flutter 3.50.0 的 `gen-l10n` 仍生成旧 `flutter_localizations` delegates
-  （上游 issue #196475）。应用运行路径使用 `material_ui` 新 delegates，
-  生成头只对上游模板产生的 `deprecated_member_use` 做窄范围豁免。
-- Flutter 3.50.0 会把 app 的 `profile.applicationIdSuffix` 复制给插件库并导致
-  Android 配置失败（上游 issue #196412）。当前通过 Variant API 设置 profile
-  包名，保留独立安装能力；上游修复后应移除该兼容逻辑。
-- Flutter 3.50.0 的 `--no-pub` release 构建会排除 `integration_test` 原生模块，
+- Flutter 3.50.3 的 `--no-pub` release 构建仍会排除 `integration_test` 原生模块，
   却保留开发态插件注册（上游 issue #169336 / #163774）。当前在 CI、Agent 和发布
   脚本中先执行不带 `--no-pub` 的 `build apk --config-only --release`，再执行
-  `--no-pub` 实际构建；升级 Flutter 后应验证并移除该兼容步骤。
-- Windows 构建出现 `flutter_inappwebview_windows` 的 CMake `CMP0175` 开发警告；
-  当前不影响构建与启动，继续跟随插件升级观察。
+  `--no-pub` 实际构建。3.50.3 下已验证生成注册代码不含 `integration_test`；
+  上游修复后应移除该兼容步骤。
+- `webview_all_windows` 与 `local_auth_windows` 的 C++/WinRT 依赖仍会触发
+  MSVC STL1011；当前在 Windows CMake 中定义
+  `_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS`，上游移除旧头后应删除。
+- Android debug 三 ABI 已构建成功；本次没有在连接设备上重跑 Android 原生
+  WebView smoke，以避免覆盖设备现有应用数据。
+- Linux 当前只验证构建和启动；WebView 网页登录、个人中心、文件选择、通知和
+  系统分享均未纳入验收。
 - Windows OverlayPortal/UIA 上游间歇风险继续观察，不误判为业务回归。
 - 日志清理已增加 Windows 临时目录有界重试，清理用例也会等待目录可见性与
   新文件重建；分享密码恢复测试的真实 sqlite 等待上限已从 5 秒调整为 30 秒。
@@ -185,8 +204,11 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
   或测试并行度变化。
 - WebDAV 自动备份同样只在应用启动或回到前台且到期时补做；应用被系统结束
   后不会定时唤醒。自动与手动备份共用 single-flight，失败后冷却一小时再补试。
-- 开发环境 Flutter `3.50.0`，`pubspec.lock` 已记录 Dart `3.14.0` 与相同
+- 开发环境 Flutter `3.50.3`，`pubspec.lock` 已记录 Dart `3.14.0` 约束与相同
   Flutter SDK 注记。
+- 当前 Windows PowerShell 下 `tools\agent.cmd integration-test` 无参调用会把空设备
+  传给 `-d`；显式使用 `tools\agent.cmd integration-test windows` 可正常运行，
+  该脚本参数问题应独立修复。
 
 ## 维护约定
 

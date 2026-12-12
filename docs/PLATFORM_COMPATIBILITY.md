@@ -2,10 +2,10 @@
 
 > 文档状态：当前仓库实现快照，不是对未适配平台的功能承诺。
 >
-> 核验日期：2026-11-21。
+> 核验日期：2026-12-12。
 >
 > 产品范围：Android、Windows 为当前交付平台；HarmonyOS NEXT 尚未接入；
-> iOS 仅保留平台目录；macOS 没有平台工程。
+> iOS、Linux 仅保留平台目录；macOS 没有平台工程。
 
 本文基于仓库中的 Dart 平台分支、Android/Windows/iOS 原生工程、插件注册、
 CI 与发布脚本整理。**“已接入”表示代码和平台配置存在，不等于已完成对应系统的
@@ -23,7 +23,7 @@ Dart 侧可先实施的拆分、能力开关和分批改造计划见
 - Android 与 Windows 已经形成可构建、可发布的交付链。两者最大的差异集中在
   文件选择/保存、系统分享、深链、后台保活、通知和更新方式。
 - 产品级静态能力已集中在 `PlatformCapabilities`，未知平台 fail closed；
-  Android SDK、ABI、WebView 合成方式等底层探测仍由 `PlatformSupport` 负责。
+  Android ABI 等底层探测仍由 `PlatformSupport` 负责。
   当前仍剩 11 个 Dart 文件、19 处分支 getter，均为低层实现或 adapter factory
   例外，不再以“清零引用”为验收目标。
 - HarmonyOS NEXT 当前没有 `ohos/` 工程，不能把“Dart 代码可复用”理解为
@@ -32,6 +32,8 @@ Dart 侧可先实施的拆分、能力开关和分批改造计划见
 - iOS 目录是 Flutter 平台壳，部署目标为 iOS 15；共享 UI、普通 `file_picker`
   选择/保存、默认下载目录和主要静态能力门控已经接线，但仍没有 Swift 自定义
   通道、分享扩展、深链声明、Darwin 通知初始化和发布链路，不能直接视为可用版本。
+- Linux 目录是 Flutter 平台壳，WebView 使用 WebKitGTK 4.1；当前只做构建和
+  启动冒烟，不进入产品功能验收，也不承诺发布产物。
 - macOS 没有 `macos/` 工程。`PlatformSupport.isDesktop` 虽然包含 macOS，
   只表示部分共享代码会走桌面分支，并不表示 macOS 已适配。
 - 收藏自动检测、WebDAV 自动备份都只在应用启动或回到前台且到期时补做；进程被
@@ -47,20 +49,20 @@ Dart 侧可先实施的拆分、能力开关和分批改造计划见
 | — 未适配 | 没有平台工程或不在当前产品范围；共享代码可能仍可复用 |
 | N/A | 该系统不存在对应概念，或桌面进程模型使该能力不适用 |
 
-“未知”只用于确实无法从仓库判断的外部行为。当前仓库中，鸿蒙、iOS、macOS
+“未知”只用于确实无法从仓库判断的外部行为。当前仓库中，鸿蒙、iOS、Linux、macOS
 的大多数答案可以由“是否已有平台实现”直接判断，因此本文不再用“未知”代替
 “未适配”或“待补齐”。
 
 ## 3. 当前平台基线
 
-| 项目 | Android | Windows | HarmonyOS NEXT | iOS | macOS |
-| --- | --- | --- | --- | --- | --- |
-| 当前产品支持 | ✅ 是 | ✅ 是 | — 否，技术验证暂缓 | — 否，仅保留目录 | — 否 |
-| 平台工程 | ✅ `android/` | ✅ `windows/` | — 无 `ohos/` | ◐ `ios/` Flutter 壳 | — 无 `macos/` |
-| 构建与发布 CI | ✅ APK 构建/发布 | ✅ x64 便携版构建/发布 | — 未接入 | ○ 未接入 | — 未接入 |
-| 当前产物 | arm64-v8a、armeabi-v7a、x86_64 APK | x64 portable ZIP | — | ○ 无 | — 无 |
-| 运行要求 | Android 7+，targetSdk 37 | Windows 10 1809+；网页功能需要 WebView2 | 按 OHOS 文档为 API 26 方案草案 | iOS 15+ 工程配置，未验收 | — |
-| 人工功能验收 | ◐ 仅部分记录 | ◐ 构建/启动冒烟为主 | — | ○ 无 | — |
+| 项目 | Android | Windows | HarmonyOS NEXT | iOS | Linux | macOS |
+| --- | --- | --- | --- | --- | --- | --- |
+| 当前产品支持 | ✅ 是 | ✅ 是 | — 否，技术验证暂缓 | — 否，仅保留目录 | — 否，仅保留目录 | — 否 |
+| 平台工程 | ✅ `android/` | ✅ `windows/` | — 无 `ohos/` | ◐ `ios/` Flutter 壳 | ◐ `linux/` Flutter 壳 | — 无 `macos/` |
+| 构建与发布 CI | ✅ APK 构建/发布 | ✅ x64 便携版构建/发布 | — 未接入 | ○ 未接入 | ○ 未接入 | — 未接入 |
+| 当前产物 | arm64-v8a、armeabi-v7a、x86_64 APK | x64 portable ZIP | — | ○ 无 | ○ 仅本地预览 bundle | — 无 |
+| 运行要求 | Android 7+，targetSdk 37 | Windows 10 1809+；网页功能需要 WebView2 | 按 OHOS 文档为 API 26 方案草案 | iOS 15+ 工程配置，未验收 | WebKitGTK 4.1；未验收 | — |
+| 人工功能验收 | ◐ 仅部分记录 | ◐ 构建/启动冒烟为主 | — | ○ 无 | ○ 仅构建/启动冒烟 | — |
 
 ## 4. 功能矩阵
 
@@ -264,6 +266,16 @@ Windows 没有 Android 的“系统设置 → 存储 → 清除数据”入口�
 - 补 macOS 通知初始化、沙盒网络/文件权限、签名和 notarization。
 - 不应复用 Windows 的资源管理器定位作为“分享”；macOS 有必要调用原生分享面板。
 
+### 6.4 Linux
+
+- 已保留 `linux/` Flutter 平台壳，应用 ID 为 `com.lancloud.lancloud`。
+- 内嵌网页统一使用 `webview_all`，Linux 后端为 WebKitGTK 4.1；不再依赖
+  `flutter_inappwebview_linux` 的 WPE WebKit 源码构建。
+- 本地验证可构建 release bundle 并在 WSLg 启动；Linux 仍不进入功能验收，
+  不需要在 CI 或发布流程中增加 Linux 产物。
+- 后续若进入正式适配，再单独验收文件选择、安全存储、通知、系统分享和
+  WebView 兼容脚本；当前保守能力矩阵保持不变。
+
 ## 7. 当前实现中的适配风险
 
 | 风险 | 影响 | 处理方向 |
@@ -272,6 +284,7 @@ Windows 没有 Android 的“系统设置 → 存储 → 清除数据”入口�
 | 剩余 11 个文件、19 处 `PlatformSupport` 分支 getter | 已确认均为低层实现或 adapter factory；新增平台时仍可能误复用 | 默认保留；只在出现明确产品语义或新平台实现时拆窄接口 |
 | 通知初始化只声明 Android/Windows | iOS/macOS 即使接入目标也无法正常发本地通知 | 增加 Darwin 初始化与权限分支 |
 | 全桌面平台共用“分享 = 复制文本/定位文件” | macOS 会失去原生分享体验 | 增加桌面分享能力适配，保留降级 |
+| Linux 只做构建/启动冒烟 | 文件、通知、分享和 WebView 站点兼容均未形成验收结论 | 继续保持“仅保留平台目录”，正式适配时另立验收清单 |
 | HAP 与 APK 更新语义不同 | 直接复用更新服务会向鸿蒙用户展示错误制品 | 使用独立 `UpdateAdapter` 和发布通道 |
 | 后台自动任务只在启动/回前台补检 | 用户可能误以为关闭应用后仍会定时执行 | 在 UI、文档和商店说明中保持同一承诺 |
 
@@ -283,6 +296,7 @@ Windows 没有 Android 的“系统设置 → 存储 → 清除数据”入口�
 | 静态能力矩阵 | [`lib/core/platform_capabilities.dart`](../lib/core/platform_capabilities.dart) |
 | 底层平台探测 | [`lib/core/platform_support.dart`](../lib/core/platform_support.dart) |
 | 指针与输入形态 | [`lib/ui/pointer_support.dart`](../lib/ui/pointer_support.dart) |
+| 内嵌网页与 Cookie | [`lib/ui/lanzou_webview.dart`](../lib/ui/lanzou_webview.dart)、[`lib/core/cookie_header.dart`](../lib/core/cookie_header.dart)、[`lib/ui/web_login_page.dart`](../lib/ui/web_login_page.dart)、[`lib/ui/web_page.dart`](../lib/ui/web_page.dart) |
 | 主题与动态色 | [`lib/app.dart`](../lib/app.dart)、[`lib/core/dynamic_color_support.dart`](../lib/core/dynamic_color_support.dart)、[`lib/ui/theme_settings_tile.dart`](../lib/ui/theme_settings_tile.dart) |
 | 文件选择与保存 | [`lib/core/file_picker_channel.dart`](../lib/core/file_picker_channel.dart)、[`lib/core/system_file_saver.dart`](../lib/core/system_file_saver.dart)、[`lib/core/saf_storage.dart`](../lib/core/saf_storage.dart) |
 | 下载目标与公开 Downloads | [`lib/core/download_target.dart`](../lib/core/download_target.dart)、[`lib/core/download_path_service.dart`](../lib/core/download_path_service.dart)、[`lib/core/shared_downloads_storage.dart`](../lib/core/shared_downloads_storage.dart) |
@@ -295,6 +309,7 @@ Windows 没有 Android 的“系统设置 → 存储 → 清除数据”入口�
 | Android 原生实现 | [`MainActivity.kt`](../android/app/src/main/kotlin/com/lancloud/lancloud/MainActivity.kt)、[`AndroidManifest.xml`](../android/app/src/main/AndroidManifest.xml) |
 | Windows 原生实现 | [`flutter_window.cpp`](../windows/runner/flutter_window.cpp)、[`generated_plugin_registrant.cc`](../windows/flutter/generated_plugin_registrant.cc) |
 | iOS 当前工程 | [`Info.plist`](../ios/Runner/Info.plist)、[`AppDelegate.swift`](../ios/Runner/AppDelegate.swift)、[`SceneDelegate.swift`](../ios/Runner/SceneDelegate.swift) |
+| Linux 当前工程 | [`linux/CMakeLists.txt`](../linux/CMakeLists.txt)、[`my_application.cc`](../linux/runner/my_application.cc) |
 
 ## 9. 维护规则
 

@@ -267,78 +267,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "11.0.3"
-  flutter_inappwebview:
-    dependency: "direct main"
-    description:
-      name: flutter_inappwebview
-      sha256: "3952d116ee93bad2946401377e7ade87b5ef200e95ecb5ba1affa1b6329a6867"
-      url: "https://pub.dev"
-    source: hosted
-    version: "6.2.0-beta.3"
-  flutter_inappwebview_android:
-    dependency: transitive
-    description:
-      name: flutter_inappwebview_android
-      sha256: "8dfb76bd4e507112c3942c2272eeb01fab2e42be11374e5eb226f58698e7a04b"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.2.0-beta.3"
-  flutter_inappwebview_internal_annotations:
-    dependency: transitive
-    description:
-      name: flutter_inappwebview_internal_annotations
-      sha256: e30fba942e3debea7b7e6cdd4f0f59ce89dd403a9865193e3221293b6d1544c6
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.3.0"
-  flutter_inappwebview_ios:
-    dependency: transitive
-    description:
-      name: flutter_inappwebview_ios
-      sha256: ae8a78829398771be863aa3c8804a9d40728e1815e66c9c966f86d2cc3ae4fd9
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.2.0-beta.3"
-  flutter_inappwebview_linux:
-    dependency: transitive
-    description:
-      name: flutter_inappwebview_linux
-      sha256: "2e1a3b09bb911fb5a8bb155cb7f1eb1428a19b6e20363b9db48beef428b8cef5"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.1.0-beta.1"
-  flutter_inappwebview_macos:
-    dependency: transitive
-    description:
-      name: flutter_inappwebview_macos
-      sha256: "545148cb5c46475ce669ab21621e9f2ad66e05f8e80b2cf49d4018879ab52393"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.2.0-beta.3"
-  flutter_inappwebview_platform_interface:
-    dependency: transitive
-    description:
-      name: flutter_inappwebview_platform_interface
-      sha256: e3522c76e6760d1c0a9ff690e30e1503f226783d3277fa4d26675911977e9766
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.4.0-beta.3"
-  flutter_inappwebview_web:
-    dependency: transitive
-    description:
-      name: flutter_inappwebview_web
-      sha256: e98b8875ccb6a3fd255873318db45c18ab135ed0ed22d20169abad9f5c810eb9
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.2.0-beta.3"
-  flutter_inappwebview_windows:
-    dependency: transitive
-    description:
-      name: flutter_inappwebview_windows
-      sha256: "902edd6f6326952af822e21aa928f7426d723d45c94c15e6ce3c2d5640d28ad7"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.7.0-beta.3"
   flutter_lints:
     dependency: "direct dev"
     description:
@@ -1209,6 +1137,70 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.2.0"
+  webview_all:
+    dependency: "direct main"
+    description:
+      name: webview_all
+      sha256: dba40a865505fdb628ba6355f4262538554b8135a56ccee4d7dcfaf5676d46b8
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.5.5"
+  webview_all_android:
+    dependency: transitive
+    description:
+      name: webview_all_android
+      sha256: cd27c4aecd08d1d7e1ed30ccd20b0b65ca251b8cb7066df9677d0d79d99c782c
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.5.5"
+  webview_all_linux:
+    dependency: transitive
+    description:
+      name: webview_all_linux
+      sha256: "7f607afd937c5d1e2797f15ef9ac310c75332da7298e3e0ca2b9b3e82414ae81"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.5.5"
+  webview_all_ohos:
+    dependency: transitive
+    description:
+      name: webview_all_ohos
+      sha256: "6c81de331ad7c70c2159f47679a40305d4243f13212a2dffdb8c17c762664161"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.5.5"
+  webview_all_web:
+    dependency: transitive
+    description:
+      name: webview_all_web
+      sha256: "90ab979583cdd58a60fe7fdcf65c6095f7bcd3dc0c89221f8f6f10e81cdbbc00"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.5.5"
+  webview_all_windows:
+    dependency: transitive
+    description:
+      name: webview_all_windows
+      sha256: "5444377ce150e1c22a78e6ce18f62a12692923ac9b90fd03f83c2dcdcd3ce8f1"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.5.5"
+  webview_all_wkwebview:
+    dependency: transitive
+    description:
+      name: webview_all_wkwebview
+      sha256: f3343679a57f2a23f2dc91092d43374c0c36d8b860d92fe42089ab1508faa102
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.5.5"
+  webview_platform_interface:
+    dependency: transitive
+    description:
+      name: webview_platform_interface
+      sha256: "69329b5d584215acf49d263efefbc02b6afcaccd2e50da8df930ae6ee21b256b"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.5.5"
   win32:
     dependency: "direct main"
     description:
@@ -1259,4 +1251,4 @@ packages:
     version: "0.2.4"
 sdks:
   dart: ">=3.14.0 <4.0.0"
-  flutter: "3.50.0"
+  flutter: "3.50.3"

@@ -146,6 +146,7 @@ lib/
 android/                # Android 平台入口和通道实现
 ios/                    # iOS 平台入口
 windows/                # Windows 平台入口
+linux/                  # Linux 平台入口（保留，不进入验收）
 ohos/                   # HarmonyOS/ArkTS 工程（适配后新增）
 ```
 
@@ -190,7 +191,7 @@ OpenHarmony 三方库总表：<https://gitcode.com/CPF-Flutter/docs/blob/main/Th
 
 | 依赖 | 项目当前版本 | OHOS 候选实现 | 适配动作与风险 |
 | --- | --- | --- | --- |
-| `flutter_inappwebview` | `6.2.0-beta.3` | `6.1.5-ohos-1.0.1` | 需要从 beta 版本对齐到稳定分支；已声明支持 `CookieManager.getCookies`，但仍需验证网页登录和多域名 Cookie |
+| `webview_all` | `1.5.5` | `webview_all_ohos 1.5.5` | 主包声明 OHOS ArkWeb 实现；仍需验证网页登录、Cookie、多域名和 JS 通道，未通过 HAP 构建前不得标记为已适配 |
 | `flutter_secure_storage` | `9.2.4` | `fluttertpc_flutter_secure_storage` 的 `9.2.4-ohos-1.0.0` / `flutter_secure_storage_ohos` | pub.dev 主包不声明 OHOS，必须使用 CPF 适配实现；不要把敏感数据降级为明文偏好存储 |
 | `sqflite` | `2.4.4` | `2.4.2-ohos-1.0.0` | 版本接近，运行数据库迁移和并发读写测试；Windows 的 FFI 分支不要带到 OHOS |
 | `file_picker` | `8.3.3` | `file_picker_ohos` `10.3.8-ohos-1.0.0`，或旧版 `8.0.6` | 需要选择版本并调整 import/API；目录选择模式存在已知限制，下载目录授权需要单独实现 |
@@ -248,7 +249,7 @@ OpenHarmony 三方库总表：<https://gitcode.com/CPF-Flutter/docs/blob/main/Th
 | `lancloud/permissions` | Android 通知、安装、电池优化等权限 | 抽象为能力权限；OHOS 只保留真实有对应语义的权限 |
 | `lancloud/links` | 打开蓝奏云链接、冷启动链接 | 使用 OHOS Ability/URI 入口和深链插件，补充冷/热启动测试 |
 | `lancloud/external_link` | Android Custom Tabs | 使用 OHOS 系统浏览器和 `url_launcher` 适配 |
-| `lancloud/system` | Android SDK、ABI、系统动画状态 | 只实现 UI/生命周期真正需要的子集，不照搬 Android 字段 |
+| `lancloud/system` | Android ABI、系统动画、设备与权限状态 | 只实现 UI/生命周期真正需要的子集，不照搬 Android 字段 |
 | `lancloud/drag_drop` | Windows 文件拖入 | 先关闭；若 OHOS 桌面形态需要，再接入适配插件 |
 | `lancloud/window` | Windows 窗口明暗 | 仅 Windows 保留 |
 
@@ -586,7 +587,7 @@ main（共享源码）
 - [OH-Flutter Flutter SDK 与 Engine](https://gitcode.com/oh-flutter/flutter_flutter)
 - [Flutter 3.47.7-ohos-1.0.0 ReleaseNote](https://gitcode.com/oh-flutter/flutter_flutter/blob/3.47.7-ohos-1.0.0/release-notes/Flutter%203.47.7-ohos%201.0.0%20ReleaseNote.md)
 - [OpenHarmony Flutter 三方库适配总表](https://gitcode.com/CPF-Flutter/docs/blob/main/ThirdpartyLibrarites.md)
-- [flutter_inappwebview OHOS 适配](https://gitcode.com/CPF-Flutter/flutter_inappwebview)
+- [webview_all OHOS 实现](https://github.com/abandoft/webview_all)
 - [flutter_secure_storage OHOS 适配](https://gitcode.com/CPF-Flutter/fluttertpc_flutter_secure_storage)
 - [flutter_sqflite OHOS 适配](https://gitcode.com/CPF-Flutter/flutter_sqflite)
 - [flutter_local_notifications OHOS 适配](https://gitcode.com/CPF-Flutter/fluttertpc_flutter_local_notifications)

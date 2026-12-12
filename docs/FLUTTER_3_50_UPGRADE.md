@@ -1,7 +1,8 @@
 # Flutter 3.50 升级跟进
 
-> 快照日期：2026-11-13。
+> 快照日期：2026-12-12。
 > 初始升级提交：`fdc46b8 chore(flutter): 升级至 Flutter 3.50`。
+> 最近更新：升级至 Flutter 3.50.3，并清理已在 3.50.x 修复的兼容措施。
 
 本文记录 LanCloud 升级到 Flutter 3.50 后的临时兼容措施、必须保持的规则和后续清理项。
 以后升级 Flutter 3.50.x、Android Gradle Plugin、Material 组件栈或本地化生成器时，
@@ -11,13 +12,13 @@
 
 | 项目 | 当前值 |
 | --- | --- |
-| Flutter | `3.50.0` stable |
-| Dart | `3.14.0` |
+| Flutter | `3.50.3` stable |
+| Dart | `3.14.3` |
 | DevTools | `2.61.0` |
 | AGP / Gradle / KGP | `9.5.1` / `9.8.2` / `2.4.21` |
-| `material_ui` | `1.11.0` |
-| `m3e_core` | `1.1.5` |
-| `cupertino_ui` | `1.1.6` |
+| `material_ui` | `1.12.0` |
+| `m3e_core` | `1.1.6` |
+| `cupertino_ui` | `1.1.7` |
 
 Flutter 3.50 的最低 Android 构建要求低于项目当前工具链。但项目使用的 AGP 和 Gradle
 高于 Flutter 3.50 源码当时标出的已知测试上限（AGP 9.4、Gradle 9.5.0）。当前 debug
@@ -25,20 +26,23 @@ Flutter 3.50 的最低 Android 构建要求低于项目当前工具链。但项�
 
 ## 已完成事项
 
-- `pubspec.yaml` 固定 Flutter `3.50.0`，Dart 约束提升到 `^3.14.0`。
-- `pubspec.lock` 已用 Dart 3.14 重新生成。
+- `pubspec.yaml` 固定 Flutter `3.50.3`，Dart 约束为 `^3.14.0`。
+- `pubspec.lock` 已用 Dart 3.14.3 重新生成。
 - 业务界面继续使用 `material_ui` / `m3e_core` / `cupertino_ui`，没有回退到框架内
   Material / Cupertino 导入。
-- `lib/l10n/delegates.dart` 继续作为应用本地化的唯一入口，并使用
-  `material_ui` 的新 `GlobalMaterialLocalizations.delegates`。该列表已经包含
-  `cupertino_ui` 的新 `GlobalCupertinoLocalizations`。
-- Android `profile` 的独立包名改用 AGP Variant API 设置，避免 Flutter 3.50.0
-  把应用专属的 `applicationIdSuffix` 复制给插件库。
-- 全量测试 899 个用例通过，debug APK 构建通过。
+- Flutter 3.50.2 已修复 `gen-l10n` 的 delegate 生成；兼容头已删除，生成文件
+  现在从 `material_ui` 获取 `GlobalMaterialLocalizations.delegates`。
+- Flutter 3.50.1 已修复 Android profile 包名继承问题；`profile` 已恢复标准
+  `applicationIdSuffix` 写法。
+- `--no-pub` release 构建仍不能包含正确的 dev dependency 注册，暂保留 Agent、
+  CI 与发布脚本的 `--config-only` 兼容步骤。
+- Flutter 3.50.3 下全量测试 1113 个用例通过；debug 三 ABI、profile 和
+  universal release APK 均构建通过，Windows integration smoke 4 项通过、
+  5 个 Android-only 用例跳过。
 
-## 本地化生成器兼容
+## 本地化生成器兼容（已解决）
 
-### 现象
+### 历史现象
 
 Flutter 3.50.0 的 `gen-l10n` 模板仍从 `flutter_localizations` 生成：
 
@@ -49,25 +53,27 @@ Flutter 3.50.0 的 `gen-l10n` 模板仍从 `flutter_localizations` 生成：
 `lib/l10n/app_localizations*.dart` 会产生 `deprecated_member_use`。上游问题：
 [flutter/flutter#196475](https://github.com/flutter/flutter/issues/196475)。
 
-### 当前处理
+### 当前状态
 
-- 不能手工修改生成文件；`flutter gen-l10n` 会覆盖，CI 也会检查生成结果。
-- 应用运行时不使用生成类中的 `AppLocalizations.localizationsDelegates`，而是使用
-  `lib/l10n/delegates.dart` 的 `appLocalizationsDelegates`。
-- `l10n.yaml` 通过生成头添加了带原因的 `deprecated_member_use` 窄范围豁免。
-  该豁免只处理上游模板仍输出的旧 delegate，不覆盖业务 Dart 文件。
+- Flutter 3.50.2 已包含上游修复
+  [flutter/flutter#191072](https://github.com/flutter/flutter/issues/191072)，
+  `#196475` 也已关闭。
+- `l10n.yaml` 中用于忽略生成文件告警的 `header` 已删除。
+- 在依赖 `material_ui` 的项目中，生成文件现在直接导入：
+  `package:material_ui/material_ui.dart`，并把
+  `GlobalMaterialLocalizations.delegates` 展开到
+  `AppLocalizations.localizationsDelegates`。
+- `lib/l10n/delegates.dart` 继续作为应用统一入口，但直接引用生成的 delegate
+  列表，不再手工拼接。
 
-### 上游修复后的清理
+### 后续检查
 
-1. 检查新的 `gen-l10n` 模板是否改为从 `material_ui` / `cupertino_ui` 生成 delegate。
-2. 删除 `l10n.yaml` 的 `header` 兼容配置。
-3. 运行 `tools\agent.cmd gen-l10n`，确认生成文件不再引用旧 delegate。
-4. 运行 `tools\agent.cmd analyze`，确认不需要任何 `deprecated_member_use` 豁免。
-5. 保持在 `lib/l10n/delegates.dart` 中使用新组件栈的 delegate。
+1. 每次升级 Flutter 3.50.x 后运行 `tools\agent.cmd gen-l10n`，确认生成结果可重复。
+2. 保持生成文件无 `deprecated_member_use` 豁免，并继续使用 `material_ui` delegate。
 
-## Android profile 包名兼容
+## Android profile 包名兼容（已解决）
 
-### 现象
+### 历史现象
 
 Flutter 3.50.0 会把 app 的 build type 通过 `initWith` 复制到插件库。如果
 `profile` build type 设置 `applicationIdSuffix = ".profile"`，任意原生插件库都会
@@ -79,21 +85,20 @@ Library projects cannot set applicationIdSuffix
 
 上游问题：[flutter/flutter#196412](https://github.com/flutter/flutter/issues/196412)。
 
-### 当前处理
+### 当前状态
 
-- `android/app/build.gradle.kts` 不在 `profile` build type 上设置
-  `applicationIdSuffix`。
-- 在 `androidComponents.onVariants` 中，仅对 profile variant 设置：
-  `com.lancloud.lancloud.profile`。
-- debug 继续使用 `com.lancloud.lancloud.debug`，release 使用
-  `com.lancloud.lancloud`。
+- Flutter 3.50.1 已修复插件库错误继承应用 build type 配置的问题，`#196412`
+  已关闭。
+- `android/app/build.gradle.kts` 已恢复在 `profile` build type 上直接设置
+  `applicationIdSuffix = ".profile"`。
+- `androidComponents` 现在只负责按 ABI 调整 versionCode。
 
-### 后续检查
+### 后续回归
 
 - 每次升级 Flutter 3.50.x 后至少构建一次 profile APK，确认包名仍为
   `com.lancloud.lancloud.profile`。
-- 上游修复后可以评估是否恢复 buildType 写法；Variant API 方案本身有效，
-  如果保留，应继续在注释中记录原因。
+- 2026-12-12 已在 Flutter 3.50.3 下完成回归，`app-profile.apk` 的包名为
+  `com.lancloud.lancloud.profile`。
 - 不要只验证 debug 配置；这个问题最初会在 debug 任务配置阶段触发，但最终必须验证
   profile 产物。
 
@@ -101,7 +106,7 @@ Library projects cannot set applicationIdSuffix
 
 ### 现象
 
-Flutter 3.50.0 在 `--no-pub` release 构建中会排除 `integration_test` 这类
+Flutter 3.50.x 在 `--no-pub` release 构建中会排除 `integration_test` 这类
 dev dependency 原生插件，但如果先执行过普通 `flutter pub get`，生成的
 `GeneratedPluginRegistrant.java` 仍可能包含：
 
@@ -115,11 +120,14 @@ dev.flutter.plugins.integration_test.IntegrationTestPlugin
 
 ### 当前处理
 
+- Flutter 3.50.3 未包含该问题修复；上游 `#169336` 与 `#163774` 仍处于打开状态。
 - 实际 APK 构建仍使用 `--no-pub`。
 - 构建前先执行 `flutter build apk --config-only --release`，且这一步**不能**
   添加 `--no-pub`；否则 Flutter 会跳过 release 平台工具生成。
 - CI、`tools\agent.cmd build-android --release` 和 `package-android` 已内置该步骤。
 - `integration_test` 继续留在 `dev_dependencies`，不能为了绕过问题改成生产依赖。
+- 2026-12-12 已在 Flutter 3.50.3 下完成 release APK 构建，生成的
+  `GeneratedPluginRegistrant.java` 不含 `integration_test`。
 
 ### 后续检查
 
@@ -131,8 +139,8 @@ dev.flutter.plugins.integration_test.IntegrationTestPlugin
 
 `material_ui`、`m3e_core`、`cupertino_ui` 必须作为一组升级，但不再设置固定的
 `material_ui <1.8.0` 上限。历史上 `material_ui` 1.8 的 `RoundedPolygon` 与
-`m3e_core` 1.1.4 存在同名类型冲突；当前已使用 `material_ui 1.11.0` 和
-`m3e_core 1.1.5`，分析通过。
+`m3e_core` 1.1.4 存在同名类型冲突；当前已使用 `material_ui 1.12.0`、
+`m3e_core 1.1.6` 和 `cupertino_ui 1.1.7`。
 
 后续升级这组依赖时：
 
@@ -155,7 +163,9 @@ dev.flutter.plugins.integration_test.IntegrationTestPlugin
 
 ## 仍需留意
 
+- `--no-pub` release 构建的 dev dependency 注册问题仍未修复；三个
+  `--config-only` 兼容步骤必须保留。
 - `desktop_drop` 和 `m3e_core` 仍会触发 KGP 未来兼容警告。
-- `flutter_inappwebview 6.2.0-beta.3` 的 Android / Windows 原生路径需要通过实机回归。
+- `webview_all 1.5.5` 的 Android / Windows 原生路径需要通过实机回归。
 - iOS 不在当前产品验收范围内，升级 Flutter 不改变这一约定。
 - OHOS 仍固定在自己的 Flutter 3.47 社区适配线，不要与官方 Flutter 3.50 升级混在一起。

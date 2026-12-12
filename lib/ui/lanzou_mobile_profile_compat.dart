@@ -1,7 +1,3 @@
-import 'dart:collection';
-
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
-
 /// 蓝奏云移动端个人中心把 Toast 交给 APICloud 宿主处理。
 const lanzouMobileProfileToastHandler = 'lanCloudShowToast';
 
@@ -18,21 +14,20 @@ const lanzouMobileProfileCompatibilityScript = r'''
 
   var pendingMessages = [];
 
-  function getBridge() {
-    var bridge = window.flutter_inappwebview;
-    return bridge && typeof bridge.callHandler === 'function' ? bridge : null;
+  function getChannel() {
+    var channel = window['lanCloudShowToast'];
+    return channel && typeof channel.postMessage === 'function'
+      ? channel
+      : null;
   }
 
   function flushMessages() {
-    var bridge = getBridge();
-    if (!bridge) return;
+    var channel = getChannel();
+    if (!channel) return;
     while (pendingMessages.length > 0) {
       var message = pendingMessages.shift();
       try {
-        var result = bridge.callHandler('lanCloudShowToast', message);
-        if (result && typeof result.catch === 'function') {
-          result.catch(function () {});
-        }
+        channel.postMessage(message);
       } catch (ignore) {}
     }
   }
@@ -55,10 +50,7 @@ const lanzouMobileProfileCompatibilityScript = r'''
     }, 0);
   }
 
-  window.addEventListener(
-    'flutterInAppWebViewPlatformReady',
-    flushMessages
-  );
+  window.setTimeout(flushMessages, 0);
 
   var shellApi = window.api;
   if (
@@ -152,19 +144,6 @@ const lanzouMobileProfileCompatibilityScript = r'''
   flushMessages();
 })();
 ''';
-
-/// 只为旧版移动端个人中心注入兼容脚本，避免影响其它蓝奏云网页。
-UnmodifiableListView<UserScript>? lanzouMobileProfileUserScripts({
-  required bool enabled,
-}) {
-  if (!enabled) return null;
-  return UnmodifiableListView<UserScript>([
-    UserScript(
-      source: lanzouMobileProfileCompatibilityScript,
-      injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
-    ),
-  ]);
-}
 
 /// 从 JS handler 参数中取出可展示的 Toast 文本。
 String? lanzouMobileProfileToastMessage(List<Object?> arguments) {

@@ -16,17 +16,16 @@
 1. `registerThirdPartyLicenses()` — 先登记素材许可证，开源许可页要用
 2. `initializePlatformSystemUi()` — 仅在 `supportsEdgeToEdgeSystemUi` 时启用
    `SystemUiMode.edgeToEdge`
-3. `PlatformSupport.loadAndroidSdkInt()` — 预热，影响 WebView 合成方式
-4. `AppLog.instance.init()` — 接管 `FlutterError.onError` / `PlatformDispatcher.onError` / `debugPrint`
-5. `initializePlatformForegroundService()` — 仅在 `supportsForegroundTask` 时
+3. `AppLog.instance.init()` — 接管 `FlutterError.onError` / `PlatformDispatcher.onError` / `debugPrint`
+4. `initializePlatformForegroundService()` — 仅在 `supportsForegroundTask` 时
    初始化传输 / 收藏检测 / WebDAV 备份共用的后台服务
-6. `AppEnvironment()` + `AppStartup.initialize()` — 组装并初始化应用级状态
-7. `AppCompositionRoot` 用已初始化的 `AppEnvironment`、恢复回调和平台能力构造
+5. `AppEnvironment()` + `AppStartup.initialize()` — 组装并初始化应用级状态
+6. `AppCompositionRoot` 用已初始化的 `AppEnvironment`、恢复回调和平台能力构造
    `BackupService`、`TransferDependencies` 与应用 `ProviderContainer`；
-8. `SystemMotion.init()`、`NotificationService.init()`、`SharedInbox`、`IncomingLinks`
-9. `BackupService.maybeAutoBackup()`（不阻塞；冷启动和 `RootShell` 回到前台
+7. `SystemMotion.init()`、`NotificationService.init()`、`SharedInbox`、`IncomingLinks`
+8. `BackupService.maybeAutoBackup()`（不阻塞；冷启动和 `RootShell` 回到前台
    共用同一到期判断）
-10. 创建更新容器、恢复传输管理器并初始化更新服务，再初始化收藏监控与
+9. 创建更新容器、恢复传输管理器并初始化更新服务，再初始化收藏监控与
     启动到期补检，最后执行
     `runApp(UncontrolledProviderScope(...))` — 用 `AppEnvironment` 已初始化的
     状态覆盖 Riverpod 容器；启动前主动读取 `transferManagerProvider` 保持任务
@@ -219,7 +218,9 @@ User-Agent 也迁入 `AdvancedConnectionSettingsTile`；对应 setter 统一同�
 | `core/update/` | 更新检查：`update_service`、`release_info`、`changelog` |
 | `core/favorites/` | 收藏文件夹更新与分享失效检测：快照比较、公开分享探测、任务互斥和报告端口 |
 | `core/platform_capabilities.dart` | 产品级静态能力矩阵；UI、启动与服务选择能力的统一来源 |
-| `core/platform_support.dart` | 底层平台判定、Android SDK/ABI 与 WebView 合成方式 |
+| `core/platform_support.dart` | 底层平台判定、Android ABI 与低层通道能力 |
+| `core/cookie_header.dart` | Cookie 请求头解析与序列化，不依赖具体 WebView 插件 |
+| `ui/lanzou_webview.dart` | `webview_all` UI 适配层：Cookie 顺序、导航回调、JS 通道和用户脚本 |
 | `ui/pointer_support.dart` | 运行时鼠标信号；滚动条、菜单形态等输入偏好使用它，不按平台猜测 |
 | `core/cookie_auth.dart` | 登录态与 cookie |
 | `core/lanzou_link.dart` | 分享链接解析 |
@@ -236,7 +237,7 @@ User-Agent 也迁入 `AdvancedConnectionSettingsTile`；对应 setter 统一同�
 | 下载 / 传输队列 | `core/transfer/transfer_manager.dart`、`core/transfer/resumable_downloader.dart`、`core/download_target.dart`、`core/download_dir.dart`、`core/saved_file.dart`、`ui/transfers_page.dart`、`ui/download_mark.dart` |
 | 上传 / 文件选择 / 保存 | `core/file_picker_channel.dart`、`core/system_file_saver.dart`、`core/shared_downloads_storage.dart`、`ui/drop_actions.dart` |
 | 网盘同名文件清理 / 显式或自动加载全部分页 | `ui/drive_page.dart`（统一 `CancelToken` 与页数进度）、`ui/duplicate_file_sheet.dart`、`core/duplicate_files.dart`、`core/file_name_collation.dart` |
-| 登录 / 鉴权 / 反爬 | `core/cookie_auth.dart`、`core/api/acw_sc_v2.dart`、`ui/login_page.dart`、`ui/web_login_page.dart`、`ui/cookie_sheet.dart` |
+| 登录 / 鉴权 / 反爬 / 内嵌网页 | `core/cookie_auth.dart`、`core/cookie_header.dart`、`core/api/acw_sc_v2.dart`、`ui/login_page.dart`、`ui/web_login_page.dart`、`ui/web_page.dart`、`ui/lanzou_webview.dart`、`ui/cookie_sheet.dart` |
 | 分享链接 / 提取码 | `core/lanzou_link.dart`、`ui/share_page.dart`、`ui/share_file_sheet.dart`、`ui/share_folder_page.dart`、`ui/share_password_dialog.dart` |
 | 收藏文件夹更新 / 失效 | `core/favorites/*`、`core/favorite_monitor_models.dart`、`core/data/app_db.dart`、`ui/favorites_page.dart`、`ui/favorite_monitor_settings_tile.dart`、`core/notifications.dart` |
 | 备份 / 恢复 / WebDAV | `core/backup/*`、`ui/backup_page.dart`、`ui/backup_options_page.dart`、`ui/restore_page.dart`、`ui/restore_dialogs.dart` |
@@ -252,19 +253,21 @@ User-Agent 也迁入 `AdvancedConnectionSettingsTile`；对应 setter 统一同�
 
 ## 平台
 
-- 有平台目录：`android/`、`ios/`、`windows/`。当前产品范围只验收 Android 与
-  Windows；`ios/` 目录继续保留，但暂无适配或验收计划，不作为 Riverpod
-  迁移门禁。
+- 有平台目录：`android/`、`ios/`、`windows/`、`linux/`。当前产品范围只验收
+  Android 与 Windows；`ios/`、`linux/` 目录继续保留，但暂无功能适配或验收
+  计划，不作为 Riverpod 迁移门禁。
+- Linux 的本地依赖、构建和 WSLg 运行步骤见
+  [LINUX_BUILD.md](./LINUX_BUILD.md)。
 - Android 系统选择器、运行时权限、深链和 Share Inbox 的人工验收清单见
   [DEVICE_ACCEPTANCE.md](./DEVICE_ACCEPTANCE.md)。
 - 产品能力先问 `PlatformCapabilities`；输入形态用 `PointerSupport` 与可用宽度；
-  Android SDK、ABI、WebView 合成方式和具体原生通道实现继续留在
+  Android ABI 和具体原生通道实现继续留在
   `PlatformSupport` 或对应适配器内部。当前仍有 11 个 Dart 文件、19 处分支
   getter，其中 `isMobile` 已为 0；这些是已确认的低层实现和 adapter factory
   例外，不再作为常规迁移待办。
 - 下一轮对话先读 [DART_PLATFORM_ADAPTER_ROADMAP.md](./DART_PLATFORM_ADAPTER_ROADMAP.md)；
   它保留当前接力状态、精确例外清单和后续维护规则。
-- **没有** `web/`、`macos/`、`linux/`，不要创建，也不要写只在 web 生效的分支
+- **没有** `web/`、`macos/`，不要创建，也不要写只在 web 生效的分支
 - OHOS 适配见 `docs/OHOS_ADAPTATION.md`；仓库当前未跟踪 `ohos/` 目录，相关改动先问
 
 ## 不变量（改动前确认，别顺手破掉）

@@ -24,13 +24,15 @@
 - **备份与恢复**：本地备份 + WebDAV 自动备份
 - **Android 集成**：可接收其他应用分享的链接 / 文件；适配 Android 12 启动屏与预测性返回手势
 - **Windows 集成**：可把文件拖进窗口上传；系统通知框架
+- **统一 WebView**：Android、Windows、Linux 共用 `webview_all` 内嵌网页适配层
 
 ## 平台
 
 - [x] **Android** `7+`
 - [x] **Windows** `10 1809 17763+`
-- [ ] HarmonyOS NEXT `早期技术验证阶段`
-- [ ] 其余平台无计划
+- [ ] **Linux**
+- [ ] **HarmonyOS NEXT**
+- [ ] 其余平台暂无计划
 
 > HarmonyOS NEXT 未来数月将维持搁置状态。因目前 Flutter OpenHarmony 适配的[主要社区](https://atomgit.com/CPF-Flutter/flutter_flutter)暂未适配 Flutter 3.47，而社区分支版本经测试性能表现欠佳，且无法对齐部分关键功能。
 
@@ -46,7 +48,9 @@
 ├─ tool/                Dart 仓库工具，由 dart run 调用
 ├─ tools/               Windows 开发、构建与发布脚本
 ├─ .github/             Workflow、复合 Action 与 Release 分类
-├─ android/ windows/    产品构建平台
+├─ android/             Android 构建平台
+├─ windows/             Windows 构建平台
+├─ linux/               保留目录，当前不在验收范围
 ├─ ios/                 保留目录，当前不在验收范围
 ├─ assets/              图标、截图等应用资源
 └─ docs/                架构、协议、版本与发布说明
@@ -120,6 +124,11 @@ tools\agent.cmd build-windows
 tools\agent.cmd package-windows
 ```
 
+### Linux（本地预览）
+
+Linux 使用 WebKitGTK 4.1，不在当前产品验收和发布范围内。仓库保留 `linux/` 平台壳，可在本地构建预览。
+细节见 [docs/LINUX_BUILD.md](docs/LINUX_BUILD.md)。
+
 ### 发布
 
 细节见 [docs/CI_RELEASE.md](docs/CI_RELEASE.md)。
@@ -151,9 +160,10 @@ tools\agent.cmd package-windows
 
 | 组件 | 信息 |
 | --- | --- |
-| Flutter | 3.50.0 |
+| Flutter | 3.50.3 |
 | JDK | 17 |
 | Android SDK | platform 37、build-tools、NDK 28.2、CMake |
 | Visual Studio Build Tools | 2026（Windows SDK 10.0.28000）；勾选「使用 C++ 的桌面开发」工作负载（含 Windows SDK 与 CMake），与「C++ ATL for x64/x86 (最新 MSVC)」 |
 | Windows 开发者模式 | Flutter 构建插件创建符号链接所需 |
 | NuGet CLI | 拉取 WebView2 SDK 所需 |
+| Linux 预览依赖 | WebKitGTK 4.1、libsecret、SQLite 开发库；详见 `docs/LINUX_BUILD.md` |

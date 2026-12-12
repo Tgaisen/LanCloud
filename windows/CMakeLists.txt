@@ -32,9 +32,8 @@ set(CMAKE_CXX_FLAGS_PROFILE "${CMAKE_CXX_FLAGS_RELEASE}")
 # Use Unicode for all projects.
 add_definitions(-DUNICODE -D_UNICODE)
 
-# flutter_inappwebview_windows (beta) pulls in C++/WinRT headers that still
-# include <experimental/coroutine>, which is a hard error since MSVC 14.5x
-# (VS 2026). Silence it as suggested by STL1011; drop once the plugin updates.
+# local_auth_windows 与 webview_all_windows 的 C++/WinRT 头仍会引入
+# <experimental/coroutine>；MSVC 14.5x 起这是硬错误（STL1011）。
 add_compile_definitions(_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)
 
 # Compilation settings that should be applied to most targets.

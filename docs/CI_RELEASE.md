@@ -13,6 +13,9 @@ GitHub Actions 的发布流程由 [`.github/workflows/release.yml`](../.github/w
 发版脚本已拆成校验、Android 构建、Windows 构建、产物发布四段；日常发版走
 CI，本地一键发布也复用同一组脚本。
 
+`linux/` 当前只保留平台壳，不接入 CI、tag 或 GitHub Release。Linux 构建与
+WSLg 运行属于本地预览，步骤见 [LINUX_BUILD.md](LINUX_BUILD.md)。
+
 `tools/release.ps1` 仍然保留，作为本地一键发版的编排入口；日常构建与发布
 统一使用 `tools\agent.cmd` 和 `tools/release/` 下的正式脚本。
 
@@ -177,6 +180,8 @@ minor/patch 更新互相阻塞。
   才暴露。构建 job 会上传与正式发布结构一致的 `windows-portable` 便携版
   Artifact，独立的冒烟 job 下载解压后执行 15 秒启动检查，便于单独定位构建
   或启动问题。
+- Linux 没有 CI、发布 Artifact 或 Release 资产要求；`linux/**` 只在本地
+  Linux Flutter SDK 下验证，不能把本地构建成功视为产品平台验收。
 - 仓库默认 `GITHUB_TOKEN` 权限应为只读；只有创建 Release 的任务显式申请
   `contents: write`。
 

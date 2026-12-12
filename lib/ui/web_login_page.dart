@@ -1,16 +1,16 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart' hide Icons;
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/account_login.dart';
 import '../core/api/lanzou_client.dart';
+import '../core/cookie_header.dart';
 import '../core/platform_capabilities.dart';
-import '../core/platform_support.dart';
 import '../core/webview_diagnostics.dart';
 import 'app_icons.dart';
 import 'common.dart';
+import 'lanzou_webview.dart';
 import 'm3e.dart';
 import '../l10n/l10n.dart';
 
@@ -41,11 +41,24 @@ class _WebLoginPageState extends ConsumerState<WebLoginPage> {
   double _progress = 0;
   String? _error;
   late final WebViewDiagnostics _diagnostics;
+  late final LanCloudWebViewController _webView;
 
   @override
   void initState() {
     super.initState();
     _diagnostics = WebViewDiagnostics(name: 'web-login')..opened(_loginUrl);
+    _webView = LanCloudWebViewController(
+      uri: Uri.parse(_loginUrl),
+      diagnostics: _diagnostics,
+      userAgent: webLoginUserAgentFor(ref.read(platformCapabilitiesProvider)),
+      onProgress: (progress) {
+        if (mounted) setState(() => _progress = progress / 100);
+      },
+      onPageFinished: _handlePageFinished,
+      onInitializationError: (error, _) {
+        if (mounted) setState(() => _error = '$error');
+      },
+    );
   }
 
   @override
@@ -64,17 +77,8 @@ class _WebLoginPageState extends ConsumerState<WebLoginPage> {
     unawaited(showLoadingDialog(context, context.l10n.checking));
     var success = false;
     try {
-      final cookies = await CookieManager.instance().getCookies(
-        url: WebUri(_loginUrl),
-      );
-      final map = <String, String>{};
-      for (final cookie in cookies) {
-        final value = cookie.value;
-        if (cookie.name.isNotEmpty && value is String) {
-          map[cookie.name] = value;
-        }
-      }
-      final header = map.entries.map((e) => '${e.key}=${e.value}').join('; ');
+      final map = await _webView.readCookies();
+      final header = serializeCookieHeader(map);
       if ((map['ylogin'] ?? '').isEmpty ||
           (map['phpdisk_info'] ?? '').isEmpty) {
         if (mounted) {
@@ -127,12 +131,17 @@ class _WebLoginPageState extends ConsumerState<WebLoginPage> {
     if (success && mounted) Navigator.of(context).pop(true);
   }
 
+  void _handlePageFinished(String url) {
+    if (mounted && url.contains('mydisk')) {
+      unawaited(_tryCapture());
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final l10n = context.l10n;
     final large = isLargeLayout(context);
-    final capabilities = ref.watch(platformCapabilitiesProvider);
     return Scaffold(
       backgroundColor: large ? scheme.surfaceContainer : null,
       appBar: AppBar(
@@ -163,47 +172,7 @@ class _WebLoginPageState extends ConsumerState<WebLoginPage> {
                 ),
               ),
               if (_progress < 1) M3eLinearProgressIndicator(value: _progress),
-              Expanded(
-                child: InAppWebView(
-                  initialUrlRequest: URLRequest(url: WebUri(_loginUrl)),
-                  initialSettings: InAppWebViewSettings(
-                    javaScriptEnabled: true,
-                    domStorageEnabled: true,
-                    thirdPartyCookiesEnabled: true,
-                    // Android 10+ 才启用混合合成（官方：更低版本动画掉帧）
-                    useHybridComposition: PlatformSupport.useHybridComposition,
-                    // 移动端伪装成手机浏览器，拿到的是移动版登录页；
-                    // 桌面端（WebView2）用默认 UA，避免被当成手机渲染。
-                    userAgent: webLoginUserAgentFor(capabilities),
-                  ),
-                  onWebViewCreated: (controller) {
-                    _diagnostics.created();
-                  },
-                  onProgressChanged: (controller, progress) {
-                    _diagnostics.progress(progress);
-                    if (mounted) {
-                      setState(() => _progress = progress / 100);
-                    }
-                  },
-                  onLoadStart: (controller, url) {
-                    _diagnostics.loadStarted(url?.toString());
-                  },
-                  onLoadStop: (controller, url) async {
-                    _diagnostics.loadStopped(url?.toString());
-                    final target = url?.toString() ?? '';
-                    if (mounted && target.contains('mydisk')) {
-                      await _tryCapture();
-                    }
-                  },
-                  onReceivedError: (controller, request, error) {
-                    _diagnostics.loadFailed(
-                      request.url.toString(),
-                      error.type.name,
-                      error.description,
-                    );
-                  },
-                ),
-              ),
+              Expanded(child: LanCloudWebView(controller: _webView)),
               if (_error != null)
                 Container(
                   width: double.infinity,

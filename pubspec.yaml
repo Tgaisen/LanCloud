@@ -25,7 +25,7 @@ version: 26.1.0+260100999
 environment:
   sdk: ^3.14.0
   # GitHub Actions 通过 flutter-version-file 读取该版本，避免多处手动同步。
-  flutter: 3.50.0
+  flutter: 3.50.3
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
@@ -57,7 +57,8 @@ dependencies:
   # 等 file_picker 跟进 cross_file 0.4 后再处理。
   open_filex: ^5.0.0
   url_launcher: ^6.3.2
-  flutter_inappwebview: 6.2.0-beta.3
+  # 精确锁定：webview_all 仍快速迭代，升级前需重新验证 WebView 兼容性。
+  webview_all: 1.5.5
   qr: ^4.0.1
   material_symbols_icons: ^4.2960.0
   flutter_local_notifications: ^23.0.4
@@ -157,3 +158,11 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# Linux 使用系统 SQLite，避免 native assets 在构建时额外下载预编译库。
+# 该 user define 只影响 Linux，Android/Windows 继续使用原有平台实现。
+hooks:
+  user_defines:
+    sqlite3:
+      source:
+        linux: system
