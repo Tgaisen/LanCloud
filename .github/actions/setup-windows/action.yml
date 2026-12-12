@@ -15,6 +15,17 @@ runs:
           -PropertyType DWord `
           -Value 1 `
           -Force | Out-Null
+    - name: 确保 unzip 可用
+      shell: pwsh
+      run: |
+        # windows-2025-vs2026 20261207 镜像移除了 Git Bash 自带的 unzip。
+        # https://github.com/actions/runner-images/issues/15504
+        if (!(Get-Command unzip.exe -ErrorAction SilentlyContinue)) {
+          choco install unzip --yes --no-progress
+        }
+        if (!(Get-Command unzip.exe -ErrorAction SilentlyContinue)) {
+          throw '安装后仍找不到 unzip，Flutter Action 无法解压 SDK'
+        }
     - uses: subosito/flutter-action@v2
       with:
         flutter-version-file: pubspec.yaml
