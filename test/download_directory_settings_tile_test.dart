@@ -59,7 +59,7 @@ Future<void> _pump(
 }
 
 void main() {
-  testWidgets('普通下载目录使用 Riverpod 状态，并局部刷新', (tester) async {
+  testWidgets('Linux 普通下载目录使用 Riverpod 状态，并局部刷新', (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final store = SettingsStore();
     final state = DownloadDirectorySettingsState(store);
@@ -69,6 +69,7 @@ void main() {
       tester,
       state: state,
       defaultPath: '/default/LanCloud',
+      capabilities: PlatformCapabilities.linux,
       pickDirectory: () async => pickedUri,
     );
 

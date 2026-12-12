@@ -17,6 +17,7 @@
 | `tools\agent.cmd test` | 增量（XDG 数据目录与桌面清理入口，9 个测试文件） | **73 tests, all passed** | 约 12 s |
 | `tools\agent.cmd test` | 增量（Linux Cookie 验证降级，7 个测试文件） | **25 tests, all passed** | 约 6 s |
 | `tools\agent.cmd test` | 增量（Linux 文件分享定位复用，1 个测试文件） | **6 tests, all passed** | 约 9 s |
+| `tools\agent.cmd test` | 增量（Linux 默认与自定义下载目录，2 个测试文件） | **10 tests, all passed** | 约 10 s |
 | `tools\agent.cmd format` | WebView/Cookie 迁移 | 423 files，0 changed | 约 6 s |
 | `tools\agent.cmd analyze` | 全量 | No issues found | 约 15–22 s |
 | `tools\agent.cmd analyze` | 增量（移动端个人中心 WebView 兼容层，3 个 Dart 文件） | No issues found | 约 8 s |
@@ -187,6 +188,8 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
   `unavailable`，“显示 Cookie”行禁用并展示不可用原因，不显示 Cookie。
 - Linux 文件分享的桌面定位已复用 `SystemOpenAdapter`；真机分享已下载文件时，
   文件管理器实际收到 `~/下载/LanCloud`。
+- Linux 默认下载目录已确认为 `/home/potato/下载/LanCloud`；自定义目录选择、
+  持久化和实际下载均通过真机验证，`bp.xml.zip` 成功保存到所选目录。
 - 以上只证明构建与安装链路正常；登录、分享解析、后台传输、备份恢复、返回手势、
   Windows 拖放等人工功能验收仍需单独记录。
 
@@ -228,8 +231,9 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
   重复启动时呈现已有窗口；用户已确认不会创建新窗口，更完整的并发数据场景
   仍待人工验收。Linux 另存为、文件/目录拖放和终态通知已通过真机验证；
   `local_auth` 没有 Linux 实现，查看 Cookie 已明确 fail closed 并禁用入口。
-  清除数据入口与目录打开已通过真机验证，删除全部真实用户数据仍需在备份后
-  单独验收；这些均不应因为“常规功能初步可用”提前视为已验收。人工验收清单见
+  清除数据入口、目录打开、默认下载和自定义下载目录已通过真机验证，删除全部
+  真实用户数据仍需在备份后单独验收；这些均不应因为“常规功能初步可用”提前
+  视为已验收。人工验收清单见
   [LINUX_ACCEPTANCE.md](LINUX_ACCEPTANCE.md)。
 - Windows OverlayPortal/UIA 上游间歇风险继续观察，不误判为业务回归。
 - 日志清理已增加 Windows 临时目录有界重试，清理用例也会等待目录可见性与

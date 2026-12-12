@@ -90,27 +90,33 @@ void main() {
     expect(await service.defaultDownloadDirPath(), path);
   });
 
-  test('iOS 默认目录使用系统 Downloads，不访问公共 Downloads 或外部存储', () async {
-    final gateway = _FakeSharedDownloads(supported: true);
-    final downloads = Directory('/virtual/iOS/Downloads');
-    final provider = _FakeDownloadDirectoryProvider(
-      downloads: downloads,
-      documents: Directory('/virtual/iOS/Documents'),
-      external: Directory('/virtual/iOS/External'),
-    );
-    final service = PlatformDownloadPathService(
-      sharedDownloads: gateway,
-      capabilities: PlatformCapabilities.ios,
-      directoryProvider: provider,
-    );
+  test('iOS/Linux 默认目录使用系统 Downloads，不访问公共 Downloads 或外部存储', () async {
+    for (final (:name, :capabilities) in [
+      (name: 'iOS', capabilities: PlatformCapabilities.ios),
+      (name: 'Linux', capabilities: PlatformCapabilities.linux),
+    ]) {
+      final gateway = _FakeSharedDownloads(supported: true);
+      final downloads = Directory('/virtual/$name/Downloads');
+      final provider = _FakeDownloadDirectoryProvider(
+        downloads: downloads,
+        documents: Directory('/virtual/$name/Documents'),
+        external: Directory('/virtual/$name/External'),
+      );
+      final service = PlatformDownloadPathService(
+        sharedDownloads: gateway,
+        capabilities: capabilities,
+        directoryProvider: provider,
+      );
 
-    expect(
-      await service.defaultDownloadDirPath(),
-      p.join(downloads.path, 'LanCloud'),
-    );
-    expect(gateway.directoryChecks, 0);
-    expect(provider.downloadsChecks, 1);
-    expect(provider.externalChecks, 0);
+      expect(
+        await service.defaultDownloadDirPath(),
+        p.join(downloads.path, 'LanCloud'),
+        reason: name,
+      );
+      expect(gateway.directoryChecks, 0, reason: name);
+      expect(provider.downloadsChecks, 1, reason: name);
+      expect(provider.externalChecks, 0, reason: name);
+    }
   });
 
   test('Android 公共下载不可用时仍回退应用外部存储', () async {
@@ -154,6 +160,7 @@ void main() {
   test('非 Android 下载端口不查询公共 Downloads', () async {
     for (final (:name, :capabilities) in [
       (name: 'Windows', capabilities: PlatformCapabilities.windows),
+      (name: 'Linux', capabilities: PlatformCapabilities.linux),
       (name: 'iOS', capabilities: PlatformCapabilities.ios),
     ]) {
       final gateway = _FakeSharedDownloads(supported: true);

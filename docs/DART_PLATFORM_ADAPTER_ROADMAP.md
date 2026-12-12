@@ -103,7 +103,7 @@
      仍待人工验收。
 2. **P1：开启已有实现并补测试**
    - Linux `file_picker.saveFile` 已开启并通过日志导出真机验证；继续验收
-     普通下载目录和自定义目录。
+     普通下载目录和自定义目录已完成。
    - `desktop_drop` 文件与目录拖入已开启并完成真机上传验证。
    - XDG 应用数据目录、日志目录与清理入口已完成；真实全量删除待用户备份后验收。
    - `flutter_local_notifications` 的 Linux 初始化和终态通知已完成并验证。
@@ -140,6 +140,7 @@
 | Linux P1D | ✅ 入口完成 | Linux 数据目录与危险区可见，目录真实打开；删除流程、启动补删与 XDG runtime 标记由隔离测试覆盖 |
 | Linux P1E | ✅ 策略完成 | Linux 在调用 `local_auth` 前 fail closed，显示 Cookie 入口禁用并说明不可用 |
 | Linux P1F | ✅ 完成 | 文件分享的桌面定位通过 `SystemOpenAdapter` 复用 Linux 打开实现，真机路径验证通过 |
+| Linux P1G | ✅ 完成 | 默认下载目录和自定义目录均已在 Linux 真机验证，实际下载文件成功保存 |
 
 当前仍有 10 个 Dart 文件引用 `PlatformSupport` 的分支
 getter，共 16 处：`isDesktop` 3 处、`isWindows` 9 处、`isAndroid` 4 处、
