@@ -2240,7 +2240,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cookieAuthUnavailable =>
-      'No screen lock or biometrics is set up on this device, so identity can\'t be verified';
+      'No supported screen lock or biometric verification is available on this platform or device';
 
   @override
   String get cookieSheetTitle => 'Account cookie';

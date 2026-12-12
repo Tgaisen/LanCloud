@@ -9,12 +9,13 @@
 
 | 命令 | 口径 | 结果 | 耗时 |
 | --- | --- | --- | --- |
-| `tools\agent.cmd test` | 全量（Windows，Flutter 3.50.3 升级后） | **1113 tests, all passed** | 约 3 min 52 s |
+| `tools\agent.cmd test` | 全量（Windows，Flutter 3.50.3 升级后） | **1125 tests, all passed** | 约 4 min 31 s |
 | `tools\agent.cmd test` | 增量（WebView/Cookie 迁移收口，28 个测试文件） | **176 tests, all passed** | 约 24 s |
 | `tools\agent.cmd test` | 增量（Linux 系统文件打开 adapter，1 个测试文件） | **8 tests, all passed** | 约 13 s |
 | `tools\agent.cmd test` | 增量（Linux 桌面拖拽与目录展开，24 个测试文件） | **167 tests, all passed** | 约 27 s |
 | `tools\agent.cmd test` | 增量（Linux 本地通知能力，31 个测试文件） | **195 tests, all passed** | 约 26 s |
 | `tools\agent.cmd test` | 增量（XDG 数据目录与桌面清理入口，9 个测试文件） | **73 tests, all passed** | 约 12 s |
+| `tools\agent.cmd test` | 增量（Linux Cookie 验证降级，7 个测试文件） | **25 tests, all passed** | 约 6 s |
 | `tools\agent.cmd format` | WebView/Cookie 迁移 | 423 files，0 changed | 约 6 s |
 | `tools\agent.cmd analyze` | 全量 | No issues found | 约 15–22 s |
 | `tools\agent.cmd analyze` | 增量（移动端个人中心 WebView 兼容层，3 个 Dart 文件） | No issues found | 约 8 s |
@@ -43,9 +44,9 @@
 不要把增量结果当成全量结论。本次 Flutter 3.50.3 升级涉及的 4 个 Dart 文件
 增量分析通过；最近一次全量分析基线来自 Flutter 3.50.0，仍为 No issues found。
 
-普通测试用例总数为 1124，包含 4 项 Windows golden 测试；最近一次全量覆盖
-运行 1113 项全部通过。另有 4 项 Windows integration smoke，独立通过且不计入
-1124。既有基线包含降级数据库幂等迁移、
+普通测试用例总数为 1126，包含 4 项 Windows golden 测试；最近一次全量覆盖
+运行 1125 项全部通过。另有 4 项 Windows integration smoke，独立通过且不计入
+1126。既有基线包含降级数据库幂等迁移、
 Windows 数据目录入口、全量数据清理、传输取消与启动补清理覆盖；
 此前相比 `ff3ea87` 的 1061 项增加了目录与拖拽、Golden、
 首次启动 integration 等覆盖；
@@ -80,7 +81,7 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
 | `lib` 总行数 | 67,953 |
 | `test` 测试文件 | 233 个 `*_test.dart` + 7 个 `test/support/*.dart` |
 | `test` 总行数 | 43,456 |
-| `test` 用例数 | 1124 |
+| `test` 用例数 | 1126 |
 | `integration_test` 文件 / 用例 | 3 / 9（Windows 4 项 + Android 原生 5 项） |
 | `lib/ui` 平铺文件 | 68 |
 | `lib/core` | 65 个平铺文件 + 6 个子系统目录 |
@@ -101,7 +102,7 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
 
 ## 测试安全网
 
-- 当前用例总数为 1124；最近一次 Windows 覆盖率全量 1113 项全部通过；
+- 当前用例总数为 1126；最近一次 Windows 全量 1125 项全部通过；
   平台能力矩阵与 UI、
   扫码、分享、文件、下载、启动、系统分享、系统设置、更新交付、本地通知门控
   通知设置可见性、缓存清理、设备信息分支、WebView 登录 UA、动态色来源路由
@@ -181,6 +182,8 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
   打开 XDG Documents 下的 `logs`。补删标记优先放在用户私有的
   `XDG_RUNTIME_DIR`，避免共享 `/tmp` 名称碰撞。危险区文案与取消流程已验证，
   真实用户数据删除未执行。
+- Linux `local_auth` 不支持的策略已明确：`CookieAuth` 在接触插件前返回
+  `unavailable`，“显示 Cookie”行禁用并展示不可用原因，不显示 Cookie。
 - 以上只证明构建与安装链路正常；登录、分享解析、后台传输、备份恢复、返回手势、
   Windows 拖放等人工功能验收仍需单独记录。
 
@@ -221,9 +224,9 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
   打开/定位仍待人工验收。Linux runner 已启用 `GtkApplication` 唯一性，并在
   重复启动时呈现已有窗口；用户已确认不会创建新窗口，更完整的并发数据场景
   仍待人工验收。Linux 另存为、文件/目录拖放和终态通知已通过真机验证；
-  `local_auth` 没有 Linux 实现。清除数据入口与目录打开已通过真机验证，
-  删除全部真实用户数据仍需在备份后单独验收；这些均不应因为“常规功能初步
-  可用”提前视为已验收。人工验收清单见
+  `local_auth` 没有 Linux 实现，查看 Cookie 已明确 fail closed 并禁用入口。
+  清除数据入口与目录打开已通过真机验证，删除全部真实用户数据仍需在备份后
+  单独验收；这些均不应因为“常规功能初步可用”提前视为已验收。人工验收清单见
   [LINUX_ACCEPTANCE.md](LINUX_ACCEPTANCE.md)。
 - Windows OverlayPortal/UIA 上游间歇风险继续观察，不误判为业务回归。
 - 日志清理已增加 Windows 临时目录有界重试，清理用例也会等待目录可见性与

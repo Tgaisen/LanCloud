@@ -4004,7 +4004,7 @@ abstract class AppLocalizations {
   /// No description provided for @cookieAuthUnavailable.
   ///
   /// In zh, this message translates to:
-  /// **'当前设备未设置锁屏密码或生物识别，无法验证身份'**
+  /// **'当前平台或设备没有可用的锁屏密码或生物识别，无法验证身份'**
   String get cookieAuthUnavailable;
 
   /// No description provided for @cookieSheetTitle.

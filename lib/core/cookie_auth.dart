@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:local_auth_android/local_auth_android.dart';
 import 'package:local_auth_darwin/local_auth_darwin.dart';
@@ -20,9 +21,21 @@ enum CookieAuthResult {
 /// 显示 Cookie 前的身份验证。生产实现走系统生物识别 / 锁屏密码，
 /// 测试中可替换 [instance] 注入桩实现。
 class CookieAuth {
-  CookieAuth();
+  CookieAuth({TargetPlatform? platform})
+    : _platform = platform ?? defaultTargetPlatform;
 
   static CookieAuth instance = CookieAuth();
+
+  final TargetPlatform _platform;
+
+  /// `local_auth` 当前没有 Linux 实现；不支持平台必须在接触插件前关闭。
+  bool get supportsPlatformVerification => switch (_platform) {
+    TargetPlatform.android ||
+    TargetPlatform.iOS ||
+    TargetPlatform.macOS ||
+    TargetPlatform.windows => true,
+    _ => false,
+  };
 
   /// [reason] 是弹窗里说明用途的一行文字；[messages] 用于本地化系统弹窗
   /// 自身的标题 / 副标题 / 取消按钮（不传则用插件自带的英文默认值）。
@@ -30,6 +43,7 @@ class CookieAuth {
     String reason, {
     Iterable<AuthMessages> messages = const <AuthMessages>[],
   }) async {
+    if (!supportsPlatformVerification) return CookieAuthResult.unavailable;
     final auth = LocalAuthentication();
     bool supported;
     try {

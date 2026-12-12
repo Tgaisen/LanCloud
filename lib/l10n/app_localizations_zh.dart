@@ -2154,7 +2154,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cookieAuthFailed => '身份验证未通过，已取消显示';
 
   @override
-  String get cookieAuthUnavailable => '当前设备未设置锁屏密码或生物识别，无法验证身份';
+  String get cookieAuthUnavailable => '当前平台或设备没有可用的锁屏密码或生物识别，无法验证身份';
 
   @override
   String get cookieSheetTitle => '账号 Cookie';

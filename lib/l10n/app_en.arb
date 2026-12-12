@@ -962,7 +962,7 @@
   "authVerifyTitle": "Verify identity",
   "authVerifyHint": "Use your fingerprint or screen lock",
   "cookieAuthFailed": "Verification failed; the cookie will not be shown",
-  "cookieAuthUnavailable": "No screen lock or biometrics is set up on this device, so identity can't be verified",
+  "cookieAuthUnavailable": "No supported screen lock or biometric verification is available on this platform or device",
   "cookieSheetTitle": "Account cookie",
   "cookieExport": "Export",
   "cookieExportFailed": "Export failed",

@@ -54,7 +54,8 @@ WSLg 默认软件渲染；DRI3 或 Vulkan 警告不等于应用失败。
 目前已知 Ubuntu 真机可以完成多数常规功能。文件打开/定位、单实例、另存为和
 文件/目录拖放、终态本地通知已完成基础 smoke，单实例已由用户确认不会创建
 新窗口；数据目录与清理入口已接线，目录可真实打开。文件打开/定位真实 UI、
-真实全量删除、系统分享和应用内更新尚未正式验收。差异清单见
+真实全量删除、系统分享和应用内更新尚未正式验收；查看 Cookie 在无 Linux
+身份验证时已明确禁用并 fail closed。差异清单见
 [PLATFORM_COMPATIBILITY.md](./PLATFORM_COMPATIBILITY.md)。
 
 ## 回到 Windows 工具链

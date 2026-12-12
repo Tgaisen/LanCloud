@@ -33,7 +33,7 @@ Secret Service 可用。
 | 文件拖放上传 | ✅ 初步通过 | 普通文件拖入 1 个、目录递归展开 2 个，真机全部上传成功 |
 | 本地通知 | ✅ 初步通过 | Linux 初始化成功；终态/收藏更新通知可显示，默认动作“打开”，常驻进度仍关闭 |
 | 数据目录与清理入口 | ✅ 初步通过 | 应用数据/日志目录真实打开，危险区与确认弹窗可见；补删标记使用 XDG runtime，真实删除未执行 |
-| 查看 Cookie 身份验证 | ○ 不可用 | `local_auth` 当前无 Linux 平台实现 |
+| 查看 Cookie 身份验证 | ✅ 降级明确 | `local_auth` 无 Linux 实现；入口禁用并说明不可用，不显示 Cookie |
 | 单实例 | ✅ 初步通过 | `GtkApplication` 唯一性已接入；用户确认重复启动显示“已就绪”且不创建新窗口 |
 | 动态主题色 | ○ 未启用 | 插件支持 Linux，但能力矩阵仍为 none |
 | 应用内更新 | ○ 无产物 | 尚未确定 Linux 分发与更新格式 |
@@ -111,5 +111,6 @@ Secret Service 可用。
 | 打开应用数据目录 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | 文件管理器收到 `~/.local/share/com.lancloud.lancloud` |
 | 打开运行日志目录 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | 文件管理器收到 XDG Documents 下的 `logs` |
 | 删除所有数据确认 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | 文案与取消流程正确；真实删除未执行，隔离测试覆盖清理与补删 |
+| 查看 Cookie 安全降级 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | 有账号时入口仍禁用，无可执行 Action；未调用 `local_auth`，未显示敏感内容 |
 | 单实例重复启动与窗口激活 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | 用户确认显示“已就绪”提示，不会创建新窗口 |
 | 单实例并发写入 | 未执行 |  | 待覆盖下载、收藏修改和设置保存期间再次启动 |

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/account_state.dart';
+import '../core/cookie_auth.dart';
 import '../core/data/account_store.dart';
 import '../l10n/l10n.dart';
 import 'app_icons.dart';
@@ -22,12 +23,17 @@ class ShowCookieSettingsTile extends ConsumerWidget {
 
   Widget _buildTile(BuildContext context, Account? account) {
     final l10n = context.l10n;
+    final authSupported = CookieAuth.instance.supportsPlatformVerification;
     return ListTile(
       leading: const Icon(Icons.key_outlined),
       title: Text(l10n.showCookie),
-      subtitle: Text(l10n.showCookieSubtitle),
-      enabled: account != null,
-      onTap: account == null ? null : () => showCookieFlow(context, account),
+      subtitle: Text(
+        authSupported ? l10n.showCookieSubtitle : l10n.cookieAuthUnavailable,
+      ),
+      enabled: account != null && authSupported,
+      onTap: account == null || !authSupported
+          ? null
+          : () => showCookieFlow(context, account),
     );
   }
 }

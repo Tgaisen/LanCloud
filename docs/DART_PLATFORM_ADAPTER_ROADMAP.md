@@ -46,7 +46,7 @@
 - Linux：已保留 Flutter 平台壳和 WebKitGTK WebView；Ubuntu 真机初步可用，
   但尚未系统验收。静态能力矩阵只开启已通过真机验证的系统另存为、桌面拖拽和
   终态本地通知；桌面数据目录与清理入口也已接线，常驻进度通知及其余可选能力
-  继续保守关闭。
+  继续保守关闭。`local_auth` 无 Linux 实现时查看 Cookie 明确 fail closed。
 - 未知 `TargetPlatform`：所有可选能力关闭。
 
 通知权限、生物识别硬件和动态色实际可用性仍属于运行时探测，不进入静态能力
@@ -108,7 +108,8 @@
    - `flutter_local_notifications` 的 Linux 初始化和终态通知已完成并验证。
 3. **P1：安全与系统集成**
    - Secret Service 可用性、账号迁移和注销清理。
-   - 查看 Cookie 前的桌面身份验证替代方案。
+   - 查看 Cookie 在 Linux 无系统身份验证时已禁用并 fail closed；后续如需启用，
+     再评估桌面身份验证替代方案。
    - `.desktop` MIME/URL handler 与分享收件入口。
 4. **P2：产品化**
    - 动态主题色探测、应用图标、安装包格式、更新策略和 Linux CI。
@@ -136,6 +137,7 @@
 | Linux P1B | ✅ 完成 | Linux 开启桌面拖拽；单文件和目录递归展开上传均已在真机通过 |
 | Linux P1C | ✅ 完成 | Linux 本地通知初始化成功，真实终态通知与默认“打开”动作已通过 D-Bus 验证 |
 | Linux P1D | ✅ 入口完成 | Linux 数据目录与危险区可见，目录真实打开；删除流程、启动补删与 XDG runtime 标记由隔离测试覆盖 |
+| Linux P1E | ✅ 策略完成 | Linux 在调用 `local_auth` 前 fail closed，显示 Cookie 入口禁用并说明不可用 |
 
 当前仍有 10 个 Dart 文件引用 `PlatformSupport` 的分支
 getter，共 16 处：`isDesktop` 3 处、`isWindows` 9 处、`isAndroid` 4 处、
