@@ -85,7 +85,7 @@ Dart 侧可先实施的拆分、能力开关和分批改造计划见
 
 | 功能 | Android | Windows | Linux | HarmonyOS NEXT | iOS | macOS |
 | --- | --- | --- | --- | --- | --- | --- |
-| 动态主题色 | ✅ 系统取色；不支持时回退固定主题色 | ✅ 跟随系统强调色 | ○ 插件支持 Linux，但当前能力矩阵固定关闭 | — 建议首版降级为固定主题色 | ○ 当前取色插件无 iOS 实现 | ○ 插件支持 macOS，但现有代码主动禁用非 Windows 桌面动态色 |
+| 动态主题色 | ✅ 系统取色；不支持时回退固定主题色 | ✅ 跟随系统强调色 | ✅ 跟随系统强调色；XDG Portal 优先，GTK 主题色回退 | — 建议首版降级为固定主题色 | ○ 当前取色插件无 iOS 实现 | ○ 插件支持 macOS，但现有代码主动禁用非 Windows 桌面动态色 |
 | 明暗主题跟随系统 | ✅ | ✅ | ✅ `ThemeMode.system` | ◐ 共享 `ThemeMode.system` 可复用 | ◐ 共享实现，待验收 | — 无工程 |
 | OLED 纯黑深色 | ✅ | ✅ | ✅ 共享实现 | ◐ 共享实现可复用 | ◐ 共享实现可复用 | — 无工程 |
 | 窗口边框/标题栏跟随应用主题 | N/A | ✅ DWM 深色边框同步 | ○ 使用桌面原生标题栏，未同步主题 | — | N/A | — 未适配 |
@@ -147,8 +147,10 @@ Dart 侧可先实施的拆分、能力开关和分批改造计划见
 - Android 使用系统动态色板，取不到时回退用户选择的主题种子。
 - Windows 使用系统强调色生成完整 Material 色板，因此设置页把这一项显示为
   “跟随系统”。
+- Linux 使用 `dynamic_color` 的 XDG Desktop Portal `accent-color`，取不到时
+  回退 GTK 主题的 `theme_selected_bg_color`，设置页同样显示“跟随系统”。
 - iOS 当前的 `dynamic_color` 依赖没有 iOS 平台实现；macOS 虽有插件实现，
-  `DynamicColorSupport` 仍主动把非 Windows 桌面判为不支持。
+  `DynamicColorSupport` 仍主动把 macOS 判为不支持。
 - 明暗模式本身是共享的 `ThemeMode.system`，不需要各平台重写；新平台主要验证
   系统亮度变化是否传到 Flutter。
 
@@ -250,7 +252,7 @@ Linux 标为非正式验收，原因不是主流程不可用，而是桌面系�
 | 系统分享 | 桌面文本走剪贴板，文件走“定位” | 文本可用；文件定位已复用 `SystemOpenAdapter` 并真机打开所在目录，无原生分享面板 | **P1 定位完成** |
 | 深链 / 分享收件箱 | URL 参数和单实例底层转发已接入 | Linux 不处理 URL 默认打开；分享收件入口另行评估 | P2 |
 | 应用图标 / 桌面入口 | Linux runner 只有可执行文件 | 需要安装包、`.desktop`、图标和 desktop database 更新 | P2 |
-| 动态主题色 | `dynamic_color` 插件声明支持 Linux | 当前 `DynamicColorSource.none`；补桌面环境兼容探测后再开启 | P2 |
+| 动态主题色 | `dynamic_color` Linux 插件 | 已开启 `DynamicColorSource.systemAccent`；XDG Portal 与 GTK 回退均在 GNOME 真机确认 | **P2C 完成** |
 | 应用内更新 | `UpdateArtifact.none` | 没有 Linux 分发格式与更新策略；先确定 AppImage/deb/Flatpak 等方案 | P2 |
 
 ## 6. 未来平台适配清单

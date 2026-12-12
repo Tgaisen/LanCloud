@@ -38,7 +38,7 @@ Secret Service 可用。
 | 文件分享定位 | ✅ 初步通过 | 分享已下载文件时文件管理器打开所在目录；Linux 暂无原生分享面板 |
 | 查看 Cookie 身份验证 | ✅ 降级明确 | `local_auth` 无 Linux 实现；入口禁用并说明不可用，不显示 Cookie |
 | 单实例 | ✅ 初步通过 | `GtkApplication` 唯一性已接入；用户确认重复启动显示“已就绪”且不创建新窗口 |
-| 动态主题色 | ○ 未启用 | 插件支持 Linux，但能力矩阵仍为 none |
+| 动态主题色 | ✅ 初步通过 | `DynamicColorSource.systemAccent` 已开启；XDG Portal 与 GTK 回退均取得真实强调色 |
 | 应用内更新 | ○ 无产物 | 尚未确定 Linux 分发与更新格式 |
 
 ## P0：数据安全与桌面正确性
@@ -97,7 +97,6 @@ Secret Service 可用。
 - MIME/URL handler、分享收件和单实例转发（P2B1 已完成 URL 参数、Dart
   通道握手与单实例 command-line 转发；Linux 不处理 URL 默认打开，不声明
   全局 HTTPS MIME handler）；
-- GNOME/KDE 下的动态色探测；
 - Linux 安装包和更新策略；
 - Linux CI、构建产物和发布说明。
 
@@ -135,3 +134,4 @@ Secret Service 可用。
 | 单实例并发写入 | 未执行 |  | 待覆盖下载、收藏修改和设置保存期间再次启动 |
 | Bundle 桌面入口与图标 | 通过（静态集成） | Ubuntu 26.04.1 / GNOME / Wayland（SSH） | `desktop-file-validate` 无输出；Exec 存在且可执行；GTK 在 48/192/256px 均解析到 hicolor 图标；`update-desktop-database` 成功，当前无 MIME 关联 |
 | URL 参数与单实例底层转发 | 通过（隔离 D-Bus） | Ubuntu 26.04.1 / GNOME / Wayland（SSH） | 冷启动携带 URL 后主实例保持运行；第二次启动返回 0 且主实例存活；`dbus-monitor` 捕获 `org.gtk.Application.CommandLine`；Dart 收件测试 3/3 通过 |
+| 动态主题色 | 通过（初步） | Ubuntu 26.04.1 / GNOME / Wayland（SSH） | XDG Portal accent-color 返回 `(0.929, 0.357, 0.0)`；GTK `theme_selected_bg_color` 回退返回 `rgb(233,84,32)`；Linux Debug/Release 构建成功，能力与探测测试 177 项通过 |

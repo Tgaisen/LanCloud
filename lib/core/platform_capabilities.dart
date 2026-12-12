@@ -154,7 +154,7 @@ final class PlatformCapabilities {
     supportsDesktopDrop: true,
     usesPrivateMobileTemporaryDirectory: false,
     usesMobileWebUserAgent: false,
-    dynamicColorSource: DynamicColorSource.none,
+    dynamicColorSource: DynamicColorSource.systemAccent,
     updateArtifact: UpdateArtifact.none,
   );
 

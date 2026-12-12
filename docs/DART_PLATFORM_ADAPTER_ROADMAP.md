@@ -3,7 +3,7 @@
 > 文档状态：平台能力审查、实施路线与当前完成快照。Batch 1–11 的纯 Dart
 > 收口已完成；仍需原生工程或人工验收的项目在下文单独列出。
 >
-> 核验日期：2026-11-21。
+> 核验日期：2026-12-12。
 >
 > 范围：只讨论 Flutter/Dart 层可完成的改造，不新增依赖、不改原生工程、
 > 不把“未来可能支持”提前写成“当前已支持”。
@@ -12,12 +12,12 @@
 前者说明各平台现在有什么，本文说明哪些 Dart 侧结构适合先改、怎么拆、先改什么。
 当前分支、已完成提交、最终例外和后续维护规则也统一记录在本文。
 
-## 当前接力状态（2026-11-21）
+## 当前接力状态（2026-12-12）
 
 ### Git 与基线
 
 - 仓库：当前工作区 checkout
-- 分支：`codex/platform-capabilities-batch1`
+- 分支：`codex/linux-adaptation`
 - 平台适配功能基线：`ff3ea87 fix(share): 按能力显示文件分享入口`
 - 后续完成提交：
   - `5466324 fix(platform): 按能力选择目录与拖拽语义`
@@ -26,8 +26,10 @@
   - `31d9eec fix(settings): 隐藏 Windows 进度通知入口`
   - `a59a1e3 refactor(platform): 收敛系统动作适配器`
   - `8e3f7e7 docs(platform): 收口平台适配最终状态`
-- 最新全量基线：`format` 369 files / 0 changed，`analyze` 0 issue，
-  **1064 tests all passed**（约 2 min 31 s）。
+  - `a903d4d feat(linux): 添加 bundle 桌面入口与图标`
+  - `25f7fab feat(linux): 接入 URL 参数与单实例转发`
+- 最新 Linux P2 增量基线：`analyze` 0 issue，动态色相关 **177 tests all
+  passed**；当前普通测试总数为 1134，详见 [BASELINE.md](./BASELINE.md)。
 
 开工前仍以 `git status --short --branch`、`git log -1` 和
 [BASELINE.md](./BASELINE.md) 为准。
@@ -45,9 +47,11 @@
 - macOS：只记录保守形态，可选能力关闭；仓库没有对应平台工程。
 - Linux：已保留 Flutter 平台壳和 WebKitGTK WebView；Ubuntu 真机初步可用，
   但尚未系统验收。静态能力矩阵只开启已通过真机验证的系统另存为、桌面拖拽和
-  终态本地通知；桌面数据目录与清理入口也已接线，常驻进度通知及其余可选能力
-  继续保守关闭。`local_auth` 无 Linux 实现时查看 Cookie 明确 fail closed；
-  文件分享的桌面定位复用 `SystemOpenAdapter`。
+  终态本地通知，并将动态色来源设为系统强调色；桌面数据目录与清理入口也已
+  接线，常驻进度通知及其余可选能力继续保守关闭。bundle 已包含 `.desktop`、
+  hicolor 图标和 desktop database；URL 参数与单实例 command-line 转发已
+  接入，但 Linux 不处理 URL 默认打开。`local_auth` 无 Linux 实现时查看
+  Cookie 明确 fail closed；文件分享的桌面定位复用 `SystemOpenAdapter`。
 - 未知 `TargetPlatform`：所有可选能力关闭。
 
 通知权限、生物识别硬件和动态色实际可用性仍属于运行时探测，不进入静态能力
@@ -114,9 +118,13 @@
    - Linux 不处理 URL 默认打开；保留显式命令行 URL 参数/单实例底层转发，
      分享收件入口另行评估。
 4. **P2：产品化**
-   - 动态主题色探测、应用图标、安装包格式、更新策略和 Linux CI。
+   - P2A 已完成 bundle 的 `.desktop`、应用图标和 desktop database。
+   - P2B1 已完成显式 URL 参数、Dart 通道握手和单实例 command-line 转发；
+     Linux 不处理 URL 默认打开，不声明全局 HTTPS MIME handler。
+   - P2C 已开启 Linux 系统强调色；XDG Portal 优先，GTK 主题色回退。
+   - 剩余安装包格式、更新策略、分享收件入口评估和 Linux CI。
 
-## 实施状态（2026-11-21）
+## 实施状态（2026-12-12）
 
 | 批次 | 状态 | 当前结果 |
 | --- | --- | --- |
@@ -149,6 +157,9 @@
 | Linux P1L | ✅ 初步完成 | 真实账号登录、Cookie 落盘、桌面/移动个人中心、中文昵称保存与冷启动恢复均通过 |
 | Linux P1M | ✅ 初步完成 | Secret Service 正常路径通过；缺失时插件调用前受控失败，锁定错误由既有映射覆盖 |
 | Linux P1N | ✅ 初步完成 | 非敏感本地备份真机导出成功；本地恢复与 WebDAV 组合由自动化测试覆盖 |
+| Linux P2A | ✅ 完成 | bundle 安装 `.desktop`、PNG/SVG 图标和 desktop database；`desktop-file-validate`、图标解析与 Exec 校验通过 |
+| Linux P2B1 | ✅ 完成 | 显式 URL 参数和单实例 command-line 转发通过隔离 D-Bus 验证；Linux 明确不处理 URL 默认打开 |
+| Linux P2C | ✅ 初步完成 | `DynamicColorSource.systemAccent` 已开启；XDG Portal 与 GTK 回退均在 Ubuntu GNOME 真机取得强调色，Debug/Release 构建通过 |
 
 当前仍有 10 个 Dart 文件引用 `PlatformSupport` 的分支
 getter，共 16 处：`isDesktop` 3 处、`isWindows` 9 处、`isAndroid` 4 处、

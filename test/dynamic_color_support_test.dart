@@ -55,23 +55,27 @@ void main() {
     });
 
     test('systemAccent 应该只查询 AccentColor', () async {
-      final probe = _FakeDynamicColorProbe(accent: true);
-      expect(
-        await DynamicColorSupport.isSupported(
-          refresh: true,
-          capabilities: PlatformCapabilities.windows,
-          probe: probe,
-        ),
-        isTrue,
-      );
-      expect(probe.calls, ['accent']);
+      for (final capabilities in [
+        PlatformCapabilities.windows,
+        PlatformCapabilities.linux,
+      ]) {
+        final probe = _FakeDynamicColorProbe(accent: true);
+        expect(
+          await DynamicColorSupport.isSupported(
+            refresh: true,
+            capabilities: capabilities,
+            probe: probe,
+          ),
+          isTrue,
+        );
+        expect(probe.calls, ['accent']);
+      }
     });
 
     test('none 来源应该直接关闭且不调用插件', () async {
       for (final capabilities in [
         PlatformCapabilities.ios,
         PlatformCapabilities.macOS,
-        PlatformCapabilities.linux,
         PlatformCapabilities.unsupported,
       ]) {
         final probe = _FakeDynamicColorProbe(core: true, accent: true);
