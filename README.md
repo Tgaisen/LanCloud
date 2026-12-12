@@ -160,7 +160,7 @@ Linux 使用 WebKitGTK 4.1，不在当前产品验收和发布范围内。仓库
 
 | 组件 | 信息 |
 | --- | --- |
-| Flutter | 3.50.0 |
+| Flutter | 3.50.3 |
 | JDK | 17 |
 | Android SDK | platform 37、build-tools、NDK 28.2、CMake |
 | Visual Studio Build Tools | 2026（Windows SDK 10.0.28000）；勾选「使用 C++ 的桌面开发」工作负载（含 Windows SDK 与 CMake），与「C++ ATL for x64/x86 (最新 MSVC)」 |

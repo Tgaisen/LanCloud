@@ -9,6 +9,7 @@
 
 | 命令 | 口径 | 结果 | 耗时 |
 | --- | --- | --- | --- |
+| `tools\agent.cmd test` | 全量（Windows，Flutter 3.50.3 升级后） | **1113 tests, all passed** | 约 3 min 52 s |
 | `tools\agent.cmd test` | 增量（WebView/Cookie 迁移收口，28 个测试文件） | **176 tests, all passed** | 约 24 s |
 | `tools\agent.cmd format` | WebView/Cookie 迁移 | 423 files，0 changed | 约 6 s |
 | `tools\agent.cmd analyze` | 全量 | No issues found | 约 15–22 s |
@@ -35,7 +36,8 @@
 | `tools\agent.cmd build-android --release --universal` | release，含插件注册兼容步骤 | `app-release.apk`（74.8 MB） | 约 4 min 17 s |
 
 当前分析结果为 0 issue 是硬基线。出现红灯时，先判断是否为本次改动引入；
-不要把增量结果当成全量结论。Flutter 3.50.0 下全量分析已重跑并通过。
+不要把增量结果当成全量结论。本次 Flutter 3.50.3 升级涉及的 4 个 Dart 文件
+增量分析通过；最近一次全量分析基线来自 Flutter 3.50.0，仍为 No issues found。
 
 普通测试用例总数为 1114，包含 4 项 Windows golden 测试；最近一次全量覆盖
 运行 1113 项全部通过。另有 4 项 Windows integration smoke，独立通过且不计入
@@ -82,7 +84,7 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
 
 ## 工具链与依赖
 
-- Flutter `3.50.0` stable / Dart `3.14.0` / DevTools `2.61.0`。
+- Flutter `3.50.3` stable / Dart `3.14.3` / DevTools `2.61.0`。
 - `flutter_riverpod: ^3.5.0`。
 - `webview_all: 1.5.5`，替换 `flutter_inappwebview`；Linux 使用 WebKitGTK 4.1。
 - `animations: ^3.0.0`（Flutter 官方包，用于顶部导航 Fade Through 与右窗格 Shared Axis）。
@@ -137,11 +139,17 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
 
 ## 构建与安装快照
 
-- Android：Flutter 3.50.0 下 debug APK 构建成功。此前 3.47.9 下已在
+- Android：Flutter 3.50.3 下 debug 三 ABI、profile APK（105.4 MB）和 release
+  APK（75.4 MB）构建成功。debug 包名均为 `com.lancloud.lancloud.debug`，
+  versionCode 分别为 armeabi-v7a `260104999`、arm64-v8a `260107999`、
+  x86_64 `260108999`；profile 包名为 `com.lancloud.lancloud.profile`，
+  release 包名为 `com.lancloud.lancloud`。此前 3.47.9 下已在
   `NOH AN00`（Android 12 / API 31 / arm64）覆盖安装成功，保留应用数据。
 - Android arm64 release / profile / debug 三档在 3.47.9 下均构建成功；
-  3.50.0 的 release / profile 构建仍待 CI 或人工补跑。
+  3.50.3 的 profile / universal release 已本地补跑，拆 ABI release 仍由 CI 覆盖。
 - Windows：x64 Release 构建成功，已启动 `lancloud.exe` 验证进程可正常运行。
+- Flutter 3.50.3 下 Windows Debug 构建成功；Windows integration smoke
+  `4 passed / 5 skipped`，跳过项均为 Android-only 用例。
 - Windows Debug 在 `webview_all 1.5.5` 迁移后构建成功；Windows integration
   smoke 已实际初始化 WebView2，并通过本地 HTTP 服务验证 Cookie 先写入再导航。
 - Windows x64 release / profile / debug 三档均构建成功；文件描述、产品名与
@@ -172,16 +180,11 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
   Android 测试或人工验收，不能只看行覆盖数字判断风险。
 - Android 构建仍对 `desktop_drop`、`m3e_core` 报 Kotlin Gradle Plugin（KGP）
   未来兼容警告；当前不影响构建，后续插件升级时需要处理。
-- Flutter 3.50.0 的 `gen-l10n` 仍生成旧 `flutter_localizations` delegates
-  （上游 issue #196475）。应用运行路径使用 `material_ui` 新 delegates，
-  生成头只对上游模板产生的 `deprecated_member_use` 做窄范围豁免。
-- Flutter 3.50.0 会把 app 的 `profile.applicationIdSuffix` 复制给插件库并导致
-  Android 配置失败（上游 issue #196412）。当前通过 Variant API 设置 profile
-  包名，保留独立安装能力；上游修复后应移除该兼容逻辑。
-- Flutter 3.50.0 的 `--no-pub` release 构建会排除 `integration_test` 原生模块，
+- Flutter 3.50.3 的 `--no-pub` release 构建仍会排除 `integration_test` 原生模块，
   却保留开发态插件注册（上游 issue #169336 / #163774）。当前在 CI、Agent 和发布
   脚本中先执行不带 `--no-pub` 的 `build apk --config-only --release`，再执行
-  `--no-pub` 实际构建；升级 Flutter 后应验证并移除该兼容步骤。
+  `--no-pub` 实际构建。3.50.3 下已验证生成注册代码不含 `integration_test`；
+  上游修复后应移除该兼容步骤。
 - `webview_all_windows` 与 `local_auth_windows` 的 C++/WinRT 依赖仍会触发
   MSVC STL1011；当前在 Windows CMake 中定义
   `_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS`，上游移除旧头后应删除。
@@ -201,8 +204,11 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
   或测试并行度变化。
 - WebDAV 自动备份同样只在应用启动或回到前台且到期时补做；应用被系统结束
   后不会定时唤醒。自动与手动备份共用 single-flight，失败后冷却一小时再补试。
-- 开发环境 Flutter `3.50.0`，`pubspec.lock` 已记录 Dart `3.14.0` 与相同
+- 开发环境 Flutter `3.50.3`，`pubspec.lock` 已记录 Dart `3.14.0` 约束与相同
   Flutter SDK 注记。
+- 当前 Windows PowerShell 下 `tools\agent.cmd integration-test` 无参调用会把空设备
+  传给 `-d`；显式使用 `tools\agent.cmd integration-test windows` 可正常运行，
+  该脚本参数问题应独立修复。
 
 ## 维护约定
 

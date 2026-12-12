@@ -25,7 +25,7 @@ version: 26.1.0+260100999
 environment:
   sdk: ^3.14.0
   # GitHub Actions 通过 flutter-version-file 读取该版本，避免多处手动同步。
-  flutter: 3.50.0
+  flutter: 3.50.3
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
