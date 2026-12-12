@@ -79,6 +79,27 @@ test -f "$bundle/share/icons/hicolor/scalable/apps/com.lancloud.lancloud.svg"
 `/var/log` 时，回退到 `$XDG_STATE_HOME/lancloud/logs/lancloud.log`；未设置
 `XDG_STATE_HOME` 时使用 `~/.local/state/lancloud/logs/lancloud.log`。
 
+## Debian / Ubuntu 安装包
+
+Release 构建完成后，可用系统自带的 `dpkg-deb` 生成 amd64 安装包：
+
+```bash
+bash tools/release/build_linux_deb.sh
+```
+
+产物写入 `outputs/LanCloud_linux_<版本>_amd64.deb`。安装布局为：
+
+```text
+/opt/lancloud/                         程序、私有 Flutter 库和资源
+/usr/bin/lancloud                      启动包装器
+/usr/share/applications/               桌面入口
+/usr/share/icons/hicolor/              应用图标
+```
+
+脚本会重新校验 bundle、解包生成结果、`desktop-file-validate` 和包装器路径。
+安装依赖由包管理器处理，不会在应用目录中重复打包 GTK、WebKitGTK、libsecret
+或 SQLite。
+
 ## WSLg 运行
 
 确保 D-Bus 用户会话和 `gnome-keyring` 已经运行，然后执行：
