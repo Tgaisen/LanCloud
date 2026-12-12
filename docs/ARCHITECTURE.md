@@ -262,7 +262,7 @@ User-Agent 也迁入 `AdvancedConnectionSettingsTile`；对应 setter 统一同�
   [DEVICE_ACCEPTANCE.md](./DEVICE_ACCEPTANCE.md)。
 - 产品能力先问 `PlatformCapabilities`；输入形态用 `PointerSupport` 与可用宽度；
   Android ABI 和具体原生通道实现继续留在
-  `PlatformSupport` 或对应适配器内部。当前仍有 11 个 Dart 文件、19 处分支
+  `PlatformSupport` 或对应适配器内部。当前仍有 10 个 Dart 文件、16 处分支
   getter，其中 `isMobile` 已为 0；这些是已确认的低层实现和 adapter factory
   例外，不再作为常规迁移待办。
 - 下一轮对话先读 [DART_PLATFORM_ADAPTER_ROADMAP.md](./DART_PLATFORM_ADAPTER_ROADMAP.md)；

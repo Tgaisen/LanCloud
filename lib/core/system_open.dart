@@ -1,13 +1,18 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:open_filex/open_filex.dart';
 
 import 'file_open_result.dart';
-import 'platform_support.dart';
 import 'saf_storage.dart';
 import 'saved_file.dart';
 
 typedef ProcessStarter = Future<void> Function(
+  String executable,
+  List<String> arguments,
+);
+
+typedef ProcessCommandRunner = Future<int> Function(
   String executable,
   List<String> arguments,
 );
@@ -104,9 +109,9 @@ final class WindowsSystemOpenAdapter implements SystemOpenAdapter {
   }
 }
 
-/// macOS / Linux：通过系统 `open` 打开文件或所在目录。
-final class PosixDesktopSystemOpenAdapter implements SystemOpenAdapter {
-  PosixDesktopSystemOpenAdapter({ProcessStarter? startProcess})
+/// macOS：通过系统 `open` 打开文件或所在目录。
+final class MacOSSystemOpenAdapter implements SystemOpenAdapter {
+  MacOSSystemOpenAdapter({ProcessStarter? startProcess})
     : _startProcess = startProcess ?? _startPlatformProcess;
 
   final ProcessStarter _startProcess;
@@ -127,12 +132,79 @@ final class PosixDesktopSystemOpenAdapter implements SystemOpenAdapter {
   }
 }
 
+/// Linux：优先通过 `xdg-open` 打开，不可用时回退到 `gio open`。
+final class LinuxSystemOpenAdapter implements SystemOpenAdapter {
+  LinuxSystemOpenAdapter({ProcessCommandRunner? runCommand})
+    : _runCommand = runCommand ?? _runPlatformCommand;
+
+  final ProcessCommandRunner _runCommand;
+
+  @override
+  Future<FileOpenResult> openFile(String path, {String? name}) async {
+    if (!await File(path).exists()) {
+      return const FileOpenResult.failed(FileOpenFailure.fileNotFound);
+    }
+    return _openPath(path);
+  }
+
+  @override
+  Future<bool> revealInExplorer(String path) async {
+    final directory = File(path).parent;
+    if (!await directory.exists()) return false;
+    return (await _openPath(directory.path)).isSuccess;
+  }
+
+  Future<FileOpenResult> _openPath(String path) async {
+    var failure = FileOpenFailure.noAssociatedApp;
+    for (final (executable, arguments) in [
+      ('xdg-open', [path]),
+      ('gio', ['open', path]),
+    ]) {
+      final result = await _invokeOpener(executable, arguments);
+      if (result.isSuccess) return result;
+      if (result.failure == FileOpenFailure.permissionDenied) {
+        failure = FileOpenFailure.permissionDenied;
+      } else if (result.failure == FileOpenFailure.systemError) {
+        failure = FileOpenFailure.systemError;
+      }
+    }
+    return FileOpenResult.failed(failure);
+  }
+
+  Future<FileOpenResult> _invokeOpener(
+    String executable,
+    List<String> arguments,
+  ) async {
+    try {
+      final exitCode = await _runCommand(executable, arguments);
+      return exitCode == 0
+          ? const FileOpenResult.success()
+          : const FileOpenResult.failed(FileOpenFailure.noAssociatedApp);
+    } on ProcessException catch (error) {
+      return FileOpenResult.failed(switch (error.errorCode) {
+        5 || 13 => FileOpenFailure.permissionDenied,
+        _ => FileOpenFailure.noAssociatedApp,
+      });
+    } on FileSystemException catch (error) {
+      return FileOpenResult.failed(switch (error.osError?.errorCode) {
+        5 || 13 => FileOpenFailure.permissionDenied,
+        _ => FileOpenFailure.systemError,
+      });
+    } catch (_) {
+      return const FileOpenResult.failed(FileOpenFailure.systemError);
+    }
+  }
+}
+
 /// 按当前运行平台选择文件系统动作 adapter；调用方无需感知实现差异。
 SystemOpenAdapter systemOpenAdapterForCurrentPlatform() {
-  if (PlatformSupport.isAndroid) return const AndroidSystemOpenAdapter();
-  if (PlatformSupport.isWindows) return WindowsSystemOpenAdapter();
-  if (PlatformSupport.isDesktop) return PosixDesktopSystemOpenAdapter();
-  return const OpenFilexSystemOpenAdapter();
+  return switch (defaultTargetPlatform) {
+    TargetPlatform.android => const AndroidSystemOpenAdapter(),
+    TargetPlatform.windows => WindowsSystemOpenAdapter(),
+    TargetPlatform.macOS => MacOSSystemOpenAdapter(),
+    TargetPlatform.linux => LinuxSystemOpenAdapter(),
+    _ => const OpenFilexSystemOpenAdapter(),
+  };
 }
 
 /// 用系统默认程序打开本地文件。
@@ -185,4 +257,12 @@ Future<void> _startPlatformProcess(
   List<String> arguments,
 ) async {
   await Process.start(executable, arguments);
+}
+
+Future<int> _runPlatformCommand(
+  String executable,
+  List<String> arguments,
+) async {
+  final result = await Process.run(executable, arguments);
+  return result.exitCode;
 }

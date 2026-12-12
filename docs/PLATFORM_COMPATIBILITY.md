@@ -25,7 +25,7 @@ Dart 侧可先实施的拆分、能力开关和分批改造计划见
   文件选择/保存、系统分享、深链、后台保活、通知和更新方式。
 - 产品级静态能力已集中在 `PlatformCapabilities`，未知平台 fail closed；
   Android ABI 等底层探测仍由 `PlatformSupport` 负责。
-  当前仍剩 11 个 Dart 文件、19 处分支 getter，均为低层实现或 adapter factory
+  当前仍剩 10 个 Dart 文件、16 处分支 getter，均为低层实现或 adapter factory
   例外，不再以“清零引用”为验收目标。
 - HarmonyOS NEXT 当前没有 `ohos/` 工程，不能把“Dart 代码可复用”理解为
   “已经支持”。依赖替换、原生通道、HAP 签名和发布流程仍按
@@ -106,7 +106,7 @@ Dart 侧可先实施的拆分、能力开关和分批改造计划见
 | 公共 Downloads 写入 | ✅ Android 10+ MediaStore | N/A | N/A；直接写普通文件路径 | — 需 OHOS 公共目录设计 | ○ 未实现 | — |
 | 自定义下载目录 | ✅ SAF 持久授权；部分公共目录直接用路径 | ✅ 系统目录选择器 | ◐ `FilePicker.pickDirectory` 路径已接线，待专项验收 | — DocumentViewPicker/文件框架待适配 | ○ 当前无 iOS 专用目录授权实现 | — 可复用目录选择器，无工程 |
 | “另存为”导出 | ✅ `ACTION_CREATE_DOCUMENT` | ✅ `file_picker` 保存 | ○ 当前能力关闭；`file_picker` Linux 已具备保存实现，待开启验收 | — 需文件保存能力 | ◐ 已接 `file_picker.saveFile`，iOS 构建与人工验收待补 | — 桌面保存路径可复用 |
-| 打开已下载文件 | ✅ URI/FileProvider 经系统应用打开 | ✅ 文件关联程序 | ◐ 适配器已有 Linux 分支，但当前调用 `open`，Ubuntu 通常应使用 `xdg-open`/`gio open` | — 需文件 URI 与 MIME 适配 | ◐ `open_filex` 路径可复用 | — `open` 路径可复用 |
+| 打开已下载文件 | ✅ URI/FileProvider 经系统应用打开 | ✅ 文件关联程序 | ◐ Linux 使用 `xdg-open` 并回退 `gio open`，单元测试通过；真机 UI 待验收 | — 需文件 URI 与 MIME 适配 | ◐ `open_filex` 路径可复用 | — `open` 路径可复用 |
 | 分享/导出已下载文件 | ✅ 单文件、多文件系统分享 | ✅ 用资源管理器定位文件替代系统分享面板 | ◐ 文本可走剪贴板；文件定位与“打开已下载文件”共用命令问题 | — 需 Share Kit | ○ gateway 关闭原生分享；自定义 Swift 通道未实现 | — 当前只会定位文件，不会调系统分享面板 |
 | 多任务队列、暂停/继续、断点续传 | ✅ | ✅ | ◐ Dart/文件路径逻辑初步可用，待专项验收 | — Dart 逻辑可复用，存储与文件权限待适配 | ◐ Dart 逻辑可复用，待验收 | — Dart 逻辑可复用 |
 | 应用在前台时传输 | ✅ | ✅ | ◐ 初步可用 | ◐ 可复用 | ◐ 可复用 | — 无工程 |
@@ -129,7 +129,7 @@ Dart 侧可先实施的拆分、能力开关和分批改造计划见
 | 忽略电池优化 | ✅ | N/A | N/A | — | N/A | N/A |
 | 系统设置跳转/权限入口 | ✅ 通知、安装、电池优化；另有本地网络请求 | ○ 设置页隐藏 Android 专用入口 | ○ 桌面无对应入口 | — | ○ Android 专用入口已按能力隐藏 | — |
 | 清除应用数据 / 打开数据目录 | ✅ 由系统应用设置提供 | ✅ 清除数据弹窗可打开应用数据与日志目录，并可删除全部本机数据 | ◐ 通用清除数据可用；打开数据目录/删除全部数据入口仍按 Windows 隐藏 | — | ○ 无应用内入口；由系统卸载管理 | — |
-| 单实例窗口 | ✅ `singleTask` | ✅ 命名 Mutex + 激活已有窗口 | ○ runner 使用 `G_APPLICATION_NON_UNIQUE`，存在多实例并发数据库风险 | — | N/A | — |
+| 单实例窗口 | ✅ `singleTask` | ✅ 命名 Mutex + 激活已有窗口 | ✅ `GtkApplication` 唯一性；真机确认重复启动不会创建新窗口 | — | N/A | — |
 
 ### 4.5 更新与分发
 
@@ -232,9 +232,9 @@ Linux 标为非正式验收，原因不是主流程不可用，而是桌面系�
 | 构建与启动 | Flutter Linux + WebKitGTK + FFI SQLite | 已真机运行；无 CI 和发布产物 | P2 |
 | WebView 登录 / 个人中心 | `webview_all`、Cookie、JS Channel | 初步可用；补真实蓝奏云账号、保存流程与长页面回归 | P1 |
 | 文件选择与下载 | `file_picker`、Downloads/LanCloud、普通路径 | 初步可用；补取消、重名、自定义目录和特殊字符文件验收 | P1 |
-| 打开文件 / 定位文件夹 | `PosixDesktopSystemOpenAdapter` | 仍调用 `open`；Ubuntu 通常提供 `xdg-open`/`gio open`，应拆分 macOS/Linux adapter | **P0** |
+| 打开文件 / 定位文件夹 | `MacOSSystemOpenAdapter` / `LinuxSystemOpenAdapter` | macOS 保持 `open`；Linux 优先 `xdg-open` 并回退 `gio open`，单元测试已覆盖，Ubuntu 真机 UI 待验收 | **P0 部分完成** |
 | “另存为” | `file_picker.saveFile` 已有通用实现 | Linux 能力仍为 false，导致备份/日志导出不可用；真机通过后翻转能力 | P1 |
-| 单实例 | Linux runner 使用 `G_APPLICATION_NON_UNIQUE` | 允许重复启动同一应用，可能并发写同一 SQLite；应改为单实例并激活已有窗口 | **P0** |
+| 单实例 | Linux runner 使用 `GtkApplication` 唯一性 | 第二次启动已转发 `Activate` 并退出；用户真机确认不创建新窗口，并发数据场景待专项验收 | **P0 已完成** |
 | 拖放上传 | `desktop_drop` 声明支持 Linux | 能力矩阵仍关闭；验证文件/目录拖入后翻转 `supportsDesktopDrop` | P1 |
 | 本地通知 | `flutter_local_notifications` 声明支持 Linux | `NotificationService` 只初始化 Android/Windows，未提供 Linux settings | P1 |
 | 安全存储 | `flutter_secure_storage_linux` + Secret Service | 真机依赖 libsecret/keyring；补注销、锁屏和迁移验收 | P1 |
@@ -298,8 +298,10 @@ Linux 标为非正式验收，原因不是主流程不可用，而是桌面系�
 - 已保留 `linux/` Flutter 平台壳，应用 ID 为 `com.lancloud.lancloud`。
 - 内嵌网页统一使用 `webview_all`，Linux 后端为 WebKitGTK 4.1；不再依赖
   `flutter_inappwebview_linux` 的 WPE WebKit 源码构建。
-- Ubuntu 真机已有初步可用反馈；后续先完成 P0 数据安全与桌面正确性：
-  单实例、`xdg-open`/`gio open` 文件打开与定位。
+- Ubuntu 真机已有初步可用反馈；文件打开/定位 adapter 已拆分并通过 Windows、
+  Ubuntu 单元测试及 Linux Release 构建/启动 smoke。Linux 单实例也已通过双启动
+  和数据库 smoke，并经用户真机确认不会创建新窗口；后续继续完成真实 UI
+  打开/定位和数据并发验收。
 - 第二阶段开启并验收已有实现：`file_picker.saveFile`、下载目录、拖放上传、
   Linux 本地通知、XDG 应用数据目录和全量清理。
 - 第三阶段处理产品级桌面集成：`.desktop`、图标、MIME/URL handler、分享收件、
@@ -312,10 +314,10 @@ Linux 标为非正式验收，原因不是主流程不可用，而是桌面系�
 | 风险 | 影响 | 处理方向 |
 | --- | --- | --- |
 | iOS `file_picker` 普通选择/保存未构建验收 | 共享测试通过不代表 iOS 权限、sandbox 与文件 URI 行为已验证 | 做 iOS 构建和真机文件读写验收后再评估发布 |
-| 剩余 11 个文件、19 处 `PlatformSupport` 分支 getter | 已确认均为低层实现或 adapter factory；新增平台时仍可能误复用 | 默认保留；只在出现明确产品语义或新平台实现时拆窄接口 |
+| 剩余 10 个文件、16 处 `PlatformSupport` 分支 getter | 已确认均为低层实现或 adapter factory；新增平台时仍可能误复用 | 默认保留；只在出现明确产品语义或新平台实现时拆窄接口 |
 | 通知初始化只声明 Android/Windows | iOS/macOS 即使接入目标也无法正常发本地通知 | 增加 Darwin 初始化与权限分支 |
 | 全桌面平台共用“分享 = 复制文本/定位文件” | macOS 会失去原生分享体验 | 增加桌面分享能力适配，保留降级 |
-| Linux 已有初步真机反馈但未系统验收 | 打开文件命令、单实例、保存、通知、拖放和分享仍有已知差异 | 先处理 P0：`gio open`/`xdg-open` 与单实例，再逐项开启能力并建立验收清单 |
+| Linux 已有初步真机反馈但未系统验收 | 打开文件/定位与单实例已接入并通过基础 smoke，但打开/定位 UI、保存、通知、拖放和分享仍有已知差异 | 先完成打开/定位 UI 验收，再逐项开启能力并建立验收清单 |
 | HAP 与 APK 更新语义不同 | 直接复用更新服务会向鸿蒙用户展示错误制品 | 使用独立 `UpdateAdapter` 和发布通道 |
 | 后台自动任务只在启动/回前台补检 | 用户可能误以为关闭应用后仍会定时执行 | 在 UI、文档和商店说明中保持同一承诺 |
 

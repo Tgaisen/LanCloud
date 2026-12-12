@@ -11,6 +11,7 @@
 | --- | --- | --- | --- |
 | `tools\agent.cmd test` | 全量（Windows，Flutter 3.50.3 升级后） | **1113 tests, all passed** | 约 3 min 52 s |
 | `tools\agent.cmd test` | 增量（WebView/Cookie 迁移收口，28 个测试文件） | **176 tests, all passed** | 约 24 s |
+| `tools\agent.cmd test` | 增量（Linux 系统文件打开 adapter，1 个测试文件） | **8 tests, all passed** | 约 13 s |
 | `tools\agent.cmd format` | WebView/Cookie 迁移 | 423 files，0 changed | 约 6 s |
 | `tools\agent.cmd analyze` | 全量 | No issues found | 约 15–22 s |
 | `tools\agent.cmd analyze` | 增量（移动端个人中心 WebView 兼容层，3 个 Dart 文件） | No issues found | 约 8 s |
@@ -39,9 +40,9 @@
 不要把增量结果当成全量结论。本次 Flutter 3.50.3 升级涉及的 4 个 Dart 文件
 增量分析通过；最近一次全量分析基线来自 Flutter 3.50.0，仍为 No issues found。
 
-普通测试用例总数为 1114，包含 4 项 Windows golden 测试；最近一次全量覆盖
+普通测试用例总数为 1121，包含 4 项 Windows golden 测试；最近一次全量覆盖
 运行 1113 项全部通过。另有 4 项 Windows integration smoke，独立通过且不计入
-1114。既有基线包含降级数据库幂等迁移、
+1121。既有基线包含降级数据库幂等迁移、
 Windows 数据目录入口、全量数据清理、传输取消与启动补清理覆盖；
 此前相比 `ff3ea87` 的 1061 项增加了目录与拖拽、Golden、
 首次启动 integration 等覆盖；
@@ -76,7 +77,7 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
 | `lib` 总行数 | 67,953 |
 | `test` 测试文件 | 233 个 `*_test.dart` + 7 个 `test/support/*.dart` |
 | `test` 总行数 | 43,456 |
-| `test` 用例数 | 1114 |
+| `test` 用例数 | 1121 |
 | `integration_test` 文件 / 用例 | 3 / 9（Windows 4 项 + Android 原生 5 项） |
 | `lib/ui` 平铺文件 | 68 |
 | `lib/core` | 65 个平铺文件 + 6 个子系统目录 |
@@ -97,7 +98,7 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
 
 ## 测试安全网
 
-- 当前用例总数为 1114；最近一次 Windows 覆盖率全量 1113 项全部通过；
+- 当前用例总数为 1121；最近一次 Windows 覆盖率全量 1113 项全部通过；
   平台能力矩阵与 UI、
   扫码、分享、文件、下载、启动、系统分享、系统设置、更新交付、本地通知门控
   通知设置可见性、缓存清理、设备信息分支、WebView 登录 UA、动态色来源路由
@@ -157,6 +158,13 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
 - Linux x64 Release 在 WSL2 / Ubuntu 26.04 下构建成功，并通过 WSLg 启动冒烟；
   用户另在 Ubuntu 真机确认应用可启动且多数常规功能可用。该结果仍属初步
   smoke，Linux 不属于正式产品验收或发布范围。
+- Linux 系统文件打开 adapter 已在 Ubuntu 26.04.1 / GNOME / Wayland 真机上
+  用 Flutter 3.50.3 完成 x64 Release 构建，并保持运行 6 秒通过启动 smoke；
+  `system_open` 的 8 项测试在 Windows 与 Ubuntu 均全部通过。
+- Linux 单实例已在 Ubuntu 26.04.1 / GNOME / Wayland 真机完成双启动 smoke：
+  首实例保持运行，第二次启动返回 0 且进程数仍为 1；D-Bus 捕获到
+  `org.gtk.Application.Activate`，运行中 SQLite `PRAGMA quick_check` 返回 `ok`。
+  用户另已目视确认重复启动会显示“已就绪”提示，不会创建新窗口。
 - 以上只证明构建与安装链路正常；登录、分享解析、后台传输、备份恢复、返回手势、
   Windows 拖放等人工功能验收仍需单独记录。
 
@@ -191,9 +199,12 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
   `_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS`，上游移除旧头后应删除。
 - Android debug 三 ABI 已构建成功；本次没有在连接设备上重跑 Android 原生
   WebView smoke，以避免覆盖设备现有应用数据。
-- Linux 已有初步真机反馈，但尚未建立系统化验收。当前已知 P0 包括：文件打开/
-  定位 adapter 仍调用 `open`，应改为 Linux 的 `xdg-open`/`gio open`；runner
-  使用 `G_APPLICATION_NON_UNIQUE`，存在多实例并发写 SQLite 风险。
+- Linux 已有初步真机反馈，但尚未建立系统化验收。文件打开/定位已拆为 macOS
+  `open` 与 Linux `LinuxSystemOpenAdapter`，Linux 优先 `xdg-open` 并回退
+  `gio open`，单元测试已覆盖命令、文件缺失、无关联程序与定位目录；真实 UI
+  打开/定位仍待人工验收。Linux runner 已启用 `GtkApplication` 唯一性，并在
+  重复启动时呈现已有窗口；用户已确认不会创建新窗口，更完整的并发数据场景
+  仍待人工验收。
 - Linux 的另存为能力仍关闭、拖放能力仍关闭、通知尚未初始化 Linux 后端，
   `local_auth` 也没有 Linux 实现；这些均不应因为“常规功能初步可用”提前视为
   已验收。人工验收清单见 [LINUX_ACCEPTANCE.md](LINUX_ACCEPTANCE.md)。

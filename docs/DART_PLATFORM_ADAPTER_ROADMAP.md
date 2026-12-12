@@ -53,8 +53,8 @@
 
 ### 最终保留例外
 
-当前 `lib/` 仍有 11 个 Dart 文件、19 处 `PlatformSupport` 分支 getter：
-`isDesktop` 4、`isWindows` 10、`isAndroid` 5、`isMobile` 0；直接
+当前 `lib/` 仍有 10 个 Dart 文件、16 处 `PlatformSupport` 分支 getter：
+`isDesktop` 3、`isWindows` 9、`isAndroid` 4、`isMobile` 0；直接
 `Platform.is*` 为 0。
 
 | 文件 | 引用 | 保留原因 |
@@ -67,7 +67,6 @@
 | `lib/core/notifications.dart` | 2 | Windows AUMID 与通知图标配置 |
 | `lib/core/saf_storage.dart` | 1 | Android SAF 通道保护 |
 | `lib/core/shared_downloads_storage.dart` | 1 | Android 公共 Downloads 通道保护 |
-| `lib/core/system_open.dart` | 3 | 文件打开 adapter factory |
 | `lib/core/window_frame.dart` | 1 | Windows DWM 边框 |
 | `lib/ui/settings_page.dart` | 1 | Windows 通知注册表清理项 |
 
@@ -95,8 +94,11 @@
 具体人工验收步骤见 [Linux 人工验收](./LINUX_ACCEPTANCE.md)。
 
 1. **P0：桌面正确性与数据安全**
-   - 将 POSIX 文件打开 adapter 拆成 macOS `open` 与 Linux `xdg-open`/`gio open`。
-   - 把 Linux runner 改成单实例，重复启动时激活已有窗口，避免两个进程并发写 SQLite。
+   - POSIX 文件打开 adapter 已拆成 macOS `open` 与 Linux `xdg-open`/`gio open`；
+     命令、文件缺失、无关联程序和定位目录均已有单元测试，真实 UI 仍待验收。
+   - Linux runner 已改为单实例，重复启动会请求主实例激活已有窗口；双启动与
+     运行中 SQLite 检查已通过，用户已确认不会创建新窗口；更完整的并发场景
+     仍待人工验收。
 2. **P1：开启已有实现并补测试**
    - Linux `file_picker.saveFile`、普通下载目录和自定义目录。
    - `desktop_drop` 文件拖入。
@@ -126,9 +128,11 @@
 | Batch 9 | ✅ 完成 | 拆分本地通知与常驻进度能力；Windows 隐藏进度设置和进度上报 |
 | Batch 10 | ✅ 完成 | 外部链接与系统文件动作收敛到可注入 gateway/adapter |
 | Batch 11 | ✅ 完成 | 核对剩余例外，统一更新架构、基线、兼容矩阵和路线图 |
+| Linux P0A | ✅ 代码与测试完成 | 拆分 macOS/Linux 文件打开 adapter；Linux 使用 `xdg-open`/`gio open`，真实 UI 验收待补 |
+| Linux P0B | ✅ 完成 | 使用 `GtkApplication` 唯一性；重复启动激活主实例并退出，用户已确认不创建新窗口 |
 
-当前仍有 11 个 Dart 文件引用 `PlatformSupport` 的分支
-getter，共 19 处：`isDesktop` 4 处、`isWindows` 10 处、`isAndroid` 5 处、
+当前仍有 10 个 Dart 文件引用 `PlatformSupport` 的分支
+getter，共 16 处：`isDesktop` 3 处、`isWindows` 9 处、`isAndroid` 4 处、
 `isMobile` 0 处。`lib/` 中直接 `Platform.is*` 分支已清零。剩余引用多数是
 低层实现选择或明确的产品形态，不再直接等于“是否支持某个功能”，也不再作为
 常规迁移待办。
@@ -323,7 +327,7 @@ final platformCapabilitiesProvider = Provider<PlatformCapabilities>(
 | 权限设置 | `SystemSettingsGateway` | 已有 `AppPermissions.instance` 测试注入模式，可改成正式接口 |
 | 前台任务 | `ForegroundTaskBackend` + no-op 实现 | 接口已存在，只需在组合根按能力选择后端 |
 | 通知 | `NotificationCapability` / sink | 现有传输通知和收藏通知已经通过窄 sink 注入 |
-| 系统动作 | `ExternalLinkGateway` / `SystemOpenAdapter` | 已拆分 Custom Tabs、默认浏览器和不同平台文件打开实现，可继续注入测试替身 |
+| 系统动作 | `ExternalLinkGateway` / `SystemOpenAdapter` | 已拆分 Custom Tabs、默认浏览器和 macOS/Linux 文件打开实现，可继续注入测试替身 |
 | 更新 | `UpdateDeliveryAdapter` | `updateSupportedProvider` 和 `downloadUrl()` 已集中，适合抽制品类型 |
 | 分享收件箱/深链 | `IncomingContentGateway` | 两个单例都在启动时初始化，可在不改原生的前提下先隔离生命周期 |
 | 文件服务 | `FileSelectionGateway` / `FileSaveGateway` | `SharedDownloadsGateway` 已证明这种窄接口模式适合项目 |
