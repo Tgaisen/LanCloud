@@ -1064,10 +1064,12 @@ class _SettingsCategoryPageState extends ConsumerState<SettingsCategoryPage>
     final accountState = ref.read(accountStateProvider);
     final db = ref.read(appDbProvider);
     final l10n = context.l10n;
+    final capabilities = ref.read(platformCapabilitiesProvider);
     final result = await showClearDataDialog(
       context,
       signedIn: accountState.store.activeUid != null,
-      showWindowsActions: PlatformSupport.isWindows,
+      showDesktopActions: capabilities.formFactor == PlatformFormFactor.desktop,
+      showWindowsRegistryAction: PlatformSupport.isWindows,
     );
     if (result == null || !context.mounted) return;
     switch (result.action) {

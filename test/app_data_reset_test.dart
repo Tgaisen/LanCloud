@@ -5,6 +5,29 @@ import 'package:lancloud/core/app_data_reset.dart';
 import 'package:path/path.dart' as p;
 
 void main() {
+  test('补删标记优先使用用户私有的 XDG runtime 目录', () async {
+    final root = await Directory.systemTemp.createTemp(
+      'lancloud-reset-runtime',
+    );
+    addTearDown(() async {
+      try {
+        await root.delete(recursive: true);
+      } catch (_) {}
+    });
+    final runtime = Directory(p.join(root.path, 'runtime'));
+    final fallback = Directory(p.join(root.path, 'fallback'));
+    await runtime.create();
+    await fallback.create();
+
+    final directory =
+        await PlatformAppDataResetService.resolvePendingResetDirectory(
+          environment: {'XDG_RUNTIME_DIR': runtime.path},
+          systemTemporaryDirectory: fallback,
+        );
+
+    expect(directory.path, runtime.path);
+  });
+
   test('应用数据目录不存在时先创建再交给资源管理器打开', () async {
     final root = await Directory.systemTemp.createTemp('lancloud-reset-open');
     addTearDown(() async {
@@ -13,20 +36,19 @@ void main() {
       } catch (_) {}
     });
     final support = Directory(p.join(root.path, 'support'));
-    final started = <({String executable, List<String> arguments})>[];
+    final opened = <String>[];
     final service = PlatformAppDataResetService(
       applicationSupportDirectory: () async => support,
       temporaryDirectory: () async => root,
-      startProcess: (executable, arguments) async {
-        started.add((executable: executable, arguments: arguments));
+      openDirectory: (path) async {
+        opened.add(path);
+        return true;
       },
     );
 
     expect(await service.openAppDataDirectory(), isTrue);
     expect(await support.exists(), isTrue);
-    expect(started, hasLength(1));
-    expect(started.single.executable, 'explorer.exe');
-    expect(started.single.arguments, [support.path]);
+    expect(opened, [support.path]);
   });
 
   test('删除所有数据会按顺序取消传输、删库并清理应用自有数据', () async {

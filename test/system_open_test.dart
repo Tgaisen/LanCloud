@@ -8,12 +8,19 @@ import 'package:lancloud/core/system_open.dart';
 
 class _FakeSystemOpenAdapter implements SystemOpenAdapter {
   final List<String> opened = [];
+  final List<String> openedDirectories = [];
   final List<String> revealed = [];
 
   @override
   Future<FileOpenResult> openFile(String path, {String? name}) async {
     opened.add(path);
     return const FileOpenResult.success();
+  }
+
+  @override
+  Future<bool> openDirectory(String path) async {
+    openedDirectories.add(path);
+    return true;
   }
 
   @override
@@ -76,8 +83,10 @@ void main() {
       await openFileWithSystem('/tmp/a.zip', name: 'a.zip', adapter: gateway),
       isA<FileOpenResult>().having((result) => result.isSuccess, '成功', true),
     );
+    expect(await openDirectoryWithSystem('/tmp', adapter: gateway), isTrue);
     expect(await revealInExplorer('/tmp/a.zip', adapter: gateway), isTrue);
     expect(gateway.opened, ['/tmp/a.zip']);
+    expect(gateway.openedDirectories, ['/tmp']);
     expect(gateway.revealed, ['/tmp/a.zip']);
   });
 
@@ -118,9 +127,11 @@ void main() {
     );
 
     expect((await adapter.openFile(file.path)).isSuccess, isTrue);
+    expect(await adapter.openDirectory(file.parent.path), isTrue);
     expect(await adapter.revealInExplorer(file.path), isTrue);
     expect(processCalls, [
       'explorer.exe ${file.path}',
+      'explorer.exe ${file.parent.path}',
       'explorer.exe /select,${file.path}',
     ]);
   });
@@ -135,8 +146,13 @@ void main() {
     );
 
     expect((await adapter.openFile(file.path)).isSuccess, isTrue);
+    expect(await adapter.openDirectory(file.parent.path), isTrue);
     expect(await adapter.revealInExplorer(file.path), isTrue);
-    expect(processCalls, ['open ${file.path}', 'open ${file.parent.path}']);
+    expect(processCalls, [
+      'open ${file.path}',
+      'open ${file.parent.path}',
+      'open ${file.parent.path}',
+    ]);
   });
 
   test('Linux 优先使用 xdg-open 打开文件并定位所在目录', () async {
@@ -150,9 +166,11 @@ void main() {
     );
 
     expect((await adapter.openFile(file.path)).isSuccess, isTrue);
+    expect(await adapter.openDirectory(file.parent.path), isTrue);
     expect(await adapter.revealInExplorer(file.path), isTrue);
     expect(processCalls, [
       'xdg-open ${file.path}',
+      'xdg-open ${file.parent.path}',
       'xdg-open ${file.parent.path}',
     ]);
   });

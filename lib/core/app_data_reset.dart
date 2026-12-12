@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -10,19 +11,17 @@ import 'app_cache.dart';
 import 'app_log.dart';
 import 'data/secure_storage.dart';
 import 'notifications.dart';
+import 'system_open.dart';
 
 typedef AppDataResetDirectoryProvider = Future<Directory> Function();
 typedef AppDataResetAsyncCallback = Future<void> Function();
-typedef AppDataResetProcessStarter = Future<void> Function(
-  String executable,
-  List<String> arguments,
-);
+typedef AppDataResetDirectoryOpener = Future<bool> Function(String path);
 typedef AppDataResetDirectoryRemover = Future<bool> Function(
   Directory directory,
 );
 typedef AppDataResetExit = void Function(int code);
 
-/// Windows「删除所有数据」的清理边界。
+/// 桌面端「删除所有数据」的清理边界。
 ///
 /// 只处理应用自己管理的账号、设置、数据库、日志、缓存和系统集成数据；
 /// 用户主动下载到其他目录的文件不在删除范围内。
@@ -54,14 +53,15 @@ final class PlatformAppDataResetService implements AppDataResetService {
     Future<int?> Function()? clearCache,
     AppDataResetDirectoryRemover? removeDirectory,
     bool Function()? removeRegistryEntry,
-    AppDataResetProcessStarter? startProcess,
+    AppDataResetDirectoryOpener? openDirectory,
     AppDataResetExit? exitApplication,
   }) : _applicationSupportDirectory =
            applicationSupportDirectory ?? getApplicationSupportDirectory,
        _applicationDocumentsDirectory =
            applicationDocumentsDirectory ?? getApplicationDocumentsDirectory,
        _temporaryDirectory =
-           temporaryDirectory ?? (() async => Directory.systemTemp),
+           temporaryDirectory ??
+           (() => PlatformAppDataResetService.resolvePendingResetDirectory()),
        _clearPreferences = clearPreferences ?? _defaultClearPreferences,
        _clearSecureStorage =
            clearSecureStorage ?? lanCloudSecureStorage.deleteAll,
@@ -70,11 +70,27 @@ final class PlatformAppDataResetService implements AppDataResetService {
        _removeRegistryEntry =
            removeRegistryEntry ??
            NotificationService.removeWindowsRegistryEntry,
-       _startProcess = startProcess ?? _startPlatformProcess,
+       _openDirectoryPath = openDirectory ?? openDirectoryWithSystem,
        _exitApplication = exitApplication ?? exit;
 
   static const _pendingResetName = 'lancloud_reset_pending';
   static const _transferCancelTimeout = Duration(seconds: 5);
+
+  /// 待补删标记默认放在用户私有的 XDG runtime 目录；不可用时才回退系统临时
+  /// 目录。Windows 的 TEMP 本身就是当前用户范围。
+  @visibleForTesting
+  static Future<Directory> resolvePendingResetDirectory({
+    Map<String, String>? environment,
+    Directory? systemTemporaryDirectory,
+  }) async {
+    final runtimePath =
+        (environment ?? Platform.environment)['XDG_RUNTIME_DIR'];
+    if (runtimePath != null && runtimePath.isNotEmpty) {
+      final runtime = Directory(runtimePath);
+      if (await runtime.exists()) return runtime;
+    }
+    return systemTemporaryDirectory ?? Directory.systemTemp;
+  }
 
   final AppDataResetDirectoryProvider _applicationSupportDirectory;
   final AppDataResetDirectoryProvider _applicationDocumentsDirectory;
@@ -84,7 +100,7 @@ final class PlatformAppDataResetService implements AppDataResetService {
   final Future<int?> Function() _clearCache;
   final AppDataResetDirectoryRemover _removeDirectory;
   final bool Function() _removeRegistryEntry;
-  final AppDataResetProcessStarter _startProcess;
+  final AppDataResetDirectoryOpener _openDirectoryPath;
   final AppDataResetExit _exitApplication;
 
   Future<Directory> _logsDirectory() async {
@@ -110,8 +126,7 @@ final class PlatformAppDataResetService implements AppDataResetService {
       if (!await directory.exists()) {
         await directory.create(recursive: true);
       }
-      await _startProcess('explorer.exe', [directory.path]);
-      return true;
+      return await _openDirectoryPath(directory.path);
     } catch (_) {
       return false;
     }
@@ -209,12 +224,5 @@ final class PlatformAppDataResetService implements AppDataResetService {
   static Future<void> _defaultClearPreferences() async {
     final preferences = await SharedPreferences.getInstance();
     await preferences.clear();
-  }
-
-  static Future<void> _startPlatformProcess(
-    String executable,
-    List<String> arguments,
-  ) async {
-    await Process.start(executable, arguments);
   }
 }

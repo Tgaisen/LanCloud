@@ -21,6 +21,8 @@ typedef ProcessCommandRunner = Future<int> Function(
 abstract interface class SystemOpenAdapter {
   Future<FileOpenResult> openFile(String path, {String? name});
 
+  Future<bool> openDirectory(String path);
+
   Future<bool> revealInExplorer(String path);
 }
 
@@ -36,6 +38,9 @@ final class AndroidSystemOpenAdapter implements SystemOpenAdapter {
       displayName: name,
     );
   }
+
+  @override
+  Future<bool> openDirectory(String path) => Future<bool>.value(false);
 
   @override
   Future<bool> revealInExplorer(String path) => Future<bool>.value(false);
@@ -70,6 +75,9 @@ final class OpenFilexSystemOpenAdapter implements SystemOpenAdapter {
   }
 
   @override
+  Future<bool> openDirectory(String path) => Future<bool>.value(false);
+
+  @override
   Future<bool> revealInExplorer(String path) => Future<bool>.value(false);
 }
 
@@ -99,6 +107,17 @@ final class WindowsSystemOpenAdapter implements SystemOpenAdapter {
   }
 
   @override
+  Future<bool> openDirectory(String path) async {
+    if (!await Directory(path).exists()) return false;
+    try {
+      await _startProcess('explorer.exe', [path]);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
   Future<bool> revealInExplorer(String path) async {
     try {
       await _startProcess('explorer.exe', ['/select,$path']);
@@ -119,6 +138,17 @@ final class MacOSSystemOpenAdapter implements SystemOpenAdapter {
   @override
   Future<FileOpenResult> openFile(String path, {String? name}) {
     return _openDesktopFile(path, startProcess: _startProcess);
+  }
+
+  @override
+  Future<bool> openDirectory(String path) async {
+    if (!await Directory(path).exists()) return false;
+    try {
+      await _startProcess('open', [path]);
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   @override
@@ -148,10 +178,14 @@ final class LinuxSystemOpenAdapter implements SystemOpenAdapter {
   }
 
   @override
+  Future<bool> openDirectory(String path) async {
+    if (!await Directory(path).exists()) return false;
+    return (await _openPath(path)).isSuccess;
+  }
+
+  @override
   Future<bool> revealInExplorer(String path) async {
-    final directory = File(path).parent;
-    if (!await directory.exists()) return false;
-    return (await _openPath(directory.path)).isSuccess;
+    return openDirectory(File(path).parent.path);
   }
 
   Future<FileOpenResult> _openPath(String path) async {
@@ -223,6 +257,14 @@ Future<FileOpenResult> openFileWithSystem(
     path,
     name: name,
   );
+}
+
+/// 用系统文件管理器打开一个已存在的目录。
+Future<bool> openDirectoryWithSystem(
+  String path, {
+  SystemOpenAdapter? adapter,
+}) {
+  return (adapter ?? systemOpenAdapterForCurrentPlatform()).openDirectory(path);
 }
 
 /// 在资源管理器里定位文件（桌面端的「分享」退化成这个）。

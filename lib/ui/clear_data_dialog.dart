@@ -24,7 +24,8 @@ final class ClearDataDialogResult {
 Future<ClearDataDialogResult?> showClearDataDialog(
   BuildContext context, {
   required bool signedIn,
-  required bool showWindowsActions,
+  required bool showDesktopActions,
+  required bool showWindowsRegistryAction,
 }) {
   final l10n = context.l10n;
   final selected = <ClearDataOption>{};
@@ -71,10 +72,10 @@ Future<ClearDataDialogResult?> showClearDataDialog(
                   ...selectionRows([
                     ClearDataOption.otherAccounts,
                     ClearDataOption.logs,
-                    if (showWindowsActions) ClearDataOption.registry,
+                    if (showWindowsRegistryAction) ClearDataOption.registry,
                   ]),
                 ]),
-                if (showWindowsActions) ...[
+                if (showDesktopActions) ...[
                   group(l10n.clearDataGroupDataDirectory, [
                     _openDirectoryRow(
                       label: l10n.clearDataAppDataDirectory,
