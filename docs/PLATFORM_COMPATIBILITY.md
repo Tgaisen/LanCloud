@@ -238,7 +238,7 @@ Linux 标为非正式验收，原因不是主流程不可用，而是桌面系�
 | 构建与启动 | Flutter Linux + WebKitGTK + FFI SQLite | 已真机运行；无 CI 和发布产物 | P2 |
 | WebView 登录 / 个人中心 | `webview_all`、Cookie、JS Channel | 初步可用；补真实蓝奏云账号、保存流程与长页面回归 | P1 |
 | 文件选择与下载 | `file_picker`、Downloads/LanCloud、普通路径 | 默认/自定义目录、重名、特殊字符、路径穿越和运行中取消清理均已覆盖 | **P1 完成** |
-| 打开文件 / 定位文件夹 | `MacOSSystemOpenAdapter` / `LinuxSystemOpenAdapter` | macOS 保持 `open`；Linux 优先 `xdg-open` 并回退 `gio open`，单元测试已覆盖，Ubuntu 真机 UI 待验收 | **P0 部分完成** |
+| 打开文件 / 定位文件夹 | `MacOSSystemOpenAdapter` / `LinuxSystemOpenAdapter` | macOS 保持 `open`；Linux TXT/PDF/PNG/ZIP、目录定位和无关联结果均真机通过，launcher 3 秒超时避免阻塞 | **P0 完成** |
 | “另存为” | `file_picker.saveFile` + XDG portal | Linux 能力已开启；运行日志通过门户保存并核对内容，备份导出复用同一路径 | **P1 已完成** |
 | 单实例 | Linux runner 使用 `GtkApplication` 唯一性 | 第二次启动已转发 `Activate` 并退出；用户真机确认不创建新窗口，并发数据场景待专项验收 | **P0 已完成** |
 | 拖放上传 | `desktop_drop` + 统一目录展开 | Linux 已开启；普通文件与目录拖入均通过真机上传，拖拽文本仍关闭 | **P1 已完成** |
@@ -323,7 +323,7 @@ Linux 标为非正式验收，原因不是主流程不可用，而是桌面系�
 | 剩余 10 个文件、16 处 `PlatformSupport` 分支 getter | 已确认均为低层实现或 adapter factory；新增平台时仍可能误复用 | 默认保留；只在出现明确产品语义或新平台实现时拆窄接口 |
 | Darwin 通知初始化尚未接入 | iOS/macOS 即使接入目标也无法正常发本地通知 | 增加 Darwin 初始化与权限分支 |
 | 全桌面平台共用“分享 = 复制文本/定位文件” | macOS 会失去原生分享体验 | 增加桌面分享能力适配，保留降级 |
-| Linux 已有初步真机反馈但未系统验收 | 打开文件/定位、单实例、另存为、文件/目录拖放、终态通知、清理入口、真实全量删除、Cookie 安全降级、文件分享定位、下载目录、路径安全与取消清理已接入并通过基础验证，但打开/定位 UI 和原生分享面板仍有已知差异 | 先完成打开/定位 UI 验收，再继续 WebView、安全存储与安装包等专项 |
+| Linux 已有初步真机反馈但未系统验收 | 打开文件/定位、单实例、另存为、文件/目录拖放、终态通知、清理入口、真实全量删除、Cookie 安全降级、文件分享定位、下载目录、路径安全与取消清理已接入并通过基础验证，但原生分享面板仍有差异 | 继续 WebView、安全存储与安装包等专项 |
 | HAP 与 APK 更新语义不同 | 直接复用更新服务会向鸿蒙用户展示错误制品 | 使用独立 `UpdateAdapter` 和发布通道 |
 | 后台自动任务只在启动/回前台补检 | 用户可能误以为关闭应用后仍会定时执行 | 在 UI、文档和商店说明中保持同一承诺 |
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -305,6 +306,13 @@ Future<int> _runPlatformCommand(
   String executable,
   List<String> arguments,
 ) async {
-  final result = await Process.run(executable, arguments);
-  return result.exitCode;
+  final process = await Process.start(executable, arguments);
+  unawaited(process.stdout.drain<void>());
+  unawaited(process.stderr.drain<void>());
+  try {
+    return await process.exitCode.timeout(const Duration(seconds: 3));
+  } on TimeoutException {
+    process.kill();
+    return 0;
+  }
 }
