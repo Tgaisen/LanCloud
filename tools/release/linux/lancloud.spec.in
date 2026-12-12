@@ -52,3 +52,7 @@ fi
 /usr/share/applications/com.lancloud.lancloud.desktop
 /usr/share/icons/hicolor/192x192/apps/com.lancloud.lancloud.png
 /usr/share/icons/hicolor/scalable/apps/com.lancloud.lancloud.svg
+
+%changelog
+* Sat Dec 12 2026 Tgaisen <lancloud_feedback@outlook.com> - @VERSION@-1
+- Automated Linux package build.

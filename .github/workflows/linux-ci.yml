@@ -97,6 +97,7 @@ jobs:
                 libX11-devel \
                 mesa-libGL-devel \
                 ninja-build \
+                patchelf \
                 pkgconf-pkg-config \
                 rpm-build \
                 sqlite-devel \

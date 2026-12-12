@@ -48,7 +48,7 @@ while (($# > 0)); do
   esac
 done
 
-for command in rpm rpmbuild tar desktop-file-validate; do
+for command in rpm rpmbuild tar desktop-file-validate patchelf; do
   command -v "$command" >/dev/null 2>&1 || fail "required command not found: $command"
 done
 
@@ -126,6 +126,16 @@ EOF
 find "$payload_root" -type d -exec chmod 0755 {} +
 find "$payload_root" -type f -exec chmod 0644 {} +
 chmod 0755 "$install_dir/lancloud" "$payload_root/usr/bin/lancloud"
+
+# Flutter plugins are built with an absolute RUNPATH pointing into the build
+# workspace. Fedora's RPM QA rejects that path after installation.
+while IFS= read -r -d '' library; do
+  patchelf --set-rpath '$ORIGIN' "$library"
+  rpath="$(patchelf --print-rpath "$library")"
+  [[ "$rpath" == '$ORIGIN' ]] ||
+    fail "failed to normalize RUNPATH: $library ($rpath)"
+done < <(find "$install_dir/lib" -type f -name '*.so' -print0)
+
 desktop-file-validate "$applications_dir/com.lancloud.lancloud.desktop"
 
 tar \
