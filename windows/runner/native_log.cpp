@@ -264,20 +264,20 @@ LONG WINAPI LogUnhandledException(EXCEPTION_POINTERS* exception_pointers) {
 namespace lancloud {
 
 void NativeLog::Initialize() {
-  PWSTR documents_path = nullptr;
+  PWSTR local_app_data_path = nullptr;
   const HRESULT result = ::SHGetKnownFolderPath(
-      FOLDERID_Documents, KF_FLAG_DEFAULT, nullptr, &documents_path);
-  if (FAILED(result) || documents_path == nullptr) {
-    if (documents_path != nullptr) {
-      ::CoTaskMemFree(documents_path);
+      FOLDERID_LocalAppData, KF_FLAG_DEFAULT, nullptr, &local_app_data_path);
+  if (FAILED(result) || local_app_data_path == nullptr) {
+    if (local_app_data_path != nullptr) {
+      ::CoTaskMemFree(local_app_data_path);
     }
     ::OutputDebugStringA(
-        "[LanCloud] Unable to resolve the Documents folder for native logs.\n");
+        "[LanCloud] Unable to resolve LocalAppData for native logs.\n");
     return;
   }
-  std::wstring logs_directory(documents_path);
-  ::CoTaskMemFree(documents_path);
-  logs_directory += L"\\logs";
+  std::wstring logs_directory(local_app_data_path);
+  ::CoTaskMemFree(local_app_data_path);
+  logs_directory += L"\\LanCloud\\logs";
   ::SHCreateDirectoryExW(nullptr, logs_directory.c_str(), nullptr);
   g_log_path = logs_directory + L"\\" + kLogFileName;
 }

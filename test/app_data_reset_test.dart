@@ -76,7 +76,7 @@ void main() {
     int? exitCode;
     final service = PlatformAppDataResetService(
       applicationSupportDirectory: () async => support,
-      applicationDocumentsDirectory: () async => documents,
+      logsDirectory: () async => logs,
       temporaryDirectory: () async => root,
       clearPreferences: () async {
         preferencesCleared = true;
@@ -127,7 +127,7 @@ void main() {
     int? exitCode;
     final first = PlatformAppDataResetService(
       applicationSupportDirectory: () async => support,
-      applicationDocumentsDirectory: () async => documents,
+      logsDirectory: () async => logs,
       temporaryDirectory: () async => root,
       clearPreferences: () async {},
       clearSecureStorage: () async {},
@@ -148,7 +148,7 @@ void main() {
 
     final retry = PlatformAppDataResetService(
       applicationSupportDirectory: () async => support,
-      applicationDocumentsDirectory: () async => documents,
+      logsDirectory: () async => logs,
       temporaryDirectory: () async => root,
       clearCache: () async => 0,
       removeRegistryEntry: () => true,

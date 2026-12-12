@@ -18,6 +18,7 @@
 | `tools\agent.cmd test` | 增量（Linux Cookie 验证降级，7 个测试文件） | **25 tests, all passed** | 约 6 s |
 | `tools\agent.cmd test` | 增量（Linux 文件分享定位复用，1 个测试文件） | **6 tests, all passed** | 约 9 s |
 | `tools\agent.cmd test` | 增量（Linux URL 收件与原生通道握手，1 个测试文件） | **3 tests, all passed** | 约 11 s |
+| `tools\agent.cmd test` | 增量（桌面日志目录与清理共用解析器，6 个测试文件） | **36 tests, all passed** | 约 18 s |
 | `tools\agent.cmd test` | 增量（Linux 默认与自定义下载目录，2 个测试文件） | **10 tests, all passed** | 约 10 s |
 | `tools\agent.cmd test` | 增量（Linux 下载文件名与路径安全，4 个测试文件） | **26 tests, all passed** | 约 15 s |
 | `tools\agent.cmd test` | 增量（Linux 取消下载与断点清理，1 个测试文件） | **3 tests, all passed** | 约 8 s |
@@ -51,9 +52,9 @@
 不要把增量结果当成全量结论。本次 Flutter 3.50.3 升级涉及的 4 个 Dart 文件
 增量分析通过；最近一次全量分析基线来自 Flutter 3.50.0，仍为 No issues found。
 
-普通测试用例总数为 1134，包含 4 项 Windows golden 测试；最近一次全量覆盖
+普通测试用例总数为 1135，包含 4 项 Windows golden 测试；最近一次全量覆盖
 运行 1130 项全部通过。另有 4 项 Windows integration smoke，独立通过且不计入
-1134。既有基线包含降级数据库幂等迁移、
+1135。既有基线包含降级数据库幂等迁移、
 Windows 数据目录入口、全量数据清理、传输取消与启动补清理覆盖；
 此前相比 `ff3ea87` 的 1061 项增加了目录与拖拽、Golden、
 首次启动 integration 等覆盖；
@@ -87,8 +88,8 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
 | `lib` Dart 文件 | 178 |
 | `lib` 总行数 | 67,953 |
 | `test` 测试文件 | 234 个 `*_test.dart` + 7 个 `test/support/*.dart` |
-| `test` 总行数 | 44,067 |
-| `test` 用例数 | 1134 |
+| `test` 总行数 | 44,147 |
+| `test` 用例数 | 1135 |
 | `integration_test` 文件 / 用例 | 3 / 9（Windows 4 项 + Android 原生 5 项） |
 | `lib/ui` 平铺文件 | 68 |
 | `lib/core` | 65 个平铺文件 + 6 个子系统目录 |
@@ -109,8 +110,8 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
 
 ## 测试安全网
 
-- 当前用例总数为 1134；最近一次 Windows 全量 1130 项全部通过，新增 3 项
-  Linux URL 收件测试已通过增量验证；
+- 当前用例总数为 1135；最近一次 Windows 全量 1130 项全部通过，新增的
+  Linux URL 收件与桌面日志目录测试均已通过增量验证；
   平台能力矩阵与 UI、
   扫码、分享、文件、下载、启动、系统分享、系统设置、更新交付、本地通知门控
   通知设置可见性、缓存清理、设备信息分支、WebView 登录 UA、动态色来源路由
@@ -163,6 +164,8 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
 - Windows：x64 Release 构建成功，已启动 `lancloud.exe` 验证进程可正常运行。
 - Flutter 3.50.3 下 Windows Debug 构建成功；Windows integration smoke
   `4 passed / 5 skipped`，跳过项均为 Android-only 用例。
+- Windows 日志路径已切换为 `%LOCALAPPDATA%\LanCloud\logs`；Debug 构建后启动
+  smoke 确认原生 runner 与 Dart 同时写入该目录下的 `lancloud.log`。
 - Windows Debug 在 `webview_all 1.5.5` 迁移后构建成功；Windows integration
   smoke 已实际初始化 WebView2，并通过本地 HTTP 服务验证 Cookie 先写入再导航。
 - Windows x64 release / profile / debug 三档均构建成功；文件描述、产品名与
@@ -186,9 +189,10 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
   `org.freedesktop.Notifications.Notify` 收到带“打开”动作、无声音的终态通知；
   常驻进度通知仍关闭。
 - Linux 清除数据弹窗已显示“数据目录”和“危险区”，并隐藏 Windows 注册表项；
-  应用数据目录实际打开 `~/.local/share/com.lancloud.lancloud`，日志目录实际
-  打开 XDG Documents 下的 `logs`。补删标记优先放在用户私有的
-  `XDG_RUNTIME_DIR`，避免共享 `/tmp` 名称碰撞。真实“删除所有数据”已执行：
+  应用数据目录实际打开 `~/.local/share/com.lancloud.lancloud`；日志目录优先
+  `/var/log/lancloud`，普通用户不可写时回退 XDG state 下的 `lancloud/logs`。
+  补删标记优先放在用户私有的 `XDG_RUNTIME_DIR`，避免共享 `/tmp` 名称碰撞。
+  真实“删除所有数据”已执行：
   应用退出，应用数据目录、数据库、偏好与自有日志全部删除，补删标记已清理；
   冷启动回到首次协议页，外部下载文件保持不变。
 - Linux `local_auth` 不支持的策略已明确：`CookieAuth` 在接触插件前返回

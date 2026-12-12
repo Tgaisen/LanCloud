@@ -75,6 +75,10 @@ test -f "$bundle/share/icons/hicolor/scalable/apps/com.lancloud.lancloud.svg"
 图标通过 XDG hicolor 主题解析；当前 bundle 不携带自己的 `index.theme`，避免
 覆盖系统 hicolor 主题。
 
+运行日志优先写入可写的 `/var/log/lancloud/lancloud.log`。普通桌面用户无法写
+`/var/log` 时，回退到 `$XDG_STATE_HOME/lancloud/logs/lancloud.log`；未设置
+`XDG_STATE_HOME` 时使用 `~/.local/state/lancloud/logs/lancloud.log`。
+
 ## WSLg 运行
 
 确保 D-Bus 用户会话和 `gnome-keyring` 已经运行，然后执行：

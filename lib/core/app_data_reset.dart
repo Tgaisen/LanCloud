@@ -46,7 +46,7 @@ final appDataResetProvider = Provider<AppDataResetService>(
 final class PlatformAppDataResetService implements AppDataResetService {
   PlatformAppDataResetService({
     AppDataResetDirectoryProvider? applicationSupportDirectory,
-    AppDataResetDirectoryProvider? applicationDocumentsDirectory,
+    AppDataResetDirectoryProvider? logsDirectory,
     AppDataResetDirectoryProvider? temporaryDirectory,
     AppDataResetAsyncCallback? clearPreferences,
     AppDataResetAsyncCallback? clearSecureStorage,
@@ -57,8 +57,7 @@ final class PlatformAppDataResetService implements AppDataResetService {
     AppDataResetExit? exitApplication,
   }) : _applicationSupportDirectory =
            applicationSupportDirectory ?? getApplicationSupportDirectory,
-       _applicationDocumentsDirectory =
-           applicationDocumentsDirectory ?? getApplicationDocumentsDirectory,
+       _logsDirectoryProvider = logsDirectory ?? AppLog.resolveDefaultDirectory,
        _temporaryDirectory =
            temporaryDirectory ??
            (() => PlatformAppDataResetService.resolvePendingResetDirectory()),
@@ -93,7 +92,7 @@ final class PlatformAppDataResetService implements AppDataResetService {
   }
 
   final AppDataResetDirectoryProvider _applicationSupportDirectory;
-  final AppDataResetDirectoryProvider _applicationDocumentsDirectory;
+  final AppDataResetDirectoryProvider _logsDirectoryProvider;
   final AppDataResetDirectoryProvider _temporaryDirectory;
   final AppDataResetAsyncCallback _clearPreferences;
   final AppDataResetAsyncCallback _clearSecureStorage;
@@ -104,8 +103,7 @@ final class PlatformAppDataResetService implements AppDataResetService {
   final AppDataResetExit _exitApplication;
 
   Future<Directory> _logsDirectory() async {
-    final documents = await _applicationDocumentsDirectory();
-    return Directory(p.join(documents.path, 'logs'));
+    return _logsDirectoryProvider();
   }
 
   Future<File> _pendingMarker() async {

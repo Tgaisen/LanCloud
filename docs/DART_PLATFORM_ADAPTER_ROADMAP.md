@@ -111,7 +111,9 @@
    - Linux `file_picker.saveFile` 已开启并通过日志导出真机验证；继续验收
      普通下载目录和自定义目录已完成。
    - `desktop_drop` 文件与目录拖入已开启并完成真机上传验证。
-   - XDG 应用数据目录、日志目录、清理入口与真实全量删除均已完成。
+   - XDG 应用数据目录、平台日志目录、清理入口与真实全量删除均已完成；
+     Windows 日志位于 `%LOCALAPPDATA%\LanCloud\logs`，Linux 优先
+     `/var/log/lancloud` 并回退 XDG state。
    - `flutter_local_notifications` 的 Linux 初始化和终态通知已完成并验证。
 3. **P1：安全与系统集成**
    - Secret Service 可用性、账号迁移和注销清理。

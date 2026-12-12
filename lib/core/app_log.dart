@@ -5,9 +5,10 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'app_info.dart';
+import 'platform_support.dart';
 
-/// 运行日志：把错误和 debugPrint 输出写到本机文件。
-/// 只保存在应用私有目录，只有用户主动「导出运行日志」时才会交给其他应用。
+/// 运行日志：把错误和 debugPrint 输出写到应用管理的本机日志目录。
+/// 只有用户主动「导出运行日志」时才会交给其他应用。
 /// Windows 原生 runner 会把组件版本、WebView 生命周期、未处理异常和进程
 /// 退出原因同步写入同一个文件，因此原生层退出也能在导出日志中定位。
 ///
@@ -73,9 +74,84 @@ class AppLog {
     }
   }
 
-  Future<Directory> _defaultDirectory() async {
-    final base = await getApplicationDocumentsDirectory();
-    return Directory(p.join(base.path, 'logs'));
+  Future<Directory> _defaultDirectory() => resolveDefaultDirectory();
+
+  /// Windows 使用 `%LOCALAPPDATA%\LanCloud\logs`。Linux 优先使用发行版可授予
+  /// 写权限的 `/var/log/lancloud`；普通桌面用户无法写入时回退到 XDG state。
+  static Future<Directory> resolveDefaultDirectory({
+    bool? isLinux,
+    bool? isWindows,
+    Map<String, String>? environment,
+    Directory? systemLogDirectory,
+    Future<Directory> Function()? fallbackSupportDirectory,
+  }) async {
+    final env = environment ?? Platform.environment;
+    if (isWindows ?? PlatformSupport.isWindows) {
+      final localAppData = env['LOCALAPPDATA'];
+      if (localAppData != null &&
+          localAppData.isNotEmpty &&
+          p.isAbsolute(localAppData)) {
+        return Directory(p.join(localAppData, 'LanCloud', 'logs'));
+      }
+      final fallback =
+          await (fallbackSupportDirectory ?? getApplicationSupportDirectory)();
+      return Directory(p.join(fallback.path, 'logs'));
+    }
+
+    if (!(isLinux ?? PlatformSupport.isLinux)) {
+      final base = await getApplicationDocumentsDirectory();
+      return Directory(p.join(base.path, 'logs'));
+    }
+
+    final systemDirectory =
+        systemLogDirectory ?? Directory('/var/log/lancloud');
+    if (await _isWritableDirectory(systemDirectory)) return systemDirectory;
+
+    final stateRoot = _xdgStateRoot(env);
+    if (stateRoot != null) {
+      return Directory(p.join(stateRoot.path, 'lancloud', 'logs'));
+    }
+
+    final fallback =
+        await (fallbackSupportDirectory ?? getApplicationSupportDirectory)();
+    return Directory(p.join(fallback.path, 'logs'));
+  }
+
+  static Directory? _xdgStateRoot(Map<String, String> environment) {
+    final configured = environment['XDG_STATE_HOME'];
+    if (configured != null &&
+        configured.isNotEmpty &&
+        p.isAbsolute(configured)) {
+      return Directory(configured);
+    }
+    final home = environment['HOME'];
+    if (home != null && home.isNotEmpty && p.isAbsolute(home)) {
+      return Directory(p.join(home, '.local', 'state'));
+    }
+    return null;
+  }
+
+  static Future<bool> _isWritableDirectory(Directory directory) async {
+    File? probe;
+    try {
+      await directory.create(recursive: true);
+      probe = File(
+        p.join(
+          directory.path,
+          '.lancloud-write-$pid-${DateTime.now().microsecondsSinceEpoch}',
+        ),
+      );
+      await probe.writeAsString('', flush: true);
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      try {
+        if (probe != null && await probe.exists()) await probe.delete();
+      } catch (_) {
+        // 探测文件清理失败不影响最终选中的日志目录。
+      }
+    }
   }
 
   String get _environment {
@@ -219,8 +295,7 @@ class AppLog {
 
   /// 删除指定目录里的 LanCloud 日志。
   ///
-  /// Windows 日志目录位于通用的 `Documents\logs`，可能同时包含其他程序
-  /// 的文件；这里只按固定文件名删除本应用条目。
+  /// 只删除给定目录中由本应用固定命名的日志文件。
   static Future<void> clearOwnedFiles(Directory directory) async {
     for (var index = 1; index <= _rotatedCount; index++) {
       final part = File(

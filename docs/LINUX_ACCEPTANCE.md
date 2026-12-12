@@ -127,7 +127,7 @@ Secret Service 可用。
 | 文件拖放 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | 单文件得到 1 个任务；目录得到 2 个任务并全部上传成功 |
 | 本地通知 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | D-Bus 收到真实终态 `Notify`：标题、正文、默认“打开”动作有效，声音已抑制 |
 | 打开应用数据目录 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | 文件管理器收到 `~/.local/share/com.lancloud.lancloud` |
-| 打开运行日志目录 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | 文件管理器收到 XDG Documents 下的 `logs` |
+| 打开运行日志目录 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | 优先 `/var/log/lancloud`；普通用户不可写时使用 XDG state 下的 `lancloud/logs` |
 | 删除所有数据 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | 进程退出；应用数据目录、DB、偏好、自有日志与补删标记清除；外部下载保留 |
 | 删除后冷启动 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | 回到首次用户协议页，没有恢复账号、设置或传输记录 |
 | 查看 Cookie 安全降级 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | 有账号时入口仍禁用，无可执行 Action；未调用 `local_auth`，未显示敏感内容 |
