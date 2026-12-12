@@ -765,6 +765,43 @@ void main() {
     }
   });
 
+  testWidgets('Linux 显示数据目录与删除入口，但不显示注册表项目', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    try {
+      final reset = _RecordingAppDataReset();
+      await pumpSettings(
+        tester,
+        SettingsCategory.privacyData,
+        appDataReset: reset,
+      );
+      final entry = find.text('清除数据');
+      await tester.drag(
+        find.byType(SettingsCategoryPage),
+        const Offset(0, -1200),
+      );
+      await tester.pumpAndSettle();
+      await tester.drag(
+        find.byType(SettingsCategoryPage),
+        const Offset(0, -1200),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+
+      expect(find.text('注册表项目'), findsNothing);
+      expect(find.text('数据目录'), findsOneWidget);
+      expect(find.text('应用数据目录'), findsOneWidget);
+      expect(find.text('运行日志目录'), findsOneWidget);
+      expect(find.text('危险区'), findsOneWidget);
+      expect(find.text('删除所有数据'), findsOneWidget);
+
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   testWidgets('删除所有数据确认弹窗：有传输时额外提示全部取消', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

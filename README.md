@@ -30,7 +30,7 @@
 
 - [x] **Android** `7+`
 - [x] **Windows** `10 1809 17763+`
-- [ ] **Linux**
+- [x] **Linux Preview** `Ubuntu 24.04+ / Debian 13+ x86_64（DEB）、Fedora 43/44 x86_64（RPM）`
 - [ ] **HarmonyOS NEXT**
 - [ ] 其余平台暂无计划
 
@@ -38,6 +38,7 @@
 
 各平台当前能力、已知缺口和后续适配清单见
 [docs/PLATFORM_COMPATIBILITY.md](docs/PLATFORM_COMPATIBILITY.md)。
+Linux 人工验收项见 [docs/LINUX_ACCEPTANCE.md](docs/LINUX_ACCEPTANCE.md)。
 
 ## 仓库结构
 
@@ -50,7 +51,7 @@
 ├─ .github/             Workflow、复合 Action 与 Release 分类
 ├─ android/             Android 构建平台
 ├─ windows/             Windows 构建平台
-├─ linux/               保留目录，当前不在验收范围
+├─ linux/               Linux Preview 平台壳与桌面集成
 ├─ ios/                 保留目录，当前不在验收范围
 ├─ assets/              图标、截图等应用资源
 └─ docs/                架构、协议、版本与发布说明
@@ -65,6 +66,7 @@
 
 - **Android**：优先选择 `arm64-v8a`；旧设备选 `armeabi-v7a`；模拟器选 `x86_64`。
 - **Windows**：目前提供便携版 `x64_portable`，需下载解压后使用；运行需要 [WebView2 运行时](https://developer.microsoft.com/zh-cn/microsoft-edge/webview2/)，如缺乏，则无法打开网页登录 / 分享浏览等内嵌网页。
+- **Linux Preview**：x86_64 DEB 面向 Ubuntu 24.04+ / Debian 13+，RPM 面向 Fedora 43/44。RHEL、ARM 和其他发行版暂不承诺；其他功能仍在继续验收。
 
 ## 构建
 
@@ -124,10 +126,12 @@ tools\agent.cmd build-windows
 tools\agent.cmd package-windows
 ```
 
-### Linux（本地预览）
+### Linux（Preview）
 
-Linux 使用 WebKitGTK 4.1，不在当前产品验收和发布范围内。仓库保留 `linux/` 平台壳，可在本地构建预览。
-细节见 [docs/LINUX_BUILD.md](docs/LINUX_BUILD.md)。
+Linux 使用 WebKitGTK 4.1。DEB/RPM 会随 GitHub Release 发布并通过应用内更新检查识别
+当前发行版；Linux 仍标记为 Preview，尚未完成与 Android、Windows 相同范围的产品
+验收。安装、构建和已知差异见 [docs/LINUX_BUILD.md](docs/LINUX_BUILD.md) 与
+[docs/LINUX_ACCEPTANCE.md](docs/LINUX_ACCEPTANCE.md)。
 
 ### 发布
 

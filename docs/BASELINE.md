@@ -9,8 +9,22 @@
 
 | 命令 | 口径 | 结果 | 耗时 |
 | --- | --- | --- | --- |
-| `tools\agent.cmd test` | 全量（Windows，Flutter 3.50.3 升级后） | **1113 tests, all passed** | 约 3 min 52 s |
+| `tools\agent.cmd test` | 全量（Windows，Flutter 3.50.3 升级后） | **1130 tests, all passed** | 约 3 min 23 s |
 | `tools\agent.cmd test` | 增量（WebView/Cookie 迁移收口，28 个测试文件） | **176 tests, all passed** | 约 24 s |
+| `tools\agent.cmd test` | 增量（Linux DEB/RPM 更新识别，31 个测试文件） | **207 tests, all passed** | 约 34 s |
+| `tools\agent.cmd test` | 增量（Linux 系统文件打开 adapter，1 个测试文件） | **8 tests, all passed** | 约 13 s |
+| `tools\agent.cmd test` | 增量（Linux 桌面拖拽与目录展开，24 个测试文件） | **167 tests, all passed** | 约 27 s |
+| `tools\agent.cmd test` | 增量（Linux 本地通知能力，31 个测试文件） | **195 tests, all passed** | 约 26 s |
+| `tools\agent.cmd test` | 增量（XDG 数据目录与桌面清理入口，9 个测试文件） | **73 tests, all passed** | 约 12 s |
+| `tools\agent.cmd test` | 增量（Linux Cookie 验证降级，7 个测试文件） | **25 tests, all passed** | 约 6 s |
+| `tools\agent.cmd test` | 增量（Linux 文件分享定位复用，1 个测试文件） | **6 tests, all passed** | 约 9 s |
+| `tools\agent.cmd test` | 增量（Linux URL 收件与原生通道握手，1 个测试文件） | **3 tests, all passed** | 约 11 s |
+| `tools\agent.cmd test` | 增量（桌面日志目录与清理共用解析器，6 个测试文件） | **36 tests, all passed** | 约 18 s |
+| `tools\agent.cmd test` | 增量（Linux 默认与自定义下载目录，2 个测试文件） | **10 tests, all passed** | 约 10 s |
+| `tools\agent.cmd test` | 增量（Linux 下载文件名与路径安全，4 个测试文件） | **26 tests, all passed** | 约 15 s |
+| `tools\agent.cmd test` | 增量（Linux 取消下载与断点清理，1 个测试文件） | **3 tests, all passed** | 约 8 s |
+| `tools\agent.cmd test` | 增量（Linux 安全存储异常与 Secret Service 守卫，21 个测试文件） | **144 tests, all passed** | 约 29 s |
+| `tools\agent.cmd test` | 增量（Linux 本地备份与 WebDAV 组合回归，4 个测试文件） | **23 tests, all passed** | 约 51 s |
 | `tools\agent.cmd format` | WebView/Cookie 迁移 | 423 files，0 changed | 约 6 s |
 | `tools\agent.cmd analyze` | 全量 | No issues found | 约 15–22 s |
 | `tools\agent.cmd analyze` | 增量（移动端个人中心 WebView 兼容层，3 个 Dart 文件） | No issues found | 约 8 s |
@@ -39,9 +53,9 @@
 不要把增量结果当成全量结论。本次 Flutter 3.50.3 升级涉及的 4 个 Dart 文件
 增量分析通过；最近一次全量分析基线来自 Flutter 3.50.0，仍为 No issues found。
 
-普通测试用例总数为 1114，包含 4 项 Windows golden 测试；最近一次全量覆盖
-运行 1113 项全部通过。另有 4 项 Windows integration smoke，独立通过且不计入
-1114。既有基线包含降级数据库幂等迁移、
+普通测试用例总数为 1137，包含 4 项 Windows golden 测试；本轮新增 2 个 Linux
+DEB/RPM 更新识别用例，尚未重跑全量。最近一次全量覆盖运行 1130 项全部通过，
+另有 4 项 Windows integration smoke，独立通过且不计入 1137。既有基线包含降级数据库幂等迁移、
 Windows 数据目录入口、全量数据清理、传输取消与启动补清理覆盖；
 此前相比 `ff3ea87` 的 1061 项增加了目录与拖拽、Golden、
 首次启动 integration 等覆盖；
@@ -74,9 +88,9 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
 | --- | ---: |
 | `lib` Dart 文件 | 178 |
 | `lib` 总行数 | 67,953 |
-| `test` 测试文件 | 233 个 `*_test.dart` + 7 个 `test/support/*.dart` |
-| `test` 总行数 | 43,456 |
-| `test` 用例数 | 1114 |
+| `test` 测试文件 | 234 个 `*_test.dart` + 7 个 `test/support/*.dart` |
+| `test` 总行数 | 44,147 |
+| `test` 用例数 | 1135 |
 | `integration_test` 文件 / 用例 | 3 / 9（Windows 4 项 + Android 原生 5 项） |
 | `lib/ui` 平铺文件 | 68 |
 | `lib/core` | 65 个平铺文件 + 6 个子系统目录 |
@@ -97,7 +111,8 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
 
 ## 测试安全网
 
-- 当前用例总数为 1114；最近一次 Windows 覆盖率全量 1113 项全部通过；
+- 当前用例总数为 1135；最近一次 Windows 全量 1130 项全部通过，新增的
+  Linux URL 收件与桌面日志目录测试均已通过增量验证；
   平台能力矩阵与 UI、
   扫码、分享、文件、下载、启动、系统分享、系统设置、更新交付、本地通知门控
   通知设置可见性、缓存清理、设备信息分支、WebView 登录 UA、动态色来源路由
@@ -150,12 +165,77 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
 - Windows：x64 Release 构建成功，已启动 `lancloud.exe` 验证进程可正常运行。
 - Flutter 3.50.3 下 Windows Debug 构建成功；Windows integration smoke
   `4 passed / 5 skipped`，跳过项均为 Android-only 用例。
+- Windows 日志路径已切换为 `%LOCALAPPDATA%\LanCloud\logs`；Debug 构建后启动
+  smoke 确认原生 runner 与 Dart 同时写入该目录下的 `lancloud.log`。
 - Windows Debug 在 `webview_all 1.5.5` 迁移后构建成功；Windows integration
   smoke 已实际初始化 WebView2，并通过本地 HTTP 服务验证 Cookie 先写入再导航。
 - Windows x64 release / profile / debug 三档均构建成功；文件描述、产品名与
   构建类型图标已通过 EXE 产物核对。
 - Linux x64 Release 在 WSL2 / Ubuntu 26.04 下构建成功，并通过 WSLg 启动冒烟；
-  Linux 不属于产品验收或发布范围。
+  用户另在 Ubuntu 真机确认应用可启动且多数常规功能可用。该结果仍属初步
+  smoke；Linux 现以 DEB/RPM Preview 发布，但不属于正式产品验收范围。
+- Linux DEB/RPM 安装生命周期已在隔离 WSL2 完成：Ubuntu 26.04.1 上从合成
+  `26.1.0-0` 升级到真实 `26.1.0-1`；Fedora 44 上安装 `26.1.0-1.fc43` 后，
+  用 `rpmrebuild` 生成仅用于测试的 `26.1.0-2.fc44` 并完成升级。两者均在
+  Xvfb/DBus 会话中保持运行 15 秒（timeout 退出码 `124`），升级与卸载后
+  用户数据和外部下载标记保留；卸载后应用文件移除。该结果是无桌面 WSL2
+  包生命周期验证，不替代真实桌面环境最终回归。
+- Linux Release 接入复用 `.github/workflows/linux-ci.yml`：Ubuntu 构建并安装
+  DEB、Fedora 43 容器构建并安装 RPM，两边都要求真实安装后应用在
+  Xvfb/DBus 中保持运行 15 秒（退出码 `124`）。Release job 只有同时拿到
+  三个 APK、Windows ZIP、DEB 和 RPM 才创建 tag，并自动追加
+  `## Linux Preview` 发布说明。应用内更新读取 `/etc/os-release` 选择
+  Ubuntu/Debian DEB 或 Fedora RPM，未知发行版与缺失资产回退 Release 页面。
+- 本次 Release 接入批次已补跑 Windows Debug、Android 三 ABI Debug 和
+  Ubuntu 26.04.1 Linux x64 Release；新 DEB 生成后安装到隔离 Ubuntu WSL，
+  desktop/图标校验通过，启动保持运行至 15 秒 timeout（退出码 `124`），
+  卸载后应用文件移除且用户数据保留。
+- Linux 系统文件打开 adapter 已在 Ubuntu 26.04.1 / GNOME / Wayland 真机上
+  用 Flutter 3.50.3 完成 x64 Release 构建，并保持运行 6 秒通过启动 smoke；
+  `system_open` 的 8 项测试在 Windows 与 Ubuntu 均全部通过。
+- Linux 单实例已在 Ubuntu 26.04.1 / GNOME / Wayland 真机完成双启动 smoke：
+  首实例保持运行，第二次启动返回 0 且进程数仍为 1；D-Bus 捕获到
+  `org.gtk.Application.Activate`，运行中 SQLite `PRAGMA quick_check` 返回 `ok`。
+  用户另已目视确认重复启动会显示“已就绪”提示，不会创建新窗口。
+- Linux 系统另存为已在 Ubuntu 真机通过 `org.freedesktop.portal.FileChooser`
+  完成日志导出；保存文件 6404 字节、69 行，内容包含真实启动与 WebView 日志，
+  多次保存结果 SHA-256 一致。
+- Linux 桌面拖拽已在 Ubuntu 真机完成普通文件与目录验收：单文件拖入得到 1 个
+  文件，目录拖入递归展开为 2 个文件，全部上传成功；Linux 拖拽文本仍保持关闭。
+- Linux 本地通知已通过真实 D-Bus 冒烟：`NotificationService` 初始化成功，
+  `org.freedesktop.Notifications.Notify` 收到带“打开”动作、无声音的终态通知；
+  常驻进度通知仍关闭。
+- Linux 清除数据弹窗已显示“数据目录”和“危险区”，并隐藏 Windows 注册表项；
+  应用数据目录实际打开 `~/.local/share/com.lancloud.lancloud`；日志目录优先
+  `/var/log/lancloud`，普通用户不可写时回退 XDG state 下的 `lancloud/logs`。
+  补删标记优先放在用户私有的 `XDG_RUNTIME_DIR`，避免共享 `/tmp` 名称碰撞。
+  真实“删除所有数据”已执行：
+  应用退出，应用数据目录、数据库、偏好与自有日志全部删除，补删标记已清理；
+  冷启动回到首次协议页，外部下载文件保持不变。
+- Linux `local_auth` 不支持的策略已明确：`CookieAuth` 在接触插件前返回
+  `unavailable`，“显示 Cookie”行禁用并展示不可用原因，不显示 Cookie。
+- Linux 文件分享的桌面定位已复用 `SystemOpenAdapter`；真机分享已下载文件时，
+  文件管理器实际收到 `~/下载/LanCloud`。
+- Linux 默认下载目录已确认为 `/home/potato/下载/LanCloud`；自定义目录选择、
+  持久化和实际下载均通过真机验证，`bp.xml.zip` 成功保存到所选目录。
+- Linux 下载文件名已做 basename 收敛，`../` 不能越出下载目录；中文、空格、
+  多扩展名和重名生成 `name(1).ext` 均有专项测试，取消下载继续由现有传输/页面
+  测试覆盖。
+- Linux 固定目录运行中取消下载已验证：任务移除、`.part` 断点文件删除，
+  不残留最终文件；分享页取消入口与传输管理器清理均有测试。
+- Linux 文件打开/定位已用真实 adapter smoke 覆盖 TXT、PDF、PNG、ZIP 和目录，
+  全部成功拉起关联程序/文件管理器；无关联二进制返回 `noAssociatedApp`。
+  launcher 最多等待 3 秒，避免 LibreOffice 等前台应用阻塞打开操作。
+- Linux WebView 已用真实账号完成网页登录、Cookie 捕获和账号落盘；桌面/移动端
+  个人中心均加载成功。中文昵称“用户名”通过输入法修改并保存，冷启动后账号和
+  昵称仍存在，二次打开个人中心仍能自动回写 Cookie 并完成 100% 加载。
+- Linux Secret Service 正常时账号与 WebDAV 安全存储继续工作；隔离 D-Bus
+  session 缺失 `org.freedesktop.secrets` 时，会先得到受控
+  `SecretServiceUnavailable`，应用保持运行并显示通用安全存储提示，不再触发
+  原生插件 abort。
+- Linux 非敏感本地备份已在真机导出：格式 3，包含收藏、快速访问、最近使用和
+  设置；`includeCookies=false`，不含账号、Cookie、WebDAV 密码或敏感设置。
+  本地恢复与 WebDAV single-flight/失败冷却由自动化测试覆盖。
 - 以上只证明构建与安装链路正常；登录、分享解析、后台传输、备份恢复、返回手势、
   Windows 拖放等人工功能验收仍需单独记录。
 
@@ -190,8 +270,18 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
   `_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS`，上游移除旧头后应删除。
 - Android debug 三 ABI 已构建成功；本次没有在连接设备上重跑 Android 原生
   WebView smoke，以避免覆盖设备现有应用数据。
-- Linux 当前只验证构建和启动；WebView 网页登录、个人中心、文件选择、通知和
-  系统分享均未纳入验收。
+- Linux Preview 已有初步真机反馈，但尚未建立完整正式验收。文件打开/定位已拆为 macOS
+  `open` 与 Linux `LinuxSystemOpenAdapter`，Linux 优先 `xdg-open` 并回退
+  `gio open`，单元测试已覆盖命令、文件缺失、无关联程序与定位目录；真实 UI
+  打开/定位仍待人工验收。Linux runner 已启用 `GtkApplication` 唯一性，并在
+  重复启动时呈现已有窗口；用户已确认不会创建新窗口，更完整的并发数据场景
+  仍待人工验收。Linux 另存为、文件/目录拖放和终态通知已通过真机验证；
+  `local_auth` 没有 Linux 实现，查看 Cookie 已明确 fail closed 并禁用入口。
+  清除数据入口、目录打开、真实全量删除、默认下载和自定义下载目录已通过真机
+  验证；这些仍不应因为“常规功能初步可用”提前视为正式产品验收。Linux CI
+  已包含 DEB/RPM 安装和启动硬门槛，但 RPM 物理机、原生分享面板、真实 WebDAV、
+  keyring 锁定和 WebView 长边界仍需后续补测。人工验收清单见
+  [LINUX_ACCEPTANCE.md](LINUX_ACCEPTANCE.md)。
 - Windows OverlayPortal/UIA 上游间歇风险继续观察，不误判为业务回归。
 - 日志清理已增加 Windows 临时目录有界重试，清理用例也会等待目录可见性与
   新文件重建；分享密码恢复测试的真实 sqlite 等待上限已从 5 秒调整为 30 秒。

@@ -1,11 +1,40 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/services.dart';
 import 'package:lancloud/core/app_environment.dart';
 import 'package:lancloud/core/app_startup.dart';
 import 'package:lancloud/core/data/account_store.dart';
 
 void main() {
+  test('安全存储加载失败时设置凭据不可用提示并继续启动', () async {
+    final environment = AppEnvironment();
+    addTearDown(environment.dispose);
+    final error = PlatformException(
+      code: 'Libsecret error',
+      message: 'Secret Service unavailable',
+    );
+    final startup = AppStartup(
+      environment: environment,
+      onChanged: () {},
+      secureStorageUpgradeCheck: () async => null,
+      loadAccounts: () async {},
+      loadSettings: () async {},
+      applyRuntimeSettings: () {},
+      secureStorageLoadError: () => error,
+      bindDriveCache: (_) async {},
+      enableDynamicColorIfUnset: () async {},
+    );
+
+    await startup.initialize();
+
+    expect(environment.runtimeState.ready.value, isTrue);
+    expect(
+      environment.runtimeState.secureStorageNeedsReauthentication.value,
+      isTrue,
+    );
+  });
+
   test('初始化先完成安全存储检查与同步加载，后台任务不阻塞 ready', () async {
     final order = <String>[];
     final environment = AppEnvironment();

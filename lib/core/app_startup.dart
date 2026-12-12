@@ -21,6 +21,7 @@ final class AppStartup {
     Future<void> Function()? loadSettings,
     this.applyRuntimeSettings,
     Future<void> Function(String? uid)? bindDriveCache,
+    Object? Function()? secureStorageLoadError,
     this.refreshActiveAccountInfo,
     this.enableDynamicColorIfUnset,
     this.normalizeDynamicColorAfterRestore,
@@ -28,6 +29,9 @@ final class AppStartup {
            secureStorageUpgradeCheck ?? checkSecureStorageUpgradeOnce,
        _loadAccounts = loadAccounts ?? environment.accountState.store.load,
        _loadSettings = loadSettings ?? environment.settingsState.store.load,
+       _secureStorageLoadError =
+           secureStorageLoadError ??
+           (() => environment.accountState.store.secureStorageLoadError),
        _bindDriveCache = bindDriveCache ?? environment.drive.cache.bindAccount;
 
   final AppEnvironment environment;
@@ -40,12 +44,14 @@ final class AppStartup {
   _secureStorageUpgradeCheck;
   final Future<void> Function() _loadAccounts;
   final Future<void> Function() _loadSettings;
+  final Object? Function() _secureStorageLoadError;
   final Future<void> Function(String? uid) _bindDriveCache;
 
   Future<void> initialize() async {
     await _inspectSecureStorageUpgrade();
     final accountStore = environment.accountState.store;
     await _loadAccounts();
+    _syncSecureStorageLoadError();
     await _loadSettings();
     environment.searchSettings.refresh();
     _syncRuntimeSettings();
@@ -61,9 +67,11 @@ final class AppStartup {
     final accountStore = environment.accountState.store;
     final settingsStore = environment.settingsState.store;
     await _loadAccounts();
-    if (accountStore.accounts.isNotEmpty) {
+    final loadError = _secureStorageLoadError();
+    if (loadError == null && accountStore.accounts.isNotEmpty) {
       environment.runtimeState.secureStorageNeedsReauthentication.value = false;
     }
+    _syncSecureStorageLoadError();
     await _loadSettings();
     environment.searchSettings.refresh();
     await _normalizeDynamicColorAfterRestore();
@@ -96,6 +104,13 @@ final class AppStartup {
       // 状态检查失败不阻断启动；真正的读取仍有插件自身兜底。
       AppLog.instance.error('secure_storage', error, stack);
     }
+  }
+
+  void _syncSecureStorageLoadError() {
+    final error = _secureStorageLoadError();
+    if (error == null) return;
+    environment.runtimeState.secureStorageNeedsReauthentication.value = true;
+    AppLog.instance.error('secure_storage', error, StackTrace.current);
   }
 
   void _syncRuntimeSettings() {

@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  创建/补齐 GitHub Release，并上传 Android APK 与 Windows 便携版。
+  创建/补齐 GitHub Release，并上传 Android APK、Windows 便携版与 Linux 包。
 
 .DESCRIPTION
   这是发布流程的最后一段：
@@ -10,7 +10,7 @@
   - 默认创建 draft Release（可用 -Draft:$false 直接发布）
   - 已发布版本直接跳过；同名草稿则重新上传产物（可重跑失败任务）
   - 手动替换同名草稿时，可在构建完成后把 tag 条件更新到本次提交
-  - 上传后核对 3 个 APK 和 Windows zip 是否都已挂到 Release
+  - 上传后核对 3 个 APK、Windows zip 和 Linux DEB/RPM 是否都已挂到 Release
 
   需要 GitHub CLI（gh）已登录；GitHub Actions 中使用 GITHUB_TOKEN。
 
@@ -41,6 +41,8 @@ param(
   [bool]$RequireWindows = $true,
   # 是否要求三个 Android APK 存在
   [bool]$RequireAndroid = $true,
+  # 是否要求 DEB 和 RPM 各一个（Release CI 开启）
+  [bool]$RequireLinux = $false,
   [switch]$DryRun
 )
 
@@ -112,6 +114,22 @@ if ($Assets.Count -eq 0) {
   }
   foreach ($name in $names) {
     $Assets += (Join-Path $AssetsDir $name)
+  }
+  if ($RequireLinux) {
+    $linuxPrefix = "LanCloud_linux_$($version.Name)_"
+    $linuxAssets = @(
+      Get-ChildItem -LiteralPath $AssetsDir -File |
+        Where-Object {
+          $_.Name.StartsWith($linuxPrefix, [StringComparison]::Ordinal) -and
+          @('.deb', '.rpm') -contains $_.Extension.ToLowerInvariant()
+        }
+    )
+    $debs = @($linuxAssets | Where-Object Extension -eq '.deb')
+    $rpms = @($linuxAssets | Where-Object Extension -eq '.rpm')
+    if ($debs.Count -ne 1 -or $rpms.Count -ne 1) {
+      Fail "Linux 产物应各有一个 DEB/RPM，实际 DEB=$($debs.Count) RPM=$($rpms.Count)"
+    }
+    $Assets += @($debs[0].FullName, $rpms[0].FullName)
   }
 }
 
@@ -314,6 +332,47 @@ if ($DryRun) {
   Info 'dry-run 结束：未创建 tag、未创建 Release'
   return
 }
+
+# ---------------------------------------------------------------- Linux 标记
+function Add-LinuxPreviewNotice {
+  if (!$RequireLinux) {
+    return
+  }
+  $bodyLines = @(Invoke-ReleaseTool -Exe $gh -Arguments @(
+    'release', 'view', $Tag, '--json', 'body', '--jq', '.body'
+  ) -Capture -Quiet)
+  $body = ($bodyLines -join "`n").TrimEnd()
+  if ($body -match '(?m)^## Linux Preview\s*$') {
+    return
+  }
+
+  $notice = @'
+
+## Linux Preview
+
+Linux DEB/RPM 当前为预览版，仅提供 x86_64。理论下限为 Ubuntu 24.04+/
+Debian 13+（DEB）与 Fedora 43/44（RPM）；实测环境为 Ubuntu 26.04.1、
+Fedora 44 WSL2 和 Fedora 43 构建容器。
+Linux 尚未完成与 Android、Windows 相同范围的产品验收；遇到问题请通过 GitHub Issues 反馈。
+'@
+  $notesPath = Join-Path ([IO.Path]::GetTempPath()) (
+    "lancloud-release-$Tag-$([guid]::NewGuid().ToString('N')).md"
+  )
+  try {
+    [IO.File]::WriteAllText(
+      $notesPath,
+      $body + $notice,
+      [Text.UTF8Encoding]::new($false)
+    )
+    Invoke-ReleaseTool -Exe $gh -Arguments @(
+      'release', 'edit', $Tag, '--notes-file', $notesPath
+    )
+  } finally {
+    Remove-Item -LiteralPath $notesPath -Force -ErrorAction SilentlyContinue
+  }
+}
+
+Add-LinuxPreviewNotice
 
 # ---------------------------------------------------------------- 核对
 $releaseInfo = (& $gh release view $Tag --json isDraft,url,assets 2>$null) -join "`n"

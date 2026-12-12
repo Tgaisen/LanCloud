@@ -80,8 +80,11 @@ final class DesktopSystemShareGateway implements SystemShareGateway {
   DesktopSystemShareGateway({
     ClipboardTextWriter? writeClipboard,
     ExplorerRevealer? reveal,
+    SystemOpenAdapter? systemOpenAdapter,
   }) : _writeClipboard = writeClipboard ?? _writeClipboardText,
-       _reveal = reveal ?? revealInExplorer;
+       _reveal =
+           reveal ??
+           ((path) => revealInExplorer(path, adapter: systemOpenAdapter));
 
   final ClipboardTextWriter _writeClipboard;
   final ExplorerRevealer _reveal;
@@ -135,10 +138,13 @@ final class UnsupportedSystemShareGateway implements SystemShareGateway {
 }
 
 /// 按静态平台矩阵选择原生、桌面降级或 unsupported 实现。
-SystemShareGateway systemShareGatewayFor(PlatformCapabilities capabilities) {
+SystemShareGateway systemShareGatewayFor(
+  PlatformCapabilities capabilities, {
+  SystemOpenAdapter? systemOpenAdapter,
+}) {
   if (capabilities.supportsSystemShare) return NativeSystemShareGateway();
   if (capabilities.formFactor == PlatformFormFactor.desktop) {
-    return DesktopSystemShareGateway();
+    return DesktopSystemShareGateway(systemOpenAdapter: systemOpenAdapter);
   }
   return const UnsupportedSystemShareGateway();
 }

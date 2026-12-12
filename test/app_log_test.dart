@@ -139,6 +139,43 @@ void main() {
     final text = await currentFile().readAsString();
     expect(text, contains('（相同错误重复 2 次已省略）'));
   });
+
+  test('桌面日志目录按平台选择并支持权限回退', () async {
+    final root = await Directory.systemTemp.createTemp('lancloud-log-path');
+    addTearDown(() async {
+      try {
+        await root.delete(recursive: true);
+      } catch (_) {}
+    });
+    final stateRoot = Directory(p.join(root.path, 'state'));
+    final localAppData = Directory(p.join(root.path, 'local-app-data'));
+    final windowsLogs = await AppLog.resolveDefaultDirectory(
+      isWindows: true,
+      environment: {'LOCALAPPDATA': localAppData.path},
+    );
+    expect(windowsLogs.path, p.join(localAppData.path, 'LanCloud', 'logs'));
+
+    final writableSystemLog = Directory(p.join(root.path, 'var-log-lancloud'));
+
+    final preferred = await AppLog.resolveDefaultDirectory(
+      isLinux: true,
+      environment: {'XDG_STATE_HOME': stateRoot.path},
+      systemLogDirectory: writableSystemLog,
+    );
+    expect(preferred.path, writableSystemLog.path);
+
+    final blockingFile = File(p.join(root.path, 'blocked'));
+    await blockingFile.writeAsString('not a directory');
+    final unwritableSystemLog = Directory(
+      p.join(blockingFile.path, 'lancloud'),
+    );
+    final fallback = await AppLog.resolveDefaultDirectory(
+      isLinux: true,
+      environment: {'XDG_STATE_HOME': stateRoot.path},
+      systemLogDirectory: unwritableSystemLog,
+    );
+    expect(fallback.path, p.join(stateRoot.path, 'lancloud', 'logs'));
+  });
 }
 
 /// Windows 上刚写入的临时日志目录偶尔会短暂显示为非空。

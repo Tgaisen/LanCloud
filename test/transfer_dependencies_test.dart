@@ -15,6 +15,7 @@ import 'package:lancloud/core/data/account_store.dart';
 import 'package:lancloud/core/data/settings_store.dart';
 import 'package:lancloud/core/download_path_service.dart';
 import 'package:lancloud/core/download_target.dart';
+import 'package:lancloud/core/platform_capabilities.dart';
 import 'package:lancloud/core/shared_downloads_gateway.dart';
 import 'package:lancloud/core/transfer/transfer_account_port.dart';
 import 'package:lancloud/core/transfer/transfer_dependencies.dart';
@@ -270,22 +271,29 @@ void main() {
     expect(await port.uniqueSavePath('a.bin'), '/downloads/a.bin');
   });
 
-  test('默认下载端口在固定目录中生成不冲突路径', () async {
+  test('Linux 固定目录下载不冲突且不越出目录', () async {
     final dir = Directory.systemTemp.createTempSync('lancloud-download-port');
     addTearDown(() {
       try {
         dir.deleteSync(recursive: true);
       } catch (_) {}
     });
-    File(p.join(dir.path, 'a.txt')).writeAsStringSync('existing');
+    final existing = File(p.join(dir.path, '蓝云 报告.v1.zip'))
+      ..writeAsStringSync('existing');
     final settings = SettingsStore()..downloadDir = dir.path;
     final port = DefaultTransferDownloadPort(
       downloadPaths: _FixedDownloadPathService(dir.path),
       sharedDownloads: const PlatformSharedDownloadsGateway(),
       settings: settings,
+      capabilities: PlatformCapabilities.linux,
     );
 
-    expect(await port.uniqueSavePath('a.txt'), p.join(dir.path, 'a(1).txt'));
+    expect(await port.uniqueSavePath('a.txt'), p.join(dir.path, 'a.txt'));
+    expect(
+      await port.uniqueSavePath('../../蓝云 报告.v1.zip'),
+      p.join(dir.path, '蓝云 报告.v1(1).zip'),
+    );
+    expect(await existing.readAsString(), 'existing');
   });
 
   test('设置端口实时读取传输相关字段', () {

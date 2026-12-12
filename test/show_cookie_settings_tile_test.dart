@@ -2,8 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/core/account_state.dart';
 import 'package:lancloud/core/app_environment.dart';
+import 'package:lancloud/core/cookie_auth.dart';
 import 'package:lancloud/core/data/account_store.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
+import 'package:lancloud/l10n/app_localizations_zh.dart';
 import 'package:lancloud/l10n/delegates.dart';
 import 'package:lancloud/ui/show_cookie_settings_tile.dart';
 import 'package:material_ui/material_ui.dart';
@@ -43,5 +45,39 @@ void main() {
     environment.accountState.notifyAccountChanged();
     await tester.pumpAndSettle();
     expect(tester.widget<ListTile>(tile).enabled, isTrue);
+  });
+
+  testWidgets('Linux 有账号时仍禁用显示 Cookie 并展示不可用原因', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    CookieAuth.instance = CookieAuth(platform: TargetPlatform.linux);
+    addTearDown(() => CookieAuth.instance = CookieAuth());
+    final environment = AppEnvironment();
+    addTearDown(environment.dispose);
+    environment.accountState.store.accounts.add(
+      Account(uid: '556911', cookie: 'c', nickname: '土豆'),
+    );
+    environment.accountState.store.activeUid = '556911';
+    environment.accountState.notifyAccountChanged();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          accountStateProvider.overrideWithValue(environment.accountState),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('zh'),
+          home: const Scaffold(body: ShowCookieSettingsTile()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final tile = tester.widget<ListTile>(find.byType(ListTile));
+    expect(tile.enabled, isFalse);
+    expect(
+      find.text(AppLocalizationsZh().cookieAuthUnavailable),
+      findsOneWidget,
+    );
   });
 }

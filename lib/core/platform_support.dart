@@ -23,6 +23,8 @@ class PlatformSupport {
 
   static bool get isWindows => defaultTargetPlatform == TargetPlatform.windows;
 
+  static bool get isLinux => defaultTargetPlatform == TargetPlatform.linux;
+
   /// Android：SAF（系统目录授权）等能力只有这里有。
   static bool get isAndroid => defaultTargetPlatform == TargetPlatform.android;
 

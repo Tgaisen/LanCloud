@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -123,15 +125,41 @@ void main() {
   });
 
   testWidgets('Windows 拖拽能力启用时挂载窗口 drop target', (tester) async {
-    await tester.pumpWidget(
-      _dropTargetHost(
-        PlatformCapabilities.windows,
-        const DesktopDropTarget(child: Text('拖拽内容')),
-      ),
-    );
+    for (final capabilities in [
+      PlatformCapabilities.windows,
+      PlatformCapabilities.linux,
+    ]) {
+      await tester.pumpWidget(
+        _dropTargetHost(
+          capabilities,
+          const DesktopDropTarget(child: Text('拖拽内容')),
+        ),
+      );
 
-    expect(find.byType(DropTarget), findsOneWidget);
-    expect(find.text('拖拽内容'), findsOneWidget);
+      expect(find.byType(DropTarget), findsOneWidget);
+      expect(find.text('拖拽内容'), findsOneWidget);
+    }
+  });
+
+  test('桌面拖拽目录即使包装成文件也会递归展开并去重', () async {
+    final root = await Directory.systemTemp.createTemp('lancloud_drop_');
+    addTearDown(() => root.delete(recursive: true));
+    final nested = Directory('${root.path}${Platform.pathSeparator}nested');
+    await nested.create();
+    final first = File('${root.path}${Platform.pathSeparator}a.txt');
+    final second = File('${nested.path}${Platform.pathSeparator}b.zip');
+    await first.writeAsString('first');
+    await second.writeAsString('second');
+
+    final files = await DesktopDropTarget.expandDroppedItems([
+      DropItemFile(root.path),
+      DropItemFile(first.path),
+    ]);
+
+    expect(files.map((file) => file.name), ['a.txt', 'b.zip']);
+    expect(files.map((file) => file.path), [first.path, second.path]);
+    expect(files.map((file) => file.size), [5, 6]);
+    expect(files.every((file) => Uri.parse(file.uri).scheme == 'file'), isTrue);
   });
 
   testWidgets('不支持拖拽的平台保持原始子组件', (tester) async {

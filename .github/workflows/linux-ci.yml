@@ -1,0 +1,156 @@
+name: "CI: Linux"
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PUB_HOSTED_URL: https://pub.dev
+
+jobs:
+  deb:
+    name: Ubuntu DEB 构建
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+      - name: 安装 Linux 构建依赖
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            clang \
+            cmake \
+            dbus-daemon \
+            desktop-file-utils \
+            libgtk-3-dev \
+            libsecret-1-dev \
+            libsqlite3-dev \
+            libwebkit2gtk-4.1-dev \
+            ninja-build \
+            pkg-config \
+            xvfb
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: pubspec.yaml
+          channel: stable
+          cache: true
+      - name: 获取依赖
+        run: flutter pub get --enforce-lockfile
+      - name: 构建 Linux Release
+        shell: bash
+        run: |
+          build_time="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+          flutter build linux \
+            --release \
+            --no-pub \
+            --dart-define=BUILD_TIME="$build_time" \
+            --dart-define=GIT_COMMIT="$GITHUB_SHA"
+      - name: 生成并校验 DEB
+        shell: bash
+        run: |
+          bash tools/release/build_linux_deb.sh
+          package="$(find outputs -maxdepth 1 -name '*.deb' -print -quit)"
+          test -n "$package"
+          sudo apt-get install -y "$(realpath "$package")"
+          test -x /opt/lancloud/lancloud
+          test -x /usr/bin/lancloud
+          desktop-file-validate \
+            /usr/share/applications/com.lancloud.lancloud.desktop
+          smoke_status=0
+          dbus-run-session -- xvfb-run -a timeout 15s /usr/bin/lancloud ||
+            smoke_status=$?
+          test "$smoke_status" -eq 124
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-deb
+          path: outputs/LanCloud_linux_*_amd64.deb
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+  rpm:
+    name: Fedora RPM 构建
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+      - name: 在 Fedora 43 中构建并校验 RPM
+        shell: bash
+        env:
+          CI_COMMIT: ${{ github.sha }}
+        run: |
+          docker run --rm \
+            --volume "$GITHUB_WORKSPACE:/workspace" \
+            --workdir /workspace \
+            --env CI_COMMIT \
+            fedora:43 \
+            bash -lc '
+              set -euo pipefail
+              dnf install -y \
+                clang \
+                cmake \
+                curl \
+                dbus-daemon \
+                desktop-file-utils \
+                findutils \
+                gcc-c++ \
+                git \
+                gtk3-devel \
+                libsecret-devel \
+                libX11-devel \
+                mesa-libGL-devel \
+                ninja-build \
+                patchelf \
+                pkgconf-pkg-config \
+                rpm-build \
+                sqlite-devel \
+                tar \
+                unzip \
+                webkit2gtk4.1-devel \
+                which \
+                xorg-x11-server-Xvfb
+
+              flutter_version="$(
+                sed -n "/^environment:/,/^[^ ]/s/^  flutter:[[:space:]]*//p" \
+                  pubspec.yaml | head -n 1 | tr -d "\r"
+              )"
+              test -n "$flutter_version"
+              git clone --depth 1 --branch "$flutter_version" \
+                https://github.com/flutter/flutter.git /opt/flutter
+              git config --global --add safe.directory /opt/flutter
+              git config --global --add safe.directory /workspace
+              export PATH="/opt/flutter/bin:$PATH"
+              flutter --version
+              flutter pub get --enforce-lockfile
+
+              build_time="$(date -u "+%Y-%m-%dT%H:%M:%SZ")"
+              flutter build linux \
+                --release \
+                --no-pub \
+                --dart-define=BUILD_TIME="$build_time" \
+                --dart-define=GIT_COMMIT="$CI_COMMIT"
+
+              bash tools/release/build_linux_rpm.sh
+              package="$(find outputs -maxdepth 1 -name "*.rpm" -print -quit)"
+              test -n "$package"
+              dnf install -y "$package"
+              test -x /opt/lancloud/lancloud
+              test -x /usr/bin/lancloud
+              desktop-file-validate \
+                /usr/share/applications/com.lancloud.lancloud.desktop
+              smoke_status=0
+              dbus-run-session -- xvfb-run -a timeout 15s /usr/bin/lancloud ||
+                smoke_status=$?
+              test "$smoke_status" -eq 124
+            '
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-rpm
+          path: outputs/LanCloud_linux_*_x86_64.rpm
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0

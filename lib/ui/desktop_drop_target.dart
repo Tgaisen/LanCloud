@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -40,18 +41,62 @@ class DesktopDropTarget extends ConsumerWidget {
 
   /// 拖入的目录展开成里面的文件（上传任务只认文件路径）。
   static Future<void> _dispatch(List<DropItem> items) async {
-    final files = <DropFile>[];
-    for (final item in items) {
-      if (item is DropItemDirectory) {
-        for (final child in item.children) {
-          files.add(await _toDropFile(child));
-        }
-        continue;
-      }
-      files.add(await _toDropFile(item));
-    }
+    final files = await expandDroppedItems(items);
     if (files.isEmpty) return;
     DragDropChannel.instance.onDrop?.call(DropPayload(files: files));
+  }
+
+  /// 把桌面拖入项规范化为唯一文件列表。
+  ///
+  /// Linux/Windows 插件会把目录也包装成 [DropItemFile]；这里再按文件系统
+  /// 类型检查一次，递归展开目录并跳过符号链接，避免把目录误当上传文件或
+  /// 因链接循环重复遍历。
+  @visibleForTesting
+  static Future<List<DropFile>> expandDroppedItems(
+    Iterable<DropItem> items,
+  ) async {
+    final files = <DropFile>[];
+    final paths = <String>{};
+    for (final item in items) {
+      if (await _isDirectory(item)) {
+        await _appendDirectoryFiles(item.path, files, paths);
+        continue;
+      }
+      if (paths.add(item.path)) files.add(await _toDropFile(item));
+    }
+    return files;
+  }
+
+  static Future<bool> _isDirectory(DropItem item) async {
+    if (item is DropItemDirectory) return true;
+    try {
+      return await FileSystemEntity.type(item.path, followLinks: false) ==
+          FileSystemEntityType.directory;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> _appendDirectoryFiles(
+    String directoryPath,
+    List<DropFile> files,
+    Set<String> paths,
+  ) async {
+    final childPaths = <String>[];
+    try {
+      await for (final entity in Directory(
+        directoryPath,
+      ).list(recursive: true, followLinks: false)) {
+        if (entity is File) childPaths.add(entity.path);
+      }
+    } catch (_) {
+      return;
+    }
+    childPaths.sort();
+    for (final path in childPaths) {
+      if (!paths.add(path)) continue;
+      files.add(await _toDropFile(DropItemFile(path)));
+    }
   }
 
   static Future<DropFile> _toDropFile(DropItem item) async {

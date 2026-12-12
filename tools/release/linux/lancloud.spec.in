@@ -1,0 +1,58 @@
+%global debug_package %{nil}
+
+Name:           lancloud
+Version:        @VERSION@
+Release:        1%{?dist}
+Summary:        LanCloud third-party client
+License:        Apache-2.0
+URL:            https://github.com/Tgaisen/LanCloud
+Source0:        lancloud-%{version}.tar.gz
+BuildArch:      @ARCH@
+Requires:       sqlite-libs
+Recommends:     xdg-desktop-portal
+
+%description
+A cross-platform third-party client for the LanZou cloud drive.
+
+%prep
+%setup -q -n lancloud-%{version}
+
+%build
+
+%install
+rm -rf %{buildroot}
+install -d %{buildroot}
+cp -a opt %{buildroot}/
+cp -a usr %{buildroot}/
+
+%post
+if command -v update-desktop-database >/dev/null 2>&1; then
+  update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
+fi
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+  gtk-update-icon-cache -f -t /usr/share/icons/hicolor >/dev/null 2>&1 || true
+fi
+
+%postun
+if command -v update-desktop-database >/dev/null 2>&1; then
+  update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
+fi
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+  gtk-update-icon-cache -f -t /usr/share/icons/hicolor >/dev/null 2>&1 || true
+fi
+
+%files
+%license /usr/share/licenses/lancloud/LICENSE
+%dir /usr/share/licenses/lancloud
+%dir /opt/lancloud
+%attr(0755,root,root) /opt/lancloud/lancloud
+/opt/lancloud/lib
+/opt/lancloud/data
+%attr(0755,root,root) /usr/bin/lancloud
+/usr/share/applications/com.lancloud.lancloud.desktop
+/usr/share/icons/hicolor/192x192/apps/com.lancloud.lancloud.png
+/usr/share/icons/hicolor/scalable/apps/com.lancloud.lancloud.svg
+
+%changelog
+* Sat Dec 12 2026 Tgaisen <lancloud_feedback@outlook.com> - @VERSION@-1
+- Automated Linux package build.

@@ -2240,7 +2240,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cookieAuthUnavailable =>
-      'No screen lock or biometrics is set up on this device, so identity can\'t be verified';
+      'No supported screen lock or biometric verification is available on this platform or device';
 
   @override
   String get cookieSheetTitle => 'Account cookie';
@@ -2804,7 +2804,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get secureStorageResetMessage =>
-      'Secure storage was upgraded, so credentials saved by an older version could not be migrated. Favorites, settings, and local files remain; sign in again and re-enter the WebDAV password.';
+      'System secure storage is unavailable, locked, or has older data that could not be migrated, so account and WebDAV credentials could not be loaded. Favorites, settings, and local files remain. Unlock the system keyring and restart the app; if the credentials are confirmed lost, sign in again and re-enter the WebDAV password.';
 
   @override
   String lastBackupAt(String time) {

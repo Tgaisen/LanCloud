@@ -119,10 +119,14 @@ class DefaultTransferDownloadPort implements TransferDownloadPort {
   @override
   Future<String> uniqueSavePath(String name) async {
     final dir = await downloadDirectory();
-    var path = p.join(dir.path, name);
+    final basename = p.basename(name.replaceAll(r'\', '/'));
+    final fileName = basename.isEmpty || basename == '.' || basename == '..'
+        ? 'download'
+        : basename;
+    var path = p.join(dir.path, fileName);
     var i = 1;
-    final ext = p.extension(name);
-    final baseName = p.basenameWithoutExtension(name);
+    final ext = p.extension(fileName);
+    final baseName = p.basenameWithoutExtension(fileName);
     while (await File(path).exists()) {
       path = p.join(dir.path, '$baseName($i)$ext');
       i += 1;

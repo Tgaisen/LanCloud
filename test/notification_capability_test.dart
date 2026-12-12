@@ -33,7 +33,7 @@ void main() {
         (
           name: 'Linux',
           capabilities: PlatformCapabilities.linux,
-          supported: false,
+          supported: true,
           progressNotifications: false,
         ),
         (

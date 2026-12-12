@@ -90,8 +90,39 @@ install(CODE "
 
 set(INSTALL_BUNDLE_DATA_DIR "${CMAKE_INSTALL_PREFIX}/data")
 set(INSTALL_BUNDLE_LIB_DIR "${CMAKE_INSTALL_PREFIX}/lib")
+set(INSTALL_BUNDLE_SHARE_DIR "${CMAKE_INSTALL_PREFIX}/share")
+set(INSTALL_BUNDLE_APPLICATIONS_DIR
+  "${INSTALL_BUNDLE_SHARE_DIR}/applications")
+set(INSTALL_BUNDLE_ICON_ROOT_DIR "${INSTALL_BUNDLE_SHARE_DIR}/icons/hicolor")
+
+# Desktop entries cannot reliably resolve a relocatable executable name that
+# is not installed into PATH. The preview bundle therefore carries the current
+# absolute bundle path; a future system package should regenerate this entry
+# for its final install prefix.
+set(DESKTOP_FILE_NAME "${APPLICATION_ID}.desktop")
+set(DESKTOP_FILE_TEMPLATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/${DESKTOP_FILE_NAME}.in")
+set(DESKTOP_FILE "${CMAKE_CURRENT_BINARY_DIR}/${DESKTOP_FILE_NAME}")
+set(LANCLOUD_BUNDLE_EXECUTABLE "${CMAKE_INSTALL_PREFIX}/${BINARY_NAME}")
+configure_file("${DESKTOP_FILE_TEMPLATE}" "${DESKTOP_FILE}" @ONLY)
 
 install(TARGETS ${BINARY_NAME} RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}"
+  COMPONENT Runtime)
+
+install(FILES "${DESKTOP_FILE}"
+  DESTINATION "${INSTALL_BUNDLE_APPLICATIONS_DIR}"
+  COMPONENT Runtime)
+
+install(FILES
+  "${CMAKE_CURRENT_SOURCE_DIR}/../assets/images/logo/app_icon.png"
+  DESTINATION "${INSTALL_BUNDLE_ICON_ROOT_DIR}/192x192/apps"
+  RENAME "${APPLICATION_ID}.png"
+  COMPONENT Runtime)
+
+install(FILES
+  "${CMAKE_CURRENT_SOURCE_DIR}/icons/com.lancloud.lancloud.svg"
+  DESTINATION "${INSTALL_BUNDLE_ICON_ROOT_DIR}/scalable/apps"
+  RENAME "${APPLICATION_ID}.svg"
   COMPONENT Runtime)
 
 install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
@@ -124,5 +155,28 @@ install(DIRECTORY "${PROJECT_BUILD_DIR}/${FLUTTER_ASSET_DIR_NAME}"
 # Install the AOT library on non-Debug builds only.
 if(NOT CMAKE_BUILD_TYPE MATCHES "Debug")
   install(FILES "${AOT_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+    COMPONENT Runtime)
+endif()
+
+# This batch intentionally has no MimeType handler. Running the standard tool
+# still validates the bundle's applications directory and clears stale cache
+# entries when desktop-file-utils is available.
+find_program(UPDATE_DESKTOP_DATABASE_EXECUTABLE update-desktop-database)
+if(UPDATE_DESKTOP_DATABASE_EXECUTABLE)
+  install(CODE "
+    execute_process(
+      COMMAND \"${UPDATE_DESKTOP_DATABASE_EXECUTABLE}\"
+              \"${INSTALL_BUNDLE_APPLICATIONS_DIR}\"
+      RESULT_VARIABLE update_desktop_database_result
+    )
+    if(NOT update_desktop_database_result EQUAL 0)
+      message(WARNING
+        \"update-desktop-database failed with exit code \"
+        \"\${update_desktop_database_result}\")
+    endif()
+  " COMPONENT Runtime)
+else()
+  install(CODE
+    "message(WARNING \"update-desktop-database not found; skipping bundle desktop cache update\")"
     COMPONENT Runtime)
 endif()

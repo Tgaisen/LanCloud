@@ -4004,7 +4004,7 @@ abstract class AppLocalizations {
   /// No description provided for @cookieAuthUnavailable.
   ///
   /// In zh, this message translates to:
-  /// **'当前设备未设置锁屏密码或生物识别，无法验证身份'**
+  /// **'当前平台或设备没有可用的锁屏密码或生物识别，无法验证身份'**
   String get cookieAuthUnavailable;
 
   /// No description provided for @cookieSheetTitle.
@@ -5036,7 +5036,7 @@ abstract class AppLocalizations {
   /// No description provided for @secureStorageResetMessage.
   ///
   /// In zh, this message translates to:
-  /// **'安全存储已升级，旧版的账号和 WebDAV 密码无法迁移。收藏、设置和本地文件仍会保留，请重新登录并重新填写 WebDAV 密码。'**
+  /// **'系统安全存储当前不可用、被锁定，或旧版数据无法迁移，因此账号和 WebDAV 密码未能加载。收藏、设置和本地文件仍会保留；请解锁系统密钥环并重启应用；如凭据确认已丢失，请重新登录并重新填写 WebDAV 密码。'**
   String get secureStorageResetMessage;
 
   /// No description provided for @lastBackupAt.

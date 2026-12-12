@@ -1,10 +1,29 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/core/data/secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('Linux 缺少 Secret Service 时在插件调用前受控失败', () async {
+    final storage = LanCloudSecureStorage(
+      platform: TargetPlatform.linux,
+      linuxSecretServiceProbe: () async => false,
+    );
+
+    await expectLater(
+      storage.read(key: 'secret'),
+      throwsA(
+        isA<PlatformException>().having(
+          (error) => error.code,
+          'error code',
+          'SecretServiceUnavailable',
+        ),
+      ),
+    );
+  });
 
   test('v9 安全存储残留只检查并提示一次', () async {
     SharedPreferences.setMockInitialValues({});

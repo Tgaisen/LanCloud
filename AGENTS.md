@@ -17,6 +17,7 @@
 | `docs/FLUTTER_3_50_UPGRADE.md` | 升级 Flutter、Material 组件栈、Android 构建工具或本地化生成器 |
 | `docs/DEVICE_ACCEPTANCE.md` | Android 系统选择器、运行时权限、深链或 Share Inbox 相关改动 |
 | `docs/LINUX_BUILD.md` | 修改 Linux 平台壳、WebView Linux 后端或在 WSL 中构建运行 |
+| `docs/LINUX_ACCEPTANCE.md` | Linux 系统集成、桌面能力开启或 Ubuntu 人工验收 |
 
 ## 工具链：唯一入口是 `tools\agent.cmd`
 

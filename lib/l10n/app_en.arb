@@ -962,7 +962,7 @@
   "authVerifyTitle": "Verify identity",
   "authVerifyHint": "Use your fingerprint or screen lock",
   "cookieAuthFailed": "Verification failed; the cookie will not be shown",
-  "cookieAuthUnavailable": "No screen lock or biometrics is set up on this device, so identity can't be verified",
+  "cookieAuthUnavailable": "No supported screen lock or biometric verification is available on this platform or device",
   "cookieSheetTitle": "Account cookie",
   "cookieExport": "Export",
   "cookieExportFailed": "Export failed",
@@ -1183,7 +1183,7 @@
   "webdavDaily": "Daily",
   "webdavWeekly": "Weekly",
   "secureStorageResetTitle": "Sign in again",
-  "secureStorageResetMessage": "Secure storage was upgraded, so credentials saved by an older version could not be migrated. Favorites, settings, and local files remain; sign in again and re-enter the WebDAV password.",
+  "secureStorageResetMessage": "System secure storage is unavailable, locked, or has older data that could not be migrated, so account and WebDAV credentials could not be loaded. Favorites, settings, and local files remain. Unlock the system keyring and restart the app; if the credentials are confirmed lost, sign in again and re-enter the WebDAV password.",
   "lastBackupAt": "Last backup: {time}",
   "@lastBackupAt": {
     "placeholders": {

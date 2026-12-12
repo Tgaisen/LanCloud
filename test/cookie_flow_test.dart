@@ -6,6 +6,7 @@ import 'package:lancloud/core/cookie_auth.dart';
 import 'package:lancloud/core/data/account_store.dart';
 import 'package:lancloud/core/platform_capabilities.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
+import 'package:lancloud/l10n/app_localizations_zh.dart';
 import 'package:lancloud/ui/cookie_sheet.dart';
 import 'package:local_auth_android/local_auth_android.dart';
 import 'package:local_auth/local_auth.dart';
@@ -144,7 +145,10 @@ void main() {
     await tester.tap(find.text('继续'));
     await tester.pumpAndSettle();
 
-    expect(find.text('当前设备未设置锁屏密码或生物识别，无法验证身份'), findsOneWidget);
+    expect(
+      find.text(AppLocalizationsZh().cookieAuthUnavailable),
+      findsOneWidget,
+    );
     expect(find.byType(SnackBar), findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);
   });
@@ -214,5 +218,12 @@ void main() {
       cookieAuthResultFor(LocalAuthExceptionCode.temporaryLockout),
       CookieAuthResult.failed,
     );
+  });
+
+  test('Linux 在调用 local_auth 前 fail closed', () async {
+    final auth = CookieAuth(platform: TargetPlatform.linux);
+
+    expect(auth.supportsPlatformVerification, isFalse);
+    expect(await auth.verify('查看 Cookie'), CookieAuthResult.unavailable);
   });
 }

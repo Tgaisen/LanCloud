@@ -10,8 +10,9 @@
 
 ## 启动顺序（`lib/main.dart`，按实际代码）
 
-启动前先检查 `%TEMP%\lancloud_reset_pending`：若上次 Windows「删除所有数据」
-因文件占用未删净，会在 AppLog、数据库和插件初始化之前补清理。
+启动前先检查 `lancloud_reset_pending`：Linux 优先放在用户私有的
+`XDG_RUNTIME_DIR`，Windows 使用当前用户 TEMP。若上次「删除所有数据」因文件
+占用未删净，会在 AppLog、数据库和插件初始化之前补清理。
 
 1. `registerThirdPartyLicenses()` — 先登记素材许可证，开源许可页要用
 2. `initializePlatformSystemUi()` — 仅在 `supportsEdgeToEdgeSystemUi` 时启用
@@ -43,7 +44,7 @@
 | --- | --- | --- |
 | `AppCompositionRoot` | `core/app_composition_root.dart` | 用 `AppEnvironment` 与显式恢复回调组装备份、传输依赖和 Riverpod 容器；不触发启动副作用 |
 | `AppEnvironment` | `core/app_environment.dart` | 唯一组装导航、账号、设置、运行时、客户端与应用级服务，只保存实例，不触发启动副作用 |
-| `PlatformAppDataResetService` | `core/app_data_reset.dart` | Windows 应用数据 / 日志目录入口与「删除所有数据」；取消传输、关闭数据库、清理账号设置日志缓存和通知注册项，并用启动标记补删占用文件 |
+| `PlatformAppDataResetService` | `core/app_data_reset.dart` | Windows / Linux 应用数据与日志目录入口及「删除所有数据」；取消传输、关闭数据库、清理账号设置日志缓存和平台通知集成数据，并用启动标记补删占用文件 |
 | `AppStartup` | `core/app_startup.dart` | 编排安全存储检查、账号/设置加载、运行时同步、目录绑定、ready、恢复重载与后台任务 |
 | `TransferManager` | `core/transfer/transfer_manager.dart` | 上传/下载任务队列、待开始/手动开始、重命名、暂停/继续、保存阶段、进度与重试 |
 | `TransferStore` | `core/transfer/transfer_store.dart` | 传输记录恢复、保存与删除端口；`AppDbTransferStore` 适配既有数据库 |
@@ -54,7 +55,7 @@
 | `TransferSettingsPort` | `core/transfer/transfer_settings_port.dart` | 并发数、进度/完成通知和传输设置读取端口 |
 | `TransferDependencies` | `core/transfer/transfer_dependencies.dart` | 四个传输端口组成的显式应用级依赖集合；生产入口直接构造 |
 | `transferManagerProvider` | `core/transfer/transfer_manager_provider.dart` | 应用级、非 autoDispose 的 `TransferManager` 唯一实例；容器负责释放 |
-| `UpdateService` | `core/update/update_service.dart` | `Notifier<UpdateState>`；更新检查、缓存、失败冷却和一次性提醒的唯一所有者；`UpdateDeliveryAdapter` 按 `UpdateArtifact` 选择 APK、ZIP 或页面回退 |
+| `UpdateService` | `core/update/update_service.dart` | `Notifier<UpdateState>`；更新检查、缓存、失败冷却和一次性提醒的唯一所有者；`UpdateDeliveryAdapter` 按平台选择 APK、ZIP、DEB、RPM，并读取 `/etc/os-release` 识别 Linux 包族，无法确认时回退页面 |
 | `FavoriteMonitor` | `core/favorites/favorite_monitor.dart` | 收藏文件夹首项快照、更新 / 失效检测、启动补检、批量互斥与取消传播的唯一任务所有者 |
 | `FavoriteCheckGateway` | `core/favorites/favorite_check_gateway.dart` | 收藏检测的公开分享探测端口；文件夹走 `resolveFolderShare`，文件走分享页校验 |
 | `FavoriteMonitorReporter` | `core/favorites/favorite_monitor_reporter.dart` | 按更新 / 失效模式报告检测进度、更新通知和前台保活的窄副作用端口；测试使用 no-op 实现 |
@@ -243,7 +244,7 @@ User-Agent 也迁入 `AdvancedConnectionSettingsTile`；对应 setter 统一同�
 | 备份 / 恢复 / WebDAV | `core/backup/*`、`ui/backup_page.dart`、`ui/backup_options_page.dart`、`ui/restore_page.dart`、`ui/restore_dialogs.dart` |
 | 自动更新 / APK 安装 | `core/update/*`、`core/apk_installer.dart`、`ui/update_page.dart`、`ui/update_prompt.dart` |
 | 本地数据 / 设置项 | `core/data/*`（先看 `app_db.dart` 表结构，再看 `settings_store.dart`） |
-| 平台差异（Android / Windows） | `core/platform_capabilities.dart`、`core/platform_support.dart`、`ui/pointer_support.dart`、`core/saf_storage.dart`、`core/system_open.dart`、`core/system_share.dart`、`core/window_frame.dart`、`core/drag_drop.dart` |
+| 平台差异（Android / Windows / Linux） | `core/platform_capabilities.dart`、`core/platform_support.dart`、`ui/pointer_support.dart`、`core/saf_storage.dart`、`core/system_open.dart`、`core/system_share.dart`、`core/window_frame.dart`、`core/drag_drop.dart`、`docs/PLATFORM_COMPATIBILITY.md` |
 | 平台能力矩阵 / Dart 适配路线 / 当前例外 | `docs/PLATFORM_COMPATIBILITY.md`、`docs/DART_PLATFORM_ADAPTER_ROADMAP.md`、`core/platform_capabilities.dart`、`core/platform_support.dart` |
 | 主题 / 动效 / 无障碍 | `app.dart`（主题）、`ui/m3e.dart`、`core/dynamic_color_support.dart`、`core/system_motion.dart`、`ui/reduce_motion.dart` |
 | 日志 / 崩溃 / 诊断 | `core/app_log.dart`、`core/webview_diagnostics.dart` |
@@ -254,15 +255,15 @@ User-Agent 也迁入 `AdvancedConnectionSettingsTile`；对应 setter 统一同�
 ## 平台
 
 - 有平台目录：`android/`、`ios/`、`windows/`、`linux/`。当前产品范围只验收
-  Android 与 Windows；`ios/`、`linux/` 目录继续保留，但暂无功能适配或验收
-  计划，不作为 Riverpod 迁移门禁。
+  Android 与 Windows；`ios/` 目录继续保留，`linux/` 已有 Ubuntu 真机初步
+  可用反馈但仍未正式验收，不作为 Riverpod 迁移门禁。
 - Linux 的本地依赖、构建和 WSLg 运行步骤见
   [LINUX_BUILD.md](./LINUX_BUILD.md)。
 - Android 系统选择器、运行时权限、深链和 Share Inbox 的人工验收清单见
   [DEVICE_ACCEPTANCE.md](./DEVICE_ACCEPTANCE.md)。
 - 产品能力先问 `PlatformCapabilities`；输入形态用 `PointerSupport` 与可用宽度；
   Android ABI 和具体原生通道实现继续留在
-  `PlatformSupport` 或对应适配器内部。当前仍有 11 个 Dart 文件、19 处分支
+  `PlatformSupport` 或对应适配器内部。当前仍有 10 个 Dart 文件、16 处分支
   getter，其中 `isMobile` 已为 0；这些是已确认的低层实现和 adapter factory
   例外，不再作为常规迁移待办。
 - 下一轮对话先读 [DART_PLATFORM_ADAPTER_ROADMAP.md](./DART_PLATFORM_ADAPTER_ROADMAP.md)；

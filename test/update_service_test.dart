@@ -162,6 +162,16 @@ void main() {
             size: 1,
           ),
           ReleaseAsset(
+            name: 'LanCloud_linux_99.0.0_amd64.deb',
+            url: 'ud',
+            size: 1,
+          ),
+          ReleaseAsset(
+            name: 'LanCloud_linux_99.0.0_x86_64.rpm',
+            url: 'ur',
+            size: 1,
+          ),
+          ReleaseAsset(
             name: 'LanCloud_windows_99.0.0_x64_portable.zip',
             url: 'uw',
             size: 1,
@@ -172,6 +182,38 @@ void main() {
       expect(release.androidAssetFor(['armeabi-v7a'])!.url, 'u32');
       expect(release.androidAssetFor(['x86_64']), isNull);
       expect(release.windowsAsset!.url, 'uw');
+      expect(release.linuxDebAsset!.url, 'ud');
+      expect(release.linuxRpmAsset!.url, 'ur');
+    });
+
+    test('os-release 应该只识别当前承诺的 DEB/RPM 发行版族', () {
+      expect(
+        linuxPackageFamilyFromOsRelease(
+          'ID=ubuntu\nID_LIKE=debian\nVERSION_ID="26.04"\n',
+        ),
+        LinuxPackageFamily.deb,
+      );
+      expect(
+        linuxPackageFamilyFromOsRelease('ID=debian\nVERSION_ID=13\n'),
+        LinuxPackageFamily.deb,
+      );
+      expect(
+        linuxPackageFamilyFromOsRelease(
+          'ID=linuxmint\nID_LIKE="ubuntu debian"\n',
+        ),
+        LinuxPackageFamily.deb,
+      );
+      expect(
+        linuxPackageFamilyFromOsRelease('ID=fedora\nVERSION_ID=44\n'),
+        LinuxPackageFamily.rpm,
+      );
+      expect(
+        linuxPackageFamilyFromOsRelease(
+          'ID=rhel\nID_LIKE="fedora"\nVERSION_ID=10\n',
+        ),
+        isNull,
+      );
+      expect(linuxPackageFamilyFromOsRelease(''), isNull);
     });
 
     test('真实 Release JSON（字段名对齐 GitHub API，取自 v26.1.0-pre.6）', () {
@@ -222,6 +264,11 @@ void main() {
         (
           name: 'Windows',
           capabilities: PlatformCapabilities.windows,
+          supported: true,
+        ),
+        (
+          name: 'Linux',
+          capabilities: PlatformCapabilities.linux,
           supported: true,
         ),
         (name: 'iOS', capabilities: PlatformCapabilities.ios, supported: false),
@@ -328,6 +375,64 @@ void main() {
       final missingRelease = rel('99.0.0');
       expect(
         await container
+            .read(updateDeliveryProvider)
+            .downloadUrl(missingRelease),
+        missingRelease.htmlUrl,
+      );
+    });
+
+    test('Linux adapter 应该按发行版选择 DEB/RPM 并安全回退', () async {
+      final release = rel(
+        '99.0.0',
+        assets: const [
+          ReleaseAsset(
+            name: 'LanCloud_linux_99.0.0_amd64.deb',
+            url: 'https://example.com/linux.deb',
+            size: 1,
+          ),
+          ReleaseAsset(
+            name: 'LanCloud_linux_99.0.0_x86_64.rpm',
+            url: 'https://example.com/linux.rpm',
+            size: 1,
+          ),
+        ],
+      );
+      ProviderContainer containerFor(LinuxPackageFamily? family) {
+        final container = ProviderContainer(
+          overrides: [
+            platformCapabilitiesProvider.overrideWithValue(
+              PlatformCapabilities.linux,
+            ),
+            updateLinuxPackageFamilyProvider.overrideWithValue(
+              () async => family,
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+        return container;
+      }
+
+      expect(
+        await containerFor(LinuxPackageFamily.deb)
+            .read(updateDeliveryProvider)
+            .downloadUrl(release),
+        'https://example.com/linux.deb',
+      );
+      expect(
+        await containerFor(LinuxPackageFamily.rpm)
+            .read(updateDeliveryProvider)
+            .downloadUrl(release),
+        'https://example.com/linux.rpm',
+      );
+      expect(
+        await containerFor(null)
+            .read(updateDeliveryProvider)
+            .downloadUrl(release),
+        release.htmlUrl,
+      );
+      final missingRelease = rel('99.0.0');
+      expect(
+        await containerFor(LinuxPackageFamily.deb)
             .read(updateDeliveryProvider)
             .downloadUrl(missingRelease),
         missingRelease.htmlUrl,

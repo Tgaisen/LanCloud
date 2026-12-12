@@ -117,7 +117,7 @@ void main() {
       );
     });
 
-    test('应该为 Linux 保守关闭所有可选能力', () {
+    test('应该为 Linux 只开启已实现的桌面能力', () {
       _expectCapabilities(
         PlatformCapabilities.forPlatform(TargetPlatform.linux),
         const PlatformCapabilities(
@@ -125,22 +125,22 @@ void main() {
           inputStyle: PlatformInputStyle.pointerFirst,
           supportsCameraCapture: false,
           supportsDocumentProviderUpload: false,
-          supportsIncomingShare: false,
+          supportsIncomingShare: true,
           supportsForegroundTask: false,
-          supportsLocalNotifications: false,
+          supportsLocalNotifications: true,
           supportsPersistentProgressNotifications: false,
           supportsEdgeToEdgeSystemUi: false,
           supportsSystemShare: false,
-          supportsSystemFileSave: false,
+          supportsSystemFileSave: true,
           supportsSafDirectory: false,
           supportsPermissionManagement: false,
           supportsDefaultLinkSettings: false,
           supportsAppSettingsPage: false,
-          supportsDesktopDrop: false,
+          supportsDesktopDrop: true,
           usesPrivateMobileTemporaryDirectory: false,
           usesMobileWebUserAgent: false,
-          dynamicColorSource: DynamicColorSource.none,
-          updateArtifact: UpdateArtifact.none,
+          dynamicColorSource: DynamicColorSource.systemAccent,
+          updateArtifact: UpdateArtifact.linuxPackage,
         ),
       );
     });
@@ -192,7 +192,7 @@ void main() {
       );
       expect(
         PlatformCapabilities.linux.dynamicColorSource,
-        DynamicColorSource.none,
+        DynamicColorSource.systemAccent,
       );
       expect(
         PlatformCapabilities.unsupported.dynamicColorSource,
@@ -209,7 +209,10 @@ void main() {
       );
       expect(PlatformCapabilities.ios.updateArtifact, UpdateArtifact.none);
       expect(PlatformCapabilities.macOS.updateArtifact, UpdateArtifact.none);
-      expect(PlatformCapabilities.linux.updateArtifact, UpdateArtifact.none);
+      expect(
+        PlatformCapabilities.linux.updateArtifact,
+        UpdateArtifact.linuxPackage,
+      );
       expect(
         PlatformCapabilities.unsupported.updateArtifact,
         UpdateArtifact.none,

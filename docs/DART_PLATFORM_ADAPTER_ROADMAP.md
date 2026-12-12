@@ -3,7 +3,7 @@
 > 文档状态：平台能力审查、实施路线与当前完成快照。Batch 1–11 的纯 Dart
 > 收口已完成；仍需原生工程或人工验收的项目在下文单独列出。
 >
-> 核验日期：2026-11-21。
+> 核验日期：2026-12-12。
 >
 > 范围：只讨论 Flutter/Dart 层可完成的改造，不新增依赖、不改原生工程、
 > 不把“未来可能支持”提前写成“当前已支持”。
@@ -12,12 +12,12 @@
 前者说明各平台现在有什么，本文说明哪些 Dart 侧结构适合先改、怎么拆、先改什么。
 当前分支、已完成提交、最终例外和后续维护规则也统一记录在本文。
 
-## 当前接力状态（2026-11-21）
+## 当前接力状态（2026-12-12）
 
 ### Git 与基线
 
 - 仓库：当前工作区 checkout
-- 分支：`codex/platform-capabilities-batch1`
+- 分支：`codex/linux-adaptation`
 - 平台适配功能基线：`ff3ea87 fix(share): 按能力显示文件分享入口`
 - 后续完成提交：
   - `5466324 fix(platform): 按能力选择目录与拖拽语义`
@@ -26,8 +26,11 @@
   - `31d9eec fix(settings): 隐藏 Windows 进度通知入口`
   - `a59a1e3 refactor(platform): 收敛系统动作适配器`
   - `8e3f7e7 docs(platform): 收口平台适配最终状态`
-- 最新全量基线：`format` 369 files / 0 changed，`analyze` 0 issue，
-  **1064 tests all passed**（约 2 min 31 s）。
+  - `a903d4d feat(linux): 添加 bundle 桌面入口与图标`
+  - `25f7fab feat(linux): 接入 URL 参数与单实例转发`
+- 最新 Linux P2 增量基线：`analyze` 0 issue，DEB/RPM 更新识别相关
+  **207 tests all passed**。本轮新增 2 个测试，尚未重跑 Windows 全量；
+  最近一次全量记录见 [BASELINE.md](./BASELINE.md)。
 
 开工前仍以 `git status --short --branch`、`git log -1` 和
 [BASELINE.md](./BASELINE.md) 为准。
@@ -43,8 +46,17 @@
 - iOS：只有系统另存为、私有移动临时目录和移动 UA 为 true；其余可选能力继续
   fail closed。普通文件选择/保存仍需构建和真机验收。
 - macOS：只记录保守形态，可选能力关闭；仓库没有对应平台工程。
-- Linux：已保留 Flutter 平台壳和 WebKitGTK WebView，但功能验收未启动；静态能力
-  矩阵继续保守关闭。
+- Linux：已保留 Flutter 平台壳和 WebKitGTK WebView；Ubuntu 真机初步可用，
+  但尚未系统验收。静态能力矩阵只开启已通过真机验证的系统另存为、桌面拖拽和
+  终态本地通知，并将动态色来源设为系统强调色；桌面数据目录与清理入口也已
+  接线，常驻进度通知及其余可选能力继续保守关闭。bundle 已包含 `.desktop`、
+  hicolor 图标和 desktop database；URL 参数与单实例 command-line 转发已
+  接入，显式文件参数也已通过 `lancloud/share_inbox` 进入 Dart 收件端；但
+  Linux 不处理 URL 默认打开，也不注册具体 MIME 类型进入文件管理器候选。
+  `local_auth` 无 Linux 实现时查看 Cookie 明确 fail closed；文件分享的桌面
+  定位复用 `SystemOpenAdapter`。更新产物已切换为 DEB/RPM：应用读取
+  `/etc/os-release`，Ubuntu/Debian 系选择 DEB，Fedora 选择 RPM，其他发行版
+  回退 Release 页面。
 - 未知 `TargetPlatform`：所有可选能力关闭。
 
 通知权限、生物识别硬件和动态色实际可用性仍属于运行时探测，不进入静态能力
@@ -52,8 +64,8 @@
 
 ### 最终保留例外
 
-当前 `lib/` 仍有 11 个 Dart 文件、19 处 `PlatformSupport` 分支 getter：
-`isDesktop` 4、`isWindows` 10、`isAndroid` 5、`isMobile` 0；直接
+当前 `lib/` 仍有 10 个 Dart 文件、16 处 `PlatformSupport` 分支 getter：
+`isDesktop` 3、`isWindows` 9、`isAndroid` 4、`isMobile` 0；直接
 `Platform.is*` 为 0。
 
 | 文件 | 引用 | 保留原因 |
@@ -66,7 +78,6 @@
 | `lib/core/notifications.dart` | 2 | Windows AUMID 与通知图标配置 |
 | `lib/core/saf_storage.dart` | 1 | Android SAF 通道保护 |
 | `lib/core/shared_downloads_storage.dart` | 1 | Android 公共 Downloads 通道保护 |
-| `lib/core/system_open.dart` | 3 | 文件打开 adapter factory |
 | `lib/core/window_frame.dart` | 1 | Windows DWM 边框 |
 | `lib/ui/settings_page.dart` | 1 | Windows 通知注册表清理项 |
 
@@ -83,14 +94,49 @@
   测试方案和遗留风险，等待明确确认。
 - `PlatformSupport` 不删除；Android ABI 和低层通道
   判断继续保留。
-- 没有 `ohos/`、`macos/` 工程，不创建对应目录；`linux/` 仅保留平台壳，
-  没有原生实现时
-  不提前翻转能力值。
+- 没有 `ohos/`、`macos/` 工程，不创建对应目录；`linux/` 已保留平台壳并有
+  初步真机反馈，但没有系统验收时仍不提前翻转能力值。
 - 以下工作需要原生工程与真机验收，不属于本轮 Dart 路线：iOS 自定义通道、
   Share Extension、App Group、Universal Links、Darwin 通知、后台模式；
   HarmonyOS NEXT 工程、HAP 与持续任务；各平台原生分享和产品更新策略。
 
-## 实施状态（2026-11-21）
+### Linux 后续批次建议
+
+具体人工验收步骤见 [Linux 人工验收](./LINUX_ACCEPTANCE.md)。
+
+1. **P0：桌面正确性与数据安全**
+   - POSIX 文件打开 adapter 已拆成 macOS `open` 与 Linux `xdg-open`/`gio open`；
+     命令、文件缺失、无关联程序和定位目录均已有单元测试，真实 UI 仍待验收。
+   - Linux runner 已改为单实例，重复启动会请求主实例激活已有窗口；双启动与
+     运行中 SQLite 检查已通过，用户已确认不会创建新窗口；更完整的并发场景
+     仍待人工验收。
+2. **P1：开启已有实现并补测试**
+   - Linux `file_picker.saveFile` 已开启并通过日志导出真机验证；继续验收
+     普通下载目录和自定义目录已完成。
+   - `desktop_drop` 文件与目录拖入已开启并完成真机上传验证。
+   - XDG 应用数据目录、平台日志目录、清理入口与真实全量删除均已完成；
+     Windows 日志位于 `%LOCALAPPDATA%\LanCloud\logs`，Linux 优先
+     `/var/log/lancloud` 并回退 XDG state。
+   - `flutter_local_notifications` 的 Linux 初始化和终态通知已完成并验证。
+3. **P1：安全与系统集成**
+   - Secret Service 可用性、账号迁移和注销清理。
+   - 查看 Cookie 在 Linux 无系统身份验证时已禁用并 fail closed；后续如需启用，
+     再评估桌面身份验证替代方案。
+   - Linux 不处理 URL 默认打开；保留显式命令行 URL 参数/单实例底层转发，
+     分享收件入口另行评估。
+4. **P2：产品化**
+   - P2A 已完成 bundle 的 `.desktop`、应用图标和 desktop database。
+   - P2B1 已完成显式 URL 参数、Dart 通道握手和单实例 command-line 转发；
+     Linux 不处理 URL 默认打开，不声明全局 HTTPS MIME handler。
+   - P2B2 已完成显式文件参数、单实例转发和 `lancloud/share_inbox` 通道；
+     不注册具体 MIME 类型，不进入文件管理器打开候选。
+   - P2C 已开启 Linux 系统强调色；XDG Portal 优先，GTK 主题色回退。
+   - P2D 已建立 Linux CI：Ubuntu DEB、Fedora 43 RPM 构建、安装、桌面入口和
+     15 秒启动 smoke；Release workflow 复用该任务并上传两类产物。
+   - P2E 已完成 Linux Preview GitHub Release 与应用内更新识别；发布说明固定
+     标记预览范围，DEB/RPM 随 Release 发布。
+
+## 实施状态（2026-12-12）
 
 | 批次 | 状态 | 当前结果 |
 | --- | --- | --- |
@@ -107,9 +153,31 @@
 | Batch 9 | ✅ 完成 | 拆分本地通知与常驻进度能力；Windows 隐藏进度设置和进度上报 |
 | Batch 10 | ✅ 完成 | 外部链接与系统文件动作收敛到可注入 gateway/adapter |
 | Batch 11 | ✅ 完成 | 核对剩余例外，统一更新架构、基线、兼容矩阵和路线图 |
+| Linux P0A | ✅ 代码与测试完成 | 拆分 macOS/Linux 文件打开 adapter；Linux 使用 `xdg-open`/`gio open`，真实 UI 验收待补 |
+| Linux P0B | ✅ 完成 | 使用 `GtkApplication` 唯一性；重复启动激活主实例并退出，用户已确认不创建新窗口 |
+| Linux P1A | ✅ 完成 | Linux 开启 `file_picker.saveFile`，通过门户完成真实日志导出并核对文件内容 |
+| Linux P1B | ✅ 完成 | Linux 开启桌面拖拽；单文件和目录递归展开上传均已在真机通过 |
+| Linux P1C | ✅ 完成 | Linux 本地通知初始化成功，真实终态通知与默认“打开”动作已通过 D-Bus 验证 |
+| Linux P1D | ✅ 入口完成 | Linux 数据目录与危险区可见，目录真实打开；删除流程、启动补删与 XDG runtime 标记由隔离测试覆盖 |
+| Linux P1E | ✅ 策略完成 | Linux 在调用 `local_auth` 前 fail closed，显示 Cookie 入口禁用并说明不可用 |
+| Linux P1F | ✅ 完成 | 文件分享的桌面定位通过 `SystemOpenAdapter` 复用 Linux 打开实现，真机路径验证通过 |
+| Linux P1G | ✅ 完成 | 默认下载目录和自定义目录均已在 Linux 真机验证，实际下载文件成功保存 |
+| Linux P1H | ✅ 完成 | Linux 下载路径收敛到 basename，重名、中文、空格与多扩展名测试通过 |
+| Linux P1I | ✅ 完成 | 运行中取消下载后任务移除、断点文件清理且无最终文件残留 |
+| Linux P1J | ✅ 完成 | 真机执行删除所有数据：进程退出、本机数据清空、冷启动不恢复账号 |
+| Linux P1K | ✅ 完成 | TXT/PDF/PNG/ZIP、目录定位和无关联文件均通过真实 adapter smoke；launcher 不再阻塞 |
+| Linux P1L | ✅ 初步完成 | 真实账号登录、Cookie 落盘、桌面/移动个人中心、中文昵称保存与冷启动恢复均通过 |
+| Linux P1M | ✅ 初步完成 | Secret Service 正常路径通过；缺失时插件调用前受控失败，锁定错误由既有映射覆盖 |
+| Linux P1N | ✅ 初步完成 | 非敏感本地备份真机导出成功；本地恢复与 WebDAV 组合由自动化测试覆盖 |
+| Linux P2A | ✅ 完成 | bundle 安装 `.desktop`、PNG/SVG 图标和 desktop database；`desktop-file-validate`、图标解析与 Exec 校验通过 |
+| Linux P2B1 | ✅ 完成 | 显式 URL 参数和单实例 command-line 转发通过隔离 D-Bus 验证；Linux 明确不处理 URL 默认打开 |
+| Linux P2B2 | ✅ 完成 | 显式文件参数通过 `%F`、单实例 command-line 和 `lancloud/share_inbox` 转发；不注册具体 MIME 类型候选 |
+| Linux P2C | ✅ 初步完成 | `DynamicColorSource.systemAccent` 已开启；XDG Portal 与 GTK 回退均在 Ubuntu GNOME 真机取得强调色，Debug/Release 构建通过 |
+| Linux P2D | ✅ 完成 | Linux CI 在 Ubuntu 构建/安装 DEB、在 Fedora 43 容器构建/安装 RPM，并执行 15 秒启动 smoke |
+| Linux P2E | ✅ 完成 | Release workflow 上传 DEB/RPM 并标记 Linux Preview；应用按 `/etc/os-release` 选择对应安装包 |
 
-当前仍有 11 个 Dart 文件引用 `PlatformSupport` 的分支
-getter，共 19 处：`isDesktop` 4 处、`isWindows` 10 处、`isAndroid` 5 处、
+当前仍有 10 个 Dart 文件引用 `PlatformSupport` 的分支
+getter，共 16 处：`isDesktop` 3 处、`isWindows` 9 处、`isAndroid` 4 处、
 `isMobile` 0 处。`lib/` 中直接 `Platform.is*` 分支已清零。剩余引用多数是
 低层实现选择或明确的产品形态，不再直接等于“是否支持某个功能”，也不再作为
 常规迁移待办。
@@ -304,8 +372,8 @@ final platformCapabilitiesProvider = Provider<PlatformCapabilities>(
 | 权限设置 | `SystemSettingsGateway` | 已有 `AppPermissions.instance` 测试注入模式，可改成正式接口 |
 | 前台任务 | `ForegroundTaskBackend` + no-op 实现 | 接口已存在，只需在组合根按能力选择后端 |
 | 通知 | `NotificationCapability` / sink | 现有传输通知和收藏通知已经通过窄 sink 注入 |
-| 系统动作 | `ExternalLinkGateway` / `SystemOpenAdapter` | 已拆分 Custom Tabs、默认浏览器和不同平台文件打开实现，可继续注入测试替身 |
-| 更新 | `UpdateDeliveryAdapter` | `updateSupportedProvider` 和 `downloadUrl()` 已集中，适合抽制品类型 |
+| 系统动作 | `ExternalLinkGateway` / `SystemOpenAdapter` | 已拆分 Custom Tabs、默认浏览器和 macOS/Linux 文件打开实现，可继续注入测试替身 |
+| 更新 | `UpdateDeliveryAdapter` | `updateSupportedProvider` 和 `downloadUrl()` 已集中；APK、ZIP、DEB、RPM 选择和未知发行版回退均已测试 |
 | 分享收件箱/深链 | `IncomingContentGateway` | 两个单例都在启动时初始化，可在不改原生的前提下先隔离生命周期 |
 | 文件服务 | `FileSelectionGateway` / `FileSaveGateway` | `SharedDownloadsGateway` 已证明这种窄接口模式适合项目 |
 | 设备信息平台判断 | 现有 `PlatformSupport` 语义 getter；如继续拆分再做 `DeviceInfo` 适配器 | 直接 `dart:io Platform.is*` 已清零，剩余 5 处为 Android/Windows/桌面数据源选择 |
