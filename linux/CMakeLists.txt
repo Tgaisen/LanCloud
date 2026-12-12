@@ -120,7 +120,7 @@ install(FILES
   COMPONENT Runtime)
 
 install(FILES
-  "${CMAKE_CURRENT_SOURCE_DIR}/../assets/images/logo/icon_master.svg"
+  "${CMAKE_CURRENT_SOURCE_DIR}/icons/com.lancloud.lancloud.svg"
   DESTINATION "${INSTALL_BUNDLE_ICON_ROOT_DIR}/scalable/apps"
   RENAME "${APPLICATION_ID}.svg"
   COMPONENT Runtime)

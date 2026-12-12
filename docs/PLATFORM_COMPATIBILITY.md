@@ -256,7 +256,7 @@ Linux 标为非正式验收，原因不是主流程不可用，而是桌面系�
 | 应用数据目录 / 全量清理 | `PlatformAppDataResetService` + 桌面目录打开端口 | Linux 入口、目录打开与真实全量删除均已通过；补删标记使用 XDG runtime | **P1 完成** |
 | 系统分享 | 桌面文本走剪贴板，文件走“定位” | 文本可用；文件定位已复用 `SystemOpenAdapter` 并真机打开所在目录，无原生分享面板 | **P1 定位完成** |
 | 深链 / 分享收件箱 | URL/文件参数和单实例底层转发已接入 | Linux 不处理 URL 默认打开，也不注册具体 MIME 类型进入文件管理器候选 | **P2B 完成** |
-| 应用图标 / 桌面入口 | Linux runner 只有可执行文件 | 需要安装包、`.desktop`、图标和 desktop database 更新 | P2 |
+| 应用图标 / 桌面入口 | Linux bundle 与 DEB/RPM | `.desktop`、desktop database 已接入；图标按圆角 tile 裁切，中文环境应用名为“蓝云” | **P2A 完成** |
 | 动态主题色 | `dynamic_color` Linux 插件 | 已开启 `DynamicColorSource.systemAccent`；XDG Portal 与 GTK 回退均在 GNOME 真机确认 | **P2C 完成** |
 | 应用内更新 | `UpdateArtifact.none` | 没有 Linux 分发格式与更新策略；先确定 AppImage/deb/Flatpak 等方案 | P2 |
 
