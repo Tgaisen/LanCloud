@@ -100,6 +100,21 @@ bash tools/release/build_linux_deb.sh
 安装依赖由包管理器处理，不会在应用目录中重复打包 GTK、WebKitGTK、libsecret
 或 SQLite。
 
+## Fedora / RPM 安装包
+
+RPM 必须在 Fedora 43 或 44 x86_64 上重新构建 Flutter Release bundle，不能复用
+Ubuntu 产物。安装 `rpm-build`、GTK 3、WebKitGTK 4.1、libsecret 和 SQLite
+开发依赖后执行：
+
+```bash
+flutter build linux --release --no-pub
+bash tools/release/build_linux_rpm.sh
+```
+
+产物写入 `outputs/LanCloud_linux_<版本>_x86_64_fc<版本>.rpm`。安装布局与 DEB
+一致；自动依赖生成负责 ELF 库依赖，脚本额外声明 FFI 使用的 `sqlite-libs`。
+首版仅承诺 Fedora 43/44，RHEL 产物需要单独构建和运行验收。
+
 ## WSLg 运行
 
 确保 D-Bus 用户会话和 `gnome-keyring` 已经运行，然后执行：
