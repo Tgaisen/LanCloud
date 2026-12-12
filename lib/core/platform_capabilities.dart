@@ -151,7 +151,7 @@ final class PlatformCapabilities {
     supportsPermissionManagement: false,
     supportsDefaultLinkSettings: false,
     supportsAppSettingsPage: false,
-    supportsDesktopDrop: false,
+    supportsDesktopDrop: true,
     usesPrivateMobileTemporaryDirectory: false,
     usesMobileWebUserAgent: false,
     dynamicColorSource: DynamicColorSource.none,

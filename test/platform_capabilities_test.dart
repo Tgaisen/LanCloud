@@ -117,7 +117,7 @@ void main() {
       );
     });
 
-    test('应该为 Linux 只开启已实现的文件另存为', () {
+    test('应该为 Linux 只开启已实现的文件另存为与桌面拖拽', () {
       _expectCapabilities(
         PlatformCapabilities.forPlatform(TargetPlatform.linux),
         const PlatformCapabilities(
@@ -136,7 +136,7 @@ void main() {
           supportsPermissionManagement: false,
           supportsDefaultLinkSettings: false,
           supportsAppSettingsPage: false,
-          supportsDesktopDrop: false,
+          supportsDesktopDrop: true,
           usesPrivateMobileTemporaryDirectory: false,
           usesMobileWebUserAgent: false,
           dynamicColorSource: DynamicColorSource.none,

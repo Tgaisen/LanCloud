@@ -44,8 +44,8 @@
   fail closed。普通文件选择/保存仍需构建和真机验收。
 - macOS：只记录保守形态，可选能力关闭；仓库没有对应平台工程。
 - Linux：已保留 Flutter 平台壳和 WebKitGTK WebView；Ubuntu 真机初步可用，
-  但尚未系统验收。静态能力矩阵只开启已通过真机验证的系统另存为，其余可选
-  能力继续保守关闭。
+  但尚未系统验收。静态能力矩阵只开启已通过真机验证的系统另存为和桌面拖拽，
+  其余可选能力继续保守关闭。
 - 未知 `TargetPlatform`：所有可选能力关闭。
 
 通知权限、生物识别硬件和动态色实际可用性仍属于运行时探测，不进入静态能力
@@ -102,7 +102,7 @@
 2. **P1：开启已有实现并补测试**
    - Linux `file_picker.saveFile` 已开启并通过日志导出真机验证；继续验收
      普通下载目录和自定义目录。
-   - `desktop_drop` 文件拖入。
+   - `desktop_drop` 文件与目录拖入已开启并完成真机上传验证。
    - XDG 应用数据目录、日志目录与全量清理。
    - `flutter_local_notifications` 的 Linux 初始化和终态通知。
 3. **P1：安全与系统集成**
@@ -132,6 +132,7 @@
 | Linux P0A | ✅ 代码与测试完成 | 拆分 macOS/Linux 文件打开 adapter；Linux 使用 `xdg-open`/`gio open`，真实 UI 验收待补 |
 | Linux P0B | ✅ 完成 | 使用 `GtkApplication` 唯一性；重复启动激活主实例并退出，用户已确认不创建新窗口 |
 | Linux P1A | ✅ 完成 | Linux 开启 `file_picker.saveFile`，通过门户完成真实日志导出并核对文件内容 |
+| Linux P1B | ✅ 完成 | Linux 开启桌面拖拽；单文件和目录递归展开上传均已在真机通过 |
 
 当前仍有 10 个 Dart 文件引用 `PlatformSupport` 的分支
 getter，共 16 处：`isDesktop` 3 处、`isWindows` 9 处、`isAndroid` 4 处、
