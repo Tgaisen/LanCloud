@@ -7,14 +7,15 @@ GitHub Actions 的发布流程由 [`.github/workflows/release.yml`](../.github/w
 | --- | --- | --- |
 | 校验 | `tools/release/validate.ps1` | `validate` |
 | Android 构建 | `tools/release/build_android.ps1` | `android` |
+| Linux 构建检查 | `tools/release/build_linux_deb.sh` / `build_linux_rpm.sh` | `linux` |
 | Windows 构建 | `tools/release/build_windows.ps1` | `windows` |
 | 产物发布 | `tools/release/publish.ps1` | `release` |
 
 发版脚本已拆成校验、Android 构建、Windows 构建、产物发布四段；日常发版走
 CI，本地一键发布也复用同一组脚本。
 
-`linux/` 当前只保留平台壳，不接入 CI、tag 或 GitHub Release。Linux 构建与
-WSLg 运行属于本地预览，步骤见 [LINUX_BUILD.md](LINUX_BUILD.md)。
+`linux/` 已接入独立 CI 构建检查，生成 DEB/RPM Actions artifact，但仍不进入
+tag 或 GitHub Release。步骤见 [LINUX_BUILD.md](LINUX_BUILD.md)。
 
 `tools/release.ps1` 仍然保留，作为本地一键发版的编排入口；日常构建与发布
 统一使用 `tools\agent.cmd` 和 `tools/release/` 下的正式脚本。
@@ -165,7 +166,7 @@ minor/patch 更新互相阻塞。
 
 ## Actions 质量检查
 
-- `CI: Flutter` 会根据改动路径统一调度 Flutter、Android、Windows 和
+- `CI: Flutter` 会根据改动路径统一调度 Flutter、Android、Linux、Windows 和
   Workflow Lint；只有全部命中或跳过都符合预期时，`CI required` 才会成功。
 - Workflow Lint 在 `.github/**` 或 `tools/**` 改动时运行 Actionlint、YAML
   语法检查，并用 PowerShell Parser 检查 `tools` 下的脚本语法；Android 与
@@ -180,8 +181,10 @@ minor/patch 更新互相阻塞。
   才暴露。构建 job 会上传与正式发布结构一致的 `windows-portable` 便携版
   Artifact，独立的冒烟 job 下载解压后执行 15 秒启动检查，便于单独定位构建
   或启动问题。
-- Linux 没有 CI、发布 Artifact 或 Release 资产要求；`linux/**` 只在本地
-  Linux Flutter SDK 下验证，不能把本地构建成功视为产品平台验收。
+- `CI: Flutter` 在 `linux/**`、应用图标、Linux 打包脚本、依赖锁或对应
+  workflow 改动时执行 Linux release 构建：Ubuntu 生成并安装 DEB，Fedora 43
+  容器生成并安装 RPM。两者只上传 Actions artifact，不进入 GitHub Release。
+- 不能把 Linux CI 构建成功视为完整产品平台验收。
 - 仓库默认 `GITHUB_TOKEN` 权限应为只读；只有创建 Release 的任务显式申请
   `contents: write`。
 

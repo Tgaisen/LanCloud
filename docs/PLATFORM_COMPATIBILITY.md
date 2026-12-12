@@ -61,7 +61,7 @@ Dart 侧可先实施的拆分、能力开关和分批改造计划见
 | --- | --- | --- | --- | --- | --- | --- |
 | 当前产品支持 | ✅ 是 | ✅ 是 | — 否，技术验证暂缓 | — 否，仅保留目录 | — 否，仅保留目录 | — 否 |
 | 平台工程 | ✅ `android/` | ✅ `windows/` | — 无 `ohos/` | ◐ `ios/` Flutter 壳 | ◐ `linux/` Flutter 壳 | — 无 `macos/` |
-| 构建与发布 CI | ✅ APK 构建/发布 | ✅ x64 便携版构建/发布 | — 未接入 | ○ 未接入 | ○ 未接入 | — 未接入 |
+| 构建与发布 CI | ✅ APK 构建/发布 | ✅ x64 便携版构建/发布 | ◐ DEB/RPM 构建检查与 artifact；未发布 | ○ 未接入 | ○ 未接入 | — 未接入 |
 | 当前产物 | arm64-v8a、armeabi-v7a、x86_64 APK | x64 portable ZIP | — | ○ 无 | ○ 仅本地预览 bundle | — 无 |
 | 运行要求 | Android 7+，targetSdk 37 | Windows 10 1809+；网页功能需要 WebView2 | 按 OHOS 文档为 API 26 方案草案 | iOS 15+ 工程配置，未验收 | WebKitGTK 4.1；未验收 | — |
 | 人工功能验收 | ◐ 仅部分记录 | ◐ 构建/启动冒烟为主 | — | ○ 无 | ◐ Ubuntu 真机初步 smoke；无正式验收清单 | — |

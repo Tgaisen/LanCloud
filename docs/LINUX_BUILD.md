@@ -115,6 +115,18 @@ bash tools/release/build_linux_rpm.sh
 一致；自动依赖生成负责 ELF 库依赖，脚本额外声明 FFI 使用的 `sqlite-libs`。
 首版仅承诺 Fedora 43/44，RHEL 产物需要单独构建和运行验收。
 
+## Linux CI
+
+`.github/workflows/linux-ci.yml` 提供两条构建链：
+
+- Ubuntu：构建 Release bundle，生成 DEB，安装后检查程序、包装器和桌面入口；
+- Fedora 43 容器：重新构建 Linux Release，生成 RPM，安装后执行同样的结构
+  检查。
+
+Linux CI 上传 `linux-deb` 和 `linux-rpm` Actions artifact，但当前不会进入
+tag 或 GitHub Release。`CI: Flutter` 在 Linux 原生工程、应用图标、Linux
+打包脚本、依赖锁或对应 workflow 改动时调度该 job。
+
 ## WSLg 运行
 
 确保 D-Bus 用户会话和 `gnome-keyring` 已经运行，然后执行：

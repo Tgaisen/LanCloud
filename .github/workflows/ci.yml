@@ -24,6 +24,7 @@ jobs:
     outputs:
       code: ${{ steps.filter.outputs.code }}
       android: ${{ steps.filter.outputs.android }}
+      linux: ${{ steps.filter.outputs.linux }}
       windows: ${{ steps.filter.outputs.windows }}
       workflow: ${{ steps.filter.outputs.workflow }}
     steps:
@@ -37,6 +38,7 @@ jobs:
           if [[ "${{ github.event_name }}" != "pull_request" ]]; then
             code=true
             android=false
+            linux=true
             windows=false
             workflow=false
           else
@@ -61,6 +63,12 @@ jobs:
             else
               windows=false
             fi
+            if printf '%s\n' "$files" | grep -Eq \
+              '^(linux/|assets/images/logo/|pubspec\.yaml$|pubspec\.lock$|tools/release/(build_linux_|linux/)|\.github/workflows/(ci|linux-ci)\.yml$)'; then
+              linux=true
+            else
+              linux=false
+            fi
             if printf '%s\n' "$files" | grep -Eq '^(\.github/|tools/)'; then
               workflow=true
             else
@@ -70,6 +78,7 @@ jobs:
           {
             echo "code=$code"
             echo "android=$android"
+            echo "linux=$linux"
             echo "windows=$windows"
             echo "workflow=$workflow"
           } >> "$GITHUB_OUTPUT"
@@ -120,6 +129,14 @@ jobs:
         shell: pwsh
         run: flutter test --no-pub integration_test -d windows
 
+  linux:
+    name: Linux release 构建检查
+    needs: changes
+    if: needs.changes.outputs.linux == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/linux-ci.yml
+
   android:
     name: Android release 构建检查
     needs: changes
@@ -146,7 +163,7 @@ jobs:
 
   required:
     name: CI required
-    needs: [changes, check, windows_tests, android, windows, workflow_lint]
+    needs: [changes, check, windows_tests, android, linux, windows, workflow_lint]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -162,6 +179,7 @@ jobs:
             "${{ needs.check.result }}" \
             "${{ needs.windows_tests.result }}" \
             "${{ needs.android.result }}" \
+            "${{ needs.linux.result }}" \
             "${{ needs.windows.result }}" \
             "${{ needs.workflow_lint.result }}"; do
             if [[ "$result" != "success" && "$result" != "skipped" ]]; then

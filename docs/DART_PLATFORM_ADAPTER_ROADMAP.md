@@ -128,7 +128,9 @@
    - P2B2 已完成显式文件参数、单实例转发和 `lancloud/share_inbox` 通道；
      不注册具体 MIME 类型，不进入文件管理器打开候选。
    - P2C 已开启 Linux 系统强调色；XDG Portal 优先，GTK 主题色回退。
-   - 剩余安装包格式、更新策略和 Linux CI。
+   - P2D 已建立 Linux CI：Ubuntu DEB、Fedora 43 RPM 构建和安装结构校验；
+     仅上传 Actions artifact，暂不进入 tag 或 GitHub Release。
+   - 剩余更新策略与 GitHub Release 接入。
 
 ## 实施状态（2026-12-12）
 
@@ -167,6 +169,7 @@
 | Linux P2B1 | ✅ 完成 | 显式 URL 参数和单实例 command-line 转发通过隔离 D-Bus 验证；Linux 明确不处理 URL 默认打开 |
 | Linux P2B2 | ✅ 完成 | 显式文件参数通过 `%F`、单实例 command-line 和 `lancloud/share_inbox` 转发；不注册具体 MIME 类型候选 |
 | Linux P2C | ✅ 初步完成 | `DynamicColorSource.systemAccent` 已开启；XDG Portal 与 GTK 回退均在 Ubuntu GNOME 真机取得强调色，Debug/Release 构建通过 |
+| Linux P2D | ✅ 完成 | Linux CI 在 Ubuntu 构建/安装 DEB、在 Fedora 43 容器构建/安装 RPM，并上传 Actions artifact |
 
 当前仍有 10 个 Dart 文件引用 `PlatformSupport` 的分支
 getter，共 16 处：`isDesktop` 3 处、`isWindows` 9 处、`isAndroid` 4 处、
