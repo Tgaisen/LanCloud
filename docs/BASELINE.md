@@ -18,6 +18,7 @@
 | `tools\agent.cmd test` | 增量（Linux Cookie 验证降级，7 个测试文件） | **25 tests, all passed** | 约 6 s |
 | `tools\agent.cmd test` | 增量（Linux 文件分享定位复用，1 个测试文件） | **6 tests, all passed** | 约 9 s |
 | `tools\agent.cmd test` | 增量（Linux 默认与自定义下载目录，2 个测试文件） | **10 tests, all passed** | 约 10 s |
+| `tools\agent.cmd test` | 增量（Linux 下载文件名与路径安全，4 个测试文件） | **26 tests, all passed** | 约 15 s |
 | `tools\agent.cmd format` | WebView/Cookie 迁移 | 423 files，0 changed | 约 6 s |
 | `tools\agent.cmd analyze` | 全量 | No issues found | 约 15–22 s |
 | `tools\agent.cmd analyze` | 增量（移动端个人中心 WebView 兼容层，3 个 Dart 文件） | No issues found | 约 8 s |
@@ -190,6 +191,9 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
   文件管理器实际收到 `~/下载/LanCloud`。
 - Linux 默认下载目录已确认为 `/home/potato/下载/LanCloud`；自定义目录选择、
   持久化和实际下载均通过真机验证，`bp.xml.zip` 成功保存到所选目录。
+- Linux 下载文件名已做 basename 收敛，`../` 不能越出下载目录；中文、空格、
+  多扩展名和重名生成 `name(1).ext` 均有专项测试，取消下载继续由现有传输/页面
+  测试覆盖。
 - 以上只证明构建与安装链路正常；登录、分享解析、后台传输、备份恢复、返回手势、
   Windows 拖放等人工功能验收仍需单独记录。
 
