@@ -1,6 +1,7 @@
 # Linux 人工验收
 
-> 状态：Ubuntu 真机已有初步 smoke，尚未完成系统化验收。
+> 状态：Ubuntu 真机已完成 P0/P1 主体 smoke；DEB/RPM 包生命周期已在隔离
+> WSL2 发行版完成，仍需在真实桌面环境补做最终回归。
 >
 > 本清单不是当前产品发布门禁，也不代表 Linux 已正式支持。平台差异和代码证据见
 > [PLATFORM_COMPATIBILITY.md](./PLATFORM_COMPATIBILITY.md)。
@@ -42,7 +43,8 @@ Secret Service 可用。
 | 查看 Cookie 身份验证 | ✅ 降级明确 | `local_auth` 无 Linux 实现；入口禁用并说明不可用，不显示 Cookie |
 | 单实例 | ✅ 初步通过 | `GtkApplication` 唯一性已接入；用户确认重复启动显示“已就绪”且不创建新窗口 |
 | 动态主题色 | ✅ 初步通过 | `DynamicColorSource.systemAccent` 已开启；XDG Portal 与 GTK 回退均取得真实强调色 |
-| 应用内更新 | ○ 无产物 | 尚未确定 Linux 分发与更新格式 |
+| DEB/RPM 生命周期 | ✅ 初步通过 | 安装、启动、升级保留用户数据、卸载保留外部下载均已通过；WSL2 headless 环境仍需真实桌面回归 |
+| 应用内更新 | ✅ 初步通过 | DEB/RPM 已随 Preview Release 发布；按 `/etc/os-release` 选择安装包，未知发行版回退 Release 页面 |
 
 ## P0：数据安全与桌面正确性
 
@@ -95,14 +97,14 @@ Secret Service 可用。
 
 ## P2：产品化
 
-- `.desktop` 文件、应用图标、desktop database（P2A 的 bundle 静态集成已通过，
-  尚未安装到系统 XDG 数据目录）；
+- `.desktop` 文件、应用图标、desktop database（bundle 与 DEB/RPM 系统安装布局
+  已通过；当前不注册具体 MIME 类型，因此不产生文件管理器候选）；
 - MIME/URL handler、分享收件和单实例转发（P2B1 已完成 URL 参数、Dart
   通道握手与单实例 command-line 转发；Linux 不处理 URL 默认打开，不声明
   全局 HTTPS MIME handler；P2B2 已完成显式文件参数收件，不注册具体 MIME
   类型进入文件管理器候选）；
-- Linux 安装包和更新策略；
-- Linux CI、构建产物和发布说明。
+- Linux Preview GitHub Release、DEB/RPM 产物与发布说明；
+- 应用内更新识别（Ubuntu/Debian 选 DEB，Fedora 选 RPM，未知发行版回退页面）。
 
 ## 验收记录
 
@@ -140,3 +142,6 @@ Secret Service 可用。
 | URL 参数与单实例底层转发 | 通过（隔离 D-Bus） | Ubuntu 26.04.1 / GNOME / Wayland（SSH） | 冷启动携带 URL 后主实例保持运行；第二次启动返回 0 且主实例存活；`dbus-monitor` 捕获 `org.gtk.Application.CommandLine`；Dart 收件测试 3/3 通过 |
 | 显式文件参数收件 | 通过（隔离 D-Bus） | Ubuntu 26.04.1 / GNOME / Wayland（SSH） | 冷启动携带中文/空格路径的两个文件后保持运行；第二次启动携带第三个文件返回 0；`org.gtk.Application.CommandLine` 转发成功；Ubuntu 收件测试 3/3 通过 |
 | 动态主题色 | 通过（初步） | Ubuntu 26.04.1 / GNOME / Wayland（SSH） | XDG Portal accent-color 返回 `(0.929, 0.357, 0.0)`；GTK `theme_selected_bg_color` 回退返回 `rgb(233,84,32)`；Linux Debug/Release 构建成功，能力与探测测试 177 项通过 |
+| DEB 安装、升级与卸载 | 通过 | Ubuntu 26.04.1 / WSL2 x64 / 无桌面（Xvfb） | 合成 `26.1.0-0` 安装后升级到真实 `26.1.0-1`；用户数据与外部下载标记均保留；安装后启动保持运行至 15 秒 timeout（退出码 `124`）；卸载后 `/opt/lancloud/lancloud`、`/usr/bin/lancloud` 与 desktop 文件删除，用户数据和下载标记保留 |
+| RPM 安装、升级与卸载 | 通过 | Fedora Linux 44 / WSL2 x64 / 无桌面（Xvfb） | 真实 `26.1.0-1.fc43` 安装后 `rpm -V` 与 `desktop-file-validate` 通过，中英文名称、Exec、图标和 `StartupWMClass` 正确；启动保持运行至 15 秒 timeout（退出码 `124`）；用 `rpmrebuild` 生成仅用于测试的 `26.1.0-2.fc44` 升级后标记保留且再次启动通过；卸载后应用文件删除，用户数据和下载标记保留 |
+| Linux 更新产物识别 | 通过（自动化） | Windows 单元测试 / Linux 兼容规则 | Ubuntu、Debian、Linux Mint 识别为 DEB；Fedora 识别为 RPM；RHEL/未知系统不猜测并回退 Release 页面；缺失对应资产同样安全回退 |

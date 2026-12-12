@@ -26,6 +26,11 @@ typedef UpdateFetcher = Future<List<ReleaseInfo>> Function();
 /// 可注入的设备 ABI 读取函数。
 typedef SupportedAbisLoader = Future<List<String>> Function();
 
+/// Linux 原生包管理族；无法识别时不猜测，回退 Release 页面。
+enum LinuxPackageFamily { deb, rpm }
+
+typedef LinuxPackageFamilyLoader = Future<LinuxPackageFamily?> Function();
+
 /// 更新服务的时间源。
 final updateClockProvider = Provider<UpdateClock>((ref) => DateTime.now);
 
@@ -40,15 +45,22 @@ final updateSupportedAbisProvider = Provider<SupportedAbisLoader>(
       () async => await PlatformSupport.loadSupportedAbis() ?? const [],
 );
 
+/// 当前 Linux 发行版的原生包管理族。
+final updateLinuxPackageFamilyProvider = Provider<LinuxPackageFamilyLoader>(
+  (_) => _loadLinuxPackageFamily,
+);
+
 /// 按平台产物类型解析当前 Release 的下载地址。
 final class UpdateDeliveryAdapter {
   const UpdateDeliveryAdapter({
     required this.artifact,
     required this.loadSupportedAbis,
+    required this.loadLinuxPackageFamily,
   });
 
   final UpdateArtifact artifact;
   final SupportedAbisLoader loadSupportedAbis;
+  final LinuxPackageFamilyLoader loadLinuxPackageFamily;
 
   Future<String> downloadUrl(ReleaseInfo release) async {
     switch (artifact) {
@@ -57,6 +69,15 @@ final class UpdateDeliveryAdapter {
         return release.androidAssetFor(abis)?.url ?? release.htmlUrl;
       case UpdateArtifact.windowsPortable:
         return release.windowsAsset?.url ?? release.htmlUrl;
+      case UpdateArtifact.linuxPackage:
+        final family = await loadLinuxPackageFamily();
+        return switch (family) {
+          LinuxPackageFamily.deb =>
+            release.linuxDebAsset?.url ?? release.htmlUrl,
+          LinuxPackageFamily.rpm =>
+            release.linuxRpmAsset?.url ?? release.htmlUrl,
+          null => release.htmlUrl,
+        };
       case UpdateArtifact.none:
         return release.htmlUrl;
     }
@@ -68,6 +89,7 @@ final updateDeliveryProvider = Provider<UpdateDeliveryAdapter>((ref) {
   return UpdateDeliveryAdapter(
     artifact: ref.watch(platformCapabilitiesProvider).updateArtifact,
     loadSupportedAbis: ref.watch(updateSupportedAbisProvider),
+    loadLinuxPackageFamily: ref.watch(updateLinuxPackageFamilyProvider),
   );
 });
 
@@ -129,8 +151,8 @@ class UpdateService extends Notifier<UpdateState> {
   @override
   UpdateState build() => const UpdateState();
 
-  /// 当前平台有没有可用的更新包：Android（按 ABI 分装）与 Windows（便携
-  /// 版 zip）有；iOS 没有产物，也不算更新通道（页面按 [supported] 降级）。
+  /// 当前平台有没有可用的更新包：Android（按 ABI 分装）、Windows（便携版
+  /// zip）与 Linux（DEB/RPM）有；iOS 没有产物，也不算更新通道。
   bool get supported => ref.read(updateSupportedProvider);
 
   bool get checking => state.checking;
@@ -298,6 +320,53 @@ class UpdateService extends Notifier<UpdateState> {
     } catch (_) {
       // 写不进去（存储异常）不影响本次会话的显示
     }
+  }
+}
+
+/// 从 freedesktop os-release 内容识别可选的 Linux 原生安装包。
+///
+/// 只对 Ubuntu/Debian 系选择 DEB，对 Fedora 选择 RPM；RHEL、CentOS 等
+/// `ID_LIKE=fedora` 系统不在当前 RPM 验收范围，保持未知并回退 Release 页面。
+LinuxPackageFamily? linuxPackageFamilyFromOsRelease(String content) {
+  final values = <String, String>{};
+  for (final rawLine in const LineSplitter().convert(content)) {
+    final line = rawLine.trim();
+    if (line.isEmpty || line.startsWith('#')) continue;
+    final separator = line.indexOf('=');
+    if (separator <= 0) continue;
+    final key = line.substring(0, separator).trim();
+    var value = line.substring(separator + 1).trim();
+    if (value.length >= 2 &&
+        ((value.startsWith('"') && value.endsWith('"')) ||
+            (value.startsWith("'") && value.endsWith("'")))) {
+      value = value.substring(1, value.length - 1);
+    }
+    values[key] = value;
+  }
+
+  final id = values['ID']?.toLowerCase();
+  if (id == 'fedora') return LinuxPackageFamily.rpm;
+
+  final families = <String>{
+    if (id != null && id.isNotEmpty) id,
+    ...?values['ID_LIKE']
+        ?.toLowerCase()
+        .split(RegExp(r'\s+'))
+        .where((value) => value.isNotEmpty),
+  };
+  if (families.contains('ubuntu') || families.contains('debian')) {
+    return LinuxPackageFamily.deb;
+  }
+  return null;
+}
+
+Future<LinuxPackageFamily?> _loadLinuxPackageFamily() async {
+  if (!PlatformSupport.isLinux) return null;
+  try {
+    final content = await File('/etc/os-release').readAsString();
+    return linuxPackageFamilyFromOsRelease(content);
+  } catch (_) {
+    return null;
   }
 }
 

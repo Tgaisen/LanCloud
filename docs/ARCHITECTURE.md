@@ -55,7 +55,7 @@
 | `TransferSettingsPort` | `core/transfer/transfer_settings_port.dart` | 并发数、进度/完成通知和传输设置读取端口 |
 | `TransferDependencies` | `core/transfer/transfer_dependencies.dart` | 四个传输端口组成的显式应用级依赖集合；生产入口直接构造 |
 | `transferManagerProvider` | `core/transfer/transfer_manager_provider.dart` | 应用级、非 autoDispose 的 `TransferManager` 唯一实例；容器负责释放 |
-| `UpdateService` | `core/update/update_service.dart` | `Notifier<UpdateState>`；更新检查、缓存、失败冷却和一次性提醒的唯一所有者；`UpdateDeliveryAdapter` 按 `UpdateArtifact` 选择 APK、ZIP 或页面回退 |
+| `UpdateService` | `core/update/update_service.dart` | `Notifier<UpdateState>`；更新检查、缓存、失败冷却和一次性提醒的唯一所有者；`UpdateDeliveryAdapter` 按平台选择 APK、ZIP、DEB、RPM，并读取 `/etc/os-release` 识别 Linux 包族，无法确认时回退页面 |
 | `FavoriteMonitor` | `core/favorites/favorite_monitor.dart` | 收藏文件夹首项快照、更新 / 失效检测、启动补检、批量互斥与取消传播的唯一任务所有者 |
 | `FavoriteCheckGateway` | `core/favorites/favorite_check_gateway.dart` | 收藏检测的公开分享探测端口；文件夹走 `resolveFolderShare`，文件走分享页校验 |
 | `FavoriteMonitorReporter` | `core/favorites/favorite_monitor_reporter.dart` | 按更新 / 失效模式报告检测进度、更新通知和前台保活的窄副作用端口；测试使用 no-op 实现 |

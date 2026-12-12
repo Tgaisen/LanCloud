@@ -53,7 +53,7 @@
 | Android Release 构建 | 已落地并跑通 | `release.yml` 使用 Ubuntu runner 构建三个 APK |
 | Windows Release 构建 | 已落地并跑通 | `release.yml` 使用 `windows-latest` 构建便携版 ZIP |
 | Android Release 签名 | 已落地 | 从 GitHub Secrets 注入 keystore，并校验证书指纹 |
-| Android/Windows draft Release | 已落地并跑通 | 推送 main 且版本尚未发布时自动构建并创建 draft |
+| Android/Windows/Linux Preview draft Release | 已落地 | 推送 main 且版本尚未发布时自动构建三个平台产物并创建 draft |
 | `main` 到 `ohos` 自动同步 | 未实施 | 暂无 `ohos` 分支和同步 workflow |
 | OHOS CI、HAP 构建与签名 | 未实施 | 尚无专用 runner、HAP 构建任务和签名配置 |
 | 本项目 HAP 真机验证 | 未完成 | 依赖兼容矩阵目前仍属于待验证方案 |
@@ -146,7 +146,7 @@ lib/
 android/                # Android 平台入口和通道实现
 ios/                    # iOS 平台入口
 windows/                # Windows 平台入口
-linux/                  # Linux 平台入口（保留，不进入验收）
+linux/                  # Linux Preview 平台入口
 ohos/                   # HarmonyOS/ArkTS 工程（适配后新增）
 ```
 
@@ -311,10 +311,10 @@ OpenHarmony 三方库总表：<https://gitcode.com/CPF-Flutter/docs/blob/main/Th
 
 1. 在 `main` 更新版本号，确认 `pubspec.yaml` 与 `lib/core/app_info.dart` 一致，然后推送。
 2. `Release` workflow 的 `validate` job 校验版本、tag/Release 状态，并执行格式检查、静态分析和测试。
-3. 版本尚未发布时，`android` 和 `windows` 两个 job 并行构建产物并上传 Actions artifact。
-4. `release` job 下载产物，调用 `tools/release/publish.ps1` 创建或补齐 draft Release。
-5. tag 不存在时，`publish.ps1` 在产物齐全后创建并推送 `v<版本>` tag。
-6. 在 GitHub Releases 页面检查四个产物和发布说明，人工点击发布。
+3. 版本尚未发布时，`android`、`windows` 和 `linux` 三个 job 并行构建产物并上传 Actions artifact。
+4. `release` job 下载三个平台产物，调用 `tools/release/publish.ps1` 创建或补齐 draft Release。
+5. tag 不存在时，`publish.ps1` 在产物齐全后创建并推送 `v<版本>` tag，并追加 Linux Preview 说明。
+6. 在 GitHub Releases 页面检查六个产物和发布说明，人工点击发布。
 
 如果版本已经正式发布，workflow 会输出 `should_release=false` 并跳过后续构建；如果同名 Release 仍是 draft，可以重跑 workflow 补齐或替换产物。
 

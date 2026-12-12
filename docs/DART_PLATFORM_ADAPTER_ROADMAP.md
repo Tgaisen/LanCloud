@@ -28,8 +28,9 @@
   - `8e3f7e7 docs(platform): 收口平台适配最终状态`
   - `a903d4d feat(linux): 添加 bundle 桌面入口与图标`
   - `25f7fab feat(linux): 接入 URL 参数与单实例转发`
-- 最新 Linux P2 增量基线：`analyze` 0 issue，动态色相关 **177 tests all
-  passed**；当前普通测试总数为 1134，详见 [BASELINE.md](./BASELINE.md)。
+- 最新 Linux P2 增量基线：`analyze` 0 issue，DEB/RPM 更新识别相关
+  **207 tests all passed**。本轮新增 2 个测试，尚未重跑 Windows 全量；
+  最近一次全量记录见 [BASELINE.md](./BASELINE.md)。
 
 开工前仍以 `git status --short --branch`、`git log -1` 和
 [BASELINE.md](./BASELINE.md) 为准。
@@ -53,7 +54,9 @@
   接入，显式文件参数也已通过 `lancloud/share_inbox` 进入 Dart 收件端；但
   Linux 不处理 URL 默认打开，也不注册具体 MIME 类型进入文件管理器候选。
   `local_auth` 无 Linux 实现时查看 Cookie 明确 fail closed；文件分享的桌面
-  定位复用 `SystemOpenAdapter`。
+  定位复用 `SystemOpenAdapter`。更新产物已切换为 DEB/RPM：应用读取
+  `/etc/os-release`，Ubuntu/Debian 系选择 DEB，Fedora 选择 RPM，其他发行版
+  回退 Release 页面。
 - 未知 `TargetPlatform`：所有可选能力关闭。
 
 通知权限、生物识别硬件和动态色实际可用性仍属于运行时探测，不进入静态能力
@@ -128,9 +131,10 @@
    - P2B2 已完成显式文件参数、单实例转发和 `lancloud/share_inbox` 通道；
      不注册具体 MIME 类型，不进入文件管理器打开候选。
    - P2C 已开启 Linux 系统强调色；XDG Portal 优先，GTK 主题色回退。
-   - P2D 已建立 Linux CI：Ubuntu DEB、Fedora 43 RPM 构建和安装结构校验；
-     仅上传 Actions artifact，暂不进入 tag 或 GitHub Release。
-   - 剩余更新策略与 GitHub Release 接入。
+   - P2D 已建立 Linux CI：Ubuntu DEB、Fedora 43 RPM 构建、安装、桌面入口和
+     15 秒启动 smoke；Release workflow 复用该任务并上传两类产物。
+   - P2E 已完成 Linux Preview GitHub Release 与应用内更新识别；发布说明固定
+     标记预览范围，DEB/RPM 随 Release 发布。
 
 ## 实施状态（2026-12-12）
 
@@ -169,7 +173,8 @@
 | Linux P2B1 | ✅ 完成 | 显式 URL 参数和单实例 command-line 转发通过隔离 D-Bus 验证；Linux 明确不处理 URL 默认打开 |
 | Linux P2B2 | ✅ 完成 | 显式文件参数通过 `%F`、单实例 command-line 和 `lancloud/share_inbox` 转发；不注册具体 MIME 类型候选 |
 | Linux P2C | ✅ 初步完成 | `DynamicColorSource.systemAccent` 已开启；XDG Portal 与 GTK 回退均在 Ubuntu GNOME 真机取得强调色，Debug/Release 构建通过 |
-| Linux P2D | ✅ 完成 | Linux CI 在 Ubuntu 构建/安装 DEB、在 Fedora 43 容器构建/安装 RPM，并上传 Actions artifact |
+| Linux P2D | ✅ 完成 | Linux CI 在 Ubuntu 构建/安装 DEB、在 Fedora 43 容器构建/安装 RPM，并执行 15 秒启动 smoke |
+| Linux P2E | ✅ 完成 | Release workflow 上传 DEB/RPM 并标记 Linux Preview；应用按 `/etc/os-release` 选择对应安装包 |
 
 当前仍有 10 个 Dart 文件引用 `PlatformSupport` 的分支
 getter，共 16 处：`isDesktop` 3 处、`isWindows` 9 处、`isAndroid` 4 处、
@@ -368,7 +373,7 @@ final platformCapabilitiesProvider = Provider<PlatformCapabilities>(
 | 前台任务 | `ForegroundTaskBackend` + no-op 实现 | 接口已存在，只需在组合根按能力选择后端 |
 | 通知 | `NotificationCapability` / sink | 现有传输通知和收藏通知已经通过窄 sink 注入 |
 | 系统动作 | `ExternalLinkGateway` / `SystemOpenAdapter` | 已拆分 Custom Tabs、默认浏览器和 macOS/Linux 文件打开实现，可继续注入测试替身 |
-| 更新 | `UpdateDeliveryAdapter` | `updateSupportedProvider` 和 `downloadUrl()` 已集中，适合抽制品类型 |
+| 更新 | `UpdateDeliveryAdapter` | `updateSupportedProvider` 和 `downloadUrl()` 已集中；APK、ZIP、DEB、RPM 选择和未知发行版回退均已测试 |
 | 分享收件箱/深链 | `IncomingContentGateway` | 两个单例都在启动时初始化，可在不改原生的前提下先隔离生命周期 |
 | 文件服务 | `FileSelectionGateway` / `FileSaveGateway` | `SharedDownloadsGateway` 已证明这种窄接口模式适合项目 |
 | 设备信息平台判断 | 现有 `PlatformSupport` 语义 getter；如继续拆分再做 `DeviceInfo` 适配器 | 直接 `dart:io Platform.is*` 已清零，剩余 5 处为 Android/Windows/桌面数据源选择 |

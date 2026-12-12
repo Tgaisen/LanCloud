@@ -109,6 +109,24 @@ class ReleaseInfo {
     }
     return null;
   }
+
+  /// Linux DEB（`LanCloud_linux_{版本}_amd64.deb`）。
+  ReleaseAsset? get linuxDebAsset => _linuxPackage('.deb', 'amd64');
+
+  /// Linux RPM（`LanCloud_linux_{版本}_x86_64.rpm`）。
+  ReleaseAsset? get linuxRpmAsset => _linuxPackage('.rpm', 'x86_64');
+
+  ReleaseAsset? _linuxPackage(String extension, String architecture) {
+    for (final asset in assets) {
+      final name = asset.name.toLowerCase();
+      if (name.endsWith(extension) &&
+          name.contains('linux') &&
+          name.contains(architecture)) {
+        return asset;
+      }
+    }
+    return null;
+  }
 }
 
 /// Release 里的一个构建产物。

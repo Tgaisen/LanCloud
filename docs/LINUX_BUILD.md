@@ -1,7 +1,7 @@
 # Linux 构建与运行
 
-> 状态：Ubuntu 真机已有初步可用反馈，但尚未完成系统化功能验收，仍不属于
-> Android、Windows 的产品发布与 CI 范围。
+> 状态：Linux DEB/RPM 以 Preview 进入 GitHub Release；构建、安装和 headless
+> 启动已接入 CI。Linux 尚未完成与 Android、Windows 相同范围的产品验收。
 
 `linux/` 使用 `webview_all_linux`，内嵌网页由 WebKitGTK 4.1 提供。当前不依赖
 WPE WebKit，也不需要源码编译 WebView。
@@ -54,9 +54,8 @@ bundle/
         └── scalable/apps/com.lancloud.lancloud.svg
 ```
 
-当前没有安装包，`.desktop` 的 `Exec` 指向构建时 bundle 的绝对路径；移动 bundle
-后需要重新构建。该入口属于 Linux 本地预览 bundle，不代表 Linux 已进入正式
-发布范围。
+bundle 中的 `.desktop` 使用构建时 bundle 的绝对路径；直接移动 bundle 后需要
+重新构建。正式预览安装包会改用 `/usr/bin/lancloud`，见下面的 DEB/RPM 章节。
 
 在 Ubuntu 上可执行以下基础验证：
 
@@ -100,6 +99,13 @@ bash tools/release/build_linux_deb.sh
 安装依赖由包管理器处理，不会在应用目录中重复打包 GTK、WebKitGTK、libsecret
 或 SQLite。
 
+理论支持下限为 Ubuntu 24.04+ / Debian 13+ x86_64；当前实测环境为 Ubuntu
+26.04.1。安装示例：
+
+```bash
+sudo apt install ./LanCloud_linux_<版本>_amd64.deb
+```
+
 ## Fedora / RPM 安装包
 
 RPM 必须在 Fedora 43 或 44 x86_64 上重新构建 Flutter Release bundle，不能复用
@@ -111,11 +117,18 @@ flutter build linux --release --no-pub
 bash tools/release/build_linux_rpm.sh
 ```
 
-产物写入 `outputs/LanCloud_linux_<版本>_x86_64_fc<版本>.rpm`。安装布局与 DEB
+产物写入 `outputs/LanCloud_linux_<版本>_x86_64.rpm`。安装布局与 DEB
 一致；自动依赖生成负责 ELF 库依赖，脚本额外声明 FFI 使用的 `sqlite-libs`。
 打包前会把插件库的 RUNPATH 从 Flutter 构建目录改写为 `$ORIGIN`，满足 Fedora
-RPM 对 RPATH 的检查要求。
+RPM 对 RPATH 的检查要求。文件名不带 `fc*` 后缀，避免用户误以为只能安装到
+某个 Fedora 版本；RPM 内部的 `Release` 元数据仍保留 Fedora 的 dist tag。
 首版仅承诺 Fedora 43/44，RHEL 产物需要单独构建和运行验收。
+
+安装示例：
+
+```bash
+sudo dnf install ./LanCloud_linux_<版本>_x86_64.rpm
+```
 
 ## Linux CI
 
@@ -125,9 +138,16 @@ RPM 对 RPATH 的检查要求。
 - Fedora 43 容器：重新构建 Linux Release，生成 RPM，安装后执行同样的结构
   检查。
 
-Linux CI 上传 `linux-deb` 和 `linux-rpm` Actions artifact，但当前不会进入
-tag 或 GitHub Release。`CI: Flutter` 在 Linux 原生工程、应用图标、Linux
-打包脚本、依赖锁或对应 workflow 改动时调度该 job。
+两条链都会通过 `dbus-run-session` + `xvfb-run` 启动真实安装后的
+`/usr/bin/lancloud`，只有保持运行满 15 秒、由 `timeout` 以 `124` 结束才算通过。
+Linux CI 上传 `linux-deb` 和 `linux-rpm` Actions artifact；正式
+`.github/workflows/release.yml` 复用该任务，并把两类产物上传到 GitHub Release。
+发布说明会自动追加 `## Linux Preview` 小节。`CI: Flutter` 在 Linux 原生工程、
+应用图标、Linux 打包脚本、依赖锁或对应 workflow 改动时调度该 job。
+
+应用内更新通过读取 `/etc/os-release` 识别发行版族：Ubuntu/Debian 系选择当前
+Release 的 amd64 DEB，Fedora 选择 x86_64 RPM；无法可靠识别或其他发行版回退
+Release 页面，不会猜测安装包。
 
 ## WSLg 运行
 
@@ -140,7 +160,9 @@ GDK_BACKEND=x11 ./lancloud
 
 WSLg 默认软件渲染；DRI3 或 Vulkan 警告不等于应用失败。
 
-目前已知 Ubuntu 真机可以完成多数常规功能。文件打开/定位、单实例、另存为和
+目前已知 Ubuntu 真机可以完成多数常规功能。DEB 安装、升级、卸载和启动，
+以及 Fedora 44 WSL2 中的 RPM 安装、升级、卸载和启动已完成基础验收。文件打开/
+定位、单实例、另存为和
 文件/目录拖放、终态本地通知已完成基础 smoke，单实例已由用户确认不会创建
 新窗口；数据目录、真实全量删除、默认/自定义下载目录、文件分享定位、下载
 重名/路径安全/取消清理及无关联文件错误均已验证。真实账号 WebView 登录、

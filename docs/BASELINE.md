@@ -11,6 +11,7 @@
 | --- | --- | --- | --- |
 | `tools\agent.cmd test` | 全量（Windows，Flutter 3.50.3 升级后） | **1130 tests, all passed** | 约 3 min 23 s |
 | `tools\agent.cmd test` | 增量（WebView/Cookie 迁移收口，28 个测试文件） | **176 tests, all passed** | 约 24 s |
+| `tools\agent.cmd test` | 增量（Linux DEB/RPM 更新识别，31 个测试文件） | **207 tests, all passed** | 约 34 s |
 | `tools\agent.cmd test` | 增量（Linux 系统文件打开 adapter，1 个测试文件） | **8 tests, all passed** | 约 13 s |
 | `tools\agent.cmd test` | 增量（Linux 桌面拖拽与目录展开，24 个测试文件） | **167 tests, all passed** | 约 27 s |
 | `tools\agent.cmd test` | 增量（Linux 本地通知能力，31 个测试文件） | **195 tests, all passed** | 约 26 s |
@@ -52,9 +53,9 @@
 不要把增量结果当成全量结论。本次 Flutter 3.50.3 升级涉及的 4 个 Dart 文件
 增量分析通过；最近一次全量分析基线来自 Flutter 3.50.0，仍为 No issues found。
 
-普通测试用例总数为 1135，包含 4 项 Windows golden 测试；最近一次全量覆盖
-运行 1130 项全部通过。另有 4 项 Windows integration smoke，独立通过且不计入
-1135。既有基线包含降级数据库幂等迁移、
+普通测试用例总数为 1137，包含 4 项 Windows golden 测试；本轮新增 2 个 Linux
+DEB/RPM 更新识别用例，尚未重跑全量。最近一次全量覆盖运行 1130 项全部通过，
+另有 4 项 Windows integration smoke，独立通过且不计入 1137。既有基线包含降级数据库幂等迁移、
 Windows 数据目录入口、全量数据清理、传输取消与启动补清理覆盖；
 此前相比 `ff3ea87` 的 1061 项增加了目录与拖拽、Golden、
 首次启动 integration 等覆盖；
@@ -172,7 +173,23 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
   构建类型图标已通过 EXE 产物核对。
 - Linux x64 Release 在 WSL2 / Ubuntu 26.04 下构建成功，并通过 WSLg 启动冒烟；
   用户另在 Ubuntu 真机确认应用可启动且多数常规功能可用。该结果仍属初步
-  smoke，Linux 不属于正式产品验收或发布范围。
+  smoke；Linux 现以 DEB/RPM Preview 发布，但不属于正式产品验收范围。
+- Linux DEB/RPM 安装生命周期已在隔离 WSL2 完成：Ubuntu 26.04.1 上从合成
+  `26.1.0-0` 升级到真实 `26.1.0-1`；Fedora 44 上安装 `26.1.0-1.fc43` 后，
+  用 `rpmrebuild` 生成仅用于测试的 `26.1.0-2.fc44` 并完成升级。两者均在
+  Xvfb/DBus 会话中保持运行 15 秒（timeout 退出码 `124`），升级与卸载后
+  用户数据和外部下载标记保留；卸载后应用文件移除。该结果是无桌面 WSL2
+  包生命周期验证，不替代真实桌面环境最终回归。
+- Linux Release 接入复用 `.github/workflows/linux-ci.yml`：Ubuntu 构建并安装
+  DEB、Fedora 43 容器构建并安装 RPM，两边都要求真实安装后应用在
+  Xvfb/DBus 中保持运行 15 秒（退出码 `124`）。Release job 只有同时拿到
+  三个 APK、Windows ZIP、DEB 和 RPM 才创建 tag，并自动追加
+  `## Linux Preview` 发布说明。应用内更新读取 `/etc/os-release` 选择
+  Ubuntu/Debian DEB 或 Fedora RPM，未知发行版与缺失资产回退 Release 页面。
+- 本次 Release 接入批次已补跑 Windows Debug、Android 三 ABI Debug 和
+  Ubuntu 26.04.1 Linux x64 Release；新 DEB 生成后安装到隔离 Ubuntu WSL，
+  desktop/图标校验通过，启动保持运行至 15 秒 timeout（退出码 `124`），
+  卸载后应用文件移除且用户数据保留。
 - Linux 系统文件打开 adapter 已在 Ubuntu 26.04.1 / GNOME / Wayland 真机上
   用 Flutter 3.50.3 完成 x64 Release 构建，并保持运行 6 秒通过启动 smoke；
   `system_open` 的 8 项测试在 Windows 与 Ubuntu 均全部通过。
@@ -253,7 +270,7 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
   `_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS`，上游移除旧头后应删除。
 - Android debug 三 ABI 已构建成功；本次没有在连接设备上重跑 Android 原生
   WebView smoke，以避免覆盖设备现有应用数据。
-- Linux 已有初步真机反馈，但尚未建立系统化验收。文件打开/定位已拆为 macOS
+- Linux Preview 已有初步真机反馈，但尚未建立完整正式验收。文件打开/定位已拆为 macOS
   `open` 与 Linux `LinuxSystemOpenAdapter`，Linux 优先 `xdg-open` 并回退
   `gio open`，单元测试已覆盖命令、文件缺失、无关联程序与定位目录；真实 UI
   打开/定位仍待人工验收。Linux runner 已启用 `GtkApplication` 唯一性，并在
@@ -261,7 +278,9 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
   仍待人工验收。Linux 另存为、文件/目录拖放和终态通知已通过真机验证；
   `local_auth` 没有 Linux 实现，查看 Cookie 已明确 fail closed 并禁用入口。
   清除数据入口、目录打开、真实全量删除、默认下载和自定义下载目录已通过真机
-  验证；这些仍不应因为“常规功能初步可用”提前视为正式产品验收。人工验收清单见
+  验证；这些仍不应因为“常规功能初步可用”提前视为正式产品验收。Linux CI
+  已包含 DEB/RPM 安装和启动硬门槛，但 RPM 物理机、原生分享面板、真实 WebDAV、
+  keyring 锁定和 WebView 长边界仍需后续补测。人工验收清单见
   [LINUX_ACCEPTANCE.md](LINUX_ACCEPTANCE.md)。
 - Windows OverlayPortal/UIA 上游间歇风险继续观察，不误判为业务回归。
 - 日志清理已增加 Windows 临时目录有界重试，清理用例也会等待目录可见性与

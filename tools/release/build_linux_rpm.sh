@@ -59,7 +59,6 @@ source /etc/os-release
 fedora_version="${VERSION_ID%%.*}"
 [[ "$fedora_version" == "43" || "$fedora_version" == "44" ]] ||
   fail "supported Fedora versions are 43 and 44, got: ${VERSION_ID:-unknown}"
-dist_tag="fc${fedora_version}"
 
 architecture="$(uname -m)"
 [[ "$architecture" == "x86_64" ]] || fail "only x86_64 is supported, got: $architecture"
@@ -166,7 +165,7 @@ built_rpm="$(
 )"
 [[ -n "$built_rpm" ]] || fail "rpmbuild output not found"
 
-package_name="LanCloud_linux_${asset_version}_${architecture}_${dist_tag}.rpm"
+package_name="LanCloud_linux_${asset_version}_${architecture}.rpm"
 package_path="$OUTPUT_DIR/$package_name"
 install -m 0644 "$built_rpm" "$package_path"
 

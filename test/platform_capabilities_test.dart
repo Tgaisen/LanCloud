@@ -140,7 +140,7 @@ void main() {
           usesPrivateMobileTemporaryDirectory: false,
           usesMobileWebUserAgent: false,
           dynamicColorSource: DynamicColorSource.systemAccent,
-          updateArtifact: UpdateArtifact.none,
+          updateArtifact: UpdateArtifact.linuxPackage,
         ),
       );
     });
@@ -209,7 +209,10 @@ void main() {
       );
       expect(PlatformCapabilities.ios.updateArtifact, UpdateArtifact.none);
       expect(PlatformCapabilities.macOS.updateArtifact, UpdateArtifact.none);
-      expect(PlatformCapabilities.linux.updateArtifact, UpdateArtifact.none);
+      expect(
+        PlatformCapabilities.linux.updateArtifact,
+        UpdateArtifact.linuxPackage,
+      );
       expect(
         PlatformCapabilities.unsupported.updateArtifact,
         UpdateArtifact.none,

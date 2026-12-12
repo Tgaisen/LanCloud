@@ -5,7 +5,7 @@
 > 核验日期：2026-12-12。
 >
 > 产品范围：Android、Windows 为当前交付平台；HarmonyOS NEXT 尚未接入；
-> iOS 仅保留平台目录；Linux 有 Ubuntu 真机初步反馈但尚未正式验收；
+> iOS 仅保留平台目录；Linux 以 DEB/RPM Preview 发布但尚未完成正式验收；
 > macOS 没有平台工程。
 
 本文基于仓库中的 Dart 平台分支、Android/Windows/iOS/Linux 工程、插件注册、
@@ -34,8 +34,8 @@ Dart 侧可先实施的拆分、能力开关和分批改造计划见
   选择/保存、默认下载目录和主要静态能力门控已经接线，但仍没有 Swift 自定义
   通道、分享扩展、深链声明、Darwin 通知初始化和发布链路，不能直接视为可用版本。
 - Linux 目录是 Flutter 平台壳，WebView 使用 WebKitGTK 4.1。用户在 Ubuntu
-  真机上确认应用可以启动且多数常规功能可用；该反馈属于初步 smoke，不替代
-  系统化验收，也不承诺发布产物。
+  真机上确认应用可以启动且多数常规功能可用；DEB/RPM 已作为 Preview 进入
+  GitHub Release，但该反馈不替代系统化验收。
 - macOS 没有 `macos/` 工程。`PlatformSupport.isDesktop` 虽然包含 macOS，
   只表示部分共享代码会走桌面分支，并不表示 macOS 已适配。
 - 收藏自动检测、WebDAV 自动备份都只在应用启动或回到前台且到期时补做；进程被
@@ -59,12 +59,12 @@ Dart 侧可先实施的拆分、能力开关和分批改造计划见
 
 | 项目 | Android | Windows | HarmonyOS NEXT | iOS | Linux | macOS |
 | --- | --- | --- | --- | --- | --- | --- |
-| 当前产品支持 | ✅ 是 | ✅ 是 | — 否，技术验证暂缓 | — 否，仅保留目录 | — 否，仅保留目录 | — 否 |
-| 平台工程 | ✅ `android/` | ✅ `windows/` | — 无 `ohos/` | ◐ `ios/` Flutter 壳 | ◐ `linux/` Flutter 壳 | — 无 `macos/` |
-| 构建与发布 CI | ✅ APK 构建/发布 | ✅ x64 便携版构建/发布 | ◐ DEB/RPM 构建检查与 artifact；未发布 | ○ 未接入 | ○ 未接入 | — 未接入 |
-| 当前产物 | arm64-v8a、armeabi-v7a、x86_64 APK | x64 portable ZIP | — | ○ 无 | ○ 仅本地预览 bundle | — 无 |
-| 运行要求 | Android 7+，targetSdk 37 | Windows 10 1809+；网页功能需要 WebView2 | 按 OHOS 文档为 API 26 方案草案 | iOS 15+ 工程配置，未验收 | WebKitGTK 4.1；未验收 | — |
-| 人工功能验收 | ◐ 仅部分记录 | ◐ 构建/启动冒烟为主 | — | ○ 无 | ◐ Ubuntu 真机初步 smoke；无正式验收清单 | — |
+| 当前产品支持 | ✅ 是 | ✅ 是 | — 否，技术验证暂缓 | — 否，仅保留目录 | ◐ Preview | — 否 |
+| 平台工程 | ✅ `android/` | ✅ `windows/` | — 无 `ohos/` | ◐ `ios/` Flutter 壳 | ✅ `linux/` Flutter 壳 | — 无 `macos/` |
+| 构建与发布 CI | ✅ APK 构建/发布 | ✅ x64 便携版构建/发布 | ○ 未接入 | ○ 未接入 | ✅ DEB/RPM Preview 构建/发布 | — 未接入 |
+| 当前产物 | arm64-v8a、armeabi-v7a、x86_64 APK | x64 portable ZIP | — | ○ 无 | amd64 DEB、x86_64 RPM | — 无 |
+| 运行要求 | Android 7+，targetSdk 37 | Windows 10 1809+；网页功能需要 WebView2 | 按 OHOS 文档为 API 26 方案草案 | iOS 15+ 工程配置，未验收 | x86_64；Ubuntu 24.04+/Debian 13+ 或 Fedora 43/44 | — |
+| 人工功能验收 | ◐ 仅部分记录 | ◐ 构建/启动冒烟为主 | — | ○ 无 | ◐ Ubuntu 真机初步 smoke；包生命周期已验证 | — |
 
 ## 4. 功能矩阵
 
@@ -136,10 +136,10 @@ Dart 侧可先实施的拆分、能力开关和分批改造计划见
 
 | 功能 | Android | Windows | Linux | HarmonyOS NEXT | iOS | macOS |
 | --- | --- | --- | --- | --- | --- | --- |
-| 应用内更新检查 | ✅ GitHub Release，按稳定/测试通道过滤 | ✅ 同一套检查 | ○ `UpdateArtifact.none`，当前不检查发布产物 | — 不应继续使用 APK 逻辑 | ○ `UpdateArtifact.none`，入口显示“不支持”且不检查 GitHub | — 无工程 |
-| 更新下载动作 | ✅ 按 ABI 选择 APK 后交给浏览器下载 | ✅ 打开 Windows portable ZIP 下载 | ○ 无 Linux 产物 | — 需 HAP 安装/市场更新方案 | ○ 无 | — 无 |
-| 应用内自动替换/安装 | ○ 安装通道代码存在但当前未调用；更新按钮只打开下载页 | ○ 便携版需手动替换 | ○ 未设计 | — | ○ 应由 App Store 管理 | — |
-| Release 产物 | ✅ 三个 ABI APK | ✅ x64 portable ZIP | ○ 仅本地 preview bundle，不发布 | — HAP 未构建 | ○ 无 | — 无 |
+| 应用内更新检查 | ✅ GitHub Release，按稳定/测试通道过滤 | ✅ 同一套检查 | ✅ 同一套检查 | — 不应继续使用 APK 逻辑 | ○ `UpdateArtifact.none`，入口显示“不支持”且不检查 GitHub | — 无工程 |
+| 更新下载动作 | ✅ 按 ABI 选择 APK 后交给浏览器下载 | ✅ 打开 Windows portable ZIP 下载 | ✅ 按 `/etc/os-release` 选择 DEB/RPM；未知发行版回退 Release 页 | — 需 HAP 安装/市场更新方案 | ○ 无 | — 无 |
+| 应用内自动替换/安装 | ○ 安装通道代码存在但当前未调用；更新按钮只打开下载页 | ○ 便携版需手动替换 | ○ 打开安装包下载；仍需包管理器手动升级 | — | ○ 应由 App Store 管理 | — |
+| Release 产物 | ✅ 三个 ABI APK | ✅ x64 portable ZIP | ✅ amd64 DEB、x86_64 RPM（Preview） | — HAP 未构建 | ○ 无 | — 无 |
 
 ## 5. 关键差异说明
 
@@ -238,12 +238,12 @@ Windows 和 Linux 没有 Android 的“系统设置 → 存储 → 清除数据�
 
 ### 5.8 Linux 初步真机反馈与剩余差异
 
-用户在 Ubuntu 真机上已确认应用可以启动，且多数常规功能可用。当前文档仍把
-Linux 标为非正式验收，原因不是主流程不可用，而是桌面系统集成还存在下列差异：
+用户在 Ubuntu 真机上已确认应用可以启动，且多数常规功能可用。DEB/RPM 现以
+Preview 发布；当前仍不视为正式验收平台，因为桌面系统集成还存在下列差异：
 
 | 领域 | 当前代码路径 | 差异与处理方向 | 优先级 |
 | --- | --- | --- | --- |
-| 构建与启动 | Flutter Linux + WebKitGTK + FFI SQLite | 已真机运行；无 CI 和发布产物 | P2 |
+| 构建与发布 | Flutter Linux + WebKitGTK + FFI SQLite | DEB/RPM 已进入 CI 和 GitHub Release，安装后 15 秒启动 smoke 通过 | **P2D 完成** |
 | WebView 登录 / 个人中心 | `webview_all`、Cookie、JS Channel | Linux 已用真实账号验证登录、Cookie、桌面/移动个人中心、中文输入与保存；冷启动可恢复 | **P1 初步完成** |
 | 文件选择与下载 | `file_picker`、Downloads/LanCloud、普通路径 | 默认/自定义目录、重名、特殊字符、路径穿越和运行中取消清理均已覆盖 | **P1 完成** |
 | 打开文件 / 定位文件夹 | `MacOSSystemOpenAdapter` / `LinuxSystemOpenAdapter` | macOS 保持 `open`；Linux TXT/PDF/PNG/ZIP、目录定位和无关联结果均真机通过，launcher 3 秒超时避免阻塞 | **P0 完成** |
@@ -258,7 +258,7 @@ Linux 标为非正式验收，原因不是主流程不可用，而是桌面系�
 | 深链 / 分享收件箱 | URL/文件参数和单实例底层转发已接入 | Linux 不处理 URL 默认打开，也不注册具体 MIME 类型进入文件管理器候选 | **P2B 完成** |
 | 应用图标 / 桌面入口 | Linux bundle 与 DEB/RPM | `.desktop`、desktop database 已接入；图标按圆角 tile 裁切，中文环境应用名为“蓝云” | **P2A 完成** |
 | 动态主题色 | `dynamic_color` Linux 插件 | 已开启 `DynamicColorSource.systemAccent`；XDG Portal 与 GTK 回退均在 GNOME 真机确认 | **P2C 完成** |
-| 应用内更新 | `UpdateArtifact.none` | 没有 Linux 分发格式与更新策略；先确定 AppImage/deb/Flatpak 等方案 | P2 |
+| 应用内更新 | `UpdateArtifact.linuxPackage` | `/etc/os-release` 识别 DEB/RPM；更新按钮打开匹配安装包，未知发行版回退 Release 页 | **P2E 完成** |
 
 ## 6. 未来平台适配清单
 
@@ -318,10 +318,13 @@ Linux 标为非正式验收，原因不是主流程不可用，而是桌面系�
   打开/定位和数据并发验收。Linux `file_picker.saveFile` 已通过日志导出真机
   验证，备份导出复用该路径。
 - 第二阶段继续开启并验收已有实现：WebView 边界场景和真实 keyring 锁定恢复。
-- 第三阶段处理产品级桌面集成：`.desktop`、图标、分享收件、原生分享面板、
-  动态色、可选桌面身份验证、更新与安装包格式；Linux 不处理 URL 默认打开。
-- 在完成正式验收前，Linux 仍不进入 CI 或产品发布产物；能力矩阵继续只开启
-  已通过真机验证的项目。
+- 产品级桌面集成已接入 `.desktop`、图标、显式文件收件、动态色、DEB/RPM
+  构建与发布；Linux 不处理 URL 默认打开，也不注册具体 MIME 类型。
+- Linux Preview 复用 GitHub Release 通道；应用读取 `/etc/os-release` 选择
+  DEB/RPM。首发理论支持 x86_64 的 Ubuntu 24.04+/Debian 13+ 与 Fedora 43/44，
+  实测环境为 Ubuntu 26.04.1、Fedora 44 WSL2 和 Fedora 43 构建容器。
+- Linux 已进入 CI 与 Preview Release，但尚未完成正式功能验收；原生分享面板、
+  RPM 物理机启动、真实 WebDAV、keyring 锁定和 WebView 长边界仍需后续补测。
 
 ## 7. 当前实现中的适配风险
 
@@ -331,7 +334,7 @@ Linux 标为非正式验收，原因不是主流程不可用，而是桌面系�
 | 剩余 10 个文件、16 处 `PlatformSupport` 分支 getter | 已确认均为低层实现或 adapter factory；新增平台时仍可能误复用 | 默认保留；只在出现明确产品语义或新平台实现时拆窄接口 |
 | Darwin 通知初始化尚未接入 | iOS/macOS 即使接入目标也无法正常发本地通知 | 增加 Darwin 初始化与权限分支 |
 | 全桌面平台共用“分享 = 复制文本/定位文件” | macOS 会失去原生分享体验 | 增加桌面分享能力适配，保留降级 |
-| Linux 已有初步真机反馈但未系统验收 | 打开文件/定位、单实例、另存为、文件/目录拖放、终态通知、清理入口、真实全量删除、Cookie、WebView、安全存储、本地备份、文件分享定位、下载目录、路径安全与取消清理已接入并通过基础验证，但原生分享面板仍有差异 | 完成阶段末集中构建；P1 剩余真实 WebDAV、keyring 锁定和 WebView 边界场景 |
+| Linux Preview 已有初步真机反馈但未系统验收 | 打开文件/定位、单实例、另存为、文件/目录拖放、终态通知、清理、Cookie、WebView、安全存储、备份、下载与 DEB/RPM 生命周期已通过基础验证，但原生分享面板和部分真实环境仍缺失 | 继续收集 Preview 反馈；补真实 WebDAV、keyring 锁定、RPM 物理机和 WebView 长边界场景 |
 | HAP 与 APK 更新语义不同 | 直接复用更新服务会向鸿蒙用户展示错误制品 | 使用独立 `UpdateAdapter` 和发布通道 |
 | 后台自动任务只在启动/回前台补检 | 用户可能误以为关闭应用后仍会定时执行 | 在 UI、文档和商店说明中保持同一承诺 |
 

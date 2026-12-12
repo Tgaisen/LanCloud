@@ -170,9 +170,17 @@ jobs:
           retention-days: 7
           compression-level: 0
 
+  linux:
+    name: Linux Preview 构建
+    needs: validate
+    if: needs.validate.outputs.should_release == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/linux-ci.yml
+
   release:
     name: 创建 Release
-    needs: [validate, android, windows]
+    needs: [validate, android, windows, linux]
     if: needs.validate.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -188,6 +196,14 @@ jobs:
         with:
           name: windows-portable
           path: outputs
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-deb
+          path: outputs
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-rpm
+          path: outputs
       - name: 创建/补齐 Release
         shell: pwsh
         env:
@@ -199,4 +215,5 @@ jobs:
           $replaceDraft = [System.Convert]::ToBoolean($env:REPLACE_DRAFT)
           ./tools/release/publish.ps1 `
             -Draft:$draft `
-            -ReplaceDraft:$replaceDraft
+            -ReplaceDraft:$replaceDraft `
+            -RequireLinux:$true

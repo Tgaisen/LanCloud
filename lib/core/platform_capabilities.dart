@@ -11,7 +11,7 @@ enum PlatformInputStyle { touchFirst, pointerFirst, unknown }
 enum DynamicColorSource { none, wallpaper, systemAccent }
 
 /// 当前平台可选择的更新产物。
-enum UpdateArtifact { none, androidApk, windowsPortable }
+enum UpdateArtifact { none, androidApk, windowsPortable, linuxPackage }
 
 /// 当前 Dart 实现能否安全执行的静态平台能力。
 ///
@@ -155,7 +155,7 @@ final class PlatformCapabilities {
     usesPrivateMobileTemporaryDirectory: false,
     usesMobileWebUserAgent: false,
     dynamicColorSource: DynamicColorSource.systemAccent,
-    updateArtifact: UpdateArtifact.none,
+    updateArtifact: UpdateArtifact.linuxPackage,
   );
 
   /// 未知或不支持平台的保守矩阵：所有可选能力保持关闭。

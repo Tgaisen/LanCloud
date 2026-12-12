@@ -1,21 +1,22 @@
 # 发布 CI
 
 GitHub Actions 的发布流程由 [`.github/workflows/release.yml`](../.github/workflows/release.yml)
-驱动，复用 `tools/release/` 下的四段脚本：
+驱动，复用 `tools/release/` 下的脚本：
 
 | 阶段 | 本地脚本 | CI 任务 |
 | --- | --- | --- |
 | 校验 | `tools/release/validate.ps1` | `validate` |
 | Android 构建 | `tools/release/build_android.ps1` | `android` |
-| Linux 构建检查 | `tools/release/build_linux_deb.sh` / `build_linux_rpm.sh` | `linux` |
+| Linux Preview 构建 | `tools/release/build_linux_deb.sh` / `build_linux_rpm.sh` | `linux` |
 | Windows 构建 | `tools/release/build_windows.ps1` | `windows` |
 | 产物发布 | `tools/release/publish.ps1` | `release` |
 
-发版脚本已拆成校验、Android 构建、Windows 构建、产物发布四段；日常发版走
-CI，本地一键发布也复用同一组脚本。
+发版流程拆成校验、Android、Windows、Linux Preview 构建和产物发布；日常发版走
+CI，本地脚本复用校验与 Android/Windows 构建。
 
-`linux/` 已接入独立 CI 构建检查，生成 DEB/RPM Actions artifact，但仍不进入
-tag 或 GitHub Release。步骤见 [LINUX_BUILD.md](LINUX_BUILD.md)。
+`linux/` 复用独立 CI 构建 DEB/RPM，安装后执行 15 秒启动 smoke；两类产物进入
+GitHub Release，并在发布说明中标记为 Linux Preview。步骤见
+[LINUX_BUILD.md](LINUX_BUILD.md)。
 
 `tools/release.ps1` 仍然保留，作为本地一键发版的编排入口；日常构建与发布
 统一使用 `tools\agent.cmd` 和 `tools/release/` 下的正式脚本。
@@ -47,8 +48,8 @@ gh workflow run release.yml -f draft=true -f replace_draft=true
 ```
 
 `replace_draft` 默认关闭，并且只在手动触发、`draft=true` 时生效。校验 job 只有
-只读权限，可能看不到 draft，因此显式替换时会先放行构建；Android 和 Windows
-都构建成功后，有写权限的发布任务会再次确认 Release 仍是 draft，再通过
+只读权限，可能看不到 draft，因此显式替换时会先放行构建；Android、Windows
+和 Linux 都构建成功后，有写权限的发布任务会再次确认 Release 仍是 draft，再通过
 `--force-with-lease` 把 tag 条件更新到本次提交。替换时会清理旧 draft 中不属于
 本次产物清单的文件，Release 仍保持 draft，不会直接公开。
 
@@ -63,9 +64,9 @@ gh workflow run release.yml -f draft=true -f replace_draft=true
 1. 运行 `dart run tool/bump_version.dart` 更新版本号，确认
    `pubspec.yaml` 与 `lib/core/app_info.dart` 一致。
 2. 提交并推送到 `main`。
-3. 等待 `Release` workflow 的校验、Android、Windows、发布四个任务全部成功。
-4. 打开 [Releases](https://github.com/Tgaisen/LanCloud/releases)，检查四个
-   二进制产物和发布说明，确认后点击发布。
+3. 等待 `Release` workflow 的校验、Android、Windows、Linux 和发布任务全部成功。
+4. 打开 [Releases](https://github.com/Tgaisen/LanCloud/releases)，检查六个
+   二进制产物、Linux Preview 说明和更新日志，确认后点击发布。
 
 如果构建失败，修复后重新运行整个 workflow；详见下面的常见问题。
 
@@ -183,8 +184,10 @@ minor/patch 更新互相阻塞。
   或启动问题。
 - `CI: Flutter` 在 `linux/**`、应用图标、Linux 打包脚本、依赖锁或对应
   workflow 改动时执行 Linux release 构建：Ubuntu 生成并安装 DEB，Fedora 43
-  容器生成并安装 RPM。两者只上传 Actions artifact，不进入 GitHub Release。
-- 不能把 Linux CI 构建成功视为完整产品平台验收。
+  容器生成并安装 RPM；两条链都会在 Xvfb/DBus 会话中确认应用持续运行 15 秒。
+  正式 Release workflow 复用该任务，并把 DEB/RPM 上传到 GitHub Release。
+- Linux 产物标记为 Preview；CI 构建成功不代表已完成与 Android、Windows
+  相同范围的产品验收。
 - 仓库默认 `GITHUB_TOKEN` 权限应为只读；只有创建 Release 的任务显式申请
   `contents: write`。
 
@@ -205,18 +208,21 @@ minor/patch 更新互相阻塞。
 - 首次运行需要下载 SDK、Gradle、Flutter 引擎等冷缓存内容，通常比后续运行慢；
   当前实测整条 Release workflow 约 13–20 分钟。任务显示进行中但暂时没有
   新日志时，先等待构建步骤完成。
-- tag 只在 Android 和 Windows 都构建成功后的 `release` job 中创建；如果上传
-  阶段失败，tag 或 draft 可能已经存在，重跑同一个 workflow 会补齐或覆盖产物。
+- tag 只在 Android、Windows 和 Linux 都构建成功后的 `release` job 中创建；
+  如果上传阶段失败，tag 或 draft 可能已经存在，重跑同一个 workflow 会补齐或
+  覆盖产物。
 
 ## 产物
 
-成功后会得到四个二进制产物：
+成功后会得到六个二进制产物：
 
 ```text
 LanCloud_android_<版本>_arm64-v8a.apk
 LanCloud_android_<版本>_armeabi-v7a.apk
 LanCloud_android_<版本>_x86_64.apk
 LanCloud_windows_<版本>_x64_portable.zip
+LanCloud_linux_<版本>_amd64.deb
+LanCloud_linux_<版本>_x86_64.rpm
 ```
 
 GitHub Release 页面会直接展示每个资产的 SHA-256，因此不再额外生成和上传
@@ -225,6 +231,11 @@ GitHub Release 页面会直接展示每个资产的 SHA-256，因此不再额外
 Windows 产物是绿色便携版，解压后运行；内嵌网页功能仍需要系统安装 WebView2
 运行时。构建目录中的 `lancloud.exe.WebView2` 属于本机运行数据，不会被打进
 发布 zip。
+
+Linux DEB/RPM 只提供 x86_64。当前理论支持范围为 Ubuntu 24.04+ / Debian 13+
+与 Fedora 43/44；实测环境包括 Ubuntu 26.04.1、Fedora 44 WSL2 和 Fedora 43
+构建容器。RHEL 与其他发行版暂不承诺。应用会读取 `/etc/os-release` 选择
+DEB 或 RPM，无法可靠识别时回退 Release 页面。
 
 构建时间会写入「关于 → 构建信息」和「相关信息」的 `BUILD_TIME`。本地
 `build-*` / `package-*` 只注入构建时间；`GIT_COMMIT` 只由 GitHub Actions
@@ -260,6 +271,10 @@ powershell -ExecutionPolicy Bypass -File tools/release.ps1 -DryRun
 远端 tag 是否已经存在。CI 会从 `main` 的提交直接构建，不需要你在本地手动
 打 tag 或推送 tag；`release` job 会在产物齐全后创建并推送 `v<版本>`。
 
+本地 Windows 一键发布只构建 Android 与 Windows；完整 Linux Preview Release
+应使用 GitHub Actions。若直接调用 `publish.ps1` 并要求 Linux 资产，可传
+`-RequireLinux:$true`，脚本会校验恰好存在一个 DEB 和一个 RPM。
+
 本地脚本和 CI 都默认创建 draft Release，避免误公开。确认产物和说明后，再到
 GitHub Releases 页面点击发布。
 
@@ -268,6 +283,9 @@ GitHub Releases 页面点击发布。
 发布说明以 GitHub Releases 为唯一归档，不再在仓库中保存各版本副本。CI 和本地
 默认都使用 `gh --generate-notes`，分类规则见
 [`.github/release.yml`](../.github/release.yml)。
+
+Release CI 会在自动生成的说明末尾追加固定的 `## Linux Preview` 小节，声明
+当前支持范围与验收边界；已存在的小节不会重复追加。
 
 需要临时覆盖时，可给 `tools/release.ps1` 或 `tools/release/publish.ps1` 传入
 显式的 `-NotesFile <路径>`。文件格式和 App 更新日志的截取约定见
@@ -294,9 +312,9 @@ workflow。
 `tools/release/build_windows.ps1` 开头的提示安装 C++ 工作负载和 NuGet；
 CI 使用托管 runner，不需要本地配置。
 
-**Release 是 draft，怎么发布**：打开 Releases 页面，检查四个二进制产物、
-发布说明（默认自动生成）后点击发布。draft 不会被普通用户看到，也不会被更新
-检查当作正式版本。
+**Release 是 draft，怎么发布**：打开 Releases 页面，检查六个二进制产物、
+Linux Preview 说明和更新日志后点击发布。draft 不会被普通用户看到，也不会被
+更新检查当作正式版本。
 
 **构建很慢或看起来没有日志**：首次运行要下载 SDK、Gradle 和 Flutter 引擎，
 构建步骤可能长时间没有新日志。当前实测整条流程约 13–20 分钟，先看 job
