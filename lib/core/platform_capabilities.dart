@@ -146,7 +146,7 @@ final class PlatformCapabilities {
     supportsPersistentProgressNotifications: false,
     supportsEdgeToEdgeSystemUi: false,
     supportsSystemShare: false,
-    supportsSystemFileSave: false,
+    supportsSystemFileSave: true,
     supportsSafDirectory: false,
     supportsPermissionManagement: false,
     supportsDefaultLinkSettings: false,

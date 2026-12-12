@@ -165,6 +165,9 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
   首实例保持运行，第二次启动返回 0 且进程数仍为 1；D-Bus 捕获到
   `org.gtk.Application.Activate`，运行中 SQLite `PRAGMA quick_check` 返回 `ok`。
   用户另已目视确认重复启动会显示“已就绪”提示，不会创建新窗口。
+- Linux 系统另存为已在 Ubuntu 真机通过 `org.freedesktop.portal.FileChooser`
+  完成日志导出；保存文件 6404 字节、69 行，内容包含真实启动与 WebView 日志，
+  多次保存结果 SHA-256 一致。
 - 以上只证明构建与安装链路正常；登录、分享解析、后台传输、备份恢复、返回手势、
   Windows 拖放等人工功能验收仍需单独记录。
 
@@ -204,10 +207,10 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
   `gio open`，单元测试已覆盖命令、文件缺失、无关联程序与定位目录；真实 UI
   打开/定位仍待人工验收。Linux runner 已启用 `GtkApplication` 唯一性，并在
   重复启动时呈现已有窗口；用户已确认不会创建新窗口，更完整的并发数据场景
-  仍待人工验收。
-- Linux 的另存为能力仍关闭、拖放能力仍关闭、通知尚未初始化 Linux 后端，
-  `local_auth` 也没有 Linux 实现；这些均不应因为“常规功能初步可用”提前视为
-  已验收。人工验收清单见 [LINUX_ACCEPTANCE.md](LINUX_ACCEPTANCE.md)。
+  仍待人工验收。Linux 另存为已通过日志导出真机验证；拖放能力仍关闭、通知
+  尚未初始化 Linux 后端，`local_auth` 也没有 Linux 实现；这些均不应因为
+  “常规功能初步可用”提前视为已验收。人工验收清单见
+  [LINUX_ACCEPTANCE.md](LINUX_ACCEPTANCE.md)。
 - Windows OverlayPortal/UIA 上游间歇风险继续观察，不误判为业务回归。
 - 日志清理已增加 Windows 临时目录有界重试，清理用例也会等待目录可见性与
   新文件重建；分享密码恢复测试的真实 sqlite 等待上限已从 5 秒调整为 30 秒。

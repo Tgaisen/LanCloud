@@ -117,7 +117,7 @@ void main() {
       );
     });
 
-    test('应该为 Linux 保守关闭所有可选能力', () {
+    test('应该为 Linux 只开启已实现的文件另存为', () {
       _expectCapabilities(
         PlatformCapabilities.forPlatform(TargetPlatform.linux),
         const PlatformCapabilities(
@@ -131,7 +131,7 @@ void main() {
           supportsPersistentProgressNotifications: false,
           supportsEdgeToEdgeSystemUi: false,
           supportsSystemShare: false,
-          supportsSystemFileSave: false,
+          supportsSystemFileSave: true,
           supportsSafDirectory: false,
           supportsPermissionManagement: false,
           supportsDefaultLinkSettings: false,

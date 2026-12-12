@@ -105,7 +105,7 @@ Dart 侧可先实施的拆分、能力开关和分批改造计划见
 | 默认下载位置 | ✅ Android 10+ 公共 `Download/LanCloud`；旧系统回退应用目录 | ✅ 系统下载目录下的 `LanCloud` | ✅ 系统 Downloads 下的 `LanCloud`；回退应用文档目录 | — 需文档目录/公共目录适配 | ◐ 已改为系统 Downloads → 应用文档目录，iOS 构建与人工验收待补 | — 可走系统下载目录，无工程 |
 | 公共 Downloads 写入 | ✅ Android 10+ MediaStore | N/A | N/A；直接写普通文件路径 | — 需 OHOS 公共目录设计 | ○ 未实现 | — |
 | 自定义下载目录 | ✅ SAF 持久授权；部分公共目录直接用路径 | ✅ 系统目录选择器 | ◐ `FilePicker.pickDirectory` 路径已接线，待专项验收 | — DocumentViewPicker/文件框架待适配 | ○ 当前无 iOS 专用目录授权实现 | — 可复用目录选择器，无工程 |
-| “另存为”导出 | ✅ `ACTION_CREATE_DOCUMENT` | ✅ `file_picker` 保存 | ○ 当前能力关闭；`file_picker` Linux 已具备保存实现，待开启验收 | — 需文件保存能力 | ◐ 已接 `file_picker.saveFile`，iOS 构建与人工验收待补 | — 桌面保存路径可复用 |
+| “另存为”导出 | ✅ `ACTION_CREATE_DOCUMENT` | ✅ `file_picker` 保存 | ✅ `file_picker.saveFile`；门户保存真实日志文件已验证 | — 需文件保存能力 | ◐ 已接 `file_picker.saveFile`，iOS 构建与人工验收待补 | — 桌面保存路径可复用 |
 | 打开已下载文件 | ✅ URI/FileProvider 经系统应用打开 | ✅ 文件关联程序 | ◐ Linux 使用 `xdg-open` 并回退 `gio open`，单元测试通过；真机 UI 待验收 | — 需文件 URI 与 MIME 适配 | ◐ `open_filex` 路径可复用 | — `open` 路径可复用 |
 | 分享/导出已下载文件 | ✅ 单文件、多文件系统分享 | ✅ 用资源管理器定位文件替代系统分享面板 | ◐ 文本可走剪贴板；文件定位与“打开已下载文件”共用命令问题 | — 需 Share Kit | ○ gateway 关闭原生分享；自定义 Swift 通道未实现 | — 当前只会定位文件，不会调系统分享面板 |
 | 多任务队列、暂停/继续、断点续传 | ✅ | ✅ | ◐ Dart/文件路径逻辑初步可用，待专项验收 | — Dart 逻辑可复用，存储与文件权限待适配 | ◐ Dart 逻辑可复用，待验收 | — Dart 逻辑可复用 |
@@ -233,7 +233,7 @@ Linux 标为非正式验收，原因不是主流程不可用，而是桌面系�
 | WebView 登录 / 个人中心 | `webview_all`、Cookie、JS Channel | 初步可用；补真实蓝奏云账号、保存流程与长页面回归 | P1 |
 | 文件选择与下载 | `file_picker`、Downloads/LanCloud、普通路径 | 初步可用；补取消、重名、自定义目录和特殊字符文件验收 | P1 |
 | 打开文件 / 定位文件夹 | `MacOSSystemOpenAdapter` / `LinuxSystemOpenAdapter` | macOS 保持 `open`；Linux 优先 `xdg-open` 并回退 `gio open`，单元测试已覆盖，Ubuntu 真机 UI 待验收 | **P0 部分完成** |
-| “另存为” | `file_picker.saveFile` 已有通用实现 | Linux 能力仍为 false，导致备份/日志导出不可用；真机通过后翻转能力 | P1 |
+| “另存为” | `file_picker.saveFile` + XDG portal | Linux 能力已开启；运行日志通过门户保存并核对内容，备份导出复用同一路径 | **P1 已完成** |
 | 单实例 | Linux runner 使用 `GtkApplication` 唯一性 | 第二次启动已转发 `Activate` 并退出；用户真机确认不创建新窗口，并发数据场景待专项验收 | **P0 已完成** |
 | 拖放上传 | `desktop_drop` 声明支持 Linux | 能力矩阵仍关闭；验证文件/目录拖入后翻转 `supportsDesktopDrop` | P1 |
 | 本地通知 | `flutter_local_notifications` 声明支持 Linux | `NotificationService` 只初始化 Android/Windows，未提供 Linux settings | P1 |
@@ -301,13 +301,14 @@ Linux 标为非正式验收，原因不是主流程不可用，而是桌面系�
 - Ubuntu 真机已有初步可用反馈；文件打开/定位 adapter 已拆分并通过 Windows、
   Ubuntu 单元测试及 Linux Release 构建/启动 smoke。Linux 单实例也已通过双启动
   和数据库 smoke，并经用户真机确认不会创建新窗口；后续继续完成真实 UI
-  打开/定位和数据并发验收。
-- 第二阶段开启并验收已有实现：`file_picker.saveFile`、下载目录、拖放上传、
-  Linux 本地通知、XDG 应用数据目录和全量清理。
+  打开/定位和数据并发验收。Linux `file_picker.saveFile` 已通过日志导出真机
+  验证，备份导出复用该路径。
+- 第二阶段继续开启并验收已有实现：下载目录、拖放上传、Linux 本地通知、
+  XDG 应用数据目录和全量清理。
 - 第三阶段处理产品级桌面集成：`.desktop`、图标、MIME/URL handler、分享收件、
   动态色、安全查看 Cookie、更新与安装包格式。
-- 在完成正式验收前，Linux 仍不进入 CI 或产品发布产物；当前能力矩阵继续
-  fail closed。
+- 在完成正式验收前，Linux 仍不进入 CI 或产品发布产物；能力矩阵继续只开启
+  已通过真机验证的项目。
 
 ## 7. 当前实现中的适配风险
 
@@ -317,7 +318,7 @@ Linux 标为非正式验收，原因不是主流程不可用，而是桌面系�
 | 剩余 10 个文件、16 处 `PlatformSupport` 分支 getter | 已确认均为低层实现或 adapter factory；新增平台时仍可能误复用 | 默认保留；只在出现明确产品语义或新平台实现时拆窄接口 |
 | 通知初始化只声明 Android/Windows | iOS/macOS 即使接入目标也无法正常发本地通知 | 增加 Darwin 初始化与权限分支 |
 | 全桌面平台共用“分享 = 复制文本/定位文件” | macOS 会失去原生分享体验 | 增加桌面分享能力适配，保留降级 |
-| Linux 已有初步真机反馈但未系统验收 | 打开文件/定位与单实例已接入并通过基础 smoke，但打开/定位 UI、保存、通知、拖放和分享仍有已知差异 | 先完成打开/定位 UI 验收，再逐项开启能力并建立验收清单 |
+| Linux 已有初步真机反馈但未系统验收 | 打开文件/定位、单实例和另存为已接入并通过基础验证，但打开/定位 UI、通知、拖放和分享仍有已知差异 | 先完成打开/定位 UI 验收，再逐项开启能力并建立验收清单 |
 | HAP 与 APK 更新语义不同 | 直接复用更新服务会向鸿蒙用户展示错误制品 | 使用独立 `UpdateAdapter` 和发布通道 |
 | 后台自动任务只在启动/回前台补检 | 用户可能误以为关闭应用后仍会定时执行 | 在 UI、文档和商店说明中保持同一承诺 |
 

@@ -53,10 +53,11 @@ void main() {
       expect(system.dialogTitles, isEmpty);
     });
 
-    test('Windows 与 iOS 应该使用通用另存为对话框', () async {
+    test('Windows、iOS 与 Linux 应该使用通用另存为对话框', () async {
       for (final (:name, :capabilities) in [
         (name: 'Windows', capabilities: PlatformCapabilities.windows),
         (name: 'iOS', capabilities: PlatformCapabilities.ios),
+        (name: 'Linux', capabilities: PlatformCapabilities.linux),
       ]) {
         final saf = _FakeSafFileSaveGateway();
         final system = _FakeSystemFileSaveDialog();
@@ -103,7 +104,7 @@ void main() {
         fileName: 'source.pdf',
         dialogTitle: '导出文件',
         mime: 'application/pdf',
-        capabilities: PlatformCapabilities.linux,
+        capabilities: PlatformCapabilities.macOS,
         safFileSaveGateway: saf,
         systemFileSaveDialog: system,
       );
