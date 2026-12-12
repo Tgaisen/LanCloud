@@ -17,6 +17,53 @@ struct _MyApplication {
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
+constexpr int kDefaultWindowWidth = 856;
+constexpr int kDefaultWindowHeight = 620;
+constexpr int kMinWindowWidth = 425;
+constexpr int kMinWindowHeight = 445;
+
+static void my_application_set_min_size(GtkWindow* window, GtkWidget* content) {
+  GdkGeometry geometry = {};
+  geometry.min_width = kMinWindowWidth;
+  geometry.min_height = kMinWindowHeight;
+  gtk_window_set_geometry_hints(
+      window, GTK_WIDGET(window), &geometry, GDK_HINT_MIN_SIZE);
+  GdkWindow* gdk_window = gtk_widget_get_window(GTK_WIDGET(window));
+  if (gdk_window != nullptr) {
+    gdk_window_set_geometry_hints(gdk_window, &geometry, GDK_HINT_MIN_SIZE);
+  }
+  gtk_widget_set_size_request(
+      content, kMinWindowWidth, kMinWindowHeight);
+  gtk_widget_queue_resize(content);
+  gtk_widget_queue_resize(GTK_WIDGET(window));
+}
+
+static gboolean my_application_configure_event(GtkWidget* widget,
+                                               GdkEvent* event,
+                                               gpointer user_data) {
+  auto* configure = reinterpret_cast<GdkEventConfigure*>(event);
+  if (configure->width >= kMinWindowWidth &&
+      configure->height >= kMinWindowHeight) {
+    return GDK_EVENT_PROPAGATE;
+  }
+  gtk_window_resize(GTK_WINDOW(widget),
+                    configure->width < kMinWindowWidth ? kMinWindowWidth
+                                                       : configure->width,
+                    configure->height < kMinWindowHeight ? kMinWindowHeight
+                                                         : configure->height);
+  return GDK_EVENT_STOP;
+}
+
+static gboolean my_application_apply_min_size_idle(gpointer user_data) {
+  GtkWindow* window = GTK_WINDOW(user_data);
+  GtkWidget* content = gtk_bin_get_child(GTK_BIN(window));
+  if (content != nullptr) {
+    my_application_set_min_size(window, content);
+  }
+  g_object_unref(window);
+  return G_SOURCE_REMOVE;
+}
+
 static void my_application_dispatch_link(MyApplication* self,
                                          const gchar* uri) {
   g_autoptr(FlValue) link = fl_value_new_string(uri);
@@ -157,7 +204,9 @@ static void my_application_setup_share_inbox_channel(MyApplication* self,
 
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
-  gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
+  GtkWidget* window = gtk_widget_get_toplevel(GTK_WIDGET(view));
+  gtk_widget_show(window);
+  g_idle_add(my_application_apply_min_size_idle, g_object_ref(window));
 }
 
 // Implements GApplication::activate.
@@ -172,7 +221,24 @@ static void my_application_activate(GApplication* application) {
 
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
-  gtk_window_set_default_size(window, 1280, 720);
+  int default_width = kDefaultWindowWidth;
+  int default_height = kDefaultWindowHeight;
+  GdkDisplay* display = gtk_widget_get_display(GTK_WIDGET(window));
+  GdkMonitor* monitor = gdk_display_get_primary_monitor(display);
+  if (monitor == nullptr && gdk_display_get_n_monitors(display) > 0) {
+    monitor = gdk_display_get_monitor(display, 0);
+  }
+  if (monitor != nullptr) {
+    GdkRectangle workarea = {};
+    gdk_monitor_get_workarea(monitor, &workarea);
+    if (default_width > workarea.width) default_width = workarea.width;
+    if (default_height > workarea.height) default_height = workarea.height;
+  }
+  gtk_window_set_position(window, GTK_WIN_POS_CENTER);
+  gtk_window_set_default_size(window, default_width, default_height);
+  g_signal_connect(
+      window, "configure-event",
+      G_CALLBACK(my_application_configure_event), nullptr);
 
   // If you want to use a header bar, uncomment the following lines.
   // Header bars are commonly used in GNOME based desktop environments and
@@ -196,7 +262,10 @@ static void my_application_activate(GApplication* application) {
   gdk_rgba_parse(&background_color, "#000000");
   fl_view_set_background_color(view, &background_color);
   gtk_widget_show(GTK_WIDGET(view));
-  gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));
+  GtkWidget* content = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+  gtk_box_pack_start(GTK_BOX(content), GTK_WIDGET(view), TRUE, TRUE, 0);
+  gtk_widget_show(content);
+  gtk_container_add(GTK_CONTAINER(window), content);
 
   // Show the window when Flutter renders.
   // Requires the view to be realized so we can start rendering.
