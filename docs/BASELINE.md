@@ -9,7 +9,7 @@
 
 | 命令 | 口径 | 结果 | 耗时 |
 | --- | --- | --- | --- |
-| `tools\agent.cmd test` | 全量（Windows，Flutter 3.50.3 升级后） | **1125 tests, all passed** | 约 4 min 31 s |
+| `tools\agent.cmd test` | 全量（Windows，Flutter 3.50.3 升级后） | **1130 tests, all passed** | 约 3 min 23 s |
 | `tools\agent.cmd test` | 增量（WebView/Cookie 迁移收口，28 个测试文件） | **176 tests, all passed** | 约 24 s |
 | `tools\agent.cmd test` | 增量（Linux 系统文件打开 adapter，1 个测试文件） | **8 tests, all passed** | 约 13 s |
 | `tools\agent.cmd test` | 增量（Linux 桌面拖拽与目录展开，24 个测试文件） | **167 tests, all passed** | 约 27 s |
@@ -20,6 +20,7 @@
 | `tools\agent.cmd test` | 增量（Linux 默认与自定义下载目录，2 个测试文件） | **10 tests, all passed** | 约 10 s |
 | `tools\agent.cmd test` | 增量（Linux 下载文件名与路径安全，4 个测试文件） | **26 tests, all passed** | 约 15 s |
 | `tools\agent.cmd test` | 增量（Linux 取消下载与断点清理，1 个测试文件） | **3 tests, all passed** | 约 8 s |
+| `tools\agent.cmd test` | 增量（Linux 安全存储异常与 Secret Service 守卫，21 个测试文件） | **144 tests, all passed** | 约 29 s |
 | `tools\agent.cmd format` | WebView/Cookie 迁移 | 423 files，0 changed | 约 6 s |
 | `tools\agent.cmd analyze` | 全量 | No issues found | 约 15–22 s |
 | `tools\agent.cmd analyze` | 增量（移动端个人中心 WebView 兼容层，3 个 Dart 文件） | No issues found | 约 8 s |
@@ -48,9 +49,9 @@
 不要把增量结果当成全量结论。本次 Flutter 3.50.3 升级涉及的 4 个 Dart 文件
 增量分析通过；最近一次全量分析基线来自 Flutter 3.50.0，仍为 No issues found。
 
-普通测试用例总数为 1128，包含 4 项 Windows golden 测试；最近一次全量覆盖
-运行 1125 项全部通过。另有 4 项 Windows integration smoke，独立通过且不计入
-1128。既有基线包含降级数据库幂等迁移、
+普通测试用例总数为 1131，包含 4 项 Windows golden 测试；最近一次全量覆盖
+运行 1130 项全部通过。另有 4 项 Windows integration smoke，独立通过且不计入
+1131。既有基线包含降级数据库幂等迁移、
 Windows 数据目录入口、全量数据清理、传输取消与启动补清理覆盖；
 此前相比 `ff3ea87` 的 1061 项增加了目录与拖拽、Golden、
 首次启动 integration 等覆盖；
@@ -85,7 +86,7 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
 | `lib` 总行数 | 67,953 |
 | `test` 测试文件 | 233 个 `*_test.dart` + 7 个 `test/support/*.dart` |
 | `test` 总行数 | 43,456 |
-| `test` 用例数 | 1128 |
+| `test` 用例数 | 1131 |
 | `integration_test` 文件 / 用例 | 3 / 9（Windows 4 项 + Android 原生 5 项） |
 | `lib/ui` 平铺文件 | 68 |
 | `lib/core` | 65 个平铺文件 + 6 个子系统目录 |
@@ -106,7 +107,7 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
 
 ## 测试安全网
 
-- 当前用例总数为 1128；最近一次 Windows 全量 1125 项全部通过；
+- 当前用例总数为 1131；最近一次 Windows 全量 1130 项全部通过；
   平台能力矩阵与 UI、
   扫码、分享、文件、下载、启动、系统分享、系统设置、更新交付、本地通知门控
   通知设置可见性、缓存清理、设备信息分支、WebView 登录 UA、动态色来源路由
@@ -204,6 +205,10 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
 - Linux WebView 已用真实账号完成网页登录、Cookie 捕获和账号落盘；桌面/移动端
   个人中心均加载成功。中文昵称“用户名”通过输入法修改并保存，冷启动后账号和
   昵称仍存在，二次打开个人中心仍能自动回写 Cookie 并完成 100% 加载。
+- Linux Secret Service 正常时账号与 WebDAV 安全存储继续工作；隔离 D-Bus
+  session 缺失 `org.freedesktop.secrets` 时，会先得到受控
+  `SecretServiceUnavailable`，应用保持运行并显示通用安全存储提示，不再触发
+  原生插件 abort。
 - 以上只证明构建与安装链路正常；登录、分享解析、后台传输、备份恢复、返回手势、
   Windows 拖放等人工功能验收仍需单独记录。
 

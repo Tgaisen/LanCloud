@@ -66,7 +66,8 @@ class Account {
 
 class AccountStore {
   /// [storage] 只用于测试注入内存实现，默认走系统安全存储。
-  AccountStore([this._storage = lanCloudSecureStorage]);
+  AccountStore([FlutterSecureStorage? storage])
+    : _storage = storage ?? lanCloudSecureStorage;
 
   /// 登录凭据放安全存储；测试里注入内存实现。
   final FlutterSecureStorage _storage;
@@ -76,6 +77,9 @@ class AccountStore {
 
   List<Account> accounts = [];
   String? activeUid;
+  Object? secureStorageLoadError;
+
+  bool get secureStorageUnavailable => secureStorageLoadError != null;
 
   Future<void> load() async {
     try {
@@ -87,9 +91,11 @@ class AccountStore {
             .toList();
       }
       activeUid = await _storage.read(key: _keyActive);
-    } catch (_) {
+      secureStorageLoadError = null;
+    } catch (error) {
       accounts = [];
       activeUid = null;
+      secureStorageLoadError = error;
     }
     if (accounts.isNotEmpty &&
         (activeUid == null || byUid(activeUid!) == null)) {
@@ -282,5 +288,6 @@ class AccountStore {
     } else {
       await _storage.write(key: _keyActive, value: activeUid);
     }
+    secureStorageLoadError = null;
   }
 }

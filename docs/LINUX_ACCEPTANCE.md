@@ -33,6 +33,7 @@ Secret Service 可用。
 | 打开下载文件 / 定位文件夹 | ✅ 初步通过 | TXT/PDF/PNG/ZIP 与目录定位真实通过；无关联文件返回明确失败 |
 | 文件拖放上传 | ✅ 初步通过 | 普通文件拖入 1 个、目录递归展开 2 个，真机全部上传成功 |
 | 本地通知 | ✅ 初步通过 | Linux 初始化成功；终态/收藏更新通知可显示，默认动作“打开”，常驻进度仍关闭 |
+| 安全存储 | ✅ 初步通过 | 正常 Secret Service、缺失服务、账号重启和全量删除通过；真实锁定未主动制造 |
 | 数据目录与清理入口 | ✅ 初步通过 | 应用数据/日志目录真实打开；真实删除后进程退出，冷启动不恢复账号 |
 | 文件分享定位 | ✅ 初步通过 | 分享已下载文件时文件管理器打开所在目录；Linux 暂无原生分享面板 |
 | 查看 Cookie 身份验证 | ✅ 降级明确 | `local_auth` 无 Linux 实现；入口禁用并说明不可用，不显示 Cookie |
@@ -106,6 +107,9 @@ Secret Service 可用。
 | 网页登录与 Cookie 落盘 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | 真实账号登录成功，关闭登录页后账号自动保存 |
 | 桌面/移动个人中心 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | 两个个人中心均 100% 加载；移动端中文昵称修改并保存成功 |
 | WebView 冷启动恢复 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | 重启后账号与“用户名”昵称仍在，个人中心再次加载成功 |
+| Secret Service 正常路径 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | 账号与 Cookie 可持久化，重启后自动恢复 |
+| Secret Service 缺失 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | 隔离 D-Bus session 中受控报错并继续运行，原生插件未 abort |
+| Secret Service 锁定与重解锁 | 未执行 |  | 未主动锁定真实 keyring；`KeyringLocked` 映射由单元测试与插件错误码覆盖 |
 | 文件选择与传输 | 初步通过 | 待补充 | 待专项回归 |
 | 默认下载目录 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | 默认路径为 `~/下载/LanCloud` |
 | 自定义下载目录 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | 目录选择与持久化成功，`bp.xml.zip` 实际下载到所选目录 |

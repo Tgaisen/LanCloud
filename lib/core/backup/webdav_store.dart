@@ -24,7 +24,7 @@ class WebdavStore {
   static const _keyLastSuccessAt = 'webdav_last_success_at';
   static const _keyLastAttemptAt = 'webdav_last_attempt_at';
   static const _keyLastError = 'webdav_last_backup_error';
-  static const _storage = lanCloudSecureStorage;
+  static final _storage = lanCloudSecureStorage;
 
   String url = '';
   String username = '';

@@ -1,4 +1,5 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/core/data/account_store.dart';
 import 'package:lancloud/core/data/secure_storage.dart';
@@ -52,6 +53,23 @@ class _MemoryStorage extends FlutterSecureStorage {
   }
 }
 
+class _FailingStorage extends FlutterSecureStorage {
+  const _FailingStorage(this.error);
+
+  final Object error;
+
+  @override
+  Future<String?> read({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async => throw error;
+}
+
 Future<AccountStore> storeWith(List<Account> accounts, {String? active}) async {
   final store = AccountStore(
     _MemoryStorage({
@@ -65,6 +83,21 @@ Future<AccountStore> storeWith(List<Account> accounts, {String? active}) async {
 }
 
 void main() {
+  test('安全存储被锁时保留错误状态，不伪装成空账号', () async {
+    final error = PlatformException(
+      code: 'KeyringLocked',
+      message: 'keyring locked',
+    );
+    final store = AccountStore(_FailingStorage(error));
+
+    await store.load();
+
+    expect(store.accounts, isEmpty);
+    expect(store.activeUid, isNull);
+    expect(store.secureStorageUnavailable, isTrue);
+    expect(store.secureStorageLoadError, same(error));
+  });
+
   test('安全存储保留 v9 → v10 迁移路径', () {
     expect(
       lanCloudSecureStorage.wOptions.toMap()['useBackwardCompatibility'],
