@@ -116,7 +116,7 @@ Dart 侧可先实施的拆分、能力开关和分批改造计划见
 
 | 功能 | Android | Windows | Linux | HarmonyOS NEXT | iOS | macOS |
 | --- | --- | --- | --- | --- | --- | --- |
-| 接收其他应用分享的文本/文件 | ✅ 已声明单文件和多文件 Intent | ○ 无系统分享接收 | ○ 无 `.desktop`/CLI 分享收件入口 | — Share Kit/入口待实现 | ○ 插件支持 iOS，但分享扩展和 App Group 未配置 | — 无工程 |
+| 接收其他应用分享的文本/文件 | ✅ 已声明单文件和多文件 Intent | ○ 无系统分享接收 | ◐ 支持显式文件参数和单实例转发；不注册 MIME 类型候选 | — Share Kit/入口待实现 | ○ 插件支持 iOS，但分享扩展和 App Group 未配置 | — 无工程 |
 | 作为蓝奏云链接默认打开方式 | ✅ 声明 `lanzoua.com` 至 `lanzouz.com` 的 `VIEW` 过滤 | ○ | ○ Linux 不处理 URL 默认打开 | — Ability/URI 入口待实现 | ○ 无 URL Types/Universal Links 声明 | — 无工程 |
 | 拖拽文件 | ✅ | ✅；目录会展开为文件 | ✅ `desktop_drop`；普通文件和目录递归展开已真机验收 | — 可选能力，插件需适配 | N/A | — `desktop_drop` 支持，无工程 |
 | 拖拽分享链接文本 | ✅ | ○ Windows 插件拿不到拖拽文本 | ○ 当前能力关闭；桌面文本拖拽未验证 | — | N/A | — 桌面端当前同样只接收文件 |
@@ -181,6 +181,8 @@ Dart 侧可先实施的拆分、能力开关和分批改造计划见
 - Linux 使用 `desktop_drop` 接收文件与目录，目录会递归展开为普通文件后进入
   统一上传流程；拖拽文本仍未开启。Linux 保留显式命令行 URL 参数和单实例
   转发的底层能力，但不注册 HTTPS MIME handler，不作为蓝奏云链接默认打开方式。
+  文件收件同样只支持显式文件参数；不注册具体 MIME 类型，不进入文件管理器默认
+  打开候选。
 - iOS 的 `receive_sharing_intent` 插件声明支持 iOS，但要真正接收分享还需 Share
   Extension、App Group、Info.plist 和扩展目标配置；当前工程均没有。
 - macOS 可复用 `desktop_drop` 的桌面文件拖入，但系统分享目前仍会被降级为
@@ -250,7 +252,7 @@ Linux 标为非正式验收，原因不是主流程不可用，而是桌面系�
 | 查看 Cookie 验证 | `local_auth` + `CookieAuth` 平台守卫 | Linux 已在插件调用前 fail closed，入口禁用并说明原因；未来如需启用再引入桌面认证方案 | **P1 策略完成** |
 | 应用数据目录 / 全量清理 | `PlatformAppDataResetService` + 桌面目录打开端口 | Linux 入口、目录打开与真实全量删除均已通过；补删标记使用 XDG runtime | **P1 完成** |
 | 系统分享 | 桌面文本走剪贴板，文件走“定位” | 文本可用；文件定位已复用 `SystemOpenAdapter` 并真机打开所在目录，无原生分享面板 | **P1 定位完成** |
-| 深链 / 分享收件箱 | URL 参数和单实例底层转发已接入 | Linux 不处理 URL 默认打开；分享收件入口另行评估 | P2 |
+| 深链 / 分享收件箱 | URL/文件参数和单实例底层转发已接入 | Linux 不处理 URL 默认打开，也不注册具体 MIME 类型进入文件管理器候选 | **P2B 完成** |
 | 应用图标 / 桌面入口 | Linux runner 只有可执行文件 | 需要安装包、`.desktop`、图标和 desktop database 更新 | P2 |
 | 动态主题色 | `dynamic_color` Linux 插件 | 已开启 `DynamicColorSource.systemAccent`；XDG Portal 与 GTK 回退均在 GNOME 真机确认 | **P2C 完成** |
 | 应用内更新 | `UpdateArtifact.none` | 没有 Linux 分发格式与更新策略；先确定 AppImage/deb/Flatpak 等方案 | P2 |

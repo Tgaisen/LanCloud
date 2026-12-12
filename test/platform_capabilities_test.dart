@@ -125,7 +125,7 @@ void main() {
           inputStyle: PlatformInputStyle.pointerFirst,
           supportsCameraCapture: false,
           supportsDocumentProviderUpload: false,
-          supportsIncomingShare: false,
+          supportsIncomingShare: true,
           supportsForegroundTask: false,
           supportsLocalNotifications: true,
           supportsPersistentProgressNotifications: false,

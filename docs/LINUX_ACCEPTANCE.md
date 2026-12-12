@@ -32,6 +32,7 @@ Secret Service 可用。
 | “另存为” | ✅ 初步通过 | `file_picker.saveFile` 已开启，通过 XDG portal 保存日志并核对文件内容 |
 | 打开下载文件 / 定位文件夹 | ✅ 初步通过 | TXT/PDF/PNG/ZIP 与目录定位真实通过；无关联文件返回明确失败 |
 | 文件拖放上传 | ✅ 初步通过 | 普通文件拖入 1 个、目录递归展开 2 个，真机全部上传成功 |
+| 显式文件参数收件 | ✅ 初步通过 | `%F` 冷启动与单实例文件参数均接入；不注册具体 MIME 类型候选 |
 | 本地通知 | ✅ 初步通过 | Linux 初始化成功；终态/收藏更新通知可显示，默认动作“打开”，常驻进度仍关闭 |
 | 安全存储 | ✅ 初步通过 | 正常 Secret Service、缺失服务、账号重启和全量删除通过；真实锁定未主动制造 |
 | 数据目录与清理入口 | ✅ 初步通过 | 应用数据/日志目录真实打开；真实删除后进程退出，冷启动不恢复账号 |
@@ -96,7 +97,8 @@ Secret Service 可用。
   尚未安装到系统 XDG 数据目录）；
 - MIME/URL handler、分享收件和单实例转发（P2B1 已完成 URL 参数、Dart
   通道握手与单实例 command-line 转发；Linux 不处理 URL 默认打开，不声明
-  全局 HTTPS MIME handler）；
+  全局 HTTPS MIME handler；P2B2 已完成显式文件参数收件，不注册具体 MIME
+  类型进入文件管理器候选）；
 - Linux 安装包和更新策略；
 - Linux CI、构建产物和发布说明。
 
@@ -134,4 +136,5 @@ Secret Service 可用。
 | 单实例并发写入 | 未执行 |  | 待覆盖下载、收藏修改和设置保存期间再次启动 |
 | Bundle 桌面入口与图标 | 通过（静态集成） | Ubuntu 26.04.1 / GNOME / Wayland（SSH） | `desktop-file-validate` 无输出；Exec 存在且可执行；GTK 在 48/192/256px 均解析到 hicolor 图标；`update-desktop-database` 成功，当前无 MIME 关联 |
 | URL 参数与单实例底层转发 | 通过（隔离 D-Bus） | Ubuntu 26.04.1 / GNOME / Wayland（SSH） | 冷启动携带 URL 后主实例保持运行；第二次启动返回 0 且主实例存活；`dbus-monitor` 捕获 `org.gtk.Application.CommandLine`；Dart 收件测试 3/3 通过 |
+| 显式文件参数收件 | 通过（隔离 D-Bus） | Ubuntu 26.04.1 / GNOME / Wayland（SSH） | 冷启动携带中文/空格路径的两个文件后保持运行；第二次启动携带第三个文件返回 0；`org.gtk.Application.CommandLine` 转发成功；Ubuntu 收件测试 3/3 通过 |
 | 动态主题色 | 通过（初步） | Ubuntu 26.04.1 / GNOME / Wayland（SSH） | XDG Portal accent-color 返回 `(0.929, 0.357, 0.0)`；GTK `theme_selected_bg_color` 回退返回 `rgb(233,84,32)`；Linux Debug/Release 构建成功，能力与探测测试 177 项通过 |

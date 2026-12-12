@@ -50,8 +50,10 @@
   终态本地通知，并将动态色来源设为系统强调色；桌面数据目录与清理入口也已
   接线，常驻进度通知及其余可选能力继续保守关闭。bundle 已包含 `.desktop`、
   hicolor 图标和 desktop database；URL 参数与单实例 command-line 转发已
-  接入，但 Linux 不处理 URL 默认打开。`local_auth` 无 Linux 实现时查看
-  Cookie 明确 fail closed；文件分享的桌面定位复用 `SystemOpenAdapter`。
+  接入，显式文件参数也已通过 `lancloud/share_inbox` 进入 Dart 收件端；但
+  Linux 不处理 URL 默认打开，也不注册具体 MIME 类型进入文件管理器候选。
+  `local_auth` 无 Linux 实现时查看 Cookie 明确 fail closed；文件分享的桌面
+  定位复用 `SystemOpenAdapter`。
 - 未知 `TargetPlatform`：所有可选能力关闭。
 
 通知权限、生物识别硬件和动态色实际可用性仍属于运行时探测，不进入静态能力
@@ -121,8 +123,10 @@
    - P2A 已完成 bundle 的 `.desktop`、应用图标和 desktop database。
    - P2B1 已完成显式 URL 参数、Dart 通道握手和单实例 command-line 转发；
      Linux 不处理 URL 默认打开，不声明全局 HTTPS MIME handler。
+   - P2B2 已完成显式文件参数、单实例转发和 `lancloud/share_inbox` 通道；
+     不注册具体 MIME 类型，不进入文件管理器打开候选。
    - P2C 已开启 Linux 系统强调色；XDG Portal 优先，GTK 主题色回退。
-   - 剩余安装包格式、更新策略、分享收件入口评估和 Linux CI。
+   - 剩余安装包格式、更新策略和 Linux CI。
 
 ## 实施状态（2026-12-12）
 
@@ -159,6 +163,7 @@
 | Linux P1N | ✅ 初步完成 | 非敏感本地备份真机导出成功；本地恢复与 WebDAV 组合由自动化测试覆盖 |
 | Linux P2A | ✅ 完成 | bundle 安装 `.desktop`、PNG/SVG 图标和 desktop database；`desktop-file-validate`、图标解析与 Exec 校验通过 |
 | Linux P2B1 | ✅ 完成 | 显式 URL 参数和单实例 command-line 转发通过隔离 D-Bus 验证；Linux 明确不处理 URL 默认打开 |
+| Linux P2B2 | ✅ 完成 | 显式文件参数通过 `%F`、单实例 command-line 和 `lancloud/share_inbox` 转发；不注册具体 MIME 类型候选 |
 | Linux P2C | ✅ 初步完成 | `DynamicColorSource.systemAccent` 已开启；XDG Portal 与 GTK 回退均在 Ubuntu GNOME 真机取得强调色，Debug/Release 构建通过 |
 
 当前仍有 10 个 Dart 文件引用 `PlatformSupport` 的分支

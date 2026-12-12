@@ -10,6 +10,9 @@ struct _MyApplication {
   FlMethodChannel* link_channel;
   gchar* pending_link;
   gboolean link_channel_ready;
+  FlMethodChannel* share_inbox_channel;
+  GPtrArray* pending_files;
+  gboolean share_inbox_ready;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -80,6 +83,78 @@ static void my_application_setup_link_channel(MyApplication* self,
       self->link_channel, link_method_call_cb, self, nullptr);
 }
 
+static FlValue* my_application_files_value(GPtrArray* files) {
+  FlValue* result = fl_value_new_list();
+  for (guint i = 0; i < files->len; i++) {
+    fl_value_append_take(
+        result, fl_value_new_string(static_cast<const gchar*>(files->pdata[i])));
+  }
+  return result;
+}
+
+static void my_application_dispatch_files(MyApplication* self) {
+  if (self->pending_files->len == 0) {
+    return;
+  }
+  g_autoptr(FlValue) files = my_application_files_value(self->pending_files);
+  g_ptr_array_set_size(self->pending_files, 0);
+  fl_method_channel_invoke_method(self->share_inbox_channel, "files", files,
+                                  nullptr, nullptr, nullptr);
+}
+
+static void my_application_queue_file(MyApplication* self,
+                                      const gchar* path) {
+  if (path == nullptr || *path == '\0') {
+    return;
+  }
+  g_ptr_array_add(self->pending_files, g_strdup(path));
+  if (self->share_inbox_channel != nullptr && self->share_inbox_ready) {
+    my_application_dispatch_files(self);
+  }
+}
+
+static void share_inbox_method_call_cb(FlMethodChannel* channel,
+                                       FlMethodCall* method_call,
+                                       gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  const gchar* method = fl_method_call_get_name(method_call);
+  g_autoptr(FlMethodResponse) response = nullptr;
+
+  if (g_strcmp0(method, "getInitialFiles") == 0) {
+    g_autoptr(FlValue) result = my_application_files_value(self->pending_files);
+    g_ptr_array_set_size(self->pending_files, 0);
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(result));
+  } else if (g_strcmp0(method, "ready") == 0) {
+    self->share_inbox_ready = TRUE;
+    my_application_dispatch_files(self);
+    response = FL_METHOD_RESPONSE(
+        fl_method_success_response_new(fl_value_new_null()));
+  } else if (g_strcmp0(method, "detach") == 0) {
+    self->share_inbox_ready = FALSE;
+    response = FL_METHOD_RESPONSE(
+        fl_method_success_response_new(fl_value_new_null()));
+  } else {
+    response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  }
+
+  g_autoptr(GError) error = nullptr;
+  if (!fl_method_call_respond(method_call, response, &error)) {
+    g_warning("Failed to respond to share inbox method call: %s",
+              error->message);
+  }
+}
+
+static void my_application_setup_share_inbox_channel(MyApplication* self,
+                                                      FlView* view) {
+  FlEngine* engine = fl_view_get_engine(view);
+  FlBinaryMessenger* messenger = fl_engine_get_binary_messenger(engine);
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  self->share_inbox_channel = fl_method_channel_new(
+      messenger, "lancloud/share_inbox", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(
+      self->share_inbox_channel, share_inbox_method_call_cb, self, nullptr);
+}
+
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
@@ -131,6 +206,7 @@ static void my_application_activate(GApplication* application) {
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
   my_application_setup_link_channel(self, view);
+  my_application_setup_share_inbox_channel(self, view);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
@@ -157,7 +233,14 @@ static gint my_application_command_line(
         (g_ascii_strcasecmp(scheme, "http") == 0 ||
          g_ascii_strcasecmp(scheme, "https") == 0)) {
       my_application_queue_link(self, arguments[i]);
-      break;
+      continue;
+    }
+    g_autoptr(GFile) file =
+        g_application_command_line_create_file_for_arg(command_line,
+                                                       arguments[i]);
+    g_autofree gchar* path = g_file_get_path(file);
+    if (path != nullptr && g_file_test(path, G_FILE_TEST_IS_REGULAR)) {
+      my_application_queue_file(self, path);
     }
   }
 
@@ -187,6 +270,8 @@ static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_object(&self->link_channel);
   g_clear_pointer(&self->pending_link, g_free);
+  g_clear_object(&self->share_inbox_channel);
+  g_clear_pointer(&self->pending_files, g_ptr_array_unref);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
@@ -199,7 +284,9 @@ static void my_application_class_init(MyApplicationClass* klass) {
   G_OBJECT_CLASS(klass)->dispose = my_application_dispose;
 }
 
-static void my_application_init(MyApplication* self) {}
+static void my_application_init(MyApplication* self) {
+  self->pending_files = g_ptr_array_new_with_free_func(g_free);
+}
 
 MyApplication* my_application_new() {
   // Set the program name to the application ID, which helps various systems
