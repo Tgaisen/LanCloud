@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lancloud/core/file_open_result.dart';
 import 'package:lancloud/core/platform_capabilities.dart';
+import 'package:lancloud/core/system_open.dart';
 import 'package:lancloud/core/system_share.dart';
 
 class _RecordingGateway implements SystemShareGateway {
@@ -28,6 +30,24 @@ class _RecordingGateway implements SystemShareGateway {
     String? mime,
   }) async {
     calls.add('files:${paths.join(',')}:$subject:$mime');
+    return true;
+  }
+}
+
+class _RecordingSystemOpenAdapter implements SystemOpenAdapter {
+  final List<String> revealed = [];
+
+  @override
+  Future<FileOpenResult> openFile(String path, {String? name}) async {
+    return const FileOpenResult.success();
+  }
+
+  @override
+  Future<bool> openDirectory(String path) async => true;
+
+  @override
+  Future<bool> revealInExplorer(String path) async {
+    revealed.add(path);
     return true;
   }
 }
@@ -126,6 +146,18 @@ void main() {
 
       expect(clipboard, ['携带 Cookie']);
       expect(revealed, ['/a.json', '/b.zip']);
+    });
+
+    test('Linux 桌面分享应通过 SystemOpenAdapter 定位文件', () async {
+      final adapter = _RecordingSystemOpenAdapter();
+      final gateway = systemShareGatewayFor(
+        PlatformCapabilities.linux,
+        systemOpenAdapter: adapter,
+      );
+
+      expect(gateway, isA<DesktopSystemShareGateway>());
+      expect(await gateway.shareFile('/tmp/a.zip'), isTrue);
+      expect(adapter.revealed, ['/tmp/a.zip']);
     });
 
     test('unsupported 实现应该全部返回 false', () async {
