@@ -43,8 +43,9 @@
 - iOS：只有系统另存为、私有移动临时目录和移动 UA 为 true；其余可选能力继续
   fail closed。普通文件选择/保存仍需构建和真机验收。
 - macOS：只记录保守形态，可选能力关闭；仓库没有对应平台工程。
-- Linux：已保留 Flutter 平台壳和 WebKitGTK WebView，但功能验收未启动；静态能力
-  矩阵继续保守关闭。
+- Linux：已保留 Flutter 平台壳和 WebKitGTK WebView；Ubuntu 真机初步可用，
+  但尚未系统验收。静态能力矩阵继续保守关闭，避免在完成 P0 桌面修复前提前
+  暴露不可靠入口。
 - 未知 `TargetPlatform`：所有可选能力关闭。
 
 通知权限、生物识别硬件和动态色实际可用性仍属于运行时探测，不进入静态能力
@@ -83,12 +84,30 @@
   测试方案和遗留风险，等待明确确认。
 - `PlatformSupport` 不删除；Android ABI 和低层通道
   判断继续保留。
-- 没有 `ohos/`、`macos/` 工程，不创建对应目录；`linux/` 仅保留平台壳，
-  没有原生实现时
-  不提前翻转能力值。
+- 没有 `ohos/`、`macos/` 工程，不创建对应目录；`linux/` 已保留平台壳并有
+  初步真机反馈，但没有系统验收时仍不提前翻转能力值。
 - 以下工作需要原生工程与真机验收，不属于本轮 Dart 路线：iOS 自定义通道、
   Share Extension、App Group、Universal Links、Darwin 通知、后台模式；
   HarmonyOS NEXT 工程、HAP 与持续任务；各平台原生分享和产品更新策略。
+
+### Linux 后续批次建议
+
+具体人工验收步骤见 [Linux 人工验收](./LINUX_ACCEPTANCE.md)。
+
+1. **P0：桌面正确性与数据安全**
+   - 将 POSIX 文件打开 adapter 拆成 macOS `open` 与 Linux `xdg-open`/`gio open`。
+   - 把 Linux runner 改成单实例，重复启动时激活已有窗口，避免两个进程并发写 SQLite。
+2. **P1：开启已有实现并补测试**
+   - Linux `file_picker.saveFile`、普通下载目录和自定义目录。
+   - `desktop_drop` 文件拖入。
+   - XDG 应用数据目录、日志目录与全量清理。
+   - `flutter_local_notifications` 的 Linux 初始化和终态通知。
+3. **P1：安全与系统集成**
+   - Secret Service 可用性、账号迁移和注销清理。
+   - 查看 Cookie 前的桌面身份验证替代方案。
+   - `.desktop` MIME/URL handler 与分享收件入口。
+4. **P2：产品化**
+   - 动态主题色探测、应用图标、安装包格式、更新策略和 Linux CI。
 
 ## 实施状态（2026-11-21）
 

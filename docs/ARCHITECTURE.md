@@ -243,7 +243,7 @@ User-Agent 也迁入 `AdvancedConnectionSettingsTile`；对应 setter 统一同�
 | 备份 / 恢复 / WebDAV | `core/backup/*`、`ui/backup_page.dart`、`ui/backup_options_page.dart`、`ui/restore_page.dart`、`ui/restore_dialogs.dart` |
 | 自动更新 / APK 安装 | `core/update/*`、`core/apk_installer.dart`、`ui/update_page.dart`、`ui/update_prompt.dart` |
 | 本地数据 / 设置项 | `core/data/*`（先看 `app_db.dart` 表结构，再看 `settings_store.dart`） |
-| 平台差异（Android / Windows） | `core/platform_capabilities.dart`、`core/platform_support.dart`、`ui/pointer_support.dart`、`core/saf_storage.dart`、`core/system_open.dart`、`core/system_share.dart`、`core/window_frame.dart`、`core/drag_drop.dart` |
+| 平台差异（Android / Windows / Linux） | `core/platform_capabilities.dart`、`core/platform_support.dart`、`ui/pointer_support.dart`、`core/saf_storage.dart`、`core/system_open.dart`、`core/system_share.dart`、`core/window_frame.dart`、`core/drag_drop.dart`、`docs/PLATFORM_COMPATIBILITY.md` |
 | 平台能力矩阵 / Dart 适配路线 / 当前例外 | `docs/PLATFORM_COMPATIBILITY.md`、`docs/DART_PLATFORM_ADAPTER_ROADMAP.md`、`core/platform_capabilities.dart`、`core/platform_support.dart` |
 | 主题 / 动效 / 无障碍 | `app.dart`（主题）、`ui/m3e.dart`、`core/dynamic_color_support.dart`、`core/system_motion.dart`、`ui/reduce_motion.dart` |
 | 日志 / 崩溃 / 诊断 | `core/app_log.dart`、`core/webview_diagnostics.dart` |
@@ -254,8 +254,8 @@ User-Agent 也迁入 `AdvancedConnectionSettingsTile`；对应 setter 统一同�
 ## 平台
 
 - 有平台目录：`android/`、`ios/`、`windows/`、`linux/`。当前产品范围只验收
-  Android 与 Windows；`ios/`、`linux/` 目录继续保留，但暂无功能适配或验收
-  计划，不作为 Riverpod 迁移门禁。
+  Android 与 Windows；`ios/` 目录继续保留，`linux/` 已有 Ubuntu 真机初步
+  可用反馈但仍未正式验收，不作为 Riverpod 迁移门禁。
 - Linux 的本地依赖、构建和 WSLg 运行步骤见
   [LINUX_BUILD.md](./LINUX_BUILD.md)。
 - Android 系统选择器、运行时权限、深链和 Share Inbox 的人工验收清单见

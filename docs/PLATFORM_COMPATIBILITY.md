@@ -5,9 +5,10 @@
 > 核验日期：2026-12-12。
 >
 > 产品范围：Android、Windows 为当前交付平台；HarmonyOS NEXT 尚未接入；
-> iOS、Linux 仅保留平台目录；macOS 没有平台工程。
+> iOS 仅保留平台目录；Linux 有 Ubuntu 真机初步反馈但尚未正式验收；
+> macOS 没有平台工程。
 
-本文基于仓库中的 Dart 平台分支、Android/Windows/iOS 原生工程、插件注册、
+本文基于仓库中的 Dart 平台分支、Android/Windows/iOS/Linux 工程、插件注册、
 CI 与发布脚本整理。**“已接入”表示代码和平台配置存在，不等于已完成对应系统的
 逐项人工验收。** Android、Windows 的构建状态见
 [BASELINE.md](./BASELINE.md)，功能级人工验收仍需另行记录。
@@ -32,8 +33,9 @@ Dart 侧可先实施的拆分、能力开关和分批改造计划见
 - iOS 目录是 Flutter 平台壳，部署目标为 iOS 15；共享 UI、普通 `file_picker`
   选择/保存、默认下载目录和主要静态能力门控已经接线，但仍没有 Swift 自定义
   通道、分享扩展、深链声明、Darwin 通知初始化和发布链路，不能直接视为可用版本。
-- Linux 目录是 Flutter 平台壳，WebView 使用 WebKitGTK 4.1；当前只做构建和
-  启动冒烟，不进入产品功能验收，也不承诺发布产物。
+- Linux 目录是 Flutter 平台壳，WebView 使用 WebKitGTK 4.1。用户在 Ubuntu
+  真机上确认应用可以启动且多数常规功能可用；该反馈属于初步 smoke，不替代
+  系统化验收，也不承诺发布产物。
 - macOS 没有 `macos/` 工程。`PlatformSupport.isDesktop` 虽然包含 macOS，
   只表示部分共享代码会走桌面分支，并不表示 macOS 已适配。
 - 收藏自动检测、WebDAV 自动备份都只在应用启动或回到前台且到期时补做；进程被
@@ -62,81 +64,81 @@ Dart 侧可先实施的拆分、能力开关和分批改造计划见
 | 构建与发布 CI | ✅ APK 构建/发布 | ✅ x64 便携版构建/发布 | — 未接入 | ○ 未接入 | ○ 未接入 | — 未接入 |
 | 当前产物 | arm64-v8a、armeabi-v7a、x86_64 APK | x64 portable ZIP | — | ○ 无 | ○ 仅本地预览 bundle | — 无 |
 | 运行要求 | Android 7+，targetSdk 37 | Windows 10 1809+；网页功能需要 WebView2 | 按 OHOS 文档为 API 26 方案草案 | iOS 15+ 工程配置，未验收 | WebKitGTK 4.1；未验收 | — |
-| 人工功能验收 | ◐ 仅部分记录 | ◐ 构建/启动冒烟为主 | — | ○ 无 | ○ 仅构建/启动冒烟 | — |
+| 人工功能验收 | ◐ 仅部分记录 | ◐ 构建/启动冒烟为主 | — | ○ 无 | ◐ Ubuntu 真机初步 smoke；无正式验收清单 | — |
 
 ## 4. 功能矩阵
 
 ### 4.1 共享能力与数据基础
 
-| 功能 | Android | Windows | HarmonyOS NEXT | iOS | macOS |
-| --- | --- | --- | --- | --- | --- |
-| 业务/UI/状态/本地化 | ✅ | ✅ | — 高复用，需接入平台工程 | ◐ 共享代码可复用，待构建验收 | — 高复用，无工程 |
-| 网络、账号、收藏、备份格式 | ✅ | ✅ | — 协议层可复用 | ◐ 协议层可复用 | — 协议层可复用 |
-| SQLite 数据库 | ✅ `sqflite` 原生实现 | ✅ `sqflite_common_ffi` | — 需 OHOS 适配实现 | ◐ `sqflite_darwin` 路径存在，未验收 | — 可走 FFI，无工程 |
-| 系统安全存储 | ✅ Android Keystore 路径 | ✅ Windows 加密存储路径 | — 需替换为 OHOS 安全存储插件 | ◐ Keychain 插件路径存在，未验收 | — 插件声明支持，无工程 |
-| 网页登录与 Cookie 读取 | ✅ 系统 WebView | ✅ WebView2 | — WebView 适配是 P0 | ◐ WKWebView 插件路径存在，未验收 | — 插件声明支持，无工程 |
-| 自适应导航/大屏双栏 | ✅ | ✅ | — 共享 UI 可复用 | ◐ 共享 UI 可复用 | — 共享 UI 可复用 |
-| 无障碍语义与少动效 | ✅ 额外读取 Android 动画缩放/读屏状态 | ✅ 使用 Flutter 系统信号 | — 待接入系统信号 | ◐ 共享信号路径，待验收 | — 未适配 |
-| 局域网 WebDAV | ✅ API 37 需运行时本地网络权限 | ✅ | — 需网络权限适配 | ○ Info.plist 尚无本地网络用途声明 | — 无工程 |
+| 功能 | Android | Windows | Linux | HarmonyOS NEXT | iOS | macOS |
+| --- | --- | --- | --- | --- | --- | --- |
+| 业务/UI/状态/本地化 | ✅ | ✅ | ◐ Ubuntu 真机初步可用 | — 高复用，需接入平台工程 | ◐ 共享代码可复用，待构建验收 | — 高复用，无工程 |
+| 网络、账号、收藏、备份格式 | ✅ | ✅ | ◐ 初步可用，待专项验收 | — 协议层可复用 | ◐ 协议层可复用 | — 协议层可复用 |
+| SQLite 数据库 | ✅ `sqflite` 原生实现 | ✅ `sqflite_common_ffi` | ◐ `sqflite_common_ffi`；真机待专项验收 | — 需 OHOS 适配实现 | ◐ `sqflite_darwin` 路径存在，未验收 | — 可走 FFI，无工程 |
+| 系统安全存储 | ✅ Android Keystore 路径 | ✅ Windows 加密存储路径 | ◐ Linux libsecret 路径；依赖 Secret Service | — 需替换为 OHOS 安全存储插件 | ◐ Keychain 插件路径存在，未验收 | — 插件声明支持，无工程 |
+| 网页登录与 Cookie 读取 | ✅ 系统 WebView | ✅ WebView2 | ◐ webview_all + WebKitGTK；初步可用 | — WebView 适配是 P0 | ◐ WKWebView 插件路径存在，未验收 | — 插件声明支持，无工程 |
+| 自适应导航/大屏双栏 | ✅ | ✅ | ✅ 共享布局与鼠标适配 | — 共享 UI 可复用 | ◐ 共享 UI 可复用 | — 共享 UI 可复用 |
+| 无障碍语义与少动效 | ✅ 额外读取 Android 动画缩放/读屏状态 | ✅ 使用 Flutter 系统信号 | ◐ Flutter 系统信号；桌面读屏待验收 | — 待接入系统信号 | ◐ 共享信号路径，待验收 | — 未适配 |
+| 局域网 WebDAV | ✅ API 37 需运行时本地网络权限 | ✅ | ◐ 无额外运行时权限；待专项验收 | — 需网络权限适配 | ○ Info.plist 尚无本地网络用途声明 | — 无工程 |
 
 ### 4.2 主题、窗口与导航
 
-| 功能 | Android | Windows | HarmonyOS NEXT | iOS | macOS |
-| --- | --- | --- | --- | --- | --- |
-| 动态主题色 | ✅ 系统取色；不支持时回退固定主题色 | ✅ 跟随系统强调色 | — 建议首版降级为固定主题色 | ○ 当前取色插件无 iOS 实现 | ○ 插件支持 macOS，但现有代码主动禁用非 Windows 桌面动态色 |
-| 明暗主题跟随系统 | ✅ | ✅ | ◐ 共享 `ThemeMode.system` 可复用 | ◐ 共享实现，待验收 | — 无工程 |
-| OLED 纯黑深色 | ✅ | ✅ | ◐ 共享实现可复用 | ◐ 共享实现可复用 | — 无工程 |
-| 窗口边框/标题栏跟随应用主题 | N/A | ✅ DWM 深色边框同步 | — | N/A | — 未适配 |
-| 启动屏幕 | ✅ Android 12+ SplashScreen API，低版本启动窗口 | ○ 无专用启动图；窗口隐藏到 Flutter 首帧 | — | ◐ 默认 Flutter LaunchScreen 存在，未产品化验收 | — 无工程 |
-| 系统栏 / edge-to-edge | ✅ | N/A | — 需安全区与系统栏适配 | ○ 能力关闭；共享安全区布局可复用 | — |
-| 预测性返回 | ✅ Android 13+ 声明，页面转场支持跟手 | N/A | — 需系统返回语义适配 | ○ 不是 Android Predictive Back；普通侧滑返回由 Cupertino 转场提供 | — |
-| 桌面鼠标侧键返回 | N/A | ✅ | — | N/A | — 未实现 |
+| 功能 | Android | Windows | Linux | HarmonyOS NEXT | iOS | macOS |
+| --- | --- | --- | --- | --- | --- | --- |
+| 动态主题色 | ✅ 系统取色；不支持时回退固定主题色 | ✅ 跟随系统强调色 | ○ 插件支持 Linux，但当前能力矩阵固定关闭 | — 建议首版降级为固定主题色 | ○ 当前取色插件无 iOS 实现 | ○ 插件支持 macOS，但现有代码主动禁用非 Windows 桌面动态色 |
+| 明暗主题跟随系统 | ✅ | ✅ | ✅ `ThemeMode.system` | ◐ 共享 `ThemeMode.system` 可复用 | ◐ 共享实现，待验收 | — 无工程 |
+| OLED 纯黑深色 | ✅ | ✅ | ✅ 共享实现 | ◐ 共享实现可复用 | ◐ 共享实现可复用 | — 无工程 |
+| 窗口边框/标题栏跟随应用主题 | N/A | ✅ DWM 深色边框同步 | ○ 使用桌面原生标题栏，未同步主题 | — | N/A | — 未适配 |
+| 启动屏幕 | ✅ Android 12+ SplashScreen API，低版本启动窗口 | ○ 无专用启动图；窗口隐藏到 Flutter 首帧 | ○ 无专用启动图 | — | ◐ 默认 Flutter LaunchScreen 存在，未产品化验收 | — 无工程 |
+| 系统栏 / edge-to-edge | ✅ | N/A | N/A | — 需安全区与系统栏适配 | ○ 能力关闭；共享安全区布局可复用 | — |
+| 预测性返回 | ✅ Android 13+ 声明，页面转场支持跟手 | N/A | N/A；桌面使用普通路由返回 | — 需系统返回语义适配 | ○ 不是 Android Predictive Back；普通侧滑返回由 Cupertino 转场提供 | — |
+| 桌面鼠标侧键返回 | N/A | ✅ | ○ 当前鼠标侧键监听限定 Windows | — | N/A | — 未实现 |
 
 ### 4.3 文件、传输与二维码
 
-| 功能 | Android | Windows | HarmonyOS NEXT | iOS | macOS |
-| --- | --- | --- | --- | --- | --- |
-| 选择文件上传 | ✅ 系统文件选择器，支持多选 | ✅ `file_picker` | — 需文件选择器适配 | ◐ 普通上传已接 `file_picker`，iOS 构建与人工验收待补 | — 插件路径可复用 |
-| 从其他应用/文档提供器上传 | ✅ 原生 `ACTION_GET_CONTENT`/文档提供器 | ○ 无独立入口 | — | ○ 能力关闭且入口隐藏；无 Swift 文档提供器通道 | — 无独立入口 |
-| 二维码拍照识别 | ✅ 系统相机拍照后纯 Dart 解码，无需相机权限 | ○ 无拍照入口 | — 需要相机或图片选择能力 | ○ 能力关闭且入口隐藏；自定义拍照通道未实现 | — 无工程 |
-| 二维码相册/图片识别 | ✅ | ✅ 系统文件选择 | — 图片选择 + 纯 Dart 解码可复用 | ◐ 图片选择与纯 Dart 解码可复用 | — 可复用，无工程 |
-| 默认下载位置 | ✅ Android 10+ 公共 `Download/LanCloud`；旧系统回退应用目录 | ✅ 系统下载目录下的 `LanCloud` | — 需文档目录/公共目录适配 | ◐ 已改为系统 Downloads → 应用文档目录，iOS 构建与人工验收待补 | — 可走系统下载目录，无工程 |
-| 公共 Downloads 写入 | ✅ Android 10+ MediaStore | N/A | — 需 OHOS 公共目录设计 | ○ 未实现 | — |
-| 自定义下载目录 | ✅ SAF 持久授权；部分公共目录直接用路径 | ✅ 系统目录选择器 | — DocumentViewPicker/文件框架待适配 | ○ 当前无 iOS 专用目录授权实现 | — 可复用目录选择器，无工程 |
-| “另存为”导出 | ✅ `ACTION_CREATE_DOCUMENT` | ✅ `file_picker` 保存 | — 需文件保存能力 | ◐ 已接 `file_picker.saveFile`，iOS 构建与人工验收待补 | — 桌面保存路径可复用 |
-| 打开已下载文件 | ✅ URI/FileProvider 经系统应用打开 | ✅ 文件关联程序 | — 需文件 URI 与 MIME 适配 | ◐ `open_filex` 路径可复用 | — `open` 路径可复用 |
-| 分享/导出已下载文件 | ✅ 单文件、多文件系统分享 | ✅ 用资源管理器定位文件替代系统分享面板 | — 需 Share Kit | ○ gateway 关闭原生分享；自定义 Swift 通道未实现 | — 当前只会定位文件，不会调系统分享面板 |
-| 多任务队列、暂停/继续、断点续传 | ✅ | ✅ | — Dart 逻辑可复用，存储与文件权限待适配 | ◐ Dart 逻辑可复用，待验收 | — Dart 逻辑可复用 |
-| 应用在前台时传输 | ✅ | ✅ | ◐ 可复用 | ◐ 可复用 | — 无工程 |
-| 移动端前台服务保活 | ✅ | N/A；窗口关闭即结束进程 | — 首版可能只能前台传输 | ○ 能力关闭；Info.plist 未配置后台任务 | — |
+| 功能 | Android | Windows | Linux | HarmonyOS NEXT | iOS | macOS |
+| --- | --- | --- | --- | --- | --- | --- |
+| 选择文件上传 | ✅ 系统文件选择器，支持多选 | ✅ `file_picker` | ◐ `file_picker` Linux；初步可用 | — 需文件选择器适配 | ◐ 普通上传已接 `file_picker`，iOS 构建与人工验收待补 | — 插件路径可复用 |
+| 从其他应用/文档提供器上传 | ✅ 原生 `ACTION_GET_CONTENT`/文档提供器 | ○ 无独立入口 | N/A；桌面无独立入口 | — | ○ 能力关闭且入口隐藏；无 Swift 文档提供器通道 | — 无独立入口 |
+| 二维码拍照识别 | ✅ 系统相机拍照后纯 Dart 解码，无需相机权限 | ○ 无拍照入口 | ○ 无相机入口 | — 需要相机或图片选择能力 | ○ 能力关闭且入口隐藏；自定义拍照通道未实现 | — 无工程 |
+| 二维码相册/图片识别 | ✅ | ✅ 系统文件选择 | ◐ 系统文件选择 + 纯 Dart 解码 | — 图片选择 + 纯 Dart 解码可复用 | ◐ 图片选择与纯 Dart 解码可复用 | — 可复用，无工程 |
+| 默认下载位置 | ✅ Android 10+ 公共 `Download/LanCloud`；旧系统回退应用目录 | ✅ 系统下载目录下的 `LanCloud` | ✅ 系统 Downloads 下的 `LanCloud`；回退应用文档目录 | — 需文档目录/公共目录适配 | ◐ 已改为系统 Downloads → 应用文档目录，iOS 构建与人工验收待补 | — 可走系统下载目录，无工程 |
+| 公共 Downloads 写入 | ✅ Android 10+ MediaStore | N/A | N/A；直接写普通文件路径 | — 需 OHOS 公共目录设计 | ○ 未实现 | — |
+| 自定义下载目录 | ✅ SAF 持久授权；部分公共目录直接用路径 | ✅ 系统目录选择器 | ◐ `FilePicker.pickDirectory` 路径已接线，待专项验收 | — DocumentViewPicker/文件框架待适配 | ○ 当前无 iOS 专用目录授权实现 | — 可复用目录选择器，无工程 |
+| “另存为”导出 | ✅ `ACTION_CREATE_DOCUMENT` | ✅ `file_picker` 保存 | ○ 当前能力关闭；`file_picker` Linux 已具备保存实现，待开启验收 | — 需文件保存能力 | ◐ 已接 `file_picker.saveFile`，iOS 构建与人工验收待补 | — 桌面保存路径可复用 |
+| 打开已下载文件 | ✅ URI/FileProvider 经系统应用打开 | ✅ 文件关联程序 | ◐ 适配器已有 Linux 分支，但当前调用 `open`，Ubuntu 通常应使用 `xdg-open`/`gio open` | — 需文件 URI 与 MIME 适配 | ◐ `open_filex` 路径可复用 | — `open` 路径可复用 |
+| 分享/导出已下载文件 | ✅ 单文件、多文件系统分享 | ✅ 用资源管理器定位文件替代系统分享面板 | ◐ 文本可走剪贴板；文件定位与“打开已下载文件”共用命令问题 | — 需 Share Kit | ○ gateway 关闭原生分享；自定义 Swift 通道未实现 | — 当前只会定位文件，不会调系统分享面板 |
+| 多任务队列、暂停/继续、断点续传 | ✅ | ✅ | ◐ Dart/文件路径逻辑初步可用，待专项验收 | — Dart 逻辑可复用，存储与文件权限待适配 | ◐ Dart 逻辑可复用，待验收 | — Dart 逻辑可复用 |
+| 应用在前台时传输 | ✅ | ✅ | ◐ 初步可用 | ◐ 可复用 | ◐ 可复用 | — 无工程 |
+| 移动端前台服务保活 | ✅ | N/A；窗口关闭即结束进程 | N/A；窗口关闭即结束进程 | — 首版可能只能前台传输 | ○ 能力关闭；Info.plist 未配置后台任务 | — |
 
 ### 4.4 系统集成
 
-| 功能 | Android | Windows | HarmonyOS NEXT | iOS | macOS |
-| --- | --- | --- | --- | --- | --- |
-| 接收其他应用分享的文本/文件 | ✅ 已声明单文件和多文件 Intent | ○ 无系统分享接收 | — Share Kit/入口待实现 | ○ 插件支持 iOS，但分享扩展和 App Group 未配置 | — 无工程 |
-| 作为蓝奏云链接默认打开方式 | ✅ 声明 `lanzoua.com` 至 `lanzouz.com` 的 `VIEW` 过滤 | ○ | — Ability/URI 入口待实现 | ○ 无 URL Types/Universal Links 声明 | — 无工程 |
-| 拖拽文件 | ✅ | ✅；目录会展开为文件 | — 可选能力，插件需适配 | N/A | — `desktop_drop` 支持，无工程 |
-| 拖拽分享链接文本 | ✅ | ○ Windows 插件拿不到拖拽文本 | — | N/A | — 桌面端当前同样只接收文件 |
-| 识别剪贴板中的蓝奏云链接 | ✅ 默认关闭，回前台时读取 | ✅ | — 共享逻辑可复用 | ◐ 共享逻辑可复用，系统剪贴板提示待验收 | — 共享逻辑可复用 |
-| 打开外部网页 | ✅ 优先 Custom Tabs，失败回退默认浏览器 | ✅ 默认浏览器 | — 系统浏览器/Ability | ◐ 默认浏览器路径可复用 | — 默认浏览器 |
-| 生物识别/锁屏验证 | ✅ | ✅ Windows Hello 路径 | — 需 `local_auth` OHOS 适配 | ◐ 插件可走 Face ID/密码；缺 Face ID 用途声明，未验收 | — 插件声明支持，无工程 |
-| 本地通知 | ✅ 传输进度、完成、收藏检测/更新、WebDAV 进度 | ✅ 完成/失败和收藏更新提醒；不显示常驻进度，进度设置入口隐藏 | — 基础通知优先，进度能力待验证 | ○ `supportsLocalNotifications=false`；Darwin 初始化未接入 | ○ 未初始化 |
-| 通知权限管理 | ✅ | N/A | — | ○ 能力关闭；设置入口隐藏 | — |
-| 安装未知来源应用 | ✅ | N/A | — HAP 不能复用 APK 安装流程 | N/A | N/A |
-| 忽略电池优化 | ✅ | N/A | — | N/A | N/A |
-| 系统设置跳转/权限入口 | ✅ 通知、安装、电池优化；另有本地网络请求 | ○ 设置页隐藏 Android 专用入口 | — | ○ Android 专用入口已按能力隐藏 | — |
-| 清除应用数据 / 打开数据目录 | ✅ 由系统应用设置提供 | ✅ 清除数据弹窗可打开应用数据与日志目录，并可删除全部本机数据 | — | ○ 无应用内入口；由系统卸载管理 | — |
-| 单实例窗口 | ✅ `singleTask` | ✅ 命名 Mutex + 激活已有窗口 | — | N/A | — |
+| 功能 | Android | Windows | Linux | HarmonyOS NEXT | iOS | macOS |
+| --- | --- | --- | --- | --- | --- | --- |
+| 接收其他应用分享的文本/文件 | ✅ 已声明单文件和多文件 Intent | ○ 无系统分享接收 | ○ 无 `.desktop`/CLI 分享收件入口 | — Share Kit/入口待实现 | ○ 插件支持 iOS，但分享扩展和 App Group 未配置 | — 无工程 |
+| 作为蓝奏云链接默认打开方式 | ✅ 声明 `lanzoua.com` 至 `lanzouz.com` 的 `VIEW` 过滤 | ○ | ○ 无 `.desktop` MIME/URL handler | — Ability/URI 入口待实现 | ○ 无 URL Types/Universal Links 声明 | — 无工程 |
+| 拖拽文件 | ✅ | ✅；目录会展开为文件 | ◐ `desktop_drop` 支持 Linux，但能力矩阵仍关闭 | — 可选能力，插件需适配 | N/A | — `desktop_drop` 支持，无工程 |
+| 拖拽分享链接文本 | ✅ | ○ Windows 插件拿不到拖拽文本 | ○ 当前能力关闭；桌面文本拖拽未验证 | — | N/A | — 桌面端当前同样只接收文件 |
+| 识别剪贴板中的蓝奏云链接 | ✅ 默认关闭，回前台时读取 | ✅ | ◐ Flutter 剪贴板路径可复用，待桌面生命周期验收 | — 共享逻辑可复用 | ◐ 共享逻辑可复用，系统剪贴板提示待验收 | — 共享逻辑可复用 |
+| 打开外部网页 | ✅ 优先 Custom Tabs，失败回退默认浏览器 | ✅ 默认浏览器 | ✅ `url_launcher` 默认浏览器；依赖系统 URL handler | — 系统浏览器/Ability | ◐ 默认浏览器路径可复用 | — 默认浏览器 |
+| 生物识别/锁屏验证 | ✅ | ✅ Windows Hello 路径 | ○ `local_auth` 当前无 Linux 平台实现 | — 需 `local_auth` OHOS 适配 | ◐ 插件可走 Face ID/密码；缺 Face ID 用途声明，未验收 | — 插件声明支持，无工程 |
+| 本地通知 | ✅ 传输进度、完成、收藏检测/更新、WebDAV 进度 | ✅ 完成/失败和收藏更新提醒；不显示常驻进度，进度设置入口隐藏 | ○ 通知插件声明支持 Linux，但服务尚未初始化 Linux，能力关闭 | — 基础通知优先，进度能力待验证 | ○ `supportsLocalNotifications=false`；Darwin 初始化未接入 | ○ 未初始化 |
+| 通知权限管理 | ✅ | N/A | N/A | — | ○ 能力关闭；设置入口隐藏 | — |
+| 安装未知来源应用 | ✅ | N/A | N/A | — HAP 不能复用 APK 安装流程 | N/A | N/A |
+| 忽略电池优化 | ✅ | N/A | N/A | — | N/A | N/A |
+| 系统设置跳转/权限入口 | ✅ 通知、安装、电池优化；另有本地网络请求 | ○ 设置页隐藏 Android 专用入口 | ○ 桌面无对应入口 | — | ○ Android 专用入口已按能力隐藏 | — |
+| 清除应用数据 / 打开数据目录 | ✅ 由系统应用设置提供 | ✅ 清除数据弹窗可打开应用数据与日志目录，并可删除全部本机数据 | ◐ 通用清除数据可用；打开数据目录/删除全部数据入口仍按 Windows 隐藏 | — | ○ 无应用内入口；由系统卸载管理 | — |
+| 单实例窗口 | ✅ `singleTask` | ✅ 命名 Mutex + 激活已有窗口 | ○ runner 使用 `G_APPLICATION_NON_UNIQUE`，存在多实例并发数据库风险 | — | N/A | — |
 
 ### 4.5 更新与分发
 
-| 功能 | Android | Windows | HarmonyOS NEXT | iOS | macOS |
-| --- | --- | --- | --- | --- | --- |
-| 应用内更新检查 | ✅ GitHub Release，按稳定/测试通道过滤 | ✅ 同一套检查 | — 不应继续使用 APK 逻辑 | ○ `UpdateArtifact.none`，入口显示“不支持”且不检查 GitHub | — 无工程 |
-| 更新下载动作 | ✅ 按 ABI 选择 APK 后交给浏览器下载 | ✅ 打开 Windows portable ZIP 下载 | — 需 HAP 安装/市场更新方案 | ○ 无 | — 无 |
-| 应用内自动替换/安装 | ○ 安装通道代码存在但当前未调用；更新按钮只打开下载页 | ○ 便携版需手动替换 | — | ○ 应由 App Store 管理 | — |
-| Release 产物 | ✅ 三个 ABI APK | ✅ x64 portable ZIP | — HAP 未构建 | ○ 无 | — 无 |
+| 功能 | Android | Windows | Linux | HarmonyOS NEXT | iOS | macOS |
+| --- | --- | --- | --- | --- | --- | --- |
+| 应用内更新检查 | ✅ GitHub Release，按稳定/测试通道过滤 | ✅ 同一套检查 | ○ `UpdateArtifact.none`，当前不检查发布产物 | — 不应继续使用 APK 逻辑 | ○ `UpdateArtifact.none`，入口显示“不支持”且不检查 GitHub | — 无工程 |
+| 更新下载动作 | ✅ 按 ABI 选择 APK 后交给浏览器下载 | ✅ 打开 Windows portable ZIP 下载 | ○ 无 Linux 产物 | — 需 HAP 安装/市场更新方案 | ○ 无 | — 无 |
+| 应用内自动替换/安装 | ○ 安装通道代码存在但当前未调用；更新按钮只打开下载页 | ○ 便携版需手动替换 | ○ 未设计 | — | ○ 应由 App Store 管理 | — |
+| Release 产物 | ✅ 三个 ABI APK | ✅ x64 portable ZIP | ○ 仅本地 preview bundle，不发布 | — HAP 未构建 | ○ 无 | — 无 |
 
 ## 5. 关键差异说明
 
@@ -220,6 +222,30 @@ Windows 没有 Android 的“系统设置 → 存储 → 清除数据”入口�
 - iOS 应使用 App Store/TestFlight，不能复用 GitHub APK/ZIP 更新；HarmonyOS
   NEXT 应使用应用市场或独立 HAP 安装策略。
 
+### 5.8 Linux 初步真机反馈与剩余差异
+
+用户在 Ubuntu 真机上已确认应用可以启动，且多数常规功能可用。当前文档仍把
+Linux 标为非正式验收，原因不是主流程不可用，而是桌面系统集成还存在下列差异：
+
+| 领域 | 当前代码路径 | 差异与处理方向 | 优先级 |
+| --- | --- | --- | --- |
+| 构建与启动 | Flutter Linux + WebKitGTK + FFI SQLite | 已真机运行；无 CI 和发布产物 | P2 |
+| WebView 登录 / 个人中心 | `webview_all`、Cookie、JS Channel | 初步可用；补真实蓝奏云账号、保存流程与长页面回归 | P1 |
+| 文件选择与下载 | `file_picker`、Downloads/LanCloud、普通路径 | 初步可用；补取消、重名、自定义目录和特殊字符文件验收 | P1 |
+| 打开文件 / 定位文件夹 | `PosixDesktopSystemOpenAdapter` | 仍调用 `open`；Ubuntu 通常提供 `xdg-open`/`gio open`，应拆分 macOS/Linux adapter | **P0** |
+| “另存为” | `file_picker.saveFile` 已有通用实现 | Linux 能力仍为 false，导致备份/日志导出不可用；真机通过后翻转能力 | P1 |
+| 单实例 | Linux runner 使用 `G_APPLICATION_NON_UNIQUE` | 允许重复启动同一应用，可能并发写同一 SQLite；应改为单实例并激活已有窗口 | **P0** |
+| 拖放上传 | `desktop_drop` 声明支持 Linux | 能力矩阵仍关闭；验证文件/目录拖入后翻转 `supportsDesktopDrop` | P1 |
+| 本地通知 | `flutter_local_notifications` 声明支持 Linux | `NotificationService` 只初始化 Android/Windows，未提供 Linux settings | P1 |
+| 安全存储 | `flutter_secure_storage_linux` + Secret Service | 真机依赖 libsecret/keyring；补注销、锁屏和迁移验收 | P1 |
+| 查看 Cookie 验证 | `local_auth` | 当前无 Linux 平台实现，会回退为不可用；需桌面认证方案或明确定义降级策略 | P1 |
+| 应用数据目录 / 全量清理 | `PlatformAppDataResetService` | 打开目录和“删除所有数据”入口按 Windows 隐藏；Linux 应使用 XDG 目录与 `gio`/文件管理器 | P1 |
+| 系统分享 | 桌面文本走剪贴板，文件走“定位” | 文本可用；文件定位受 P0 打开命令问题影响，无原生分享面板 | P1 |
+| 深链 / 分享收件箱 | 无 Linux 原生入口 | 需要 `.desktop` MIME/URL handler 和单实例转发 | P2 |
+| 应用图标 / 桌面入口 | Linux runner 只有可执行文件 | 需要安装包、`.desktop`、图标和 desktop database 更新 | P2 |
+| 动态主题色 | `dynamic_color` 插件声明支持 Linux | 当前 `DynamicColorSource.none`；补桌面环境兼容探测后再开启 | P2 |
+| 应用内更新 | `UpdateArtifact.none` | 没有 Linux 分发格式与更新策略；先确定 AppImage/deb/Flatpak 等方案 | P2 |
+
 ## 6. 未来平台适配清单
 
 ### 6.1 HarmonyOS NEXT
@@ -268,13 +294,18 @@ Windows 没有 Android 的“系统设置 → 存储 → 清除数据”入口�
 
 ### 6.4 Linux
 
+- 具体人工验收步骤和当前缺口见 [LINUX_ACCEPTANCE.md](./LINUX_ACCEPTANCE.md)。
 - 已保留 `linux/` Flutter 平台壳，应用 ID 为 `com.lancloud.lancloud`。
 - 内嵌网页统一使用 `webview_all`，Linux 后端为 WebKitGTK 4.1；不再依赖
   `flutter_inappwebview_linux` 的 WPE WebKit 源码构建。
-- 本地验证可构建 release bundle 并在 WSLg 启动；Linux 仍不进入功能验收，
-  不需要在 CI 或发布流程中增加 Linux 产物。
-- 后续若进入正式适配，再单独验收文件选择、安全存储、通知、系统分享和
-  WebView 兼容脚本；当前保守能力矩阵保持不变。
+- Ubuntu 真机已有初步可用反馈；后续先完成 P0 数据安全与桌面正确性：
+  单实例、`xdg-open`/`gio open` 文件打开与定位。
+- 第二阶段开启并验收已有实现：`file_picker.saveFile`、下载目录、拖放上传、
+  Linux 本地通知、XDG 应用数据目录和全量清理。
+- 第三阶段处理产品级桌面集成：`.desktop`、图标、MIME/URL handler、分享收件、
+  动态色、安全查看 Cookie、更新与安装包格式。
+- 在完成正式验收前，Linux 仍不进入 CI 或产品发布产物；当前能力矩阵继续
+  fail closed。
 
 ## 7. 当前实现中的适配风险
 
@@ -284,7 +315,7 @@ Windows 没有 Android 的“系统设置 → 存储 → 清除数据”入口�
 | 剩余 11 个文件、19 处 `PlatformSupport` 分支 getter | 已确认均为低层实现或 adapter factory；新增平台时仍可能误复用 | 默认保留；只在出现明确产品语义或新平台实现时拆窄接口 |
 | 通知初始化只声明 Android/Windows | iOS/macOS 即使接入目标也无法正常发本地通知 | 增加 Darwin 初始化与权限分支 |
 | 全桌面平台共用“分享 = 复制文本/定位文件” | macOS 会失去原生分享体验 | 增加桌面分享能力适配，保留降级 |
-| Linux 只做构建/启动冒烟 | 文件、通知、分享和 WebView 站点兼容均未形成验收结论 | 继续保持“仅保留平台目录”，正式适配时另立验收清单 |
+| Linux 已有初步真机反馈但未系统验收 | 打开文件命令、单实例、保存、通知、拖放和分享仍有已知差异 | 先处理 P0：`gio open`/`xdg-open` 与单实例，再逐项开启能力并建立验收清单 |
 | HAP 与 APK 更新语义不同 | 直接复用更新服务会向鸿蒙用户展示错误制品 | 使用独立 `UpdateAdapter` 和发布通道 |
 | 后台自动任务只在启动/回前台补检 | 用户可能误以为关闭应用后仍会定时执行 | 在 UI、文档和商店说明中保持同一承诺 |
 
@@ -315,7 +346,7 @@ Windows 没有 Android 的“系统设置 → 存储 → 清除数据”入口�
 
 - 新增平台能力时，同时更新本文对应行和“代码证据入口”，不要只改一张总表。
 - `✅` 只用于已有平台实现/注册的当前平台；新增插件候选不能提前标为 `✅`。
-- 每次完成 Android/Windows 的人工功能验收，可在对应格补“已验收”，并优先更新
+- 每次完成 Android/Windows/Linux 的人工功能验收，可在对应格补“已验收”，并优先更新
   `BASELINE.md`，不要把构建成功当成功能验收。
 - 每次完成能力批次后同步路线文档与交接文档；引用数量必须重新用 `rg` 核对，
   不手工沿用上一轮数字。

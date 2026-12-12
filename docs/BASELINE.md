@@ -155,7 +155,8 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
 - Windows x64 release / profile / debug 三档均构建成功；文件描述、产品名与
   构建类型图标已通过 EXE 产物核对。
 - Linux x64 Release 在 WSL2 / Ubuntu 26.04 下构建成功，并通过 WSLg 启动冒烟；
-  Linux 不属于产品验收或发布范围。
+  用户另在 Ubuntu 真机确认应用可启动且多数常规功能可用。该结果仍属初步
+  smoke，Linux 不属于正式产品验收或发布范围。
 - 以上只证明构建与安装链路正常；登录、分享解析、后台传输、备份恢复、返回手势、
   Windows 拖放等人工功能验收仍需单独记录。
 
@@ -190,8 +191,12 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
   `_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS`，上游移除旧头后应删除。
 - Android debug 三 ABI 已构建成功；本次没有在连接设备上重跑 Android 原生
   WebView smoke，以避免覆盖设备现有应用数据。
-- Linux 当前只验证构建和启动；WebView 网页登录、个人中心、文件选择、通知和
-  系统分享均未纳入验收。
+- Linux 已有初步真机反馈，但尚未建立系统化验收。当前已知 P0 包括：文件打开/
+  定位 adapter 仍调用 `open`，应改为 Linux 的 `xdg-open`/`gio open`；runner
+  使用 `G_APPLICATION_NON_UNIQUE`，存在多实例并发写 SQLite 风险。
+- Linux 的另存为能力仍关闭、拖放能力仍关闭、通知尚未初始化 Linux 后端，
+  `local_auth` 也没有 Linux 实现；这些均不应因为“常规功能初步可用”提前视为
+  已验收。人工验收清单见 [LINUX_ACCEPTANCE.md](LINUX_ACCEPTANCE.md)。
 - Windows OverlayPortal/UIA 上游间歇风险继续观察，不误判为业务回归。
 - 日志清理已增加 Windows 临时目录有界重试，清理用例也会等待目录可见性与
   新文件重建；分享密码恢复测试的真实 sqlite 等待上限已从 5 秒调整为 30 秒。

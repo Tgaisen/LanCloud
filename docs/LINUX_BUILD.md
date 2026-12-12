@@ -1,7 +1,7 @@
 # Linux 构建与运行
 
-> 状态：仅保留平台壳和本地构建/启动冒烟，不属于 Android、Windows 的产品验收
-> 或发布范围。
+> 状态：Ubuntu 真机已有初步可用反馈，但尚未完成系统化功能验收，仍不属于
+> Android、Windows 的产品发布与 CI 范围。
 
 `linux/` 使用 `webview_all_linux`，内嵌网页由 WebKitGTK 4.1 提供。当前不依赖
 WPE WebKit，也不需要源码编译 WebView。
@@ -50,6 +50,10 @@ GDK_BACKEND=x11 ./lancloud
 ```
 
 WSLg 默认软件渲染；DRI3 或 Vulkan 警告不等于应用失败。
+
+目前已知 Ubuntu 真机可以完成多数常规功能，但文件打开/定位仍有命令差异，
+单实例、通知、拖放、系统分享和应用内更新尚未正式验收。差异清单见
+[PLATFORM_COMPATIBILITY.md](./PLATFORM_COMPATIBILITY.md)。
 
 ## 回到 Windows 工具链
 

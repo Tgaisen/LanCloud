@@ -30,7 +30,7 @@
 
 - [x] **Android** `7+`
 - [x] **Windows** `10 1809 17763+`
-- [ ] **Linux**
+- [ ] **Linux** `Ubuntu 真机初步可用，尚未正式验收与发布`
 - [ ] **HarmonyOS NEXT**
 - [ ] 其余平台暂无计划
 
@@ -38,6 +38,7 @@
 
 各平台当前能力、已知缺口和后续适配清单见
 [docs/PLATFORM_COMPATIBILITY.md](docs/PLATFORM_COMPATIBILITY.md)。
+Linux 人工验收项见 [docs/LINUX_ACCEPTANCE.md](docs/LINUX_ACCEPTANCE.md)。
 
 ## 仓库结构
 
@@ -50,7 +51,7 @@
 ├─ .github/             Workflow、复合 Action 与 Release 分类
 ├─ android/             Android 构建平台
 ├─ windows/             Windows 构建平台
-├─ linux/               保留目录，当前不在验收范围
+├─ linux/               Ubuntu 初步可用，尚未正式验收与发布
 ├─ ios/                 保留目录，当前不在验收范围
 ├─ assets/              图标、截图等应用资源
 └─ docs/                架构、协议、版本与发布说明
@@ -126,7 +127,7 @@ tools\agent.cmd package-windows
 
 ### Linux（本地预览）
 
-Linux 使用 WebKitGTK 4.1，不在当前产品验收和发布范围内。仓库保留 `linux/` 平台壳，可在本地构建预览。
+Linux 使用 WebKitGTK 4.1。Ubuntu 真机已有初步可用反馈，但尚未正式验收或发布。
 细节见 [docs/LINUX_BUILD.md](docs/LINUX_BUILD.md)。
 
 ### 发布
