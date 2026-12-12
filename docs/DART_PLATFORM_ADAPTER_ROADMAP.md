@@ -147,6 +147,7 @@
 | Linux P1K | ✅ 完成 | TXT/PDF/PNG/ZIP、目录定位和无关联文件均通过真实 adapter smoke；launcher 不再阻塞 |
 | Linux P1L | ✅ 初步完成 | 真实账号登录、Cookie 落盘、桌面/移动个人中心、中文昵称保存与冷启动恢复均通过 |
 | Linux P1M | ✅ 初步完成 | Secret Service 正常路径通过；缺失时插件调用前受控失败，锁定错误由既有映射覆盖 |
+| Linux P1N | ✅ 初步完成 | 非敏感本地备份真机导出成功；本地恢复与 WebDAV 组合由自动化测试覆盖 |
 
 当前仍有 10 个 Dart 文件引用 `PlatformSupport` 的分支
 getter，共 16 处：`isDesktop` 3 处、`isWindows` 9 处、`isAndroid` 4 处、

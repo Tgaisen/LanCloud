@@ -21,6 +21,7 @@
 | `tools\agent.cmd test` | 增量（Linux 下载文件名与路径安全，4 个测试文件） | **26 tests, all passed** | 约 15 s |
 | `tools\agent.cmd test` | 增量（Linux 取消下载与断点清理，1 个测试文件） | **3 tests, all passed** | 约 8 s |
 | `tools\agent.cmd test` | 增量（Linux 安全存储异常与 Secret Service 守卫，21 个测试文件） | **144 tests, all passed** | 约 29 s |
+| `tools\agent.cmd test` | 增量（Linux 本地备份与 WebDAV 组合回归，4 个测试文件） | **23 tests, all passed** | 约 51 s |
 | `tools\agent.cmd format` | WebView/Cookie 迁移 | 423 files，0 changed | 约 6 s |
 | `tools\agent.cmd analyze` | 全量 | No issues found | 约 15–22 s |
 | `tools\agent.cmd analyze` | 增量（移动端个人中心 WebView 兼容层，3 个 Dart 文件） | No issues found | 约 8 s |
@@ -209,6 +210,9 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
   session 缺失 `org.freedesktop.secrets` 时，会先得到受控
   `SecretServiceUnavailable`，应用保持运行并显示通用安全存储提示，不再触发
   原生插件 abort。
+- Linux 非敏感本地备份已在真机导出：格式 3，包含收藏、快速访问、最近使用和
+  设置；`includeCookies=false`，不含账号、Cookie、WebDAV 密码或敏感设置。
+  本地恢复与 WebDAV single-flight/失败冷却由自动化测试覆盖。
 - 以上只证明构建与安装链路正常；登录、分享解析、后台传输、备份恢复、返回手势、
   Windows 拖放等人工功能验收仍需单独记录。
 

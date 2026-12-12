@@ -26,7 +26,7 @@ Secret Service 可用。
 | --- | --- | --- |
 | 启动、主界面与共享 UI | ◐ 初步通过 | 待记录桌面环境与缩放比例 |
 | WebView 登录、个人中心 | ✅ 初步通过 | 真实账号登录、Cookie 落盘、桌面/移动个人中心、中文输入保存与冷启动恢复通过 |
-| SQLite、设置、账号存储 | ◐ 初步通过 | 待做重启持久化、备份恢复和并发写入测试 |
+| SQLite、设置、账号存储 | ✅ 初步通过 | 账号重启持久化、非敏感备份导出和删除后冷启动已通过 |
 | 文件选择、上传、下载 | ✅ 初步通过 | 目录、重名、特殊字符、路径安全与运行中取消清理均已覆盖 |
 | 下载目录 | ✅ 初步通过 | 默认目录与自定义目录均已验证，自定义目录实际写入文件成功 |
 | “另存为” | ✅ 初步通过 | `file_picker.saveFile` 已开启，通过 XDG portal 保存日志并核对文件内容 |
@@ -110,6 +110,8 @@ Secret Service 可用。
 | Secret Service 正常路径 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | 账号与 Cookie 可持久化，重启后自动恢复 |
 | Secret Service 缺失 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | 隔离 D-Bus session 中受控报错并继续运行，原生插件未 abort |
 | Secret Service 锁定与重解锁 | 未执行 |  | 未主动锁定真实 keyring；`KeyringLocked` 映射由单元测试与插件错误码覆盖 |
+| 本地备份导出 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | 格式 3；包含收藏/快速访问/最近使用/设置，不含 Cookie、账号或 WebDAV 密码 |
+| 本地恢复与 WebDAV | 通过（自动化） | Ubuntu 26.04.1 / GNOME / Wayland | 恢复 round-trip、webdav single-flight、失败冷却和自动备份测试通过 |
 | 文件选择与传输 | 初步通过 | 待补充 | 待专项回归 |
 | 默认下载目录 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | 默认路径为 `~/下载/LanCloud` |
 | 自定义下载目录 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | 目录选择与持久化成功，`bp.xml.zip` 实际下载到所选目录 |

@@ -56,8 +56,9 @@ WSLg 默认软件渲染；DRI3 或 Vulkan 警告不等于应用失败。
 新窗口；数据目录、真实全量删除、默认/自定义下载目录、文件分享定位、下载
 重名/路径安全/取消清理及无关联文件错误均已验证。真实账号 WebView 登录、
 个人中心和 Cookie 冷启动恢复通过；Secret Service 正常和缺失路径已受控，
-真实 keyring 锁定恢复仍待验收。原生分享面板尚未正式验收。查看 Cookie 在无
-Linux 身份验证时已明确禁用并 fail closed。差异清单见
+非敏感本地备份已导出，本地恢复/WebDAV 组合测试通过。真实 keyring 锁定、
+真实 WebDAV 服务器和原生分享面板仍待验收。查看 Cookie 在无 Linux 身份验证时
+已明确禁用并 fail closed。差异清单见
 [PLATFORM_COMPATIBILITY.md](./PLATFORM_COMPATIBILITY.md)。
 
 ## 回到 Windows 工具链
