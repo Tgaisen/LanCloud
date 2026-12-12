@@ -111,7 +111,8 @@
    - Secret Service 可用性、账号迁移和注销清理。
    - 查看 Cookie 在 Linux 无系统身份验证时已禁用并 fail closed；后续如需启用，
      再评估桌面身份验证替代方案。
-   - `.desktop` MIME/URL handler 与分享收件入口。
+   - Linux 不处理 URL 默认打开；保留显式命令行 URL 参数/单实例底层转发，
+     分享收件入口另行评估。
 4. **P2：产品化**
    - 动态主题色探测、应用图标、安装包格式、更新策略和 Linux CI。
 

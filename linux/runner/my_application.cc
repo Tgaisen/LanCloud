@@ -7,9 +7,78 @@
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+  FlMethodChannel* link_channel;
+  gchar* pending_link;
+  gboolean link_channel_ready;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
+
+static void my_application_dispatch_link(MyApplication* self,
+                                         const gchar* uri) {
+  g_autoptr(FlValue) link = fl_value_new_string(uri);
+  fl_method_channel_invoke_method(self->link_channel, "link", link, nullptr,
+                                  nullptr, nullptr);
+}
+
+static void my_application_queue_link(MyApplication* self, const gchar* uri) {
+  if (uri == nullptr || *uri == '\0') {
+    return;
+  }
+  if (self->link_channel != nullptr && self->link_channel_ready) {
+    my_application_dispatch_link(self, uri);
+    return;
+  }
+  if (self->pending_link == nullptr) {
+    self->pending_link = g_strdup(uri);
+  }
+}
+
+static void link_method_call_cb(FlMethodChannel* channel,
+                                FlMethodCall* method_call,
+                                gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  const gchar* method = fl_method_call_get_name(method_call);
+  g_autoptr(FlMethodResponse) response = nullptr;
+
+  if (g_strcmp0(method, "getInitialLink") == 0) {
+    g_autoptr(FlValue) result = self->pending_link == nullptr
+                                    ? fl_value_new_null()
+                                    : fl_value_new_string(self->pending_link);
+    g_clear_pointer(&self->pending_link, g_free);
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(result));
+  } else if (g_strcmp0(method, "ready") == 0) {
+    self->link_channel_ready = TRUE;
+    if (self->pending_link != nullptr) {
+      g_autofree gchar* pending_link = g_steal_pointer(&self->pending_link);
+      my_application_dispatch_link(self, pending_link);
+    }
+    response = FL_METHOD_RESPONSE(
+        fl_method_success_response_new(fl_value_new_null()));
+  } else if (g_strcmp0(method, "detach") == 0) {
+    self->link_channel_ready = FALSE;
+    response = FL_METHOD_RESPONSE(
+        fl_method_success_response_new(fl_value_new_null()));
+  } else {
+    response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  }
+
+  g_autoptr(GError) error = nullptr;
+  if (!fl_method_call_respond(method_call, response, &error)) {
+    g_warning("Failed to respond to link method call: %s", error->message);
+  }
+}
+
+static void my_application_setup_link_channel(MyApplication* self,
+                                              FlView* view) {
+  FlEngine* engine = fl_view_get_engine(view);
+  FlBinaryMessenger* messenger = fl_engine_get_binary_messenger(engine);
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  self->link_channel = fl_method_channel_new(
+      messenger, "lancloud/links", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(
+      self->link_channel, link_method_call_cb, self, nullptr);
+}
 
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
@@ -61,29 +130,38 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+  my_application_setup_link_channel(self, view);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 
-// Implements GApplication::local_command_line.
-static gboolean my_application_local_command_line(GApplication* application,
-                                                  gchar*** arguments,
-                                                  int* exit_status) {
+// Implements GApplication::command_line.
+static gint my_application_command_line(
+    GApplication* application,
+    GApplicationCommandLine* command_line) {
   MyApplication* self = MY_APPLICATION(application);
-  // Strip out the first argument as it is the binary name.
-  self->dart_entrypoint_arguments = g_strdupv(*arguments + 1);
+  int argc = 0;
+  g_auto(GStrv) arguments =
+      g_application_command_line_get_arguments(command_line, &argc);
 
-  g_autoptr(GError) error = nullptr;
-  if (!g_application_register(application, nullptr, &error)) {
-    g_warning("Failed to register: %s", error->message);
-    *exit_status = 1;
-    return TRUE;
+  g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
+  if (argc > 1) {
+    self->dart_entrypoint_arguments = g_strdupv(arguments + 1);
   }
 
   g_application_activate(application);
-  *exit_status = 0;
 
-  return TRUE;
+  for (int i = 1; i < argc; i++) {
+    g_autofree gchar* scheme = g_uri_parse_scheme(arguments[i]);
+    if (scheme != nullptr &&
+        (g_ascii_strcasecmp(scheme, "http") == 0 ||
+         g_ascii_strcasecmp(scheme, "https") == 0)) {
+      my_application_queue_link(self, arguments[i]);
+      break;
+    }
+  }
+
+  return 0;
 }
 
 // Implements GApplication::startup.
@@ -107,14 +185,15 @@ static void my_application_shutdown(GApplication* application) {
 // Implements GObject::dispose.
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
+  g_clear_object(&self->link_channel);
+  g_clear_pointer(&self->pending_link, g_free);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 
 static void my_application_class_init(MyApplicationClass* klass) {
   G_APPLICATION_CLASS(klass)->activate = my_application_activate;
-  G_APPLICATION_CLASS(klass)->local_command_line =
-      my_application_local_command_line;
+  G_APPLICATION_CLASS(klass)->command_line = my_application_command_line;
   G_APPLICATION_CLASS(klass)->startup = my_application_startup;
   G_APPLICATION_CLASS(klass)->shutdown = my_application_shutdown;
   G_OBJECT_CLASS(klass)->dispose = my_application_dispose;
@@ -131,5 +210,6 @@ MyApplication* my_application_new() {
 
   return MY_APPLICATION(g_object_new(my_application_get_type(),
                                      "application-id", APPLICATION_ID, "flags",
-                                     G_APPLICATION_DEFAULT_FLAGS, nullptr));
+                                     G_APPLICATION_HANDLES_COMMAND_LINE,
+                                     nullptr));
 }

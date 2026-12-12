@@ -117,7 +117,7 @@ Dart 侧可先实施的拆分、能力开关和分批改造计划见
 | 功能 | Android | Windows | Linux | HarmonyOS NEXT | iOS | macOS |
 | --- | --- | --- | --- | --- | --- | --- |
 | 接收其他应用分享的文本/文件 | ✅ 已声明单文件和多文件 Intent | ○ 无系统分享接收 | ○ 无 `.desktop`/CLI 分享收件入口 | — Share Kit/入口待实现 | ○ 插件支持 iOS，但分享扩展和 App Group 未配置 | — 无工程 |
-| 作为蓝奏云链接默认打开方式 | ✅ 声明 `lanzoua.com` 至 `lanzouz.com` 的 `VIEW` 过滤 | ○ | ○ 无 `.desktop` MIME/URL handler | — Ability/URI 入口待实现 | ○ 无 URL Types/Universal Links 声明 | — 无工程 |
+| 作为蓝奏云链接默认打开方式 | ✅ 声明 `lanzoua.com` 至 `lanzouz.com` 的 `VIEW` 过滤 | ○ | ○ Linux 不处理 URL 默认打开 | — Ability/URI 入口待实现 | ○ 无 URL Types/Universal Links 声明 | — 无工程 |
 | 拖拽文件 | ✅ | ✅；目录会展开为文件 | ✅ `desktop_drop`；普通文件和目录递归展开已真机验收 | — 可选能力，插件需适配 | N/A | — `desktop_drop` 支持，无工程 |
 | 拖拽分享链接文本 | ✅ | ○ Windows 插件拿不到拖拽文本 | ○ 当前能力关闭；桌面文本拖拽未验证 | — | N/A | — 桌面端当前同样只接收文件 |
 | 识别剪贴板中的蓝奏云链接 | ✅ 默认关闭，回前台时读取 | ✅ | ◐ Flutter 剪贴板路径可复用，待桌面生命周期验收 | — 共享逻辑可复用 | ◐ 共享逻辑可复用，系统剪贴板提示待验收 | — 共享逻辑可复用 |
@@ -177,7 +177,8 @@ Dart 侧可先实施的拆分、能力开关和分批改造计划见
 - Android 已声明文本/文件分享入口、蓝奏云域名深链和系统拖拽通道。
 - Windows 只实现文件拖入，拖拽文本不可用；没有接收系统分享和链接默认打开。
 - Linux 使用 `desktop_drop` 接收文件与目录，目录会递归展开为普通文件后进入
-  统一上传流程；拖拽文本仍未开启。
+  统一上传流程；拖拽文本仍未开启。Linux 保留显式命令行 URL 参数和单实例
+  转发的底层能力，但不注册 HTTPS MIME handler，不作为蓝奏云链接默认打开方式。
 - iOS 的 `receive_sharing_intent` 插件声明支持 iOS，但要真正接收分享还需 Share
   Extension、App Group、Info.plist 和扩展目标配置；当前工程均没有。
 - macOS 可复用 `desktop_drop` 的桌面文件拖入，但系统分享目前仍会被降级为
@@ -247,7 +248,7 @@ Linux 标为非正式验收，原因不是主流程不可用，而是桌面系�
 | 查看 Cookie 验证 | `local_auth` + `CookieAuth` 平台守卫 | Linux 已在插件调用前 fail closed，入口禁用并说明原因；未来如需启用再引入桌面认证方案 | **P1 策略完成** |
 | 应用数据目录 / 全量清理 | `PlatformAppDataResetService` + 桌面目录打开端口 | Linux 入口、目录打开与真实全量删除均已通过；补删标记使用 XDG runtime | **P1 完成** |
 | 系统分享 | 桌面文本走剪贴板，文件走“定位” | 文本可用；文件定位已复用 `SystemOpenAdapter` 并真机打开所在目录，无原生分享面板 | **P1 定位完成** |
-| 深链 / 分享收件箱 | 无 Linux 原生入口 | 需要 `.desktop` MIME/URL handler 和单实例转发 | P2 |
+| 深链 / 分享收件箱 | URL 参数和单实例底层转发已接入 | Linux 不处理 URL 默认打开；分享收件入口另行评估 | P2 |
 | 应用图标 / 桌面入口 | Linux runner 只有可执行文件 | 需要安装包、`.desktop`、图标和 desktop database 更新 | P2 |
 | 动态主题色 | `dynamic_color` 插件声明支持 Linux | 当前 `DynamicColorSource.none`；补桌面环境兼容探测后再开启 | P2 |
 | 应用内更新 | `UpdateArtifact.none` | 没有 Linux 分发格式与更新策略；先确定 AppImage/deb/Flatpak 等方案 | P2 |
@@ -310,8 +311,8 @@ Linux 标为非正式验收，原因不是主流程不可用，而是桌面系�
   打开/定位和数据并发验收。Linux `file_picker.saveFile` 已通过日志导出真机
   验证，备份导出复用该路径。
 - 第二阶段继续开启并验收已有实现：WebView 边界场景和真实 keyring 锁定恢复。
-- 第三阶段处理产品级桌面集成：`.desktop`、图标、MIME/URL handler、分享收件、
-  原生分享面板、动态色、可选桌面身份验证、更新与安装包格式。
+- 第三阶段处理产品级桌面集成：`.desktop`、图标、分享收件、原生分享面板、
+  动态色、可选桌面身份验证、更新与安装包格式；Linux 不处理 URL 默认打开。
 - 在完成正式验收前，Linux 仍不进入 CI 或产品发布产物；能力矩阵继续只开启
   已通过真机验证的项目。
 

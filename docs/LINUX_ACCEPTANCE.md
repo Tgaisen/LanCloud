@@ -94,7 +94,9 @@ Secret Service 可用。
 
 - `.desktop` 文件、应用图标、desktop database（P2A 的 bundle 静态集成已通过，
   尚未安装到系统 XDG 数据目录）；
-- MIME/URL handler、分享收件和单实例转发；
+- MIME/URL handler、分享收件和单实例转发（P2B1 已完成 URL 参数、Dart
+  通道握手与单实例 command-line 转发；Linux 不处理 URL 默认打开，不声明
+  全局 HTTPS MIME handler）；
 - GNOME/KDE 下的动态色探测；
 - Linux 安装包和更新策略；
 - Linux CI、构建产物和发布说明。
@@ -132,3 +134,4 @@ Secret Service 可用。
 | 单实例重复启动与窗口激活 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | 用户确认显示“已就绪”提示，不会创建新窗口 |
 | 单实例并发写入 | 未执行 |  | 待覆盖下载、收藏修改和设置保存期间再次启动 |
 | Bundle 桌面入口与图标 | 通过（静态集成） | Ubuntu 26.04.1 / GNOME / Wayland（SSH） | `desktop-file-validate` 无输出；Exec 存在且可执行；GTK 在 48/192/256px 均解析到 hicolor 图标；`update-desktop-database` 成功，当前无 MIME 关联 |
+| URL 参数与单实例底层转发 | 通过（隔离 D-Bus） | Ubuntu 26.04.1 / GNOME / Wayland（SSH） | 冷启动携带 URL 后主实例保持运行；第二次启动返回 0 且主实例存活；`dbus-monitor` 捕获 `org.gtk.Application.CommandLine`；Dart 收件测试 3/3 通过 |
