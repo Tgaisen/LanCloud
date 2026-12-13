@@ -2,7 +2,7 @@
 
 > 文档状态：当前仓库实现快照，不是对未适配平台的功能承诺。
 >
-> 核验日期：2026-12-12。
+> 核验日期：2026-12-13。
 >
 > 产品范围：Android、Windows 为当前交付平台；HarmonyOS NEXT 尚未接入；
 > iOS 仅保留平台目录；Linux 以 DEB/RPM Preview 发布但尚未完成正式验收；
@@ -123,7 +123,7 @@ Dart 侧可先实施的拆分、能力开关和分批改造计划见
 | 拖拽分享链接文本 | ✅ | ○ Windows 插件拿不到拖拽文本 | ○ 当前能力关闭；桌面文本拖拽未验证 | — | N/A | — 桌面端当前同样只接收文件 |
 | 识别剪贴板中的蓝奏云链接 | ✅ 默认关闭，回前台时读取 | ✅ | ◐ Flutter 剪贴板路径可复用，待桌面生命周期验收 | — 共享逻辑可复用 | ◐ 共享逻辑可复用，系统剪贴板提示待验收 | — 共享逻辑可复用 |
 | 打开外部网页 | ✅ 优先 Custom Tabs，失败回退默认浏览器 | ✅ 默认浏览器 | ✅ `url_launcher` 默认浏览器；依赖系统 URL handler | — 系统浏览器/Ability | ◐ 默认浏览器路径可复用 | — 默认浏览器 |
-| 生物识别/锁屏验证 | ✅ | ✅ Windows Hello 路径 | ○ `local_auth` 无 Linux 实现；查看 Cookie 已明确 fail closed | — 需 `local_auth` OHOS 适配 | ◐ 插件可走 Face ID/密码；缺 Face ID 用途声明，未验收 | — 插件声明支持，无工程 |
+| 系统身份验证 | ✅ | ✅ Windows Hello 路径 | ◐ DEB/RPM 使用 Polkit `auth_self`；密码弹窗待交互验收 | — 需平台认证方案 | ◐ 插件可走 Face ID/密码；缺 Face ID 用途声明，未验收 | — 插件声明支持，无工程 |
 | 本地通知 | ✅ 传输进度、完成、收藏检测/更新、WebDAV 进度 | ✅ 完成/失败和收藏更新提醒；不显示常驻进度，进度设置入口隐藏 | ✅ 终态和收藏更新通知；无声音、默认动作“打开”，常驻进度关闭 | — 基础通知优先，进度能力待验证 | ○ `supportsLocalNotifications=false`；Darwin 初始化未接入 | ○ 未初始化 |
 | 通知权限管理 | ✅ | N/A | N/A | — | ○ 能力关闭；设置入口隐藏 | — |
 | 安装未知来源应用 | ✅ | N/A | N/A | — HAP 不能复用 APK 安装流程 | N/A | N/A |
@@ -220,9 +220,10 @@ Windows 和 Linux 没有 Android 的“系统设置 → 存储 → 清除数据�
 - iOS/macOS 的 `local_auth_darwin` 已在依赖中声明，但 iOS 还没有
   `NSFaceIDUsageDescription`，且未构建验收。生物识别不可用时，业务会回退为
   不允许显示 Cookie，而不是绕过验证。
-- Linux 没有 `local_auth` 平台实现。`CookieAuth` 在调用插件前直接返回
-  `unavailable`，“显示 Cookie”入口保持禁用并展示不可用原因；敏感备份操作也
-  同样 fail closed。
+- Linux 没有 `local_auth` 平台实现。`CookieAuth` 在 Linux 使用项目自有的
+  `SensitiveActionAuthenticator` 端口，通过 `polkit-gobject-1` 调用桌面认证代理。
+  DEB/RPM 安装三个 `auth_self` action；缺少策略文件、D-Bus 会话或认证代理时
+  返回 `unavailable`，敏感入口保持 fail closed。
 - Android 17 的本地网络权限是运行时访问 WebDAV 前请求的能力，不属于设置页
   “管理权限”的三项列表。iOS 上 Android 专用设置入口和通知开关已按能力隐藏。
 
@@ -252,7 +253,7 @@ Preview 发布；当前仍不视为正式验收平台，因为桌面系统集成
 | 拖放上传 | `desktop_drop` + 统一目录展开 | Linux 已开启；普通文件与目录拖入均通过真机上传，拖拽文本仍关闭 | **P1 已完成** |
 | 本地通知 | `flutter_local_notifications` + `LinuxInitializationSettings` | Linux 已初始化并发送真实终态通知；无声音、默认动作“打开”，常驻进度保持关闭 | **P1 已完成** |
 | 安全存储 | `flutter_secure_storage_linux` + Secret Service + D-Bus owner 守卫 | 正常服务、账号重启、全量删除和缺失服务均验证；真实 keyring 锁定未主动制造 | **P1 初步完成** |
-| 查看 Cookie 验证 | `local_auth` + `CookieAuth` 平台守卫 | Linux 已在插件调用前 fail closed，入口禁用并说明原因；未来如需启用再引入桌面认证方案 | **P1 策略完成** |
+| 敏感操作验证 | `local_auth` / Linux Polkit + `SensitiveActionAuthenticator` | Android、Windows 保留 `local_auth`；Linux 查看 Cookie 与敏感备份的真实密码窗口、取消和密码错误已通过，凭据恢复待专项确认 | **P1 初步通过** |
 | 应用数据目录 / 全量清理 | `PlatformAppDataResetService` + 桌面目录打开端口 | Linux 入口、目录打开与真实全量删除均已通过；补删标记使用 XDG runtime | **P1 完成** |
 | 系统分享 | 桌面文本走剪贴板，文件走“定位” | 文本可用；文件定位已复用 `SystemOpenAdapter` 并真机打开所在目录，无原生分享面板 | **P1 定位完成** |
 | 深链 / 分享收件箱 | URL/文件参数和单实例底层转发已接入 | Linux 不处理 URL 默认打开，也不注册具体 MIME 类型进入文件管理器候选 | **P2B 完成** |

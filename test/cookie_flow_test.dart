@@ -18,13 +18,16 @@ class _FakeAuth extends CookieAuth {
 
   final CookieAuthResult result;
   int calls = 0;
+  SensitiveAuthAction? lastAction;
 
   @override
-  Future<CookieAuthResult> verify(
+  Future<CookieAuthResult> verifyFor(
+    SensitiveAuthAction action,
     String reason, {
     Iterable<AuthMessages> messages = const <AuthMessages>[],
   }) async {
     calls += 1;
+    lastAction = action;
     return result;
   }
 }
@@ -105,6 +108,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(fake.calls, 1);
+    expect(fake.lastAction, SensitiveAuthAction.showCookie);
     expect(find.text('账号 Cookie'), findsOneWidget);
     expect(find.text(_cookie), findsOneWidget);
 
@@ -218,12 +222,5 @@ void main() {
       cookieAuthResultFor(LocalAuthExceptionCode.temporaryLockout),
       CookieAuthResult.failed,
     );
-  });
-
-  test('Linux 在调用 local_auth 前 fail closed', () async {
-    final auth = CookieAuth(platform: TargetPlatform.linux);
-
-    expect(auth.supportsPlatformVerification, isFalse);
-    expect(await auth.verify('查看 Cookie'), CookieAuthResult.unavailable);
   });
 }

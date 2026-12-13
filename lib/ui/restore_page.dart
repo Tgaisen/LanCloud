@@ -6,7 +6,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../core/api/lanzou_client.dart';
 import '../core/backup/backup_service.dart';
 import '../core/backup/backup_service_provider.dart';
 import '../core/backup/webdav_client.dart';
@@ -55,8 +54,6 @@ class _RestorePageState extends ConsumerState<RestorePage> {
   _RestoreSource? _source;
   List<WebdavEntry> _remoteEntries = const [];
   BackupPreview? _preview;
-  BackupAccountPreview? _candidate;
-  LoginStateValidation? _loginStatus;
   String _content = '';
   String _label = '';
   String _backupPassphrase = '';
@@ -275,58 +272,16 @@ class _RestorePageState extends ConsumerState<RestorePage> {
       setState(() => _showProgress = true);
     }
     final preview = BackupService.inspect(plaintext);
-    var sensitiveAuthorized = false;
-    if (preview.hasSensitiveData && mounted) {
-      final l10n = context.l10n;
-      final result = await CookieAuth.instance.verify(
-        l10n.restoreSensitiveAuthReason,
-        messages: authMessagesFor(l10n),
-      );
-      if (!mounted) return;
-      switch (result) {
-        case CookieAuthResult.ok:
-          sensitiveAuthorized = true;
-        case CookieAuthResult.canceled:
-          return;
-        case CookieAuthResult.unavailable:
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(l10n.cookieAuthUnavailable)));
-        case CookieAuthResult.failed:
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(l10n.cookieAuthFailed)));
-      }
-    }
-    final candidate = sensitiveAuthorized ? preview.suggestedAccount : null;
-    LoginStateValidation? status;
-    if (candidate != null && mounted) {
-      final client = LanzouClient(uid: candidate.uid)
-        ..setCookieHeader(candidate.cookie);
-      status = await client.validateLoginState();
-    }
     if (!mounted) return;
     _topBarHide.value = 0;
     setState(() {
       _content = plaintext;
       _label = label;
       _preview = preview;
-      _candidate = candidate;
-      _loginStatus = status;
-      _sensitiveAuthorized = sensitiveAuthorized;
+      _sensitiveAuthorized = false;
       _error = null;
       _forward = true;
       _stage = _RestoreStage.preview;
-    });
-  }
-
-  Future<void> _recheckLogin() async {
-    final candidate = _candidate;
-    if (candidate == null) return;
-    await _run((cancelToken) async {
-      final client = LanzouClient(uid: candidate.uid)
-        ..setCookieHeader(candidate.cookie);
-      final status = await client.validateLoginState(cancelToken: cancelToken);
-      if (mounted) setState(() => _loginStatus = status);
     });
   }
 
@@ -336,7 +291,8 @@ class _RestorePageState extends ConsumerState<RestorePage> {
         _preview!.hasSensitiveData &&
         !_sensitiveAuthorized) {
       final l10n = context.l10n;
-      final result = await CookieAuth.instance.verify(
+      final result = await CookieAuth.instance.verifyFor(
+        SensitiveAuthAction.restoreCredentials,
         l10n.restoreSensitiveAuthReason,
         messages: authMessagesFor(l10n),
       );
@@ -699,22 +655,21 @@ class _RestorePageState extends ConsumerState<RestorePage> {
   Widget _buildPreview(BuildContext context) {
     final l10n = context.l10n;
     final preview = _preview!;
-    final canLogin = _loginStatus == LoginStateValidation.valid;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         BackupPreviewDetails(
           preview: preview,
           fileName: _label,
-          candidate: _candidate,
-          loginStatus: _loginStatus,
-          onRecheckLogin: _busy ? null : _recheckLogin,
+          infoText: preview.hasSensitiveData
+              ? l10n.restoreSensitivePreview
+              : null,
         ),
         const SizedBox(height: 20),
-        if (canLogin) ...[
+        if (preview.hasSensitiveData) ...[
           FilledButton(
             onPressed: _busy ? null : () => _restore(includeAccounts: true),
-            child: Text(l10n.restoreAndLogin),
+            child: Text(l10n.restoreCredentialsAndData),
           ),
           const SizedBox(height: 8),
           OutlinedButton(
@@ -724,9 +679,7 @@ class _RestorePageState extends ConsumerState<RestorePage> {
         ] else
           FilledButton(
             onPressed: _busy ? null : () => _restore(includeAccounts: false),
-            child: Text(
-              _candidate == null ? l10n.restoreData : l10n.restoreOnlyData,
-            ),
+            child: Text(l10n.restoreData),
           ),
       ],
     );

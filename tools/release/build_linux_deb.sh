@@ -58,9 +58,11 @@ done
 desktop_source="$BUNDLE/share/applications/com.lancloud.lancloud.desktop"
 png_source="$BUNDLE/share/icons/hicolor/192x192/apps/com.lancloud.lancloud.png"
 svg_source="$BUNDLE/share/icons/hicolor/scalable/apps/com.lancloud.lancloud.svg"
+polkit_source="$ROOT/linux/polkit/com.lancloud.lancloud.policy"
 [[ -f "$desktop_source" ]] || fail "desktop file not found: $desktop_source"
 [[ -f "$png_source" ]] || fail "PNG icon not found: $png_source"
 [[ -f "$svg_source" ]] || fail "SVG icon not found: $svg_source"
+[[ -f "$polkit_source" ]] || fail "Polkit policy not found: $polkit_source"
 
 pubspec_version="$(
   sed -n 's/^version:[[:space:]]*//p' "$ROOT/pubspec.yaml" |
@@ -84,6 +86,7 @@ install_dir="$package_root/opt/lancloud"
 applications_dir="$package_root/usr/share/applications"
 png_dir="$package_root/usr/share/icons/hicolor/192x192/apps"
 svg_dir="$package_root/usr/share/icons/hicolor/scalable/apps"
+polkit_actions_dir="$package_root/usr/share/polkit-1/actions"
 
 mkdir -p \
   "$install_dir" \
@@ -91,6 +94,7 @@ mkdir -p \
   "$applications_dir" \
   "$png_dir" \
   "$svg_dir" \
+  "$polkit_actions_dir" \
   "$package_root/usr/share/doc/lancloud" \
   "$package_root/DEBIAN"
 
@@ -99,6 +103,8 @@ cp -a "$BUNDLE/lib" "$install_dir/lib"
 cp -a "$BUNDLE/data" "$install_dir/data"
 install -m 0644 "$png_source" "$png_dir/com.lancloud.lancloud.png"
 install -m 0644 "$svg_source" "$svg_dir/com.lancloud.lancloud.svg"
+install -m 0644 "$polkit_source" \
+  "$polkit_actions_dir/com.lancloud.lancloud.policy"
 install -m 0644 "$ROOT/LICENSE" "$package_root/usr/share/doc/lancloud/copyright"
 
 sed \
@@ -152,7 +158,7 @@ Version: $deb_version
 Architecture: $architecture
 Maintainer: Tgaisen <lancloud_feedback@outlook.com>
 Installed-Size: $installed_size
-Depends: libc6, libgcc-s1, libstdc++6, libgtk-3-0t64 | libgtk-3-0, libwebkit2gtk-4.1-0, libsecret-1-0, libsqlite3-0
+Depends: libc6, libgcc-s1, libstdc++6, libgtk-3-0t64 | libgtk-3-0, libwebkit2gtk-4.1-0, libsecret-1-0, libpolkit-gobject-1-0, polkitd, libsqlite3-0
 Recommends: gnome-keyring | kwalletmanager, xdg-desktop-portal
 Section: net
 Priority: optional
@@ -173,8 +179,10 @@ dpkg-deb --extract "$package_path" "$extract_dir" >/dev/null
 installed_executable="$extract_dir/opt/lancloud/lancloud"
 installed_wrapper="$extract_dir/usr/bin/lancloud"
 installed_desktop="$extract_dir/usr/share/applications/com.lancloud.lancloud.desktop"
+installed_policy="$extract_dir/usr/share/polkit-1/actions/com.lancloud.lancloud.policy"
 [[ -x "$installed_executable" ]] || fail "packaged executable is not executable"
 [[ -x "$installed_wrapper" ]] || fail "packaged wrapper is not executable"
+[[ -f "$installed_policy" ]] || fail "packaged Polkit policy is missing"
 desktop-file-validate "$installed_desktop"
 grep -Fqx 'Exec=/usr/bin/lancloud %F' "$installed_desktop" ||
   fail "packaged desktop Exec is incorrect"

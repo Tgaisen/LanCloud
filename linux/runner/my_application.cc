@@ -3,6 +3,7 @@
 #include <flutter_linux/flutter_linux.h>
 
 #include "flutter/generated_plugin_registrant.h"
+#include "sensitive_auth_channel.h"
 
 struct _MyApplication {
   GtkApplication parent_instance;
@@ -303,6 +304,7 @@ static void my_application_activate(GApplication* application) {
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
   my_application_setup_link_channel(self, view);
   my_application_setup_share_inbox_channel(self, view);
+  sensitive_auth_channel_setup(view);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
@@ -364,6 +366,7 @@ static void my_application_shutdown(GApplication* application) {
 // Implements GObject::dispose.
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
+  sensitive_auth_channel_dispose();
   g_clear_object(&self->link_channel);
   g_clear_pointer(&self->pending_link, g_free);
   g_clear_object(&self->share_inbox_channel);

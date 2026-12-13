@@ -5,6 +5,25 @@
 >
 > 历史数字只代表对应提交时点，不应直接作为当前仓库状态。
 
+## 2026-12-13 Linux Polkit 敏感操作认证
+
+- 将 `CookieAuth` 扩展为 `SensitiveActionAuthenticator` 端口，Android、iOS、
+  macOS、Windows 继续调用 `local_auth`；Linux 使用独立原生通道调用
+  `polkit-gobject-1` 的 `CheckAuthorization`。
+- 新增 `show-cookie`、`export-credentials`、`restore-credentials` 三个
+  `auth_self` Polkit action，仅允许活动会话认证。DEB/RPM 将策略安装到
+  `/usr/share/polkit-1/actions`，CI 用 `pkaction` 校验。
+- 恢复确认弹窗新增“同时恢复账号凭据”开关；关闭后只恢复设置、收藏等普通数据，
+  不再触发系统认证。
+- 验证结果：`format` 428 files / 0 changed；增量分析 10 个 Dart 文件 0 issue；
+  Windows 全量 **1143 tests all passed**（约 3 min 40 s）；Ubuntu 26.04.1 /
+  Flutter 3.50.3 / Polkit 127 上 Release 构建成功，`lancloud` 动态链接
+  `libpolkit-gobject-1.so.0`，DEB 包含策略文件，隔离 D-Bus + Wayland smoke
+  保持运行至 timeout（124）。
+- 用户已在 Ubuntu 真机确认查看 Cookie 和敏感备份的系统密码窗口可正常弹出，
+  成功、取消和密码错误路径均通过。凭据恢复、无 agent、Fedora RPM 安装与
+  Fedora/KDE 认证代理仍待补测。
+
 ## 2026-12-12 WebView 统一迁移与 Linux 平台壳
 
 - 将 `flutter_inappwebview 6.2.0-beta.3` 统一替换为 `webview_all 1.5.5`；

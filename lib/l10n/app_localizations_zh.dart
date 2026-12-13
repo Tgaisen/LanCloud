@@ -2154,7 +2154,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cookieAuthFailed => '身份验证未通过，已取消显示';
 
   @override
-  String get cookieAuthUnavailable => '当前平台或设备没有可用的锁屏密码或生物识别，无法验证身份';
+  String get cookieAuthUnavailable => '当前平台或设备没有可用的系统身份验证，无法继续';
 
   @override
   String get cookieSheetTitle => '账号 Cookie';
@@ -2360,6 +2360,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get restoreNoCredentials => '此备份不含账号登录凭据，只恢复备份中的数据。';
+
+  @override
+  String get restoreAccountsToggle => '同时恢复账号凭据';
+
+  @override
+  String get restoreAccountsToggleHint => '关闭后只恢复设置、收藏夹等普通数据';
+
+  @override
+  String get restoreSensitivePreview => '恢复凭据前需要系统身份验证，也可以只恢复普通数据';
+
+  @override
+  String get restoreCredentialsAndData => '恢复凭据与数据';
 
   @override
   String get restoreCheckAgain => '重新检查';

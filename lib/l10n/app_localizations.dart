@@ -4004,7 +4004,7 @@ abstract class AppLocalizations {
   /// No description provided for @cookieAuthUnavailable.
   ///
   /// In zh, this message translates to:
-  /// **'当前平台或设备没有可用的锁屏密码或生物识别，无法验证身份'**
+  /// **'当前平台或设备没有可用的系统身份验证，无法继续'**
   String get cookieAuthUnavailable;
 
   /// No description provided for @cookieSheetTitle.
@@ -4396,6 +4396,30 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'此备份不含账号登录凭据，只恢复备份中的数据。'**
   String get restoreNoCredentials;
+
+  /// No description provided for @restoreAccountsToggle.
+  ///
+  /// In zh, this message translates to:
+  /// **'同时恢复账号凭据'**
+  String get restoreAccountsToggle;
+
+  /// No description provided for @restoreAccountsToggleHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭后只恢复设置、收藏夹等普通数据'**
+  String get restoreAccountsToggleHint;
+
+  /// No description provided for @restoreSensitivePreview.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复凭据前需要系统身份验证，也可以只恢复普通数据'**
+  String get restoreSensitivePreview;
+
+  /// No description provided for @restoreCredentialsAndData.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复凭据与数据'**
+  String get restoreCredentialsAndData;
 
   /// No description provided for @restoreCheckAgain.
   ///

@@ -8,8 +8,23 @@ import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/l10n/app_localizations_zh.dart';
 import 'package:lancloud/l10n/delegates.dart';
 import 'package:lancloud/ui/show_cookie_settings_tile.dart';
+import 'package:local_auth_android/local_auth_android.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+final class _UnsupportedAuthenticator implements SensitiveActionAuthenticator {
+  const _UnsupportedAuthenticator();
+
+  @override
+  bool get isSupported => false;
+
+  @override
+  Future<CookieAuthResult> verify(
+    SensitiveAuthAction action,
+    String reason, {
+    required Iterable<AuthMessages> messages,
+  }) async => CookieAuthResult.unavailable;
+}
 
 void main() {
   testWidgets('显示 Cookie 行只随当前账号变化局部刷新', (tester) async {
@@ -47,9 +62,12 @@ void main() {
     expect(tester.widget<ListTile>(tile).enabled, isTrue);
   });
 
-  testWidgets('Linux 有账号时仍禁用显示 Cookie 并展示不可用原因', (tester) async {
+  testWidgets('系统认证组件不可用时仍禁用显示 Cookie', (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
-    CookieAuth.instance = CookieAuth(platform: TargetPlatform.linux);
+    CookieAuth.instance = CookieAuth(
+      platform: TargetPlatform.linux,
+      authenticator: const _UnsupportedAuthenticator(),
+    );
     addTearDown(() => CookieAuth.instance = CookieAuth());
     final environment = AppEnvironment();
     addTearDown(environment.dispose);

@@ -40,7 +40,7 @@ Secret Service 可用。
 | 安全存储 | ✅ 初步通过 | 正常 Secret Service、缺失服务、账号重启和全量删除通过；真实锁定未主动制造 |
 | 数据目录与清理入口 | ✅ 初步通过 | 应用数据/日志目录真实打开；真实删除后进程退出，冷启动不恢复账号 |
 | 文件分享定位 | ✅ 初步通过 | 分享已下载文件时文件管理器打开所在目录；Linux 暂无原生分享面板 |
-| 查看 Cookie 身份验证 | ✅ 降级明确 | `local_auth` 无 Linux 实现；入口禁用并说明不可用，不显示 Cookie |
+| 查看 Cookie 身份验证 | ✅ 初步通过 | Polkit 密码窗口正常；成功、取消和密码错误路径已由用户确认 |
 | 单实例 | ✅ 初步通过 | `GtkApplication` 唯一性已接入；用户确认重复启动显示“已就绪”且不创建新窗口 |
 | 动态主题色 | ✅ 初步通过 | `DynamicColorSource.systemAccent` 已开启；XDG Portal 与 GTK 回退均取得真实强调色 |
 | DEB/RPM 生命周期 | ✅ 初步通过 | 安装、启动、升级保留用户数据、卸载保留外部下载均已通过；WSL2 headless 环境仍需真实桌面回归 |
@@ -80,6 +80,8 @@ Secret Service 可用。
 - 个人中心兼容脚本、保存操作和 Toast；
 - WebView 长页面、滚动、键盘输入、中文输入法；
 - Secret Service 不可用、锁定和重新解锁时的错误提示。
+- Polkit 密码认证成功、取消、认证失败和无桌面代理路径；
+- 直接运行未安装 `.policy` 的 bundle 时，敏感入口保持禁用。
 
 ### 通知与备份
 
@@ -87,6 +89,8 @@ Secret Service 可用。
 - 收藏更新通知；
 - WebDAV 手动与自动备份；
 - 应用在前台或最小化时传输继续运行，关闭窗口后按桌面进程语义结束。
+- 含 Cookie/WebDAV 凭据的备份必须先通过 Polkit，再强制设置独立备份密码；
+- 恢复账号凭据时必须同时通过备份密码和 Polkit，仅恢复普通数据不触发 Polkit。
 
 ### 数据清理
 
@@ -134,7 +138,10 @@ Secret Service 可用。
 | 打开运行日志目录 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | 优先 `/var/log/lancloud`；普通用户不可写时使用 XDG state 下的 `lancloud/logs` |
 | 删除所有数据 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | 进程退出；应用数据目录、DB、偏好、自有日志与补删标记清除；外部下载保留 |
 | 删除后冷启动 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | 回到首次用户协议页，没有恢复账号、设置或传输记录 |
-| 查看 Cookie 安全降级 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | 有账号时入口仍禁用，无可执行 Action；未调用 `local_auth`，未显示敏感内容 |
+| Linux Polkit 策略安装 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | 安装后可弹出系统密码窗口，策略已由真实应用调用 |
+| 查看 Cookie / 敏感备份认证 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | 成功、取消和密码错误路径均由用户确认 |
+| 凭据恢复认证 | 待执行 | Ubuntu 26.04.1 / GNOME / Wayland | 与敏感备份共用恢复 action，需补一次专项确认 |
+| Linux Polkit 缺少策略 | 待执行 | 直接运行 bundle | 敏感入口禁用，不显示 Cookie，不生成敏感备份 |
 | 文件分享桌面定位 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | 文件管理器收到 `~/下载/LanCloud`；文本分享继续走剪贴板 |
 | 单实例重复启动与窗口激活 | 通过 | Ubuntu 26.04.1 / GNOME / Wayland | 用户确认显示“已就绪”提示，不会创建新窗口 |
 | 单实例并发写入 | 未执行 |  | 待覆盖下载、收藏修改和设置保存期间再次启动 |
