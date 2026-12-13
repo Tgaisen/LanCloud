@@ -3,33 +3,64 @@ import 'package:local_auth/local_auth.dart';
 import 'package:local_auth_android/local_auth_android.dart';
 import 'package:local_auth_darwin/local_auth_darwin.dart';
 
-/// 查看敏感信息前的身份验证结果。
-enum CookieAuthResult {
-  /// 验证通过。
-  ok,
+import 'linux_polkit_auth.dart';
+import 'sensitive_action_auth.dart';
 
-  /// 用户主动取消或系统打断（切到后台等）：静默返回即可。
-  canceled,
-
-  /// 设备既没设锁屏密码也没有生物识别，无法验证。
-  unavailable,
-
-  /// 验证失败（重试次数过多、系统错误等）。
-  failed,
-}
+export 'sensitive_action_auth.dart';
 
 /// 显示 Cookie 前的身份验证。生产实现走系统生物识别 / 锁屏密码，
 /// 测试中可替换 [instance] 注入桩实现。
 class CookieAuth {
-  CookieAuth({TargetPlatform? platform})
-    : _platform = platform ?? defaultTargetPlatform;
+  CookieAuth({
+    TargetPlatform? platform,
+    SensitiveActionAuthenticator? authenticator,
+  }) : _authenticator =
+           authenticator ??
+           _defaultAuthenticator(platform ?? defaultTargetPlatform);
 
   static CookieAuth instance = CookieAuth();
 
-  final TargetPlatform _platform;
+  final SensitiveActionAuthenticator _authenticator;
 
-  /// `local_auth` 当前没有 Linux 实现；不支持平台必须在接触插件前关闭。
-  bool get supportsPlatformVerification => switch (_platform) {
+  /// 当前平台是否安装了可用于敏感操作的认证后端。
+  bool get supportsPlatformVerification => _authenticator.isSupported;
+
+  /// [reason] 是弹窗里说明用途的一行文字；[messages] 用于本地化系统弹窗
+  /// 自身的标题 / 副标题 / 取消按钮（不传则用插件自带的英文默认值）。
+  Future<CookieAuthResult> verify(
+    String reason, {
+    Iterable<AuthMessages> messages = const <AuthMessages>[],
+  }) => verifyFor(SensitiveAuthAction.showCookie, reason, messages: messages);
+
+  /// 按敏感操作类型发起验证。
+  Future<CookieAuthResult> verifyFor(
+    SensitiveAuthAction action,
+    String reason, {
+    Iterable<AuthMessages> messages = const <AuthMessages>[],
+  }) {
+    if (!supportsPlatformVerification) {
+      return Future<CookieAuthResult>.value(CookieAuthResult.unavailable);
+    }
+    return _authenticator.verify(action, reason, messages: messages);
+  }
+}
+
+/// 选择与当前平台对应的敏感操作认证后端。
+SensitiveActionAuthenticator _defaultAuthenticator(TargetPlatform platform) =>
+    switch (platform) {
+      TargetPlatform.linux => LinuxPolkitSensitiveActionAuthenticator(),
+      _ => _LocalAuthSensitiveActionAuthenticator(platform: platform),
+    };
+
+/// `local_auth` 支持的平台后端。
+final class _LocalAuthSensitiveActionAuthenticator
+    implements SensitiveActionAuthenticator {
+  const _LocalAuthSensitiveActionAuthenticator({required this.platform});
+
+  final TargetPlatform platform;
+
+  @override
+  bool get isSupported => switch (platform) {
     TargetPlatform.android ||
     TargetPlatform.iOS ||
     TargetPlatform.macOS ||
@@ -37,13 +68,13 @@ class CookieAuth {
     _ => false,
   };
 
-  /// [reason] 是弹窗里说明用途的一行文字；[messages] 用于本地化系统弹窗
-  /// 自身的标题 / 副标题 / 取消按钮（不传则用插件自带的英文默认值）。
+  @override
   Future<CookieAuthResult> verify(
+    SensitiveAuthAction action,
     String reason, {
-    Iterable<AuthMessages> messages = const <AuthMessages>[],
+    required Iterable<AuthMessages> messages,
   }) async {
-    if (!supportsPlatformVerification) return CookieAuthResult.unavailable;
+    if (!isSupported) return CookieAuthResult.unavailable;
     final auth = LocalAuthentication();
     bool supported;
     try {

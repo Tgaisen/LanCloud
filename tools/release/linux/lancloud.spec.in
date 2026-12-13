@@ -9,6 +9,7 @@ URL:            https://github.com/Tgaisen/LanCloud
 Source0:        lancloud-%{version}.tar.gz
 BuildArch:      @ARCH@
 Requires:       sqlite-libs
+Requires:       polkit
 Recommends:     xdg-desktop-portal
 
 %description
@@ -50,6 +51,7 @@ fi
 /opt/lancloud/data
 %attr(0755,root,root) /usr/bin/lancloud
 /usr/share/applications/com.lancloud.lancloud.desktop
+/usr/share/polkit-1/actions/com.lancloud.lancloud.policy
 /usr/share/icons/hicolor/192x192/apps/com.lancloud.lancloud.png
 /usr/share/icons/hicolor/scalable/apps/com.lancloud.lancloud.svg
 

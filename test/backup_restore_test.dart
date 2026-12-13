@@ -254,4 +254,49 @@ void main() {
     expect(harness.fake.restoreCount, 1);
     expect(harness.fake.lastRestoreAccounts, isFalse);
   });
+
+  testWidgets('恢复弹窗可关闭账号凭据并跳过系统认证', (tester) async {
+    bool? restored;
+    const content =
+        '{"app":"lancloud","format":3,"sections":["cookies"],'
+        '"activeUid":"1","accounts":[{"uid":"1","nickname":"A",'
+        '"cookie":"ylogin=1; phpdisk_info=secret"}],"tables":{}}';
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('zh'),
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () async {
+                  restored = await confirmAndRestore(
+                    context,
+                    harness.fake,
+                    content,
+                  );
+                },
+                child: const Text('恢复'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('恢复'));
+    await tester.pumpAndSettle();
+    final accountsToggle = find.widgetWithText(M3ePickTile, '同时恢复账号凭据');
+    expect(tester.widget<M3ePickTile>(accountsToggle).selected, isTrue);
+    await tester.tap(accountsToggle);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '确定'));
+    await tester.pumpAndSettle();
+
+    expect(restored, isTrue);
+    expect(harness.fakeAuth.calls, 0);
+    expect(harness.fake.restoreCount, 1);
+    expect(harness.fake.lastRestoreAccounts, isFalse);
+  });
 }

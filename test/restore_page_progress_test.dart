@@ -36,6 +36,17 @@ class _RestoreBackupService extends BackupService {
     : super(backupDependenciesFor(environment));
 
   final String content;
+  bool restored = false;
+
+  @override
+  Future<void> restoreFromString(
+    String content, {
+    String? passphrase,
+    bool mergeFavorites = false,
+    bool restoreAccounts = true,
+  }) async {
+    restored = true;
+  }
 
   @override
   Future<List<WebdavEntry>> remoteBackupsWithConnection({
@@ -61,16 +72,21 @@ class _RestoreBackupService extends BackupService {
 
 class _GatedCookieAuth extends CookieAuth {
   final Completer<CookieAuthResult> result = Completer<CookieAuthResult>();
+  int calls = 0;
 
   @override
-  Future<CookieAuthResult> verify(
+  Future<CookieAuthResult> verifyFor(
+    SensitiveAuthAction action,
     String reason, {
     Iterable<AuthMessages> messages = const <AuthMessages>[],
-  }) => result.future;
+  }) {
+    calls += 1;
+    return result.future;
+  }
 }
 
 void main() {
-  testWidgets('首次恢复时解密弹窗关闭后才显示顶栏进度条', (tester) async {
+  testWidgets('解密后先显示预览，恢复凭据时才发起系统认证', (tester) async {
     final environment = AppEnvironment();
     addTearDown(environment.dispose);
     final plaintext = jsonEncode({
@@ -150,10 +166,15 @@ void main() {
     }
 
     expect(find.text('解锁加密备份'), findsNothing);
-    expect(find.byType(M3eLinearProgressIndicator), findsOneWidget);
+    expect(find.byType(M3eLinearProgressIndicator), findsNothing);
+    expect(find.text('恢复凭据与数据'), findsOneWidget);
+    expect(auth.calls, 0);
 
+    await tester.tap(find.text('恢复凭据与数据'));
+    await tester.pump();
+    expect(auth.calls, 1);
     auth.result.complete(CookieAuthResult.ok);
     await tester.pumpAndSettle();
-    expect(find.byType(M3eLinearProgressIndicator), findsNothing);
+    expect(service.restored, isTrue);
   });
 }

@@ -38,6 +38,7 @@ Future<RestoreDecision?> showRestoreConfirmDialog(
 }) {
   final l10n = context.l10n;
   var keepFavorites = showKeepFavorites;
+  var restoreAccountsValue = restoreAccounts;
   return showDialog<RestoreDecision>(
     context: context,
     builder: (dialogContext) => StatefulBuilder(
@@ -73,6 +74,21 @@ Future<RestoreDecision?> showRestoreConfirmDialog(
                   ],
                 ),
               ],
+              if (preview.hasSensitiveData && restoreAccounts) ...[
+                const SizedBox(height: 16),
+                DialogListGroup(
+                  children: [
+                    M3ePickTile(
+                      label: l10n.restoreAccountsToggle,
+                      subtitle: l10n.restoreAccountsToggleHint,
+                      selected: restoreAccountsValue,
+                      onTap: () => setDialogState(
+                        () => restoreAccountsValue = !restoreAccountsValue,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
@@ -85,7 +101,7 @@ Future<RestoreDecision?> showRestoreConfirmDialog(
             onPressed: () => Navigator.of(dialogContext).pop(
               RestoreDecision(
                 keepFavorites: keepFavorites,
-                restoreAccounts: restoreAccounts,
+                restoreAccounts: restoreAccountsValue,
               ),
             ),
             child: Text(l10n.confirm),
@@ -130,7 +146,8 @@ Future<bool> confirmAndRestore(
   if (!context.mounted) return false;
   if (decision.restoreAccounts && preview.hasSensitiveData) {
     final l10n = context.l10n;
-    final result = await CookieAuth.instance.verify(
+    final result = await CookieAuth.instance.verifyFor(
+      SensitiveAuthAction.restoreCredentials,
       l10n.restoreSensitiveAuthReason,
       messages: authMessagesFor(l10n),
     );

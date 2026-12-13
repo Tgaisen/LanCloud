@@ -1,6 +1,6 @@
 # 回归基线
 
-> 当前快照日期：2026-12-12。
+> 当前快照日期：2026-12-13。
 >
 > 本文件只记录当前仓库状态；逐次迁移和增量测试历史见
 > [BASELINE_HISTORY.md](BASELINE_HISTORY.md)。
@@ -9,6 +9,9 @@
 
 | 命令 | 口径 | 结果 | 耗时 |
 | --- | --- | --- | --- |
+| `tools\agent.cmd test` | 全量（Windows，Linux Polkit 认证端口与恢复数据开关） | **1143 tests, all passed** | 约 3 min 40 s |
+| `tools\agent.cmd test` | 增量（Linux Polkit Dart adapter，18 个测试文件） | **76 tests, all passed** | 约 17 s |
+| `tools\agent.cmd test` | 增量（敏感操作类型化调用点，17 个测试文件） | **73 tests, all passed** | 约 20 s |
 | `tools\agent.cmd test` | 全量（Windows，Flutter 3.50.3 升级后） | **1130 tests, all passed** | 约 3 min 23 s |
 | `tools\agent.cmd test` | 增量（WebView/Cookie 迁移收口，28 个测试文件） | **176 tests, all passed** | 约 24 s |
 | `tools\agent.cmd test` | 增量（Linux DEB/RPM 更新识别，31 个测试文件） | **207 tests, all passed** | 约 34 s |
@@ -25,6 +28,8 @@
 | `tools\agent.cmd test` | 增量（Linux 取消下载与断点清理，1 个测试文件） | **3 tests, all passed** | 约 8 s |
 | `tools\agent.cmd test` | 增量（Linux 安全存储异常与 Secret Service 守卫，21 个测试文件） | **144 tests, all passed** | 约 29 s |
 | `tools\agent.cmd test` | 增量（Linux 本地备份与 WebDAV 组合回归，4 个测试文件） | **23 tests, all passed** | 约 51 s |
+| `tools\agent.cmd format` | Linux Polkit 认证端口 | 428 files，0 changed | 约 3 s |
+| `tools\agent.cmd analyze` | 增量（Linux Polkit 认证与恢复数据开关，10 个 Dart 文件） | No issues found | 约 8 s |
 | `tools\agent.cmd format` | WebView/Cookie 迁移 | 423 files，0 changed | 约 6 s |
 | `tools\agent.cmd analyze` | 全量 | No issues found | 约 15–22 s |
 | `tools\agent.cmd analyze` | 增量（移动端个人中心 WebView 兼容层，3 个 Dart 文件） | No issues found | 约 8 s |
@@ -53,9 +58,9 @@
 不要把增量结果当成全量结论。本次 Flutter 3.50.3 升级涉及的 4 个 Dart 文件
 增量分析通过；最近一次全量分析基线来自 Flutter 3.50.0，仍为 No issues found。
 
-普通测试用例总数为 1137，包含 4 项 Windows golden 测试；本轮新增 2 个 Linux
-DEB/RPM 更新识别用例，尚未重跑全量。最近一次全量覆盖运行 1130 项全部通过，
-另有 4 项 Windows integration smoke，独立通过且不计入 1137。既有基线包含降级数据库幂等迁移、
+普通测试用例总数为 1143，包含 4 项 Windows golden 测试；本轮净增 6 个
+Linux Polkit / 敏感认证端口用例并重跑全量。另有 4 项 Windows integration
+smoke，独立通过且不计入 1143。既有基线包含降级数据库幂等迁移、
 Windows 数据目录入口、全量数据清理、传输取消与启动补清理覆盖；
 此前相比 `ff3ea87` 的 1061 项增加了目录与拖拽、Golden、
 首次启动 integration 等覆盖；
@@ -212,8 +217,10 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
   真实“删除所有数据”已执行：
   应用退出，应用数据目录、数据库、偏好与自有日志全部删除，补删标记已清理；
   冷启动回到首次协议页，外部下载文件保持不变。
-- Linux `local_auth` 不支持的策略已明确：`CookieAuth` 在接触插件前返回
-  `unavailable`，“显示 Cookie”行禁用并展示不可用原因，不显示 Cookie。
+- Linux DEB/RPM 通过三个专用 Polkit action 提供 `auth_self` 系统认证：
+  Cookie 查看、敏感凭据导出和凭据恢复各自独立。`CookieAuth` 通过
+  `SensitiveActionAuthenticator` 选择后端；策略、D-Bus 会话或认证代理缺失时
+  仍返回 `unavailable` 并保持敏感功能 fail closed。
 - Linux 文件分享的桌面定位已复用 `SystemOpenAdapter`；真机分享已下载文件时，
   文件管理器实际收到 `~/下载/LanCloud`。
 - Linux 默认下载目录已确认为 `/home/potato/下载/LanCloud`；自定义目录选择、
@@ -276,7 +283,11 @@ unsupported 三态显示；外部网页与文件打开动作已收敛到可注�
   打开/定位仍待人工验收。Linux runner 已启用 `GtkApplication` 唯一性，并在
   重复启动时呈现已有窗口；用户已确认不会创建新窗口，更完整的并发数据场景
   仍待人工验收。Linux 另存为、文件/目录拖放和终态通知已通过真机验证；
-  `local_auth` 没有 Linux 实现，查看 Cookie 已明确 fail closed 并禁用入口。
+  `local_auth` 没有 Linux 实现；Linux 改由原生 `polkit-gobject-1` 通道处理
+  显示 Cookie、敏感导出和凭据恢复。Ubuntu Release 构建、`ldd` 动态链接、
+  DEB 策略文件布局和 headless 启动已通过；用户已确认真实 GNOME 密码弹窗的
+  查看 Cookie / 敏感备份成功、取消和密码错误路径。凭据恢复、无代理路径和
+  Fedora/KDE 认证代理仍待补测。
   清除数据入口、目录打开、真实全量删除、默认下载和自定义下载目录已通过真机
   验证；这些仍不应因为“常规功能初步可用”提前视为正式产品验收。Linux CI
   已包含 DEB/RPM 安装和启动硬门槛，但 RPM 物理机、原生分享面板、真实 WebDAV、

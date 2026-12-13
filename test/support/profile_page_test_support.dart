@@ -92,7 +92,8 @@ class FakeProfileCookieAuth extends CookieAuth {
   int calls = 0;
 
   @override
-  Future<CookieAuthResult> verify(
+  Future<CookieAuthResult> verifyFor(
+    SensitiveAuthAction action,
     String reason, {
     Iterable<AuthMessages> messages = const <AuthMessages>[],
   }) async {

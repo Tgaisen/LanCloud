@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/software/polkit/policyconfig-1.dtd">
+<policyconfig>
+  <vendor>LanCloud</vendor>
+  <vendor_url>https://github.com/Tgaisen/LanCloud</vendor_url>
+  <icon_name>com.lancloud.lancloud</icon_name>
+
+  <action id="com.lancloud.lancloud.show-cookie">
+    <description>Authenticate to view LanCloud account cookies</description>
+    <description xml:lang="zh_CN">验证身份以查看蓝云账号 Cookie</description>
+    <message>Authentication is required to view LanCloud account cookies.</message>
+    <message xml:lang="zh_CN">查看蓝云账号 Cookie 需要验证身份。</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+
+  <action id="com.lancloud.lancloud.export-credentials">
+    <description>Authenticate to export LanCloud account credentials</description>
+    <description xml:lang="zh_CN">验证身份以导出蓝云账号凭据</description>
+    <message>Authentication is required to include account credentials in a backup.</message>
+    <message xml:lang="zh_CN">在备份中包含账号凭据需要验证身份。</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+
+  <action id="com.lancloud.lancloud.restore-credentials">
+    <description>Authenticate to restore LanCloud account credentials</description>
+    <description xml:lang="zh_CN">验证身份以恢复蓝云账号凭据</description>
+    <message>Authentication is required to restore account credentials from a backup.</message>
+    <message xml:lang="zh_CN">从备份恢复账号凭据需要验证身份。</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

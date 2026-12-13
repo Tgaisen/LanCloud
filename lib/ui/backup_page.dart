@@ -201,7 +201,8 @@ class _BackupContentState extends ConsumerState<BackupContent> {
     required ScaffoldMessengerState messenger,
   }) async {
     if (service.sensitiveVerified) return true;
-    final result = await CookieAuth.instance.verify(
+    final result = await CookieAuth.instance.verifyFor(
+      SensitiveAuthAction.exportCredentials,
       l10n.cookieAuthReason,
       messages: authMessagesFor(l10n),
     );

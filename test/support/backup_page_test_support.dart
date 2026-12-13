@@ -160,13 +160,16 @@ class FakeBackupCookieAuth extends CookieAuth {
 
   CookieAuthResult result;
   int calls = 0;
+  SensitiveAuthAction? lastAction;
 
   @override
-  Future<CookieAuthResult> verify(
+  Future<CookieAuthResult> verifyFor(
+    SensitiveAuthAction action,
     String reason, {
     Iterable<AuthMessages> messages = const <AuthMessages>[],
   }) async {
     calls += 1;
+    lastAction = action;
     return result;
   }
 }

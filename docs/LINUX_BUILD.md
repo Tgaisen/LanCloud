@@ -13,7 +13,8 @@ Ubuntu 26.04 WSL 可安装：
 ```bash
 sudo apt-get install \
   clang cmake ninja-build pkg-config libgtk-3-dev \
-  libwebkit2gtk-4.1-dev libsecret-1-dev libsqlite3-dev \
+  libwebkit2gtk-4.1-dev libsecret-1-dev libpolkit-gobject-1-dev \
+  libsqlite3-dev \
   gnome-keyring libsecret-tools fonts-noto-cjk
 ```
 
@@ -93,11 +94,13 @@ bash tools/release/build_linux_deb.sh
 /usr/bin/lancloud                      启动包装器
 /usr/share/applications/               桌面入口
 /usr/share/icons/hicolor/              应用图标
+/usr/share/polkit-1/actions/           敏感操作认证策略
 ```
 
 脚本会重新校验 bundle、解包生成结果、`desktop-file-validate` 和包装器路径。
 安装依赖由包管理器处理，不会在应用目录中重复打包 GTK、WebKitGTK、libsecret
-或 SQLite。
+、Polkit 或 SQLite。Polkit 策略只随系统安装包安装；直接运行 Flutter bundle 时
+没有系统 action，“显示 Cookie”和敏感备份会安全地保持不可用。
 
 理论支持下限为 Ubuntu 24.04+ / Debian 13+ x86_64；当前实测环境为 Ubuntu
 26.04.1。安装示例：
@@ -110,7 +113,7 @@ sudo apt install ./LanCloud_linux_<版本>_amd64.deb
 
 RPM 必须在 Fedora 43 或 44 x86_64 上重新构建 Flutter Release bundle，不能复用
 Ubuntu 产物。安装 `rpm-build`、`patchelf`、GTK 3、WebKitGTK 4.1、libsecret
-和 SQLite 开发依赖后执行：
+、Polkit 和 SQLite 开发依赖后执行：
 
 ```bash
 flutter build linux --release --no-pub
@@ -168,8 +171,10 @@ WSLg 默认软件渲染；DRI3 或 Vulkan 警告不等于应用失败。
 重名/路径安全/取消清理及无关联文件错误均已验证。真实账号 WebView 登录、
 个人中心和 Cookie 冷启动恢复通过；Secret Service 正常和缺失路径已受控，
 非敏感本地备份已导出，本地恢复/WebDAV 组合测试通过。真实 keyring 锁定、
-真实 WebDAV 服务器和原生分享面板仍待验收。查看 Cookie 在无 Linux 身份验证时
-已明确禁用并 fail closed。差异清单见
+真实 WebDAV 服务器和原生分享面板仍待验收。Linux DEB/RPM 通过 Polkit
+`auth_self` 为 Cookie 查看和敏感备份恢复提供系统认证；用户已在 Ubuntu 真机
+确认查看 Cookie 与敏感备份的成功、取消和密码错误路径，凭据恢复仍待专项
+确认。差异清单见
 [PLATFORM_COMPATIBILITY.md](./PLATFORM_COMPATIBILITY.md)。
 
 ## 回到 Windows 工具链

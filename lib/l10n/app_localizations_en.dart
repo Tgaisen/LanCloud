@@ -2215,8 +2215,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get showCookie => 'Show cookie';
 
   @override
-  String get showCookieSubtitle =>
-      'Requires biometric or screen-lock verification';
+  String get showCookieSubtitle => 'Requires system identity verification';
 
   @override
   String get cookieRiskTitle => 'Show cookie?';
@@ -2240,7 +2239,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cookieAuthUnavailable =>
-      'No supported screen lock or biometric verification is available on this platform or device';
+      'System identity verification is unavailable on this platform or device';
 
   @override
   String get cookieSheetTitle => 'Account cookie';
@@ -2463,6 +2462,20 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get restoreNoCredentials =>
       'This backup has no account credentials. Only the backed-up data will be restored.';
+
+  @override
+  String get restoreAccountsToggle => 'Restore account credentials';
+
+  @override
+  String get restoreAccountsToggleHint =>
+      'Turn off to restore only settings, favorites, and other regular data';
+
+  @override
+  String get restoreSensitivePreview =>
+      'Restoring credentials requires system authentication. You can choose to restore regular data only.';
+
+  @override
+  String get restoreCredentialsAndData => 'Restore credentials and data';
 
   @override
   String get restoreCheckAgain => 'Check again';

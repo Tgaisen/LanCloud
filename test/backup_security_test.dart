@@ -57,6 +57,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(harness.fakeAuth.calls, 1);
+    expect(harness.fakeAuth.lastAction, SensitiveAuthAction.exportCredentials);
     expect(
       tester
           .widget<M3ePickTile>(

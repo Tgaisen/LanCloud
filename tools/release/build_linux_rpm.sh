@@ -71,9 +71,11 @@ architecture="$(uname -m)"
 desktop_source="$BUNDLE/share/applications/com.lancloud.lancloud.desktop"
 png_source="$BUNDLE/share/icons/hicolor/192x192/apps/com.lancloud.lancloud.png"
 svg_source="$BUNDLE/share/icons/hicolor/scalable/apps/com.lancloud.lancloud.svg"
+polkit_source="$ROOT/linux/polkit/com.lancloud.lancloud.policy"
 [[ -f "$desktop_source" ]] || fail "desktop file not found: $desktop_source"
 [[ -f "$png_source" ]] || fail "PNG icon not found: $png_source"
 [[ -f "$svg_source" ]] || fail "SVG icon not found: $svg_source"
+[[ -f "$polkit_source" ]] || fail "Polkit policy not found: $polkit_source"
 
 pubspec_version="$(
   sed -n 's/^version:[[:space:]]*//p' "$ROOT/pubspec.yaml" |
@@ -96,6 +98,7 @@ install_dir="$payload_root/opt/lancloud"
 applications_dir="$payload_root/usr/share/applications"
 png_dir="$payload_root/usr/share/icons/hicolor/192x192/apps"
 svg_dir="$payload_root/usr/share/icons/hicolor/scalable/apps"
+polkit_actions_dir="$payload_root/usr/share/polkit-1/actions"
 
 mkdir -p \
   "$install_dir" \
@@ -103,6 +106,7 @@ mkdir -p \
   "$applications_dir" \
   "$png_dir" \
   "$svg_dir" \
+  "$polkit_actions_dir" \
   "$payload_root/usr/share/licenses/lancloud" \
   "$topdir"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
 
@@ -111,6 +115,8 @@ cp -a "$BUNDLE/lib" "$install_dir/lib"
 cp -a "$BUNDLE/data" "$install_dir/data"
 install -m 0644 "$png_source" "$png_dir/com.lancloud.lancloud.png"
 install -m 0644 "$svg_source" "$svg_dir/com.lancloud.lancloud.svg"
+install -m 0644 "$polkit_source" \
+  "$polkit_actions_dir/com.lancloud.lancloud.policy"
 install -m 0644 "$ROOT/LICENSE" "$payload_root/usr/share/licenses/lancloud/LICENSE"
 
 sed \
@@ -176,3 +182,5 @@ printf 'package=%s\n' "$package_path"
 rpm -qpl "$package_path" | grep -Fqx '/opt/lancloud/lancloud'
 rpm -qpl "$package_path" | grep -Fqx '/usr/bin/lancloud'
 rpm -qpl "$package_path" | grep -Fqx '/usr/share/applications/com.lancloud.lancloud.desktop'
+rpm -qpl "$package_path" |
+  grep -Fqx '/usr/share/polkit-1/actions/com.lancloud.lancloud.policy'
