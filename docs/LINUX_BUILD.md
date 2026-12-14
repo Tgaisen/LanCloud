@@ -163,19 +163,8 @@ GDK_BACKEND=x11 ./lancloud
 
 WSLg 默认软件渲染；DRI3 或 Vulkan 警告不等于应用失败。
 
-目前已知 Ubuntu 真机可以完成多数常规功能。DEB 安装、升级、卸载和启动，
-以及 Fedora 44 WSL2 中的 RPM 安装、升级、卸载和启动已完成基础验收。文件打开/
-定位、单实例、另存为和
-文件/目录拖放、终态本地通知已完成基础 smoke，单实例已由用户确认不会创建
-新窗口；数据目录、真实全量删除、默认/自定义下载目录、文件分享定位、下载
-重名/路径安全/取消清理及无关联文件错误均已验证。真实账号 WebView 登录、
-个人中心和 Cookie 冷启动恢复通过；Secret Service 正常和缺失路径已受控，
-非敏感本地备份已导出，本地恢复/WebDAV 组合测试通过。真实 keyring 锁定、
-真实 WebDAV 服务器和原生分享面板仍待验收。Linux DEB/RPM 通过 Polkit
-`auth_self` 为 Cookie 查看和敏感备份恢复提供系统认证；用户已在 Ubuntu 真机
-确认查看 Cookie 与敏感备份的成功、取消和密码错误路径，凭据恢复仍待专项
-确认。差异清单见
-[PLATFORM_COMPATIBILITY.md](./PLATFORM_COMPATIBILITY.md)。
+Linux 已确认的功能范围、尚未完成的人工场景和复验步骤见
+[LINUX_ACCEPTANCE.md](./LINUX_ACCEPTANCE.md)。
 
 ## 回到 Windows 工具链
 
