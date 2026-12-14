@@ -64,6 +64,9 @@ tools\agent.cmd gen-l10n      # 修改 arb 后
 
 - 注释、提交信息、UI 文案用中文，标识符用英文。用户可见文案使用
   `AppLocalizations.of(context)!.xxx`；模板是 `app_zh.arb`，中英文同步修改。
+- 文档和测试示例使用仓库相对路径、环境变量或明确的合成占位数据，不写入真实
+  本机用户名、家目录、设备名、账号或网盘目录标识，也不放本机日志和截图路径。
+  需要验证平台绝对路径时，使用明显虚构的通用路径。
 - 应用级状态统一由 Riverpod 管理，应用级 provider 不使用 `autoDispose`。
   `AppEnvironment` 只组装并持有应用对象，`AppStartup` 编排启动与存储重载，
   `AppCompositionRoot` 把已初始化对象绑定到容器，不触发启动副作用。

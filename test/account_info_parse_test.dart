@@ -8,10 +8,10 @@ void main() {
   test('新版个人中心从 utcn 地址提取账号名', () {
     const html = '''
       function utcn(){
-        url ='https://yxxdz.lanzoue.com/u/excited233?t2';
+        url ='https://yxxdz.lanzoue.com/u/sample-user?t2';
       }
     ''';
-    expect(LanzouClient.parseProfileUsername(html), 'excited233');
+    expect(LanzouClient.parseProfileUsername(html), 'sample-user');
   });
 
   test('上传限制从网页读取，格式异常时回退 100 MB', () {
@@ -42,22 +42,22 @@ void main() {
 
   test('昵称来自 shownames，等级来自顶栏「普」', () {
     const html =
-        '<input id="shownames" value="土豆">'
-        '<div class="c_topr">土豆<span class="ulv1">普</span><a>退出</a></div>';
+        '<input id="shownames" value="示例">'
+        '<div class="c_topr">示例<span class="ulv1">普</span><a>退出</a></div>';
     final info = LanzouClient.parseAccountInfoHtml(html);
-    expect(info.nickname, '土豆');
+    expect(info.nickname, '示例');
     expect(info.level, '普');
   });
 
   test('会员等级原样取出（例如「白」）', () {
-    const html = '<div class="c_topr">土豆<span class="ulv2">白</span></div>';
+    const html = '<div class="c_topr">示例<span class="ulv2">白</span></div>';
     expect(LanzouClient.parseAccountInfoHtml(html).level, '白');
   });
 
   test('等级标记只认顶栏那块，页面别处的 ulv 不算', () {
     const html =
         '<span class="ulv9">别处</span>'
-        '<div class="c_topr">土豆<span class="ulv1">普</span></div>';
+        '<div class="c_topr">示例<span class="ulv1">普</span></div>';
     expect(LanzouClient.parseAccountInfoHtml(html).level, '普');
   });
 
@@ -82,12 +82,12 @@ void main() {
   });
 
   test('等级标记取不到时为空串（界面按「普」处理）', () {
-    const html = '<div class="c_topr">土豆<span class="other">x</span></div>';
+    const html = '<div class="c_topr">示例<span class="other">x</span></div>';
     expect(LanzouClient.parseAccountInfoHtml(html).level, isEmpty);
   });
 
   test('账号等级为空 = 普通用户：显示「普」且算免费账号', () {
-    final account = Account(uid: '556911', cookie: 'c');
+    final account = Account(uid: '100002', cookie: 'c');
     expect(account.levelLabel, '普');
     expect(account.isFreeTier, isTrue);
     account.level = '白';

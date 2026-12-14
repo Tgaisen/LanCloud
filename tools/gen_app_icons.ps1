@@ -17,8 +17,10 @@
 #   - Default light background #0AC4E0 (Android adaptive icon and iOS icons)
 #   - Dark background #3E3E75 (Android values-night only, see values-night/colors.xml)
 param(
-    [string]$ForegroundPath = 'C:\Users\Potato\Desktop\LanCloudDev\icon_foreground.png',
-    [string]$MonochromePath = 'C:\Users\Potato\Desktop\LanCloudDev\icon_monochrome.png',
+    # 外部母版可显式传入；默认使用仓库内已提交的 432px Android 图层，
+    # 使全新检出无需依赖本机目录即可运行。
+    [string]$ForegroundPath = (Join-Path $PSScriptRoot '..\android\app\src\main\res\mipmap-xxxhdpi\ic_launcher_foreground.png'),
+    [string]$MonochromePath = (Join-Path $PSScriptRoot '..\android\app\src\main\res\mipmap-xxxhdpi\ic_launcher_monochrome.png'),
     [string]$LightBackground = '#0AC4E0',
     [string]$ProjectRoot = (Join-Path $PSScriptRoot '..'),
     # Regenerate the Windows .ico only (leave Android / iOS assets untouched)
@@ -317,8 +319,16 @@ foreach ($d in $densities) {
     } else {
         # 回退：从 432px 前景层位图降采样
         if ($fgSize -eq 432) {
-            Copy-Item $ForegroundPath $fgTarget -Force
-            Copy-Item $MonochromePath $monoTarget -Force
+            $fgSource = [System.IO.Path]::GetFullPath($ForegroundPath)
+            $fgDestination = [System.IO.Path]::GetFullPath($fgTarget)
+            $monoSource = [System.IO.Path]::GetFullPath($MonochromePath)
+            $monoDestination = [System.IO.Path]::GetFullPath($monoTarget)
+            if (![string]::Equals($fgSource, $fgDestination, [StringComparison]::OrdinalIgnoreCase)) {
+                Copy-Item $ForegroundPath $fgTarget -Force
+            }
+            if (![string]::Equals($monoSource, $monoDestination, [StringComparison]::OrdinalIgnoreCase)) {
+                Copy-Item $MonochromePath $monoTarget -Force
+            }
         } else {
             $b = New-TransparentScaled $fg $fgSize; Save-Png $b $fgTarget; $b.Dispose()
             $b = New-TransparentScaled $mono $fgSize; Save-Png $b $monoTarget; $b.Dispose()

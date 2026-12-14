@@ -52,9 +52,9 @@ void main() {
         ..navShowFavorites = true
         ..navShowTransfers = true;
       environment.accountState.store.accounts.add(
-        Account(uid: '556911', cookie: 'c', nickname: '集成测试'),
+        Account(uid: '100002', cookie: 'c', nickname: '集成测试'),
       );
-      environment.accountState.store.activeUid = '556911';
+      environment.accountState.store.activeUid = '100002';
 
       final transfers = buildTransferManagerForEnvironment(environment);
       addTearDown(transfers.dispose);
@@ -159,7 +159,7 @@ void main() {
           home: WebPage(
             title: 'WebView smoke',
             url: url,
-            cookie: 'ylogin=556911; phpdisk_info=smoke',
+            cookie: 'ylogin=100002; phpdisk_info=smoke',
           ),
         ),
       );
@@ -173,7 +173,7 @@ void main() {
       }
 
       expect(find.byType(LanCloudWebView), findsOneWidget);
-      expect(receivedCookie, contains('ylogin=556911'));
+      expect(receivedCookie, contains('ylogin=100002'));
       expect(receivedCookie, contains('phpdisk_info=smoke'));
       expect(tester.takeException(), isNull);
 

@@ -4,13 +4,13 @@ import 'package:lancloud/core/cookie_header.dart';
 void main() {
   test('Cookie 请求头只保留键值对并忽略属性', () {
     final cookies = parseCookieHeader(
-      ' ylogin=556911; foo=bar=baz; Path=/; phpdisk_info=token; '
+      ' ylogin=100002; foo=bar=baz; Path=/; phpdisk_info=token; '
       'HttpOnly; Secure; SameSite=None',
     );
 
     expect(
       cookies,
-      equals({'ylogin': '556911', 'foo': 'bar=baz', 'phpdisk_info': 'token'}),
+      equals({'ylogin': '100002', 'foo': 'bar=baz', 'phpdisk_info': 'token'}),
     );
   });
 
@@ -20,8 +20,8 @@ void main() {
 
   test('Cookie 序列化保持键顺序并跳过空名称', () {
     expect(
-      serializeCookieHeader({'ylogin': '556911', ' ': 'ignored', 'foo': 'bar'}),
-      'ylogin=556911; foo=bar',
+      serializeCookieHeader({'ylogin': '100002', ' ': 'ignored', 'foo': 'bar'}),
+      'ylogin=100002; foo=bar',
     );
   });
 }

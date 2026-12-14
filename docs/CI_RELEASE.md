@@ -86,7 +86,7 @@ CI 没有本地的 `android/key.properties`，因此必须在仓库
 `android/key.properties` 里的 `storeFile` 指向正确的 keystore：
 
 ```powershell
-$keystore = 'C:\path\to\lancloud-release.jks'  # 换成 storeFile 指向的文件
+$keystore = Join-Path $env:USERPROFILE 'secrets\lancloud-release.jks'  # 换成 storeFile 指向的文件
 $base64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($keystore))
 $base64 | gh secret set ANDROID_KEYSTORE_BASE64
 

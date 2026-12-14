@@ -86,15 +86,15 @@ void main() {
     const pinsBackup =
         '{"app":"lancloud","format":2,"tables":{"pins":['
         // 根目录下的目录：path 写所在目录（也可以是旧的「含自身」写法）
-        '{"account":"556911","name":"我的工具","ref":"1234567","path":"根目录","created_at":1791288947000},'
+        '{"account":"100002","name":"我的工具","ref":"1234567","path":"根目录","created_at":1791288947000},'
         // 旧写法：根目录 + 完整路径 + 目录自身，应用会剥掉最后一段
-        '{"account":"556911","name":"示例","ref":"7654321","path":"根目录/abc/示例","created_at":1791288948000}'
+        '{"account":"100002","name":"示例","ref":"7654321","path":"根目录/abc/示例","created_at":1791288948000}'
         ']}}';
 
     await BackupService(backupDependenciesFor(environment))
         .restoreFromString(pinsBackup);
 
-    final pins = await environment.db.pins('556911');
+    final pins = await environment.db.pins('100002');
     // created_at 大的排前面
     expect(pins.map((p) => p.name), ['示例', '我的工具']);
     expect(pins.first.ref, '7654321');

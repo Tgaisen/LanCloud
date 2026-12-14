@@ -188,9 +188,9 @@ void main() {
     addTearDown(environment.dispose);
     environment.runtimeState.ready.value = true;
     environment.accountState.store.accounts.add(
-      Account(uid: '556911', cookie: 'c', nickname: '土豆'),
+      Account(uid: '100002', cookie: 'c', nickname: '示例'),
     );
-    environment.accountState.store.activeUid = '556911';
+    environment.accountState.store.activeUid = '100002';
     final transfers = buildTransferManagerForEnvironment(environment);
     addTearDown(transfers.dispose);
     await tester.pumpWidget(_rootShellHost(environment, transfers));
@@ -229,9 +229,9 @@ void main() {
       ..swipeTabs = false
       ..navShowTransfers = true;
     environment.accountState.store.accounts.add(
-      Account(uid: '556911', cookie: 'c', nickname: '土豆'),
+      Account(uid: '100002', cookie: 'c', nickname: '示例'),
     );
-    environment.accountState.store.activeUid = '556911';
+    environment.accountState.store.activeUid = '100002';
     final transfers = buildTransferManagerForEnvironment(environment);
     addTearDown(transfers.dispose);
 
@@ -302,9 +302,9 @@ void main() {
       ..swipeTabs = true
       ..navShowTransfers = true;
     environment.accountState.store.accounts.add(
-      Account(uid: '556911', cookie: 'c', nickname: '土豆'),
+      Account(uid: '100002', cookie: 'c', nickname: '示例'),
     );
-    environment.accountState.store.activeUid = '556911';
+    environment.accountState.store.activeUid = '100002';
     final transfers = buildTransferManagerForEnvironment(environment);
     addTearDown(transfers.dispose);
 
@@ -343,9 +343,9 @@ void main() {
     addTearDown(environment.dispose);
     environment.runtimeState.ready.value = true;
     environment.accountState.store.accounts.add(
-      Account(uid: '556911', cookie: 'c', nickname: '土豆'),
+      Account(uid: '100002', cookie: 'c', nickname: '示例'),
     );
-    environment.accountState.store.activeUid = '556911';
+    environment.accountState.store.activeUid = '100002';
     final transfers = buildTransferManagerForEnvironment(environment);
     addTearDown(transfers.dispose);
     transfers.tasks.add(
@@ -353,7 +353,7 @@ void main() {
         id: 't1',
         kind: TransferKind.upload,
         name: 'a.zip',
-        accountUid: '556911',
+        accountUid: '100002',
       )..status = TransferStatus.running,
     );
 
@@ -382,9 +382,9 @@ void main() {
     environment.settingsState.store.navShowTransfers = false;
     environment.settingsState.store.navShowFavorites = false;
     environment.accountState.store.accounts.add(
-      Account(uid: '556911', cookie: 'c', nickname: '土豆'),
+      Account(uid: '100002', cookie: 'c', nickname: '示例'),
     );
-    environment.accountState.store.activeUid = '556911';
+    environment.accountState.store.activeUid = '100002';
     final transfers = buildTransferManagerForEnvironment(environment);
     addTearDown(transfers.dispose);
 
@@ -439,9 +439,9 @@ void main() {
     environment.settingsState.store.navShowTransfers = true;
     environment.settingsState.store.navShowFavorites = true;
     environment.accountState.store.accounts.add(
-      Account(uid: '556911', cookie: 'c', nickname: '土豆'),
+      Account(uid: '100002', cookie: 'c', nickname: '示例'),
     );
-    environment.accountState.store.activeUid = '556911';
+    environment.accountState.store.activeUid = '100002';
     final transfers = buildTransferManagerForEnvironment(environment);
     addTearDown(transfers.dispose);
 
@@ -453,7 +453,7 @@ void main() {
           id: 't$i',
           kind: TransferKind.download,
           name: 'file-$i.zip',
-          accountUid: '556911',
+          accountUid: '100002',
         )..status = TransferStatus.done,
     ]);
     await tester.pump();
@@ -568,9 +568,9 @@ void main() {
     environment.runtimeState.ready.value = true;
     environment.settingsState.store.navShowFavorites = true;
     environment.accountState.store.accounts.add(
-      Account(uid: '556911', cookie: 'c', nickname: '土豆'),
+      Account(uid: '100002', cookie: 'c', nickname: '示例'),
     );
-    environment.accountState.store.activeUid = '556911';
+    environment.accountState.store.activeUid = '100002';
     final transfers = buildTransferManagerForEnvironment(environment);
     addTearDown(transfers.dispose);
     sqfliteFfiInit();

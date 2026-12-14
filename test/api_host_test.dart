@@ -142,7 +142,7 @@ void main() {
     final adapter = _UrlAdapter(
       body: '''
         function utcn(){
-          url ='https://yxxdz.lanzoue.com/u/excited233?t2';
+          url ='https://yxxdz.lanzoue.com/u/sample-user?t2';
         }
         单个文件大小<span>200M</span></div>
         <div class="mf1">允许上传类型: </div>
@@ -155,7 +155,7 @@ void main() {
 
     expect(adapter.uris, hasLength(2));
     expect(info.nickname, isNull);
-    expect(info.username, 'excited233');
+    expect(info.username, 'sample-user');
     expect(info.uploadPolicy.maxFileBytes, 200 * 1024 * 1024);
     expect(info.uploadPolicy.allowedExtensions, {'doc', 'zip', 'apk', 'txt'});
     expect(client.uploadPolicy, same(info.uploadPolicy));

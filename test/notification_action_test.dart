@@ -30,7 +30,7 @@ void main() {
 
     test('should 原样还原 Windows 路径和中文文件名', () {
       final action = NotificationAction.openFile(
-        path: r'C:\Users\Potato\Downloads\蓝云 报告.docx',
+        path: r'C:\data\downloads\蓝云 报告.docx',
         name: '蓝云 报告.docx',
       );
 
@@ -38,7 +38,7 @@ void main() {
 
       expect(decoded, isNotNull);
       expect(decoded!.kind, NotificationActionKind.openFile);
-      expect(decoded.path, r'C:\Users\Potato\Downloads\蓝云 报告.docx');
+      expect(decoded.path, r'C:\data\downloads\蓝云 报告.docx');
       expect(decoded.name, '蓝云 报告.docx');
     });
 
