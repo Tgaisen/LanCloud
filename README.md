@@ -22,9 +22,18 @@
 
 ## 平台
 
-当前交付 Android、Windows 和 Linux Preview。产物选择、运行要求、平台能力与
-已知限制细节见 [平台说明](docs/PLATFORM_COMPATIBILITY.md)；下载入口见
-[Releases](https://github.com/Tgaisen/LanCloud/releases)。
+| 平台 | 状态 | 信息 |
+| --- | --- | --- |
+| Android | ✅ | Android 7+ |
+| Windows | ✅ | Windows 10 1809+；解压便携版后使用；网页功能需要 WebView2 |
+| Linux | ✅ | Ubuntu 24.04+、Debian 13+、Fedora 43/44；Preview 阶段，功能未经完整验证 |
+| HarmonyOS NEXT | ❌ | 暂缓，等待 Flutter OpenHarmony 社区适配 Flutter 3.50 |
+| iOS、macOS 等其他平台 | ❌ | 暂无规划 |
+
+下载入口见
+[Releases](https://github.com/Tgaisen/LanCloud/releases)。Windows 内嵌网页功能需要
+[WebView2 运行时](https://developer.microsoft.com/zh-cn/microsoft-edge/webview2/)。细节见
+[平台说明](docs/PLATFORM_COMPATIBILITY.md)。
 
 ## 开发
 

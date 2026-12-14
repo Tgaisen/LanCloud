@@ -6,25 +6,6 @@
 [`lib/core/platform_support.dart`](../lib/core/platform_support.dart) 和各平台
 适配器中。
 
-## 产品范围
-
-| 平台 | 状态 | 边界 |
-| --- | --- | --- |
-| Android | 正式支持 | Android 7+；按 ABI 交付 APK；系统集成最多 |
-| Windows | 正式支持 | Windows 10 1809+；x64 便携版；网页功能需要 WebView2 |
-| Linux Preview | 已发布，继续验收 | x86_64 DEB / RPM；Ubuntu 24.04+、Debian 13+、Fedora 43/44；未达到正式平台验收范围 |
-| HarmonyOS NEXT | 已搁置 | 不创建 `ohos/`，不预接插件、能力或发布配置 |
-| iOS | 仅保留 Flutter 壳 | 没有自定义通道、分享扩展、深链、通知初始化和发布链路，不作为可用版本 |
-| macOS、Web | 不在范围 | 没有 `macos/`、`web/` 工程 |
-
-“代码已接入”或“构建成功”不等于完成对应平台的逐项人工验收。
-
-从 [Releases](https://github.com/Tgaisen/LanCloud/releases) 获取安装包：Android
-优先 `arm64-v8a`，旧设备选 `armeabi-v7a`，模拟器选 `x86_64`；Windows 解压便携
-版后使用，内嵌网页需要
-[WebView2 运行时](https://developer.microsoft.com/zh-cn/microsoft-edge/webview2/)。
-Linux 安装、构建和运行细节见 [LINUX_BUILD.md](LINUX_BUILD.md)。
-
 ## 能力选择
 
 - 产品级能力集中在 `PlatformCapabilities`：输入与形态、文件与下载、系统动作、
