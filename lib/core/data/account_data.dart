@@ -2,7 +2,7 @@
 const String accountDataVersion = '1';
 
 /// 把带 account 字段的行按账号分组：
-/// `{data_version: "1", data: [{account: "556911", data: [...]}, ...]}`
+/// `{data_version: "1", data: [{account: "100002", data: [...]}, ...]}`
 Map<String, Object?> groupByAccount(List<Map<String, Object?>> rows) {
   final groups = <String, List<Map<String, Object?>>>{};
   for (final row in rows) {

@@ -561,9 +561,9 @@ void main() {
     );
     // 有登录账号才会显示「此账号」组
     environment.accountState.store.accounts.add(
-      Account(uid: '556911', cookie: 'c'),
+      Account(uid: '100002', cookie: 'c'),
     );
-    environment.accountState.store.activeUid = '556911';
+    environment.accountState.store.activeUid = '100002';
     environment.accountState.notifyAccountChanged();
     await tester.pumpAndSettle();
 

@@ -69,18 +69,18 @@ void main() {
     addTearDown(app.dispose);
     app.accountState.store.accounts.add(
       Account(
-        uid: '556911',
+        uid: '100002',
         cookie: 'c',
-        nickname: '土豆',
-        username: 'potato-user',
+        nickname: '示例',
+        username: 'sample-user',
       ),
     );
-    app.accountState.store.activeUid = '556911';
+    app.accountState.store.activeUid = '100002';
     await tester.pumpWidget(tree(app));
     await tester.pumpAndSettle();
 
-    expect(find.text('土豆'), findsOneWidget);
-    expect(find.text('potato-user'), findsOneWidget);
+    expect(find.text('示例'), findsOneWidget);
+    expect(find.text('sample-user'), findsOneWidget);
     // 头像首字母是装饰：读屏跳过它（账号信息由标题 / 副标题播报）
     expect(
       find.ancestor(
@@ -93,13 +93,13 @@ void main() {
     expect(find.text('普'), findsNothing);
 
     // 截取到会员等级后显示小卡片
-    app.accountState.store.byUid('556911')!.level = '白';
+    app.accountState.store.byUid('100002')!.level = '白';
     app.accountState.notifyAccountChanged();
     await tester.pumpAndSettle();
     expect(find.text('白'), findsOneWidget);
 
     // 调成普通用户「普」：卡片隐藏
-    app.accountState.store.byUid('556911')!.level = '普';
+    app.accountState.store.byUid('100002')!.level = '普';
     app.accountState.notifyAccountChanged();
     await tester.pumpAndSettle();
     expect(find.text('普'), findsNothing);
@@ -176,7 +176,7 @@ void main() {
   testWidgets('管理账号弹窗：两个列表组，容器色比弹窗底高一档、窗体边距 16dp', (tester) async {
     FlutterSecureStorage.setMockInitialValues({});
     SharedPreferences.setMockInitialValues(<String, Object>{});
-    final client = _ProfileRefreshClient('556911');
+    final client = _ProfileRefreshClient('100002');
     final app = AppEnvironment(
       clientRegistry: LanzouClientRegistry(factory: (_) => client),
     );
@@ -184,9 +184,9 @@ void main() {
     final manager = buildTransferManagerForEnvironment(app);
     addTearDown(manager.dispose);
     app.accountState.store.accounts.add(
-      Account(uid: '556911', cookie: 'c', nickname: '土豆', username: 'old-user'),
+      Account(uid: '100002', cookie: 'c', nickname: '示例', username: 'old-user'),
     );
-    app.accountState.store.activeUid = '556911';
+    app.accountState.store.activeUid = '100002';
     await tester.pumpWidget(
       ProfileTestProviders.value(
         value: app,
@@ -225,7 +225,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(M3EBottomSheet),
-        matching: find.text('土豆'),
+        matching: find.text('示例'),
       ),
       findsOneWidget,
     );
@@ -239,7 +239,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(M3EBottomSheet),
-        matching: find.text('账号: 556911'),
+        matching: find.text('账号: 100002'),
       ),
       findsNothing,
     );
@@ -263,11 +263,11 @@ void main() {
     );
     await tester.tap(find.text('更新账号信息'));
     await tester.pumpAndSettle();
-    expect(app.accountState.store.byUid('556911')!.nickname, '刷新昵称556911');
-    expect(app.accountState.store.byUid('556911')!.username, '刷新账号556911');
-    expect(app.accountState.store.byUid('556911')!.level, '白');
-    expect(find.text('刷新昵称556911'), findsOneWidget);
-    expect(find.text('刷新账号556911'), findsOneWidget);
+    expect(app.accountState.store.byUid('100002')!.nickname, '刷新昵称100002');
+    expect(app.accountState.store.byUid('100002')!.username, '刷新账号100002');
+    expect(app.accountState.store.byUid('100002')!.level, '白');
+    expect(find.text('刷新昵称100002'), findsOneWidget);
+    expect(find.text('刷新账号100002'), findsOneWidget);
     expect(find.text('账号信息已更新'), findsOneWidget);
 
     // 第二次更新挂起后取消：只关闭进度弹窗并中止请求，不显示失败提示。
@@ -385,13 +385,13 @@ void main() {
     addTearDown(manager.dispose);
     app.accountState.store.accounts.add(
       Account(
-        uid: '556911',
+        uid: '100002',
         cookie: 'c',
-        nickname: '土豆',
-        username: 'potato-user',
+        nickname: '示例',
+        username: 'sample-user',
       ),
     );
-    app.accountState.store.activeUid = '556911';
+    app.accountState.store.activeUid = '100002';
     await tester.pumpWidget(
       ProfileTestProviders.value(
         value: app,

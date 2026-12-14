@@ -50,9 +50,9 @@ void main() {
     expect(tester.widget<ListTile>(tile).enabled, isFalse);
 
     environment.accountState.store.accounts.add(
-      Account(uid: '556911', cookie: 'c', nickname: '土豆'),
+      Account(uid: '100002', cookie: 'c', nickname: '示例'),
     );
-    environment.accountState.store.activeUid = '556911';
+    environment.accountState.store.activeUid = '100002';
     await environment.listHomeSettings.setSortMode('name');
     await tester.pumpAndSettle();
     expect(tester.widget<ListTile>(tile).enabled, isFalse);
@@ -72,9 +72,9 @@ void main() {
     final environment = AppEnvironment();
     addTearDown(environment.dispose);
     environment.accountState.store.accounts.add(
-      Account(uid: '556911', cookie: 'c', nickname: '土豆'),
+      Account(uid: '100002', cookie: 'c', nickname: '示例'),
     );
-    environment.accountState.store.activeUid = '556911';
+    environment.accountState.store.activeUid = '100002';
     environment.accountState.notifyAccountChanged();
     await tester.pumpWidget(
       ProviderScope(

@@ -102,13 +102,13 @@ void main() {
     var changes = 0;
     state.addListener(() => changes += 1);
 
-    await login.addAccountFromCookie('foo=1; ylogin=556911; bar=2');
+    await login.addAccountFromCookie('foo=1; ylogin=100002; bar=2');
 
-    expect(state.store.activeUid, '556911');
+    expect(state.store.activeUid, '100002');
     expect(state.store.active?.nickname, '测试昵称');
     expect(state.store.active?.username, 'test-login');
     expect(state.store.active?.level, '会员');
-    expect(clients.clientFor('556911'), isA<_FakeClient>());
+    expect(clients.clientFor('100002'), isA<_FakeClient>());
     expect(changes, 1);
   });
 
@@ -132,7 +132,7 @@ void main() {
       ),
     );
     await expectLater(
-      invalidCookie.addAccountFromCookie('ylogin=556911'),
+      invalidCookie.addAccountFromCookie('ylogin=100002'),
       throwsA(isA<CookieInvalidException>()),
     );
     expect(state.store.activeUid, isNull);

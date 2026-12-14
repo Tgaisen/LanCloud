@@ -56,7 +56,7 @@ void main() {
     await legacy.insert('favorites', {
       'kind': 'pinFolder',
       'name': '蓝云图标包',
-      'ref': '3990616',
+      'ref': '9000001',
       'created_at': 1,
     });
     await legacy.insert('favorites', {
@@ -66,14 +66,14 @@ void main() {
       'created_at': 2,
     });
     await legacy.insert('recents', {
-      'account': '523441',
+      'account': '100001',
       'kind': 'folder',
       'name': '另一个账号的目录',
       'ref': '9',
       'opened_at': 3,
     });
     await legacy.insert('recents', {
-      'account': '556911',
+      'account': '100002',
       'kind': 'folder',
       'name': '我的目录',
       'ref': '71',
@@ -84,12 +84,12 @@ void main() {
     final db = AppDb.instance;
 
     // 旧的 pinFolder 迁移到 pins 表，且对所有账号可见
-    final pins = await db.pins('556911');
+    final pins = await db.pins('100002');
     expect(pins.length, 1);
     expect(pins.first.name, '蓝云图标包');
-    expect(pins.first.ref, '3990616');
-    expect((await db.pins('523441')).length, 1);
-    expect(await db.isPinned('556911', '3990616'), isTrue);
+    expect(pins.first.ref, '9000001');
+    expect((await db.pins('100001')).length, 1);
+    expect(await db.isPinned('100002', '9000001'), isTrue);
 
     // favorites 里只剩真正的收藏
     final favorites = await db.favorites();
@@ -97,18 +97,18 @@ void main() {
     expect(favorites.first.kind, 'shareFolder');
 
     // 最近使用按账号隔离
-    expect((await db.recents('556911')).single.name, '我的目录');
-    expect((await db.recents('523441')).single.name, '另一个账号的目录');
+    expect((await db.recents('100002')).single.name, '我的目录');
+    expect((await db.recents('100001')).single.name, '另一个账号的目录');
 
     // 新增的快速访问只属于当前账号
-    await db.addPin(account: '523441', name: 'B 目录', ref: '88');
-    expect((await db.pins('523441')).length, 2);
-    expect(await db.isPinned('523441', '88'), isTrue);
-    expect(await db.isPinned('556911', '88'), isFalse);
-    expect((await db.pins('556911')).length, 1);
+    await db.addPin(account: '100001', name: 'B 目录', ref: '88');
+    expect((await db.pins('100001')).length, 2);
+    expect(await db.isPinned('100001', '88'), isTrue);
+    expect(await db.isPinned('100002', '88'), isFalse);
+    expect((await db.pins('100002')).length, 1);
 
     await db.removePin('88');
-    expect((await db.pins('523441')).length, 1);
+    expect((await db.pins('100001')).length, 1);
   });
 
   test('最近使用按上限裁剪：0 表示不记录', () async {
