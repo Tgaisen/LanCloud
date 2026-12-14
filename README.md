@@ -51,8 +51,15 @@ Android 签名指纹与发布步骤见 [CI_RELEASE.md](docs/CI_RELEASE.md)。当
 
 ## 开源与致谢
 
-本项目由 DeepSeek 与 Codex 辅助开发和验证，以 Apache License 2.0 开源。接口研究
-参考了 [LanZouCloud-API](https://github.com/zaxtyson/LanZouCloud-API)、
+本项目由 DeepSeek 与 Codex 辅助开发和验证。
+
+<div>
+<img src="assets/images/deepseek_generated_by_ai.jpg" width=100></img>
+<br><br>
+</div>
+
+本项目以 Apache License 2.0 开源。
+接口研究参考了 [LanZouCloud-API](https://github.com/zaxtyson/LanZouCloud-API)、
 [lanzouyun-disk](https://github.com/chenhb23/lanzouyun-disk) 和
 [lanzouplus](https://github.com/nekobyran/lanzouplus)；协议细节见
 [PROTOCOL.md](docs/PROTOCOL.md)。
