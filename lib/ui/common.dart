@@ -8,7 +8,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth_android/local_auth_android.dart';
-import 'package:local_auth_darwin/local_auth_darwin.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../core/api/lanzou_client.dart';
@@ -841,14 +840,13 @@ class _AppToastState extends State<_AppToast>
 }
 
 /// 系统身份验证弹窗（生物识别 / 锁屏密码）的本地化文案。
-/// Android 取标题 + 副标题 + 取消按钮，iOS 只有取消按钮（其余用系统文案）。
+/// Android 使用应用文案；iOS 的取消按钮已改为系统提供，保留插件默认行为。
 List<AuthMessages> authMessagesFor(AppLocalizations l10n) => [
   AndroidAuthMessages(
     signInTitle: l10n.authVerifyTitle,
     signInHint: l10n.authVerifyHint,
     cancelButton: l10n.cancel,
   ),
-  IOSAuthMessages(cancelButton: l10n.cancel),
 ];
 
 /// 文件类型分类：图标的形状与颜色都按分类区分
