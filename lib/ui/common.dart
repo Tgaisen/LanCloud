@@ -89,6 +89,9 @@ const double kAdaptiveDenseListItemMinWidth = 360;
 /// 列表自适应布局最多三栏，避免宽窗口出现难以扫读的过多列。
 const int kAdaptiveListMaxColumns = 3;
 
+/// MD3 Expressive 列表选中项的外轮廓圆角（`CornerLarge`）。
+const double kM3eSelectedListItemRadius = 16;
+
 /// 按实际可用宽度计算能放下多少个完整条目。
 ///
 /// M3 只给出窗口断点和自适应原则，不规定列表在某个断点必须固定几栏；
@@ -2743,7 +2746,7 @@ class Md3ListItem extends StatefulWidget {
   /// 尾部操作前的小标记（例如「已加入下载」小图标）；没有就传 null。
   final Widget? badge;
 
-  /// 多选选中态：整行填主色容器，圆角由外层分组控制。
+  /// 多选选中态：整行填主色容器，外轮廓圆角由外层分组控制。
   final bool selected;
 
   /// 图标块底色，默认 surfaceContainerHigh（与网盘页列表项一致）。
@@ -4300,7 +4303,8 @@ class AdaptiveSliverRows extends StatelessWidget {
 /// MD3 Expressive 连接式列表（Connected）：
 /// - 组外侧圆角 [outerRadius]（默认 16dp），组内相邻处圆角 [innerRadius]（默认 4dp）
 /// - 条目之间用空白间隔（[gap]）而不是分割线
-/// - 按下时该条目圆角做 Shape Morphing（相邻条目的相邻角同步收圆）
+/// - [isSelected] 命中的条目四角使用 [selectedRadius]，不被组内连接圆角裁剪
+/// - 按下时未选中条目做 Shape Morphing（相邻条目的相邻角同步收圆）
 class SegmentedList extends StatefulWidget {
   const SegmentedList({
     super.key,
@@ -4310,6 +4314,8 @@ class SegmentedList extends StatefulWidget {
     this.color,
     this.outerRadius = 16,
     this.innerRadius = 4,
+    this.selectedRadius = kM3eSelectedListItemRadius,
+    this.isSelected,
     this.pressedRadius = 28,
     this.gap = 2,
     this.adaptive = false,
@@ -4328,6 +4334,12 @@ class SegmentedList extends StatefulWidget {
 
   /// 组内相邻处的圆角。
   final double innerRadius;
+
+  /// 选中项的四角圆角；选中态不被组内连接圆角收窄。
+  final double selectedRadius;
+
+  /// 根据条目下标判断是否为多选选中态。
+  final bool Function(int index)? isSelected;
 
   /// 按下时该条目的圆角。
   final double pressedRadius;
@@ -4361,23 +4373,42 @@ class _SegmentedListState extends State<SegmentedList> {
     }
   }
 
-  /// 计算单个条目的圆角：组外侧 16dp、组内相邻处 4dp；
-  /// 按下时整体放大，相邻条目的相邻角同步收圆。
-  BorderRadius _radiusFor(int index, int count) => connectedItemRadius(
-    index: index,
-    count: count,
-    outer: widget.outerRadius,
-    inner: widget.innerRadius,
-    pressedIndex: _pressedIndex,
-    pressedRadius: widget.pressedRadius,
-  );
+  bool _isSelected(int index) => widget.isSelected?.call(index) ?? false;
+
+  /// 选中项保持 MD3E 的 16dp 四角；其余条目沿用连接式分组圆角，
+  /// 按下未选中条目时才做 shape morphing。
+  BorderRadius _radiusFor(int index, int count) {
+    if (_isSelected(index)) {
+      return BorderRadius.circular(widget.selectedRadius);
+    }
+    final pressed = _pressedIndex;
+    final pressedIndex =
+        pressed != null &&
+            pressed >= 0 &&
+            pressed < count &&
+            !_isSelected(pressed)
+        ? pressed
+        : null;
+    return connectedItemRadius(
+      index: index,
+      count: count,
+      outer: widget.outerRadius,
+      inner: widget.innerRadius,
+      pressedIndex: pressedIndex,
+      pressedRadius: widget.pressedRadius,
+    );
+  }
 
   /// 独立成卡（多列）时的圆角：四周都是外侧圆角，按下时才整体放大到
   /// [SegmentedList.pressedRadius]。这里不能复用 [_radiusFor]：多列下每个条目
   /// 自成一组，但下标仍是列表里的真实下标，用整组的 index/count 去算会把
   /// 除第一个以外的条目当成“组内中间项”而给出内圆角。
   BorderRadius _standaloneRadius(int index) => BorderRadius.circular(
-    _pressedIndex == index ? widget.pressedRadius : widget.outerRadius,
+    _isSelected(index)
+        ? widget.selectedRadius
+        : _pressedIndex == index
+        ? widget.pressedRadius
+        : widget.outerRadius,
   );
 
   Widget _item(
@@ -4753,7 +4784,8 @@ class SliverColumn extends StatelessWidget {
 /// 算准，滑块长度保持稳定。
 ///
 /// 单列时视觉与 [SegmentedList] 完全一致：组外侧 [outerRadius]、
-/// 组内相邻处 [innerRadius]、条目间隔 [gap]、按下时 shape morphing；
+/// 组内相邻处 [innerRadius]、[isSelected] 命中项的 [selectedRadius]、
+/// 条目间隔 [gap]、按下时 shape morphing；
 /// 可用宽度足够时同样按 [adaptiveColumnsForWidth] 铺成多列、每个条目独立成卡。
 class SegmentedSliverList extends StatefulWidget {
   const SegmentedSliverList({
@@ -4766,6 +4798,8 @@ class SegmentedSliverList extends StatefulWidget {
     this.color,
     this.outerRadius = 16,
     this.innerRadius = 4,
+    this.selectedRadius = kM3eSelectedListItemRadius,
+    this.isSelected,
     this.pressedRadius = 28,
     this.gap = 2,
     this.adaptive = false,
@@ -4794,6 +4828,10 @@ class SegmentedSliverList extends StatefulWidget {
   final Color? color;
   final double outerRadius;
   final double innerRadius;
+  final double selectedRadius;
+
+  /// 根据条目下标判断是否为多选选中态。
+  final bool Function(int index)? isSelected;
   final double pressedRadius;
   final double gap;
 
@@ -4822,17 +4860,36 @@ class _SegmentedSliverListState extends State<SegmentedSliverList> {
     }
   }
 
-  BorderRadius _radiusFor(int index, int count) => connectedItemRadius(
-    index: index,
-    count: count,
-    outer: widget.outerRadius,
-    inner: widget.innerRadius,
-    pressedIndex: _pressedIndex,
-    pressedRadius: widget.pressedRadius,
-  );
+  bool _isSelected(int index) => widget.isSelected?.call(index) ?? false;
+
+  BorderRadius _radiusFor(int index, int count) {
+    if (_isSelected(index)) {
+      return BorderRadius.circular(widget.selectedRadius);
+    }
+    final pressed = _pressedIndex;
+    final pressedIndex =
+        pressed != null &&
+            pressed >= 0 &&
+            pressed < count &&
+            !_isSelected(pressed)
+        ? pressed
+        : null;
+    return connectedItemRadius(
+      index: index,
+      count: count,
+      outer: widget.outerRadius,
+      inner: widget.innerRadius,
+      pressedIndex: pressedIndex,
+      pressedRadius: widget.pressedRadius,
+    );
+  }
 
   BorderRadius _standaloneRadius(int index) => BorderRadius.circular(
-    _pressedIndex == index ? widget.pressedRadius : widget.outerRadius,
+    _isSelected(index)
+        ? widget.selectedRadius
+        : _pressedIndex == index
+        ? widget.pressedRadius
+        : widget.outerRadius,
   );
 
   /// 多列时的一格：key 挂在行内直接子节点上，同一行内的条目能按 key 复用。

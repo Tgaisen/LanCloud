@@ -382,9 +382,36 @@ void main() {
     final fileHeight = tester.getSize(fileItem).height;
     expect(hasSemanticsLabel(tester, '文件夹操作'), isTrue);
 
+    BorderRadius rowRadius(Finder item) =>
+        tester
+                .widget<Material>(
+                  find
+                      .descendant(of: item, matching: find.byType(Material))
+                      .first,
+                )
+                .borderRadius!
+            as BorderRadius;
+    double iconRadius(Finder item) {
+      final container = tester.widget<AnimatedContainer>(
+        find
+            .descendant(of: item, matching: find.byType(AnimatedContainer))
+            .first,
+      );
+      final decoration = container.decoration! as BoxDecoration;
+      return (decoration.borderRadius! as BorderRadius).topLeft.x;
+    }
+
+    expect(rowRadius(fileItem), BorderRadius.circular(18));
+    expect(iconRadius(fileItem), 12);
+
     await tester.longPress(find.text('测试文件.zip'));
     await tester.pumpAndSettle();
     expect(environment.navigation.selectionMode, isTrue);
+    expect(
+      rowRadius(fileItem),
+      BorderRadius.circular(kM3eSelectedListItemRadius),
+    );
+    expect(iconRadius(fileItem), 12);
     expect(tester.getSize(folderItem).height, folderHeight);
     expect(tester.getSize(fileItem).height, fileHeight);
     expect(hasSemanticsLabel(tester, '文件夹操作'), isFalse);
@@ -393,6 +420,8 @@ void main() {
     // 先退出多选再收尾：页面 dispose 时不能去动已销毁的控制器
     await tester.tap(find.byTooltip('退出多选'));
     await tester.pumpAndSettle();
+    expect(rowRadius(fileItem), BorderRadius.circular(18));
+    expect(iconRadius(fileItem), 12);
     handle.dispose();
   });
 }

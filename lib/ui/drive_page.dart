@@ -4449,7 +4449,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
       pulsePadding: grid
           ? const EdgeInsets.all(4)
           : const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-      pulseRadius: grid ? 18 : (selected ? 14 : 18),
+      pulseRadius: grid ? 18 : (selected ? kM3eSelectedListItemRadius : 18),
       child: grid
           ? _FolderTile(
               folder: folder,
@@ -4511,7 +4511,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
       pulsePadding: grid
           ? const EdgeInsets.all(4)
           : const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-      pulseRadius: grid ? 18 : (selected ? 14 : 18),
+      pulseRadius: grid ? 18 : (selected ? kM3eSelectedListItemRadius : 18),
       child: grid
           ? _FileTile(
               file: file,
@@ -5006,7 +5006,7 @@ class _FileTile extends StatelessWidget {
 }
 
 /// MD3E 列表项：用留白分隔而不是分割线；图标放在圆角色块里；
-/// 选中时整行填充主色容器，圆角与图标块同步做形状过渡。
+/// 选中时整行填充主色容器，外轮廓形变为 MD3E 的 16dp 圆角；图标块圆角固定。
 class _DriveRow extends StatelessWidget {
   const _DriveRow({
     required this.icon,
@@ -5057,7 +5057,10 @@ class _DriveRow extends StatelessWidget {
       child: M3ePressMotion(
         builder: (context, onHighlightChanged, scaleChild) =>
             TweenAnimationBuilder<double>(
-              tween: Tween<double>(begin: 18, end: selected ? 14 : 18),
+              tween: Tween<double>(
+                begin: 18,
+                end: selected ? kM3eSelectedListItemRadius : 18,
+              ),
               duration: const Duration(milliseconds: 220),
               curve: Curves.easeOutCubic,
               builder: (context, radius, child) => Material(
@@ -5097,9 +5100,7 @@ class _DriveRow extends StatelessWidget {
                               color: selected
                                   ? scheme.surface
                                   : scheme.surfaceContainerHigh,
-                              borderRadius: BorderRadius.circular(
-                                selected ? 14 : 12,
-                              ),
+                              borderRadius: BorderRadius.circular(12),
                             ),
                             child: M3eSelectionIcon(
                               selected: selected,

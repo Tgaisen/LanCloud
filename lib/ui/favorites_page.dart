@@ -992,6 +992,8 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
                                         ValueKey('favorite-entry-${item.id}'),
                                   ),
                                   itemCount: folders.length,
+                                  isSelected: (index) =>
+                                      _selected.contains(folders[index].id),
                                   itemBuilder: (context, index) => KeyedSubtree(
                                     key: ValueKey(
                                       'favorite-entry-${folders[index].id}',
@@ -1028,6 +1030,8 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
                                         ValueKey('favorite-entry-${item.id}'),
                                   ),
                                   itemCount: files.length,
+                                  isSelected: (index) =>
+                                      _selected.contains(files[index].id),
                                   itemBuilder: (context, index) => KeyedSubtree(
                                     key: ValueKey(
                                       'favorite-entry-${files[index].id}',

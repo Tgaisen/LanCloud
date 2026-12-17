@@ -196,6 +196,8 @@ class _SameNamedFilesSheetState extends State<_SameNamedFilesSheet> {
                     SliverToBoxAdapter(child: _groupHeader(context, group)),
                     SegmentedSliverList(
                       itemCount: group.files.length,
+                      isSelected: (index) =>
+                          _selected.contains(group.files[index].id),
                       margin: const EdgeInsets.fromLTRB(16, 0, 16, 4),
                       color: Theme.of(context).colorScheme.surfaceContainer,
                       itemBuilder: (context, index) => _fileTile(group, index),

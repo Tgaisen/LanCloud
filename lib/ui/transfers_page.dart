@@ -1552,6 +1552,7 @@ class _TransferListSliver extends StatelessWidget {
                 (t) => ValueKey('transfer-${t.id}'),
               ),
               itemCount: active.length,
+              isSelected: (index) => selected.contains(active[index].id),
               itemBuilder: (context, index) => _TransferTile(
                 key: ValueKey('transfer-${active[index].id}'),
                 task: active[index],
@@ -1605,6 +1606,7 @@ class _TransferListSliver extends StatelessWidget {
                 (t) => ValueKey('transfer-${t.id}'),
               ),
               itemCount: pending.length,
+              isSelected: (index) => selected.contains(pending[index].id),
               itemBuilder: (context, index) => _TransferTile(
                 key: ValueKey('transfer-${pending[index].id}'),
                 task: pending[index],
@@ -1653,6 +1655,7 @@ class _TransferListSliver extends StatelessWidget {
                 (t) => ValueKey('transfer-${t.id}'),
               ),
               itemCount: skipped.length,
+              isSelected: (index) => selected.contains(skipped[index].id),
               itemBuilder: (context, index) => _TransferTile(
                 key: ValueKey('transfer-${skipped[index].id}'),
                 task: skipped[index],
@@ -1701,6 +1704,7 @@ class _TransferListSliver extends StatelessWidget {
                 (t) => ValueKey('transfer-${t.id}'),
               ),
               itemCount: failed.length,
+              isSelected: (index) => selected.contains(failed[index].id),
               itemBuilder: (context, index) => _TransferTile(
                 key: ValueKey('transfer-${failed[index].id}'),
                 task: failed[index],
@@ -1750,6 +1754,7 @@ class _TransferListSliver extends StatelessWidget {
               ),
               // 与收藏页同色（SegmentedList 默认 surfaceContainerLow）
               itemCount: completed.length,
+              isSelected: (index) => selected.contains(completed[index].id),
               itemBuilder: (context, index) => _TransferTile(
                 key: ValueKey('transfer-${completed[index].id}'),
                 task: completed[index],

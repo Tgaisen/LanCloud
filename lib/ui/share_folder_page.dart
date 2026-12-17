@@ -888,6 +888,8 @@ class _ShareFolderPageState extends ConsumerState<ShareFolderPage> {
                       SegmentedSliverList(
                         adaptive: true,
                         itemCount: files.length,
+                        isSelected: (index) =>
+                            _selecting && _selected.contains(files[index].url),
                         trailing: footer,
                         itemBuilder: (context, index) {
                           final file = files[index];
