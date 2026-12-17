@@ -16,21 +16,43 @@ Finder _inPane(String text) =>
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
 
-  testWidgets('默认开启预览窗格：固定 360dp，空间不足时隐藏入口且不挤压列表', (tester) async {
+  testWidgets('默认开启独立窗格：固定 360dp，空间不足时隐藏入口且不挤压列表', (tester) async {
     final app = FakeDriveApp(FakeDriveClient());
-    await pumpDrive(tester, app, viewSize: const Size(879, 800));
+    await pumpDrive(tester, app, viewSize: const Size(903, 800));
 
     expect(find.byTooltip('隐藏预览窗格'), findsNothing);
     expect(find.byTooltip('显示预览窗格'), findsNothing);
     expect(_previewPane, findsNothing);
 
-    tester.view.physicalSize = const Size(880, 800);
+    tester.view.physicalSize = const Size(904, 800);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(_previewPane, findsOneWidget);
     expect(tester.getSize(_previewPane).width, kDrivePreviewPaneWidth);
-    expect(tester.getTopLeft(_previewPane).dx, 520);
+    expect(tester.getTopLeft(_previewPane).dx, 536);
+    final listPane = find.byKey(const ValueKey('drive-list-pane'));
+    expect(listPane, findsOneWidget);
+    expect(tester.getSize(listPane).width, kDrivePreviewPaneMinListWidth);
+    expect(
+      tester.getTopLeft(_previewPane).dx - tester.getTopRight(listPane).dx,
+      kDrivePreviewPaneGap,
+    );
+    expect(tester.getTopLeft(listPane).dx, kDrivePreviewPaneInset);
+    final previewElement = tester.element(_previewPane);
+    final scheme = Theme.of(previewElement).colorScheme;
+    expect(
+      tester.widget<ColoredBox>(listPane).color,
+      Theme.of(previewElement).scaffoldBackgroundColor,
+    );
+    expect(
+      tester
+          .widget<ColoredBox>(
+            find.byKey(const ValueKey('drive-preview-pane-card')),
+          )
+          .color,
+      scheme.surface,
+    );
     expect(_inPane('选择一项内容即可查看详情'), findsOneWidget);
     expect(find.byTooltip('隐藏预览窗格'), findsOneWidget);
     final toggle = tester.widget<M3eIconButton>(
@@ -38,6 +60,10 @@ void main() {
     );
     expect(toggle.icon, Icons.thumbnail_bar);
     expect(toggle.selected, isTrue);
+    expect(
+      tester.getCenter(find.byTooltip('隐藏预览窗格')).dx,
+      tester.getCenter(find.byTooltip('菜单')).dx,
+    );
     expect(
       tester.getTopRight(find.byType(FloatingActionButton)).dx,
       lessThanOrEqualTo(520),
@@ -63,6 +89,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(app.environment.cachePageSettings.drivePreviewPane, isFalse);
     expect(_previewPane, findsNothing);
+    final collapsedList = find.byKey(const ValueKey('drive-list-pane'));
+    expect(tester.getSize(collapsedList).width, 1000);
+    expect(tester.widget<ColoredBox>(collapsedList).color, Colors.transparent);
 
     await tester.tap(find.text('a.zip'));
     await settleSheet(tester);
@@ -300,4 +329,51 @@ void main() {
     expect(_inPane('文件简介'), findsOneWidget);
     expect(client.shareFileCalls, 1);
   });
+
+  for (final grid in <bool>[true, false]) {
+    testWidgets('预览目标使用轻量悬停态，进入多选后才换成选中态（${grid ? '网格' : '列表'}）', (
+      tester,
+    ) async {
+      final app = FakeDriveApp(FakeDriveClient());
+      app.environment.settingsState.store.gridView = grid;
+      await pumpDrive(tester, app, viewSize: const Size(1000, 800));
+
+      await tester.tap(find.text('a.zip'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      final item = find.byKey(const ValueKey('-1-l-f1'));
+      final scheme = Theme.of(tester.element(item)).colorScheme;
+      Color? fill() {
+        if (grid) {
+          return tester
+              .widget<Card>(
+                find.descendant(of: item, matching: find.byType(Card)),
+              )
+              .color;
+        }
+        return tester
+            .widgetList<Material>(
+              find.descendant(of: item, matching: find.byType(Material)),
+            )
+            .firstWhere((material) => material.color != null)
+            .color;
+      }
+
+      expect(fill(), isNot(scheme.primaryContainer));
+      expect(fill(), isNot(Colors.transparent));
+      expect(
+        find.descendant(of: item, matching: find.byIcon(Icons.check_circle)),
+        findsNothing,
+      );
+
+      await tester.longPress(item);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(fill(), scheme.primaryContainer);
+      expect(
+        find.descendant(of: item, matching: find.byIcon(Icons.check_circle)),
+        findsOneWidget,
+      );
+    });
+  }
 }
