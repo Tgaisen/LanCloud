@@ -72,6 +72,28 @@ void main() {
     );
     expect(toggle.icon, Icons.thumbnail_bar);
     expect(toggle.selected, isTrue);
+    final toggleFinder = find.byKey(
+      const ValueKey('drive-preview-pane-toggle'),
+    );
+    expect(
+      tester
+          .widget<Material>(
+            find.descendant(of: toggleFinder, matching: find.byType(Material)),
+          )
+          .color,
+      scheme.secondaryContainer,
+    );
+    expect(
+      tester
+          .widget<Icon>(
+            find.descendant(
+              of: toggleFinder,
+              matching: find.byIcon(Icons.thumbnail_bar),
+            ),
+          )
+          .color,
+      scheme.onSecondaryContainer,
+    );
     expect(
       tester.getCenter(find.byTooltip('隐藏预览窗格')).dx,
       tester.getCenter(find.byTooltip('菜单')).dx,
@@ -139,12 +161,28 @@ void main() {
     expect(closing.left, greaterThan(640));
     expect(closing.right, greaterThan(1000));
     expect(_inPane('文件简介'), findsOneWidget);
+    const reservation = kDrivePreviewPaneWidth + kDrivePreviewPaneGap;
+    const closeTick = 50 / 120;
+    final closeLayout = Curves.easeOutCubic.transform(closeTick);
+    final listPane = find.byKey(const ValueKey('drive-list-pane'));
+    expect(
+      tester.getSize(listPane).width,
+      closeTo(1000 - reservation * (1 - closeLayout), 1),
+    );
 
     // 退场中途反向打开：从当前位置和速度继续，不跳回起点，也不丢目标。
     await tester.tap(find.byTooltip('显示预览窗格'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     expect(app.environment.cachePageSettings.drivePreviewPane, isTrue);
+    final reopenedListWidth = tester.getSize(listPane).width;
+    expect(
+      reopenedListWidth,
+      inExclusiveRange(
+        1000 - reservation,
+        1000 - reservation * (1 - closeLayout),
+      ),
+    );
     await tester.pump(const Duration(seconds: 2));
     await tester.pump();
     expect(tester.getRect(_previewPane).left, closeTo(640, 0.01));

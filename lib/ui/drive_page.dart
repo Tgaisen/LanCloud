@@ -59,6 +59,8 @@ const double kDrivePreviewPaneBreakpoint =
     kDrivePreviewPaneGap;
 const double _previewPaneListReservation =
     kDrivePreviewPaneWidth + kDrivePreviewPaneGap;
+const Duration _previewPaneOpenLayoutDuration = Duration(milliseconds: 250);
+const Duration _previewPaneCloseLayoutDuration = Duration(milliseconds: 120);
 
 /// 右窗格当前展示的对象；模型随列表刷新更新，目标 ID 不变时属性页继续保留。
 sealed class _DrivePreviewTarget {
@@ -352,6 +354,10 @@ class _DrivePageState extends ConsumerState<DrivePage>
   /// 位置和速度反向；布局只读取钳制到 0..1 后的可见进度。
   late final AnimationController _previewPaneAnim =
       AnimationController.unbounded(vsync: this);
+  late final AnimationController _previewPaneLayoutAnim = AnimationController(
+    vsync: this,
+    value: 0,
+  );
   bool _previewPaneMotionOpen = false;
   bool _previewPaneSyncScheduled = false;
   bool _previewPaneClearOnClose = false;
@@ -359,6 +365,9 @@ class _DrivePageState extends ConsumerState<DrivePage>
 
   double get _previewPaneReveal =>
       _previewPaneAnim.value.clamp(0.0, 1.0).toDouble();
+
+  double get _previewPaneLayoutProgress =>
+      _previewPaneLayoutAnim.value.clamp(0.0, 1.0).toDouble();
 
   /// 预览窗格中的单条选择；与多选集合分开，关闭窗格或切换目录时清空。
   _DrivePreviewTarget? _previewTarget;
@@ -511,6 +520,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
     _enterAnim.dispose();
     _exitAnim.dispose();
     _previewPaneAnim.dispose();
+    _previewPaneLayoutAnim.dispose();
     _scroll.dispose();
     _previewScroll.dispose();
     _searchController.dispose();
@@ -609,6 +619,9 @@ class _DrivePageState extends ConsumerState<DrivePage>
       _previewPaneAnim
         ..stop()
         ..value = open ? 1 : 0;
+      _previewPaneLayoutAnim
+        ..stop()
+        ..value = open ? 1 : 0;
       _finishPreviewPaneMotion(open: open, token: token);
       return;
     }
@@ -631,12 +644,27 @@ class _DrivePageState extends ConsumerState<DrivePage>
         .whenComplete(() {
           _finishPreviewPaneMotion(open: open, token: token);
         });
+    // 左卡片、间隙和 FAB 不跟随弹簧：分别用匹配两档空间运动节奏的
+    // 固定时长缓动，避免列表宽度在退场时回弹。
+    _previewPaneLayoutAnim
+      ..stop()
+      ..duration = open
+          ? _previewPaneOpenLayoutDuration
+          : _previewPaneCloseLayoutDuration;
+    unawaited(
+      _previewPaneLayoutAnim.animateTo(
+        open ? 1 : 0,
+        curve: open ? Curves.easeOutSine : Curves.easeOutCubic,
+      ),
+    );
   }
 
   void _finishPreviewPaneMotion({required bool open, required int token}) {
     if (!mounted || token != _previewPaneMotionToken) return;
     _previewPaneAnim.stop();
     _previewPaneAnim.value = open ? 1 : 0;
+    _previewPaneLayoutAnim.stop();
+    _previewPaneLayoutAnim.value = open ? 1 : 0;
     if (!open && _previewPaneClearOnClose) {
       _previewPaneClearOnClose = false;
       if (_previewTarget != null) setState(() => _previewTarget = null);
@@ -4213,7 +4241,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
                 ],
               ),
               floatingActionButton: AnimatedBuilder(
-                animation: _previewPaneAnim,
+                animation: _previewPaneLayoutAnim,
                 child: ValueListenableBuilder<double>(
                   valueListenable: _navigation.barsHide,
                   builder: (context, hide, child) {
@@ -4282,7 +4310,9 @@ class _DrivePageState extends ConsumerState<DrivePage>
                 ),
                 builder: (BuildContext context, Widget? child) => Padding(
                   padding: EdgeInsets.only(
-                    right: _previewPaneListReservation * _previewPaneReveal,
+                    right:
+                        _previewPaneListReservation *
+                        _previewPaneLayoutProgress,
                   ),
                   child: child,
                 ),
@@ -4306,16 +4336,19 @@ class _DrivePageState extends ConsumerState<DrivePage>
     final body = _buildBody(grid, hideTopBar);
     final previewContent = _buildPreviewPane(headerHeight);
     return AnimatedBuilder(
-      animation: _previewPaneAnim,
+      animation: Listenable.merge([_previewPaneAnim, _previewPaneLayoutAnim]),
       builder: (BuildContext context, _) {
-        final progress = _previewPaneReveal;
-        final framed = progress > 0;
-        final reservation = _previewPaneListReservation * progress;
+        final layoutProgress = _previewPaneLayoutProgress;
+        final paneProgress = _previewPaneReveal;
+        final listFramed = layoutProgress > 0;
+        final previewFramed = paneProgress > 0;
+        final surfaceProgress = math.max(layoutProgress, paneProgress);
+        final reservation = _previewPaneListReservation * layoutProgress;
         return ColoredBox(
           color: Color.lerp(
             Colors.transparent,
             scheme.surfaceContainer,
-            progress,
+            surfaceProgress,
           )!,
           child: Stack(
             fit: StackFit.expand,
@@ -4330,26 +4363,26 @@ class _DrivePageState extends ConsumerState<DrivePage>
                   hide: _navigation.topBarHide,
                   hideTopBar: hideTopBar,
                   headerHeight: headerHeight,
-                  framed: framed,
+                  framed: listFramed,
                   backgroundKey: const ValueKey('drive-list-pane'),
                   child: body,
                 ),
               ),
               Positioned(
-                right: -kDrivePreviewPaneWidth * (1 - progress),
+                right: -kDrivePreviewPaneWidth * (1 - paneProgress),
                 bottom: 0,
                 top: 0,
                 width: kDrivePreviewPaneWidth,
                 child: Offstage(
-                  offstage: !framed,
+                  offstage: !previewFramed,
                   child: TickerMode(
-                    enabled: framed,
+                    enabled: previewFramed,
                     child: _DrivePaneSurface(
                       key: const ValueKey('drive-preview-pane'),
                       hide: _navigation.topBarHide,
                       hideTopBar: hideTopBar,
                       headerHeight: headerHeight,
-                      framed: framed,
+                      framed: previewFramed,
                       backgroundKey: const ValueKey('drive-preview-pane-card'),
                       child: previewContent,
                     ),
@@ -4572,10 +4605,10 @@ class _DrivePageState extends ConsumerState<DrivePage>
               icon: Icons.thumbnail_bar,
               selected: _previewPaneVisible,
               containerColor: _previewPaneVisible
-                  ? Theme.of(context).colorScheme.primary
+                  ? Theme.of(context).colorScheme.secondaryContainer
                   : Theme.of(context).colorScheme.surfaceContainerHighest,
               iconColor: _previewPaneVisible
-                  ? Theme.of(context).colorScheme.onPrimary
+                  ? Theme.of(context).colorScheme.onSecondaryContainer
                   : Theme.of(context).colorScheme.onSurfaceVariant,
               onPressed: () => unawaited(_togglePreviewPane()),
             ),
@@ -4832,7 +4865,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
   }) {
     final previewed =
         !_selecting &&
-        _previewPaneReveal > 0 &&
+        _previewPaneLayoutProgress > 0 &&
         _previewTarget is _FolderPreviewTarget &&
         _previewTarget!.id == folder.id;
     final selected = _selectedFolders.contains(folder.id);
@@ -4898,7 +4931,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
   }) {
     final previewed =
         !_selecting &&
-        _previewPaneReveal > 0 &&
+        _previewPaneLayoutProgress > 0 &&
         _previewTarget is _FilePreviewTarget &&
         _previewTarget!.id == file.id;
     final selected = _selectedFiles.contains(file.id);
