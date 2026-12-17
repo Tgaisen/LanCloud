@@ -291,6 +291,39 @@ void main() {
     expect(client.shareFileCalls, 1);
   });
 
+  testWidgets('瞬间改变窗口宽度时，预览悬停层与临时隐藏、恢复同步显隐', (tester) async {
+    final app = FakeDriveApp(FakeDriveClient());
+    await pumpDrive(tester, app, viewSize: const Size(1000, 800));
+
+    await tester.tap(find.text('a.zip'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    final item = find.byKey(const ValueKey('-1-l-f1'));
+    final scheme = Theme.of(tester.element(item)).colorScheme;
+    Color? fill() => tester
+        .widget<Card>(find.descendant(of: item, matching: find.byType(Card)))
+        .color;
+    final previewFill = Color.alphaBlend(
+      scheme.onSurfaceVariant.withValues(alpha: 0.08),
+      scheme.surfaceContainerLow,
+    );
+    expect(fill(), previewFill);
+
+    // 模拟最大化 / 还原式的单次约束变化：不拖动、不点项目、不滚动。
+    tester.view.physicalSize = const Size(800, 800);
+    await tester.pump();
+    await tester.pump();
+    expect(_previewPane, findsNothing);
+    expect(fill(), scheme.surfaceContainerLow);
+
+    tester.view.physicalSize = const Size(1000, 800);
+    await tester.pump();
+    await tester.pump();
+    expect(_previewPane, findsOneWidget);
+    expect(fill(), previewFill);
+  });
+
   testWidgets('点击文件夹进入并显示该文件夹；路径栏离开后回到占位提示', (tester) async {
     final client = FakeDriveClient();
     final app = FakeDriveApp(client);

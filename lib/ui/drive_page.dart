@@ -375,6 +375,10 @@ class _DrivePageState extends ConsumerState<DrivePage>
   /// 预览窗格中的单条选择；与多选集合分开，关闭窗格或切换目录时清空。
   _DrivePreviewTarget? _previewTarget;
 
+  /// 列表中的单条预览高亮。由左窗格是否处于双卡片布局派生，只在显隐
+  /// 真正翻转时 setState；窗口瞬间最大化 / 还原也能在下一次构建同步。
+  bool _previewPaneTargetHighlighted = false;
+
   /// 当前页面宽度能否同时容纳预览窗格和最小列表；由 build 中的
   /// LayoutBuilder 写入，点按回调据此决定走右窗格还是原属性弹窗。
   bool _previewPaneFits = false;
@@ -490,6 +494,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
       _path = [PathNode(id: widget.initialFolderId, name: widget.initialName!)];
     }
     _scroll.addListener(_onScroll);
+    _previewPaneLayoutAnim.addListener(_onPreviewPaneLayoutChanged);
     _drive.folderRequest.addListener(_onDriveFolderRequest);
     if (_drive.folderRequest.value != null) {
       // 首页请求的目录：直接加载目标目录，不再先加载根目录
@@ -522,6 +527,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
     _selAnim.dispose();
     _enterAnim.dispose();
     _exitAnim.dispose();
+    _previewPaneLayoutAnim.removeListener(_onPreviewPaneLayoutChanged);
     _previewPaneAnim.dispose();
     _previewPaneLayoutAnim.dispose();
     _scroll.dispose();
@@ -594,6 +600,20 @@ class _DrivePageState extends ConsumerState<DrivePage>
       _FolderPreviewTarget() => folderId == null || target.id == folderId,
     };
     if (matches) setState(() => _previewTarget = null);
+  }
+
+  bool get _shouldHighlightPreviewTarget =>
+      !_selecting && _previewTarget != null && _previewPaneLayoutProgress > 0;
+
+  void _syncPreviewPaneTargetHighlight({required bool notifyWidgets}) {
+    final next = _shouldHighlightPreviewTarget;
+    if (next == _previewPaneTargetHighlighted) return;
+    _previewPaneTargetHighlighted = next;
+    if (notifyWidgets && mounted) setState(() {});
+  }
+
+  void _onPreviewPaneLayoutChanged() {
+    _syncPreviewPaneTargetHighlight(notifyWidgets: true);
   }
 
   /// 页面首次布局、宽度跨过断点或设置被外部恢复时，窗格直接到位；
@@ -4084,6 +4104,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    _syncPreviewPaneTargetHighlight(notifyWidgets: false);
     // 发布当前目录：拖拽文件落下来时的确认条要显示"上传到 根目录/abc"
     _drive.location.value = DriveLocation(
       id: _folderId,
@@ -4900,8 +4921,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
     required bool animate,
   }) {
     final previewed =
-        !_selecting &&
-        _previewPaneLayoutProgress > 0 &&
+        _previewPaneTargetHighlighted &&
         _previewTarget is _FolderPreviewTarget &&
         _previewTarget!.id == folder.id;
     final selected = _selectedFolders.contains(folder.id);
@@ -4966,8 +4986,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
     required bool animate,
   }) {
     final previewed =
-        !_selecting &&
-        _previewPaneLayoutProgress > 0 &&
+        _previewPaneTargetHighlighted &&
         _previewTarget is _FilePreviewTarget &&
         _previewTarget!.id == file.id;
     final selected = _selectedFiles.contains(file.id);
