@@ -3858,6 +3858,7 @@ class PropertyHeaderCard extends StatelessWidget {
     this.loading = false,
     this.iconColor,
     this.iconBoxColor,
+    this.backgroundColor,
   });
 
   final IconData icon;
@@ -3872,6 +3873,9 @@ class PropertyHeaderCard extends StatelessWidget {
   /// 图标块底色，默认 surfaceContainerLowest（与网盘页文件项目一致）。
   final Color? iconBoxColor;
 
+  /// 信息卡容器底色；null 时沿用底部弹窗的 surfaceContainer。
+  final Color? backgroundColor;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -3881,8 +3885,9 @@ class PropertyHeaderCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          // 比弹窗底色（surfaceContainerLow）深一档，卡片才不会糊在弹窗上
-          color: scheme.surfaceContainer,
+          // 默认比弹窗底色（surfaceContainerLow）深一档，卡片才不会糊在
+          // 弹窗上；嵌入独立窗格时可传入适合该表面层级的容器色。
+          color: backgroundColor ?? scheme.surfaceContainer,
           borderRadius: BorderRadius.circular(24),
         ),
         // 简介是拉取到之后才补上的：整卡高度跟着内容平滑变化，不要瞬间变高
@@ -4529,6 +4534,7 @@ class SheetListGroup extends StatelessWidget {
     super.key,
     required this.children,
     this.margin = const EdgeInsets.fromLTRB(16, 4, 16, 4),
+    this.color,
   });
 
   final List<Widget> children;
@@ -4537,13 +4543,16 @@ class SheetListGroup extends StatelessWidget {
   /// 把上边距提到 16（两组内容之间的间距与列表的左右边距同值）。
   final EdgeInsetsGeometry margin;
 
+  /// 列表组容器底色；null 时使用底部弹窗预设的 surfaceContainer。
+  final Color? color;
+
   /// 弹窗内容最后一块的组外边距：下边距与左右同值（16dp，M3 间距刻度的
   /// space200），即列表组到弹窗底边也按窗体边距留 16dp。
   static const EdgeInsets endMargin = EdgeInsets.fromLTRB(16, 4, 16, 16);
 
   @override
   Widget build(BuildContext context) => SegmentedList(
-    color: Theme.of(context).colorScheme.surfaceContainer,
+    color: color ?? Theme.of(context).colorScheme.surfaceContainer,
     margin: margin,
     children: children,
   );

@@ -1,6 +1,7 @@
 import 'package:animations/animations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/ui/app_icons.dart';
+import 'package:lancloud/ui/common.dart';
 import 'package:lancloud/ui/drive_page.dart';
 import 'package:lancloud/ui/m3e.dart';
 import 'package:lancloud/ui/top_level_transition.dart';
@@ -159,6 +160,20 @@ void main() {
     await settleSheet(tester);
     expect(find.byType(M3EBottomSheet), findsOneWidget);
     expect(sheetText('a.zip'), findsOneWidget);
+    final modalHeader = tester.widget<PropertyHeaderCard>(
+      find.descendant(
+        of: find.byType(M3EBottomSheet),
+        matching: find.byType(PropertyHeaderCard),
+      ),
+    );
+    final modalGroup = tester.widget<SheetListGroup>(
+      find.descendant(
+        of: find.byType(M3EBottomSheet),
+        matching: find.byType(SheetListGroup),
+      ),
+    );
+    expect(modalHeader.backgroundColor, isNull);
+    expect(modalGroup.color, isNull);
 
     Navigator.of(tester.element(find.byType(M3EBottomSheet))).pop();
     await tester.pump();
@@ -170,6 +185,35 @@ void main() {
     expect(app.environment.cachePageSettings.drivePreviewPane, isTrue);
     expect(_inPane('选择一项内容即可查看详情'), findsOneWidget);
     expect(_inPane('文件简介'), findsNothing);
+  });
+
+  testWidgets('嵌入窗格使用独立容器色，列表底部只保留自身的 16dp 外边距', (tester) async {
+    final app = FakeDriveApp(FakeDriveClient());
+    await pumpDrive(tester, app, viewSize: const Size(1000, 1200));
+
+    await tester.tap(find.text('a.zip'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    final scheme = Theme.of(tester.element(_previewPane)).colorScheme;
+    final header = tester.widget<PropertyHeaderCard>(
+      find.descendant(
+        of: _previewPane,
+        matching: find.byType(PropertyHeaderCard),
+      ),
+    );
+    final group = tester.widget<SheetListGroup>(
+      find.descendant(of: _previewPane, matching: find.byType(SheetListGroup)),
+    );
+    expect(header.backgroundColor, scheme.surfaceContainerLow);
+    expect(group.color, scheme.surfaceContainerLow);
+    expect(SheetListGroup.endMargin.left, 16);
+    expect(SheetListGroup.endMargin.right, 16);
+    expect(SheetListGroup.endMargin.bottom, 16);
+    final safeArea = tester.widget<Padding>(
+      find.byKey(const ValueKey('drive-preview-property-bottom-safe-area')),
+    );
+    expect(safeArea.padding, const EdgeInsets.only(bottom: 0));
   });
 
   testWidgets('手动开关使用可中断的移入移出动画，关闭完成前保留预览内容', (tester) async {
@@ -340,6 +384,29 @@ void main() {
     expect(_inPane('文件夹简介'), findsOneWidget);
     expect(_inPane('7'), findsOneWidget);
     expect(client.shareFolderCalls, 1);
+    final scheme = Theme.of(tester.element(_previewPane)).colorScheme;
+    expect(
+      tester
+          .widget<PropertyHeaderCard>(
+            find.descendant(
+              of: _previewPane,
+              matching: find.byType(PropertyHeaderCard),
+            ),
+          )
+          .backgroundColor,
+      scheme.surfaceContainerLow,
+    );
+    expect(
+      tester
+          .widget<SheetListGroup>(
+            find.descendant(
+              of: _previewPane,
+              matching: find.byType(SheetListGroup),
+            ),
+          )
+          .color,
+      scheme.surfaceContainerLow,
+    );
 
     await tester.tap(find.text('根目录'));
     await tester.pump();

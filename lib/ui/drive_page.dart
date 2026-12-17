@@ -4649,7 +4649,8 @@ class _DrivePageState extends ConsumerState<DrivePage>
 
   Widget _buildPreviewPane(double headerHeight) {
     final target = _previewTarget;
-    final bottom = bottomObstructionHeight(context) + 24;
+    final safeBottom = bottomObstructionHeight(context);
+    final emptyBottom = safeBottom + 24;
     final Widget property = switch (target) {
       _FilePreviewTarget() => KeyedSubtree(
         key: ValueKey('drive-preview-file-${target.file.id}'),
@@ -4680,7 +4681,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
             ? SizedBox(
                 height: viewportRest,
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(24, 16, 24, bottom),
+                  padding: EdgeInsets.fromLTRB(24, 16, 24, emptyBottom),
                   child: EmptyHint(
                     icon: Icons.document_search,
                     text: context.l10n.previewPaneEmpty,
@@ -4688,7 +4689,8 @@ class _DrivePageState extends ConsumerState<DrivePage>
                 ),
               )
             : Padding(
-                padding: EdgeInsets.only(bottom: bottom),
+                key: const ValueKey('drive-preview-property-bottom-safe-area'),
+                padding: EdgeInsets.only(bottom: safeBottom),
                 child: property,
               );
         return FastScrollbar(
@@ -6403,6 +6405,7 @@ class _FileInfoSheetState extends ConsumerState<_FileInfoSheet> {
           title: _name,
           desc: _desc,
           loading: _loading,
+          backgroundColor: widget.embedded ? scheme.surfaceContainerLow : null,
         ),
         // 常用操作：一行纯图标的标准按钮组（间距 6dp、md 尺寸、
         // 宽度自适应弹窗，最多 80dp）
@@ -6542,6 +6545,7 @@ class _FileInfoSheetState extends ConsumerState<_FileInfoSheet> {
         ),
         SheetListGroup(
           margin: SheetListGroup.endMargin,
+          color: widget.embedded ? scheme.surfaceContainerLow : null,
           children: [
             PropertyDetailRow(
               label: l10n.propertyType,
@@ -6823,6 +6827,7 @@ class _FolderInfoSheetState extends ConsumerState<_FolderInfoSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
     final folder = _folder;
     final content = Column(
       mainAxisSize: MainAxisSize.min,
@@ -6832,6 +6837,7 @@ class _FolderInfoSheetState extends ConsumerState<_FolderInfoSheet> {
           title: _name,
           desc: _desc ?? folder.desc,
           loading: _loading,
+          backgroundColor: widget.embedded ? scheme.surfaceContainerLow : null,
         ),
         // 常用操作：一行纯图标的标准按钮组（间距 6dp、md 尺寸、
         // 宽度自适应弹窗，最多 80dp）
@@ -6900,6 +6906,7 @@ class _FolderInfoSheetState extends ConsumerState<_FolderInfoSheet> {
         ),
         SheetListGroup(
           margin: SheetListGroup.endMargin,
+          color: widget.embedded ? scheme.surfaceContainerLow : null,
           children: [
             PropertyDetailRow(label: l10n.propertyType, value: l10n.folder),
             PropertyDetailRow(
