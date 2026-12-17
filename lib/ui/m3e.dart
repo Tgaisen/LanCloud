@@ -2261,6 +2261,8 @@ class M3eMenuRow extends StatelessWidget {
           : null,
       child: MenuItemButton(
         onPressed: enabled ? onTap : null,
+        // 悬停只显示悬停态，不把焦点留在最后接触的选项上。
+        requestFocusOnHover: false,
         // 菜单里的项目是竖排文案：必须显式指定 vertical，MenuItemButton 才会把
         // 文案放进 Expanded（+ClipRect）里约束住；默认的 horizontal 是给 MenuBar
         // 用的，文案会拿到无约束宽度、直接溢出卡片（长文案就是被卡片裁掉）。

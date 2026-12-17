@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/ui/m3e.dart';
 import 'package:material_ui/material_ui.dart';
@@ -65,6 +66,18 @@ void main() {
       tester.widget<Transform>(transformFinder).transform.entry(0, 0),
       closeTo(1, 0.001),
     );
+
+    // 鼠标悬停只显示悬停态，不抢走焦点，移开后不会留下最后一项的焦点底色。
+    final focusBeforeHover = FocusManager.instance.primaryFocus;
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(5, 5));
+    await mouse.moveTo(tester.getCenter(find.text('Open')));
+    await tester.pumpAndSettle();
+    expect(FocusManager.instance.primaryFocus, same(focusBeforeHover));
+    await mouse.moveTo(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(FocusManager.instance.primaryFocus, same(focusBeforeHover));
+    await mouse.removePointer();
 
     // 关闭时直接缩小并淡出，不把展开弹簧的 overshoot 倒放成先放大再缩小。
     await tester.tapAt(const Offset(8, 792));
