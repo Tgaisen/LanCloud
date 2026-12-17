@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:animations/animations.dart';
 import 'package:dio/dio.dart' show CancelToken, DioException, DioExceptionType;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -41,6 +42,7 @@ import 'reduce_motion.dart';
 import 'rename_dialogs.dart';
 import 'search_options_button.dart';
 import 'scroll_tint.dart';
+import 'top_level_transition.dart';
 
 /// 目录进入动画：总时长要容纳常见一屏条目的错峰起点；单项动画与步长
 /// 仍保持原来的 232 / 26ms，后续条目再按列表数量缩放到可用时间内。
@@ -362,6 +364,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
   bool _previewPaneSyncScheduled = false;
   bool _previewPaneClearOnClose = false;
   int _previewPaneMotionToken = 0;
+  int _previewPaneSession = 0;
 
   double get _previewPaneReveal =>
       _previewPaneAnim.value.clamp(0.0, 1.0).toDouble();
@@ -667,7 +670,12 @@ class _DrivePageState extends ConsumerState<DrivePage>
     _previewPaneLayoutAnim.value = open ? 1 : 0;
     if (!open && _previewPaneClearOnClose) {
       _previewPaneClearOnClose = false;
-      if (_previewTarget != null) setState(() => _previewTarget = null);
+      // 换一颗 switcher：退场结束时窗格已处于 TickerMode 暂停区，
+      // 让旧详情立即随 State 释放，不在下次打开时恢复成待播放的转场。
+      setState(() {
+        _previewPaneSession += 1;
+        _previewTarget = null;
+      });
     }
   }
 
@@ -4636,32 +4644,60 @@ class _DrivePageState extends ConsumerState<DrivePage>
       ),
       null => const SizedBox.shrink(),
     };
-    return FastScrollbar(
-      controller: _previewScroll,
-      padding: EdgeInsets.only(top: headerHeight),
-      child: CustomScrollView(
-        controller: _previewScroll,
-        slivers: [
-          // 与左侧列表一致：内容从顶栏下沿开始，滚动后可以进入顶栏区域。
-          SliverToBoxAdapter(child: SizedBox(height: headerHeight + 8)),
-          if (target == null)
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(24, 16, 24, bottom),
-                child: EmptyHint(
-                  icon: Icons.document_search,
-                  text: context.l10n.previewPaneEmpty,
+    final contentKey = switch (target) {
+      _FilePreviewTarget() => 'file-${target.file.id}',
+      _FolderPreviewTarget() => 'folder-${target.folder.id}',
+      null => 'empty',
+    };
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final viewportRest = math.max(
+          0.0,
+          constraints.maxHeight - headerHeight - 8,
+        );
+        final content = target == null
+            ? SizedBox(
+                height: viewportRest,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(24, 16, 24, bottom),
+                  child: EmptyHint(
+                    icon: Icons.document_search,
+                    text: context.l10n.previewPaneEmpty,
+                  ),
+                ),
+              )
+            : Padding(
+                padding: EdgeInsets.only(bottom: bottom),
+                child: property,
+              );
+        return FastScrollbar(
+          controller: _previewScroll,
+          padding: EdgeInsets.only(top: headerHeight),
+          child: CustomScrollView(
+            controller: _previewScroll,
+            slivers: [
+              // 与左侧列表一致：内容从顶栏下沿开始，滚动后可以进入顶栏区域。
+              SliverToBoxAdapter(child: SizedBox(height: headerHeight + 8)),
+              SliverToBoxAdapter(
+                child: PageTransitionSwitcher(
+                  key: ValueKey('drive-preview-switcher-$_previewPaneSession'),
+                  duration: _animationsEnabled
+                      ? kTopLevelTransitionDuration
+                      : Duration.zero,
+                  reverse: false,
+                  transitionBuilder: topLevelTransitionBuilder,
+                  layoutBuilder: (List<Widget> entries) =>
+                      Stack(alignment: Alignment.topCenter, children: entries),
+                  child: KeyedSubtree(
+                    key: ValueKey('drive-preview-content-$contentKey'),
+                    child: content,
+                  ),
                 ),
               ),
-            )
-          else
-            SliverPadding(
-              padding: EdgeInsets.only(bottom: bottom),
-              sliver: SliverToBoxAdapter(child: property),
-            ),
-        ],
-      ),
+            ],
+          ),
+        );
+      },
     );
   }
 

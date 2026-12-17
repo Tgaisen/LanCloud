@@ -1,7 +1,9 @@
+import 'package:animations/animations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/ui/app_icons.dart';
 import 'package:lancloud/ui/drive_page.dart';
 import 'package:lancloud/ui/m3e.dart';
+import 'package:lancloud/ui/top_level_transition.dart';
 // 应用用的是自己的 Symbols 图标集，和框架的 Icons 同名，按应用代码的习惯隐藏后者
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -236,6 +238,18 @@ void main() {
     );
     await pumpDrive(tester, app, viewSize: const Size(1000, 800));
 
+    expect(
+      tester
+          .widget<PageTransitionSwitcher>(
+            find.descendant(
+              of: _previewPane,
+              matching: find.byType(PageTransitionSwitcher),
+            ),
+          )
+          .duration,
+      Duration.zero,
+    );
+
     await tester.tap(find.text('a.zip'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
@@ -400,6 +414,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
 
     expect(client.deletedItems, [(id: 'f1', isFile: true)]);
     expect(find.byType(M3EBottomSheet), findsNothing);
@@ -420,6 +435,7 @@ void main() {
     await tester.pump();
     await tester.enterText(find.byType(TextField), '不存在');
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
 
     expect(_inPane('选择一项内容即可查看详情'), findsOneWidget);
     expect(_inPane('文件简介'), findsNothing);
@@ -467,6 +483,59 @@ void main() {
     expect(_inPane('a.zip'), findsOneWidget);
     expect(_inPane('文件简介'), findsOneWidget);
     expect(client.shareFileCalls, 1);
+    expect(
+      find.descendant(
+        of: _previewPane,
+        matching: find.byType(TopLevelTransition),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('预览窗格内容切换复用 TopLevelTransition，同级对象之间淡出后淡入', (tester) async {
+    final app = FakeDriveApp(ManyFilesClient());
+    await pumpDrive(tester, app, viewSize: const Size(1000, 800));
+
+    PageTransitionSwitcher switcher() => tester.widget<PageTransitionSwitcher>(
+      find.descendant(
+        of: _previewPane,
+        matching: find.byType(PageTransitionSwitcher),
+      ),
+    );
+    Finder transitions() => find.descendant(
+      of: _previewPane,
+      matching: find.byType(TopLevelTransition),
+    );
+
+    expect(switcher().duration, kTopLevelTransitionDuration);
+    expect(switcher().reverse, isFalse);
+    expect(transitions(), findsOneWidget);
+    final initialState = tester.state(find.byType(PageTransitionSwitcher));
+    final initialChildKey = switcher().child?.key;
+
+    await tester.tap(find.text('file1.zip'));
+    await tester.pump();
+    expect(
+      tester.state(find.byType(PageTransitionSwitcher)),
+      same(initialState),
+    );
+    expect(switcher().duration, kTopLevelTransitionDuration);
+    expect(switcher().child?.key, isNot(initialChildKey));
+    expect(_inPane('选择一项内容即可查看详情'), findsOneWidget);
+    expect(_inPane('file1.zip'), findsOneWidget);
+    expect(transitions(), findsNWidgets(2));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(transitions(), findsOneWidget);
+    expect(_inPane('选择一项内容即可查看详情'), findsNothing);
+    expect(_inPane('file1.zip'), findsOneWidget);
+
+    await tester.tap(find.text('file2.zip'));
+    await tester.pump();
+    expect(transitions(), findsNWidgets(2));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(transitions(), findsOneWidget);
+    expect(_inPane('file1.zip'), findsNothing);
+    expect(_inPane('file2.zip'), findsOneWidget);
   });
 
   for (final grid in <bool>[true, false]) {
