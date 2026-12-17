@@ -77,10 +77,6 @@ class _SameNamedFilesSheet extends StatefulWidget {
 class _SameNamedFilesSheetState extends State<_SameNamedFilesSheet> {
   final Set<String> _selected = <String>{};
 
-  void _cancel() {
-    Navigator.of(context).pop();
-  }
-
   void _toggleFile(String fileId) {
     setState(() {
       if (!_selected.remove(fileId)) _selected.add(fileId);
@@ -118,12 +114,6 @@ class _SameNamedFilesSheetState extends State<_SameNamedFilesSheet> {
             ),
           ),
           const SizedBox(width: 8),
-          M3eIconButton(
-            key: const ValueKey('same-name-cancel'),
-            tooltip: l10n.cancel,
-            icon: Icons.close,
-            onPressed: _cancel,
-          ),
           M3eIconButton(
             key: const ValueKey('same-name-delete'),
             tooltip: l10n.delete,

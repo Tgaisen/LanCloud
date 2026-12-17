@@ -26,6 +26,7 @@ import 'file_open_feedback.dart';
 import 'm3e.dart';
 import 'reduce_motion.dart';
 import 'scroll_tint.dart';
+import 'top_level_transition.dart';
 import 'transfer_rename_dialogs.dart';
 
 /// 传输条目 ⋯ 菜单里的动作。
@@ -199,7 +200,6 @@ class TransfersPage extends ConsumerStatefulWidget {
 class _TransfersPageState extends ConsumerState<TransfersPage>
     with AutomaticKeepAliveClientMixin, TickerProviderStateMixin {
   static const _anim = Duration(milliseconds: 200);
-  static const _tabTransitionDuration = Duration(milliseconds: 300);
 
   /// 传输页默认展示下载列表。
   int _tab = 1;
@@ -1042,17 +1042,10 @@ class _TransfersPageState extends ConsumerState<TransfersPage>
                 child: PageTransitionSwitcher(
                   duration: reduceMotionOf(context)
                       ? Duration.zero
-                      : _tabTransitionDuration,
+                      : kTopLevelTransitionDuration,
                   layoutBuilder: (entries) =>
                       Stack(fit: StackFit.expand, children: entries),
-                  transitionBuilder:
-                      (child, primaryAnimation, secondaryAnimation) =>
-                          FadeThroughTransition(
-                            animation: primaryAnimation,
-                            secondaryAnimation: secondaryAnimation,
-                            fillColor: Colors.transparent,
-                            child: child,
-                          ),
+                  transitionBuilder: topLevelTransitionBuilder,
                   child: _TransferScrollPane(
                     key: ValueKey(activeKind),
                     listSliver: listSliver,
@@ -1247,7 +1240,7 @@ class _TransfersPageState extends ConsumerState<TransfersPage>
 
 /// 单个传输 Tab 的滚动正文。
 ///
-/// 每个 PageTransitionSwitcher child 自己持有控制器，确保 Fade Through 期间
+/// 每个 PageTransitionSwitcher child 自己持有控制器，确保 TopLevel 转场期间
 /// 旧、新列表并存时不会把同一个 ScrollController 挂到两个 ScrollView 上。
 class _TransferScrollPane extends StatefulWidget {
   const _TransferScrollPane({
