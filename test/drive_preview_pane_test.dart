@@ -18,19 +18,23 @@ void main() {
 
   testWidgets('默认开启独立窗格：固定 360dp，空间不足时隐藏入口且不挤压列表', (tester) async {
     final app = FakeDriveApp(FakeDriveClient());
-    await pumpDrive(tester, app, viewSize: const Size(903, 800));
+    await pumpDrive(tester, app, viewSize: const Size(887, 800));
 
     expect(find.byTooltip('隐藏预览窗格'), findsNothing);
     expect(find.byTooltip('显示预览窗格'), findsNothing);
     expect(_previewPane, findsNothing);
+    expect(
+      tester.getCenter(find.byTooltip('网格视图')).dx,
+      tester.getCenter(find.byTooltip('菜单')).dx,
+    );
 
-    tester.view.physicalSize = const Size(904, 800);
+    tester.view.physicalSize = const Size(888, 800);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(_previewPane, findsOneWidget);
     expect(tester.getSize(_previewPane).width, kDrivePreviewPaneWidth);
-    expect(tester.getTopLeft(_previewPane).dx, 536);
+    expect(tester.getTopLeft(_previewPane).dx, 528);
     final listPane = find.byKey(const ValueKey('drive-list-pane'));
     expect(listPane, findsOneWidget);
     expect(tester.getSize(listPane).width, kDrivePreviewPaneMinListWidth);
@@ -38,7 +42,15 @@ void main() {
       tester.getTopLeft(_previewPane).dx - tester.getTopRight(listPane).dx,
       kDrivePreviewPaneGap,
     );
-    expect(tester.getTopLeft(listPane).dx, kDrivePreviewPaneInset);
+    expect(tester.getTopLeft(listPane).dx, 0);
+    expect(tester.getTopRight(listPane).dx, kDrivePreviewPaneMinListWidth);
+    expect(tester.getTopRight(_previewPane).dx, 888);
+    expect(tester.getBottomLeft(listPane).dy, 800);
+    expect(tester.getBottomLeft(_previewPane).dy, 800);
+    expect(
+      tester.getBottomLeft(listPane).dy,
+      tester.getBottomLeft(_previewPane).dy,
+    );
     final previewElement = tester.element(_previewPane);
     final scheme = Theme.of(previewElement).colorScheme;
     expect(

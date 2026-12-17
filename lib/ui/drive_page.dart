@@ -52,14 +52,12 @@ const double _driveEnterStepMs = 26;
 const double kDrivePreviewPaneWidth = 360;
 const double kDrivePreviewPaneMinListWidth = 520;
 const double kDrivePreviewPaneGap = 8;
-const double kDrivePreviewPaneInset = 8;
 const double kDrivePreviewPaneBreakpoint =
     kDrivePreviewPaneWidth +
     kDrivePreviewPaneMinListWidth +
-    kDrivePreviewPaneGap +
-    kDrivePreviewPaneInset * 2;
+    kDrivePreviewPaneGap;
 const double _previewPaneListReservation =
-    kDrivePreviewPaneWidth + kDrivePreviewPaneGap + kDrivePreviewPaneInset;
+    kDrivePreviewPaneWidth + kDrivePreviewPaneGap;
 
 /// 右窗格当前展示的对象；模型随列表刷新更新，目标 ID 不变时属性页继续保留。
 sealed class _DrivePreviewTarget {
@@ -4253,15 +4251,15 @@ class _DrivePageState extends ConsumerState<DrivePage>
         fit: StackFit.expand,
         children: [
           Positioned(
-            left: previewPaneVisible ? kDrivePreviewPaneInset : 0,
+            left: 0,
             right: previewPaneVisible ? _previewPaneListReservation : 0,
             top: 0,
-            bottom: previewPaneVisible ? kDrivePreviewPaneInset : 0,
+            bottom: 0,
             child: list,
           ),
           Positioned(
-            right: kDrivePreviewPaneInset,
-            bottom: kDrivePreviewPaneInset,
+            right: 0,
+            bottom: 0,
             top: 0,
             width: kDrivePreviewPaneWidth,
             child: preview,
@@ -4403,10 +4401,9 @@ class _DrivePageState extends ConsumerState<DrivePage>
     final grid = _cacheSettings.gridView;
     final compact = MediaQuery.sizeOf(context).width < kLargeLayoutBreakpoint;
     return Padding(
-      // 小屏独立图标按钮，以及大屏最右侧的预览开关，都与 AppBar actions
-      // 一样贴边，使同宽的 48dp 触控目标中心上下对齐。没有预览入口时仍保留
-      // 连接视图组右侧的 12dp 呼吸位。
-      padding: EdgeInsets.only(right: compact || _previewPaneFits ? 0 : 12),
+      // 小屏独立图标按钮、大屏切换视图按钮组，以及预览开关，都与 AppBar
+      // actions 一样贴同一右边缘，使最右侧 48dp 触控目标的中心上下对齐。
+      padding: EdgeInsets.zero,
       child: Row(
         children: [
           Expanded(
