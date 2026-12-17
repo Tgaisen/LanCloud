@@ -1,6 +1,7 @@
 package com.lancloud.lancloud
 
 import android.Manifest
+import android.annotation.TargetApi
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipDescription
@@ -26,6 +27,7 @@ import android.view.DragEvent
 import android.view.DragAndDropPermissions
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.view.accessibility.AccessibilityManager
 import android.webkit.MimeTypeMap
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,6 +35,7 @@ import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterFragmentActivity
+import io.flutter.embedding.android.FlutterView
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -535,6 +538,11 @@ class MainActivity : FlutterFragmentActivity() {
                 "motionState" -> result.success(systemMotionState())
                 // 设备支持的 ABI（按优先级）：更新检测据此挑对应架构的安装包
                 "supportedAbis" -> result.success(Build.SUPPORTED_ABIS.toList())
+                // Android 17 桌面窗口：返回内容视图已经替系统标题栏让开的顶部像素。
+                // Dart 侧从 MediaQuery.padding.top 中扣除，避免标题栏安全区重复计算。
+                "consumedWindowTopInsetPx" -> result.success(
+                    if (Build.VERSION.SDK_INT >= 35) consumedWindowTopInsetPx() else 0,
+                )
                 // 设备 / 系统信息：「关于 - 相关信息」反馈用。
                 // versionCode 取系统里实际安装的包（拆分包按 ABI 加了偏移，
                 // 和 pubspec 里的基准号不同），反馈时以这个为准。
@@ -585,6 +593,40 @@ class MainActivity : FlutterFragmentActivity() {
         "reduceMotion" to systemReduceMotion(),
         "touchExploration" to (accessibilityManager()?.isTouchExplorationEnabled == true),
     )
+
+    /// Flutter 引擎把 systemBars / captionBar / 刘海高度合并后上报给 MediaQuery。
+    /// 若 Android 已在窗口装饰层把 FlutterView 整体下移，这部分顶部 inset 已经被
+    /// 实际布局消费过，返回重叠的像素数供 Dart 侧扣除。
+    @TargetApi(35)
+    private fun consumedWindowTopInsetPx(): Int {
+        val decorView = window.decorView
+        val rootInsets = decorView.rootWindowInsets ?: return 0
+        val flutterView = findFlutterView(decorView) ?: return 0
+        val systemBarsTop = rootInsets.getInsets(WindowInsets.Type.systemBars()).top
+        val captionBarBottom = rootInsets
+            .getBoundingRects(WindowInsets.Type.captionBar())
+            .maxOfOrNull { it.bottom } ?: 0
+        val cutoutTop = rootInsets.displayCutout?.safeInsetTop ?: 0
+        val insetTop = maxOf(systemBarsTop, captionBarBottom, cutoutTop)
+        if (insetTop <= 0) return 0
+
+        val decorLocation = IntArray(2)
+        val flutterLocation = IntArray(2)
+        decorView.getLocationInWindow(decorLocation)
+        flutterView.getLocationInWindow(flutterLocation)
+        return (flutterLocation[1] - decorLocation[1]).coerceIn(0, insetTop)
+    }
+
+    private fun findFlutterView(view: View): FlutterView? {
+        if (view is FlutterView) return view
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                val found = findFlutterView(view.getChildAt(index))
+                if (found != null) return found
+            }
+        }
+        return null
+    }
 
     private fun animationScaleKeys(): List<String> = listOf(
         Settings.Global.TRANSITION_ANIMATION_SCALE,

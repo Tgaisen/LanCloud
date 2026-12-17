@@ -35,6 +35,7 @@ import 'core/transfer/transfer_manager_provider.dart';
 import 'core/window_frame.dart';
 import 'l10n/delegates.dart';
 import 'l10n/l10n.dart';
+import 'ui/android_window_insets.dart';
 import 'ui/drive_page.dart';
 import 'ui/desktop_drop_target.dart';
 import 'ui/drop_actions.dart';
@@ -158,31 +159,33 @@ class _LanCloudAppState extends ConsumerState<LanCloudApp> {
               scrollBehavior: const AppScrollBehavior(),
               // 系统栏（状态栏 / 导航栏）样式跟随主题明暗：
               // Android 15+ 导航栏强制透明，能调的只有图标明暗与是否加系统遮罩。
-              builder: (context, child) => Theme(
-                data: withResponsiveSnackBarWidth(
-                  Theme.of(context),
-                  MediaQuery.sizeOf(context).width,
-                ),
-                child: MousePresenceDetector(
-                  child: MouseBackButtonListener(
-                    // Windows 鼠标侧键「后退」= 系统返回键（与 Android 返回同一条路径）
-                    enabled: PlatformSupport.isWindows,
-                    onBack: () => _navigatorKey.currentState?.maybePop(),
-                    child: AnnotatedRegion<SystemUiOverlayStyle>(
-                      value: systemUiOverlayStyleFor(
-                        Theme.of(context).brightness,
-                      ),
-                      // M3E：强调排版落到顶栏标题 / 弹窗标题 / 主要按钮 / 导航选中项，
-                      // 挂在 Navigator 之上（弹窗、对话框同样能取到）。
-                      child: M3eComponentStyles(
-                        // 桌面端在窗口这一层接住拖拽（Android 走原生通道，这里原样透传）
-                        child: DesktopDropTarget(
-                          child: Stack(
-                            children: [
-                              child ?? const SizedBox.shrink(),
-                              // 拖拽悬停提示条挂在 Navigator 之上：二级页面也能看到
-                              const DropHoverBanner(),
-                            ],
+              builder: (context, child) => AndroidWindowInsetNormalizer(
+                child: Theme(
+                  data: withResponsiveSnackBarWidth(
+                    Theme.of(context),
+                    MediaQuery.sizeOf(context).width,
+                  ),
+                  child: MousePresenceDetector(
+                    child: MouseBackButtonListener(
+                      // Windows 鼠标侧键「后退」= 系统返回键（与 Android 返回同一条路径）
+                      enabled: PlatformSupport.isWindows,
+                      onBack: () => _navigatorKey.currentState?.maybePop(),
+                      child: AnnotatedRegion<SystemUiOverlayStyle>(
+                        value: systemUiOverlayStyleFor(
+                          Theme.of(context).brightness,
+                        ),
+                        // M3E：强调排版落到顶栏标题 / 弹窗标题 / 主要按钮 / 导航选中项，
+                        // 挂在 Navigator 之上（弹窗、对话框同样能取到）。
+                        child: M3eComponentStyles(
+                          // 桌面端在窗口这一层接住拖拽（Android 走原生通道，这里原样透传）
+                          child: DesktopDropTarget(
+                            child: Stack(
+                              children: [
+                                child ?? const SizedBox.shrink(),
+                                // 拖拽悬停提示条挂在 Navigator 之上：二级页面也能看到
+                                const DropHoverBanner(),
+                              ],
+                            ),
                           ),
                         ),
                       ),
