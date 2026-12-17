@@ -81,7 +81,7 @@ void main() {
             find.descendant(of: toggleFinder, matching: find.byType(Material)),
           )
           .color,
-      scheme.secondaryContainer,
+      scheme.secondary,
     );
     expect(
       tester
@@ -92,7 +92,7 @@ void main() {
             ),
           )
           .color,
-      scheme.onSecondaryContainer,
+      scheme.onSecondary,
     );
     expect(
       tester.getCenter(find.byTooltip('隐藏预览窗格')).dx,
@@ -117,6 +117,7 @@ void main() {
     expect(_inPane('a.zip'), findsOneWidget);
     expect(_inPane('文件简介'), findsOneWidget);
     expect(_inPane('ZIP 文件'), findsOneWidget);
+    final scheme = Theme.of(tester.element(find.byType(DrivePage))).colorScheme;
 
     await tester.tap(find.byTooltip('隐藏预览窗格'));
     await tester.pump();
@@ -126,6 +127,31 @@ void main() {
     final collapsedList = find.byKey(const ValueKey('drive-list-pane'));
     expect(tester.getSize(collapsedList).width, 1000);
     expect(tester.widget<ColoredBox>(collapsedList).color, Colors.transparent);
+    final collapsedToggle = find.byKey(
+      const ValueKey('drive-preview-pane-toggle'),
+    );
+    expect(
+      tester
+          .widget<Material>(
+            find.descendant(
+              of: collapsedToggle,
+              matching: find.byType(Material),
+            ),
+          )
+          .color,
+      scheme.secondaryContainer,
+    );
+    expect(
+      tester
+          .widget<Icon>(
+            find.descendant(
+              of: collapsedToggle,
+              matching: find.byIcon(Icons.thumbnail_bar),
+            ),
+          )
+          .color,
+      scheme.onSecondaryContainer,
+    );
 
     await tester.tap(find.text('a.zip'));
     await settleSheet(tester);

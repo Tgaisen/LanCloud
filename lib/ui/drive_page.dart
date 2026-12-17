@@ -4605,11 +4605,11 @@ class _DrivePageState extends ConsumerState<DrivePage>
               icon: Icons.thumbnail_bar,
               selected: _previewPaneVisible,
               containerColor: _previewPaneVisible
-                  ? Theme.of(context).colorScheme.secondaryContainer
-                  : Theme.of(context).colorScheme.surfaceContainerHighest,
+                  ? Theme.of(context).colorScheme.secondary
+                  : Theme.of(context).colorScheme.secondaryContainer,
               iconColor: _previewPaneVisible
-                  ? Theme.of(context).colorScheme.onSecondaryContainer
-                  : Theme.of(context).colorScheme.onSurfaceVariant,
+                  ? Theme.of(context).colorScheme.onSecondary
+                  : Theme.of(context).colorScheme.onSecondaryContainer,
               onPressed: () => unawaited(_togglePreviewPane()),
             ),
           ],
