@@ -173,6 +173,7 @@ class Icons {
   static const IconData system_update = Symbols.system_update;
   static const IconData table_chart_outlined = Symbols.table_chart;
   static const IconData text_snippet = Symbols.text_snippet;
+  static const IconData thumbnail_bar = Symbols.thumbnail_bar;
   static const IconData timer_outlined = Symbols.timer;
   static const IconData translate = Symbols.translate;
   static const IconData tune = Symbols.tune;

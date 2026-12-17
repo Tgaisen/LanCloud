@@ -47,6 +47,37 @@ const double _driveEnterDurationMs = 720;
 const double _driveEnterItemDurationMs = 232;
 const double _driveEnterStepMs = 26;
 
+/// 网盘预览窗格的固定宽度，以及开启两栏时左侧列表至少要保留的宽度。
+const double kDrivePreviewPaneWidth = 360;
+const double kDrivePreviewPaneMinListWidth = 520;
+const double kDrivePreviewPaneBreakpoint =
+    kDrivePreviewPaneWidth + kDrivePreviewPaneMinListWidth;
+
+/// 右窗格当前展示的对象；模型随列表刷新更新，目标 ID 不变时属性页继续保留。
+sealed class _DrivePreviewTarget {
+  const _DrivePreviewTarget();
+
+  String get id;
+}
+
+final class _FilePreviewTarget extends _DrivePreviewTarget {
+  const _FilePreviewTarget(this.file);
+
+  final LzFile file;
+
+  @override
+  String get id => file.id;
+}
+
+final class _FolderPreviewTarget extends _DrivePreviewTarget {
+  const _FolderPreviewTarget(this.folder);
+
+  final LzFolder folder;
+
+  @override
+  String get id => folder.id;
+}
+
 /// 文件夹没有时间 / 大小字段，按网盘页的既有约定处理：
 /// 时间升序沿用服务端顺序，降序反转；名称按拼音比较；大小 / 下载数保持原序。
 List<LzFolder> _sortLzFoldersForDisplay(
@@ -307,7 +338,18 @@ class _DrivePageState extends ConsumerState<DrivePage>
   int _enterFileCount = 1;
 
   final ScrollController _scroll = ScrollController();
+  final ScrollController _previewScroll = ScrollController();
   final TextEditingController _searchController = TextEditingController();
+
+  /// 预览窗格中的单条选择；与多选集合分开，关闭窗格或切换目录时清空。
+  _DrivePreviewTarget? _previewTarget;
+
+  /// 当前页面宽度能否同时容纳预览窗格和最小列表；由 build 中的
+  /// LayoutBuilder 写入，点按回调据此决定走右窗格还是原属性弹窗。
+  bool _previewPaneFits = false;
+
+  bool get _previewPaneVisible =>
+      _previewPaneFits && _cacheSettings.drivePreviewPane;
 
   late String _folderId = widget.initialFolderId;
   List<PathNode> _path = [];
@@ -450,6 +492,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
     _enterAnim.dispose();
     _exitAnim.dispose();
     _scroll.dispose();
+    _previewScroll.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -470,6 +513,73 @@ class _DrivePageState extends ConsumerState<DrivePage>
   bool get _animationsEnabled =>
       _appearance.transitionAnimations && !_systemReduceMotion;
 
+  void _selectPreviewTarget(_DrivePreviewTarget target) {
+    if (!_previewPaneVisible || _selecting) return;
+    setState(() => _previewTarget = target);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _previewScroll.hasClients) {
+        _previewScroll.jumpTo(0);
+      }
+    });
+  }
+
+  /// 列表或过滤条件变化后重新核对目标：仍在当前可见结果中才保留。
+  /// 刚进入的当前文件夹不在自己的列表里，因此单独按 `_folderId` 视为有效。
+  _DrivePreviewTarget? _validatedPreviewTarget() {
+    final target = _previewTarget;
+    if (target == null) return null;
+    switch (target) {
+      case _FilePreviewTarget():
+        for (final file in _visibleFiles) {
+          if (file.id == target.id) return _FilePreviewTarget(file);
+        }
+        return null;
+      case _FolderPreviewTarget():
+        if (target.id == _folderId && _folderId != '-1') {
+          final name = _path.isEmpty ? target.folder.name : _path.last.name;
+          return _FolderPreviewTarget(
+            LzFolder(
+              id: target.folder.id,
+              name: name,
+              desc: target.folder.desc,
+              hasPwd: target.folder.hasPwd,
+            ),
+          );
+        }
+        for (final folder in _visibleFolders) {
+          if (folder.id == target.id) return _FolderPreviewTarget(folder);
+        }
+        return null;
+    }
+  }
+
+  void _clearPreviewTarget({String? fileId, String? folderId}) {
+    final target = _previewTarget;
+    if (target == null) return;
+    final matches = switch (target) {
+      _FilePreviewTarget() => fileId == null || target.id == fileId,
+      _FolderPreviewTarget() => folderId == null || target.id == folderId,
+    };
+    if (matches) setState(() => _previewTarget = null);
+  }
+
+  Future<void> _togglePreviewPane() async {
+    if (_cacheSettings.drivePreviewPane) {
+      // 手动关闭代表结束当前预览；因窗口变窄而自动隐藏时不会走这里。
+      if (_previewTarget != null) setState(() => _previewTarget = null);
+      await _cacheSettings.setDrivePreviewPane(false);
+    } else {
+      await _cacheSettings.setDrivePreviewPane(true);
+    }
+  }
+
+  void _setFilter(String value) {
+    setState(() {
+      _filter = value.trim();
+      _previewTarget = _validatedPreviewTarget();
+    });
+  }
+
   /// 首页选择“网盘页打开”时：跳转到请求的目录。
   void _onDriveFolderRequest() {
     final folderId = _drive.folderRequest.value;
@@ -487,6 +597,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
     _directoryOriginPath = List<PathNode>.of(_path);
     _directorySwitching = true;
     _pendingDirectoryId = folderId;
+    if (_previewTarget != null) setState(() => _previewTarget = null);
     _publishCanHandleBack();
     _cancelListingRequest();
     try {
@@ -557,6 +668,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
     setState(() {
       _folderId = originId;
       _path = List<PathNode>.of(originPath);
+      _previewTarget = null;
       _filter = '';
       _searchController.clear();
       _loading = false;
@@ -731,6 +843,12 @@ class _DrivePageState extends ConsumerState<DrivePage>
       _page = page ?? _page;
       _hasMore = hasMore ?? _hasMore;
       if (path != null) _path = path;
+      final target = _previewTarget;
+      if ((target is _FilePreviewTarget && goneFiles.contains(target.id)) ||
+          (target is _FolderPreviewTarget && goneFolders.contains(target.id))) {
+        _previewTarget = null;
+      }
+      _previewTarget = _validatedPreviewTarget();
     });
 
     if (addedFolders.isNotEmpty || addedFiles.isNotEmpty) {
@@ -750,6 +868,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
           _removingFiles.removeAll(goneFiles);
           _folders = folders;
           _files = files;
+          _previewTarget = _validatedPreviewTarget();
         });
         _updateCacheSnapshot();
       });
@@ -799,6 +918,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
         for (final folder in _folders)
           if (!folderIds.contains(folder.id)) folder,
       ];
+      _previewTarget = _validatedPreviewTarget();
     });
     _updateCacheSnapshot();
   }
@@ -896,6 +1016,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
     setState(() {
       _folderId = '-1';
       _path = const [];
+      _previewTarget = null;
       _folders = [];
       _files = [];
       _filter = '';
@@ -973,6 +1094,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
       _searching = false;
       _filter = '';
       _searchController.clear();
+      _previewTarget = _validatedPreviewTarget();
     });
   }
 
@@ -1021,6 +1143,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
         _loadFailed = false;
         _autoRetriesLeft = _maxAutoRetries;
         _error = null;
+        _previewTarget = _validatedPreviewTarget();
       });
       _playEnterAnimation(animate: animateEnter);
       if (_cacheSettings.loadAllPages && _hasMore) {
@@ -1070,6 +1193,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
         _appearingFolders.clear();
         _pulsingFiles.clear();
         _pulsingFolders.clear();
+        _previewTarget = _validatedPreviewTarget();
       });
       _playEnterAnimation(animate: animateEnter || !force);
       // 目录内容不足一屏时继续补页，让「已经到底了」立刻可见
@@ -1327,7 +1451,9 @@ class _DrivePageState extends ConsumerState<DrivePage>
   }
 
   void _onSearchOptionsChanged() {
-    if (mounted) setState(() {});
+    if (mounted) {
+      setState(() => _previewTarget = _validatedPreviewTarget());
+    }
   }
 
   void _enterSelection({String? fileId, String? folderId}) {
@@ -1421,6 +1547,11 @@ class _DrivePageState extends ConsumerState<DrivePage>
       return;
     }
     if (_directorySwitching) return;
+    // 先让右窗格进入加载态；目录切换完成后仍把刚进入的文件夹视为
+    // 当前目录属性，直到用户点选其它内容或离开这个目录。
+    if (_previewPaneVisible) {
+      _selectPreviewTarget(_FolderPreviewTarget(folder));
+    }
     final navGeneration = ++_directoryNavGeneration;
     _directorySwitching = true;
     _pendingDirectoryId = folder.id;
@@ -1446,6 +1577,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
         _filter = '';
         _searchController.clear();
         _pendingDirectoryId = null;
+        _previewTarget = _validatedPreviewTarget();
       });
       await _load();
       if (!mounted || navGeneration != _directoryNavGeneration) return;
@@ -1478,6 +1610,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
       setState(() {
         _path = newPath;
         _folderId = targetId;
+        _previewTarget = null;
         _filter = '';
         _searchController.clear();
         _pendingDirectoryId = null;
@@ -1761,12 +1894,8 @@ class _DrivePageState extends ConsumerState<DrivePage>
           await _toggleFolderQuickAccess(currentFolder);
         }
       case _DriveMenuAction.folderProperties:
-        await showAppSheet<void>(
-          context,
-          child: _FolderInfoSheet(
-            folder: LzFolder(id: _folderId, name: _path.last.name, desc: ''),
-            page: this,
-          ),
+        await _showFolderProperties(
+          LzFolder(id: _folderId, name: _path.last.name, desc: ''),
         );
     }
   }
@@ -2629,6 +2758,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
             else
               node,
         ];
+        _previewTarget = _validatedPreviewTarget();
       });
       for (final entry in renamedFolders.entries) {
         _drive.cache.renameFolder(entry.key, entry.value);
@@ -2738,6 +2868,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
                 )
               : fo,
       ];
+      _previewTarget = _validatedPreviewTarget();
     });
     _pulseItems(fileIds: successfulFileIds, folderIds: successfulFolderIds);
     _updateCacheSnapshot();
@@ -2865,6 +2996,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
                 )
               : fo,
       ];
+      _previewTarget = _validatedPreviewTarget();
     });
     _pulseItems(fileIds: successfulFileIds, folderIds: successfulFolderIds);
     _updateCacheSnapshot();
@@ -2956,6 +3088,10 @@ class _DrivePageState extends ConsumerState<DrivePage>
       _toggleFileSelection(file.id);
       return;
     }
+    if (_previewPaneVisible) {
+      _selectPreviewTarget(_FilePreviewTarget(file));
+      return;
+    }
     // 与文件夹属性等弹窗保持一致：统一使用 showAppSheet（内容自适应高度 +
     // 到顶后继续下拉带走弹窗的手感）
     await showAppSheet<void>(
@@ -2999,6 +3135,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
     if (!mounted) return;
     setState(() {
       _files = [for (final f in _files) f.id == fresh.id ? fresh : f];
+      _previewTarget = _validatedPreviewTarget();
     });
   }
 
@@ -3161,6 +3298,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
                   )
                 : f,
         ];
+        _previewTarget = _validatedPreviewTarget();
       });
       _pulseItems(fileIds: {file.id});
       _updateCacheSnapshot();
@@ -3205,6 +3343,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
             node.id == folderId ? PathNode(id: node.id, name: name) : node,
         ];
       }
+      _previewTarget = _validatedPreviewTarget();
     });
     _pulseItems(folderIds: {folderId});
     // 缓存里也要改名，否则再进入该目录时路径栏会显示旧名称
@@ -3300,6 +3439,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
                   )
                 : f,
         ];
+        _previewTarget = _validatedPreviewTarget();
       });
       _pulseItems(fileIds: {file.id});
       _updateCacheSnapshot();
@@ -3342,6 +3482,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
                   )
                 : f,
         ];
+        _previewTarget = _validatedPreviewTarget();
       });
       _pulseItems(fileIds: {file.id});
       _updateCacheSnapshot();
@@ -3458,6 +3599,10 @@ class _DrivePageState extends ConsumerState<DrivePage>
   ///
   /// 从 ⋯ 菜单进来时说的就是这个文件夹本身，不用再给一个「打开」。
   Future<void> _showFolderProperties(LzFolder folder) async {
+    if (_previewPaneVisible) {
+      _selectPreviewTarget(_FolderPreviewTarget(folder));
+      return;
+    }
     await showAppSheet<void>(
       context,
       child: _FolderInfoSheet(folder: folder, page: this),
@@ -3823,211 +3968,251 @@ class _DrivePageState extends ConsumerState<DrivePage>
       path: [for (final node in _path) node.name].join('/'),
     );
 
-    return AnimatedBuilder(
-      animation: Listenable.merge([
-        _selAnim,
-        _exitAnim,
-        _cacheSettings.revision,
-        _appearance.revision,
-      ]),
-      builder: (context, _) {
-        final viewSettings = (
-          gridView: _cacheSettings.gridView,
-          floatingNavBar: _appearance.floatingNavBar,
-          hideTopBar: _appearance.hideTopBar,
-          hideBottomBar: _appearance.hideBottomBar,
-        );
-        final grid = viewSettings.gridView;
-        final selectedCount = _selectedFiles.length + _selectedFolders.length;
-        final headerHeight =
-            MediaQuery.paddingOf(context).top +
-            kToolbarHeight +
-            kDrivePathBarHeight;
-        // 底部被占住的高度（外壳底栏 / 系统导航栏），用来把 FAB 抬到它上面。
-        // 必须在页面上下文里读：FAB 槽位的 MediaQuery 已经把底部内边距清掉了。
-        final bottomObstruction = bottomObstructionHeight(context);
-        // 悬浮胶囊只在外壳里有；独立页面按系统导航栏避让即可。
-        final floatingNavInShell =
-            inRootShell(context) && viewSettings.floatingNavBar;
-        return Scaffold(
-          // 大屏外壳里的页面：背景交给外壳的圆角卡片
-          backgroundColor: transparentPageBackground(context)
-              ? Colors.transparent
-              : null,
-          // 键盘弹出时不压缩页面：搜索框在顶栏，页面由外层底栏 Scaffold
-          // 压到键盘上沿即可（FAB 的留白见 floatingActionButton）
-          resizeToAvoidBottomInset: false,
-          body: Stack(
-            children: [
-              // 小屏：正文区整体让开左右挖孔 / 侧边导航栏；顶栏（浮层）保持原样
-              BodySideInset(child: _buildBody(grid, viewSettings.hideTopBar)),
-              // 顶栏浮层：与底栏共用收起进度，切换视图时会下滑出现
-              Positioned(
-                left: 0,
-                right: 0,
-                top: 0,
-                child: TopBarOverlay(
-                  height: headerHeight,
-                  background: topBarBackgroundColor(
-                    context,
-                    Theme.of(context).colorScheme,
-                  ),
-                  // 显式高度：带 bottom（路径栏）的 AppBar 需要有限高度约束
-                  builder: (context) =>
-                      SizedBox(height: headerHeight, child: _topBar(context)),
-                ),
-              ),
-              // 多选时只覆盖顶栏；路径栏保持可见，平时透明且不拦截点击
-              Positioned(
-                left: 0,
-                right: 0,
-                top: 0,
-                child: IgnorePointer(
-                  ignoring: !_selecting,
-                  child: Opacity(
-                    opacity: _selAnim.value,
-                    child: Material(
-                      elevation: 0,
-                      // 多选条需要独立不透明底：小屏跟随滚动渐变色，大屏
-                      // 固定侧栏同色 surfaceContainer。
-                      color: selectionBarBackgroundColor(
-                        context,
-                        Theme.of(context).colorScheme,
-                      ),
-                      // 显式高度：Stack 的 Positioned 不提供高度约束
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.translucent,
-                        onTap: _scrollToTop,
-                        child: SizedBox(
-                          height:
-                              MediaQuery.paddingOf(context).top +
-                              kToolbarHeight,
-                          child: _selectionAppBar(selectedCount),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: IgnorePointer(
-                  ignoring: !_selecting,
-                  child: AnimatedOpacity(
-                    opacity: _selecting ? 1 : 0,
-                    duration: _anim,
-                    curve: Curves.easeInOut,
-                    child: BatchActionBar(
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        _previewPaneFits =
+            constraints.maxWidth.isFinite &&
+            constraints.maxWidth >= kDrivePreviewPaneBreakpoint;
+        return AnimatedBuilder(
+          animation: Listenable.merge([
+            _selAnim,
+            _exitAnim,
+            _cacheSettings.revision,
+            _appearance.revision,
+          ]),
+          builder: (context, _) {
+            final viewSettings = (
+              gridView: _cacheSettings.gridView,
+              floatingNavBar: _appearance.floatingNavBar,
+              hideTopBar: _appearance.hideTopBar,
+              hideBottomBar: _appearance.hideBottomBar,
+            );
+            final grid = viewSettings.gridView;
+            final selectedCount =
+                _selectedFiles.length + _selectedFolders.length;
+            final headerHeight =
+                MediaQuery.paddingOf(context).top +
+                kToolbarHeight +
+                kDrivePathBarHeight;
+            // 底部被占住的高度（外壳底栏 / 系统导航栏），用来把 FAB 抬到它上面。
+            // 必须在页面上下文里读：FAB 槽位的 MediaQuery 已经把底部内边距清掉了。
+            final bottomObstruction = bottomObstructionHeight(context);
+            // 悬浮胶囊只在外壳里有；独立页面按系统导航栏避让即可。
+            final floatingNavInShell =
+                inRootShell(context) && viewSettings.floatingNavBar;
+            final previewPaneVisible = _previewPaneVisible;
+            return Scaffold(
+              // 大屏外壳里的页面：背景交给外壳的圆角卡片
+              backgroundColor: transparentPageBackground(context)
+                  ? Colors.transparent
+                  : null,
+              // 键盘弹出时不压缩页面：搜索框在顶栏，页面由外层底栏 Scaffold
+              // 压到键盘上沿即可（FAB 的留白见 floatingActionButton）
+              resizeToAvoidBottomInset: false,
+              body: Stack(
+                children: [
+                  // 小屏：正文区整体让开左右挖孔 / 侧边导航栏；顶栏（浮层）保持原样
+                  BodySideInset(
+                    child: Row(
                       children: [
-                        BatchAction(
-                          icon: Icons.download_outlined,
-                          label: context.l10n.download,
-                          onPressed: _selectedFiles.isEmpty
-                              ? null
-                              : _batchDownload,
+                        Expanded(
+                          child: _buildBody(grid, viewSettings.hideTopBar),
                         ),
-                        BatchAction(
-                          icon: Icons.copy,
-                          label: context.l10n.copyLink,
-                          onPressed: selectedCount == 0
-                              ? null
-                              : _batchCopyLinks,
-                        ),
-                        BatchAction(
-                          icon: Icons.star_outline,
-                          label: context.l10n.favorite,
-                          onPressed: selectedCount == 0 ? null : _batchFavorite,
-                        ),
-                        BatchAction(
-                          icon: Icons.delete_outline,
-                          label: context.l10n.delete,
-                          onPressed: selectedCount == 0
-                              ? null
-                              : _deleteSelected,
-                        ),
-                        Builder(
-                          builder: (BuildContext anchorContext) => BatchAction(
-                            icon: Icons.more_horiz,
-                            label: context.l10n.more,
-                            onPressed: selectedCount == 0
-                                ? null
-                                : () => _batchMore(anchorContext),
+                        // 仅因宽度不足隐藏时保留子树，恢复宽度后接着显示原目标和
+                        // 已加载内容；手动关闭会先清空目标，所以不会恢复旧选择。
+                        Offstage(
+                          offstage: !previewPaneVisible,
+                          child: TickerMode(
+                            enabled: previewPaneVisible,
+                            child: SizedBox(
+                              width: kDrivePreviewPaneWidth,
+                              child: _buildPreviewPane(headerHeight),
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                ),
+                  // 顶栏浮层：与底栏共用收起进度，切换视图时会下滑出现
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: 0,
+                    child: TopBarOverlay(
+                      height: headerHeight,
+                      background: topBarBackgroundColor(
+                        context,
+                        Theme.of(context).colorScheme,
+                      ),
+                      // 显式高度：带 bottom（路径栏）的 AppBar 需要有限高度约束
+                      builder: (context) => SizedBox(
+                        height: headerHeight,
+                        child: _topBar(context),
+                      ),
+                    ),
+                  ),
+                  // 多选时只覆盖顶栏；路径栏保持可见，平时透明且不拦截点击
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: 0,
+                    child: IgnorePointer(
+                      ignoring: !_selecting,
+                      child: Opacity(
+                        opacity: _selAnim.value,
+                        child: Material(
+                          elevation: 0,
+                          // 多选条需要独立不透明底：小屏跟随滚动渐变色，大屏
+                          // 固定侧栏同色 surfaceContainer。
+                          color: selectionBarBackgroundColor(
+                            context,
+                            Theme.of(context).colorScheme,
+                          ),
+                          // 显式高度：Stack 的 Positioned 不提供高度约束
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.translucent,
+                            onTap: _scrollToTop,
+                            child: SizedBox(
+                              height:
+                                  MediaQuery.paddingOf(context).top +
+                                  kToolbarHeight,
+                              child: _selectionAppBar(selectedCount),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: IgnorePointer(
+                      ignoring: !_selecting,
+                      child: AnimatedOpacity(
+                        opacity: _selecting ? 1 : 0,
+                        duration: _anim,
+                        curve: Curves.easeInOut,
+                        child: BatchActionBar(
+                          children: [
+                            BatchAction(
+                              icon: Icons.download_outlined,
+                              label: context.l10n.download,
+                              onPressed: _selectedFiles.isEmpty
+                                  ? null
+                                  : _batchDownload,
+                            ),
+                            BatchAction(
+                              icon: Icons.copy,
+                              label: context.l10n.copyLink,
+                              onPressed: selectedCount == 0
+                                  ? null
+                                  : _batchCopyLinks,
+                            ),
+                            BatchAction(
+                              icon: Icons.star_outline,
+                              label: context.l10n.favorite,
+                              onPressed: selectedCount == 0
+                                  ? null
+                                  : _batchFavorite,
+                            ),
+                            BatchAction(
+                              icon: Icons.delete_outline,
+                              label: context.l10n.delete,
+                              onPressed: selectedCount == 0
+                                  ? null
+                                  : _deleteSelected,
+                            ),
+                            Builder(
+                              builder: (BuildContext anchorContext) =>
+                                  BatchAction(
+                                    icon: Icons.more_horiz,
+                                    label: context.l10n.more,
+                                    onPressed: selectedCount == 0
+                                        ? null
+                                        : () => _batchMore(anchorContext),
+                                  ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
-          floatingActionButton: ValueListenableBuilder<double>(
-            valueListenable: _navigation.barsHide,
-            builder: (context, hide, child) {
-              // 只跟随“底栏收起”设置：底栏跟随滚动时 FAB 也同步下滑，
-              // 多选等程序化隐藏则用补间动画，方向统一为上滑显示、下滑消失。
-              final follow = viewSettings.hideBottomBar
-                  ? hide.clamp(0.0, 1.0)
-                  : 0.0;
-              return ValueListenableBuilder<bool>(
-                valueListenable: _keyboardUp,
-                builder: (context, keyboardUp, _) {
-                  // 悬浮底栏留白：键盘弹出时底栏沉在键盘下方、屏幕上看不见，
-                  // 此时页面已被外层 Scaffold 压到键盘上沿，FAB 停在键盘上方即可，
-                  // 不能再叠加底栏高度，否则会高出约一个底栏的距离。
-                  // 普通底栏同理：外壳开了 extendBody 后，FAB 按系统手势区
-                  // 算出来的位置会落到底栏下面，这里按底栏总高度把它抬回去。
-                  // 悬浮样式的胶囊自带上下留白（16 / 12），减 20 后落在胶囊上沿之上。
-                  final lift = keyboardUp
-                      ? 0.0
-                      : math.max(
-                          0.0,
-                          floatingNavInShell
-                              ? bottomObstruction - 20.0
-                              : bottomObstruction,
-                        );
-                  return AnimatedPadding(
-                    padding: EdgeInsets.only(bottom: lift),
-                    duration: _anim,
-                    curve: Curves.easeOutCubic,
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween(begin: 0, end: _selecting ? 1.0 : 0.0),
-                      duration: _anim,
-                      curve: Curves.easeOutCubic,
-                      builder: (context, selecting, child) {
-                        // 搜索展开键盘时直接收起：FAB 浮到键盘上方没什么用，
-                        // 还会挡住列表内容
-                        final t = math.max(
-                          math.max(selecting, follow),
-                          keyboardUp ? 1.0 : 0.0,
-                        );
-                        return IgnorePointer(
-                          ignoring: t > 0.85,
-                          child: Opacity(
-                            opacity: (1 - t).clamp(0.0, 1.0),
-                            child: Transform.translate(
-                              offset: Offset(0, 150 * t),
-                              child: child,
+              floatingActionButton: Padding(
+                padding: EdgeInsets.only(
+                  right: previewPaneVisible ? kDrivePreviewPaneWidth : 0,
+                ),
+                child: ValueListenableBuilder<double>(
+                  valueListenable: _navigation.barsHide,
+                  builder: (context, hide, child) {
+                    // 只跟随“底栏收起”设置：底栏跟随滚动时 FAB 也同步下滑，
+                    // 多选等程序化隐藏则用补间动画，方向统一为上滑显示、下滑消失。
+                    final follow = viewSettings.hideBottomBar
+                        ? hide.clamp(0.0, 1.0)
+                        : 0.0;
+                    return ValueListenableBuilder<bool>(
+                      valueListenable: _keyboardUp,
+                      builder: (context, keyboardUp, _) {
+                        // 悬浮底栏留白：键盘弹出时底栏沉在键盘下方、屏幕上看不见，
+                        // 此时页面已被外层 Scaffold 压到键盘上沿，FAB 停在键盘上方即可，
+                        // 不能再叠加底栏高度，否则会高出约一个底栏的距离。
+                        // 普通底栏同理：外壳开了 extendBody 后，FAB 按系统手势区
+                        // 算出来的位置会落到底栏下面，这里按底栏总高度把它抬回去。
+                        // 悬浮样式的胶囊自带上下留白（16 / 12），减 20 后落在胶囊上沿之上。
+                        final lift = keyboardUp
+                            ? 0.0
+                            : math.max(
+                                0.0,
+                                floatingNavInShell
+                                    ? bottomObstruction - 20.0
+                                    : bottomObstruction,
+                              );
+                        return AnimatedPadding(
+                          padding: EdgeInsets.only(bottom: lift),
+                          duration: _anim,
+                          curve: Curves.easeOutCubic,
+                          child: TweenAnimationBuilder<double>(
+                            tween: Tween(begin: 0, end: _selecting ? 1.0 : 0.0),
+                            duration: _anim,
+                            curve: Curves.easeOutCubic,
+                            builder: (context, selecting, child) {
+                              // 搜索展开键盘时直接收起：FAB 浮到键盘上方没什么用，
+                              // 还会挡住列表内容
+                              final t = math.max(
+                                math.max(selecting, follow),
+                                keyboardUp ? 1.0 : 0.0,
+                              );
+                              return IgnorePointer(
+                                ignoring: t > 0.85,
+                                child: Opacity(
+                                  opacity: (1 - t).clamp(0.0, 1.0),
+                                  child: Transform.translate(
+                                    offset: Offset(0, 150 * t),
+                                    child: child,
+                                  ),
+                                ),
+                              );
+                            },
+                            child: Builder(
+                              builder: (BuildContext anchorContext) =>
+                                  FloatingActionButton.extended(
+                                    onPressed: () =>
+                                        _showAddMenu(anchorContext),
+                                    icon: const Icon(Icons.add),
+                                    label: Text(context.l10n.add),
+                                  ),
                             ),
                           ),
                         );
                       },
-                      child: Builder(
-                        builder: (BuildContext anchorContext) =>
-                            FloatingActionButton.extended(
-                              onPressed: () => _showAddMenu(anchorContext),
-                              icon: const Icon(Icons.add),
-                              label: Text(context.l10n.add),
-                            ),
-                      ),
-                    ),
-                  );
-                },
-              );
-            },
-          ),
+                    );
+                  },
+                ),
+              ),
+            );
+          },
         );
       },
     );
@@ -4063,7 +4248,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
               hintText: context.l10n.searchCurrentFolder,
               border: InputBorder.none,
             ),
-            onChanged: (value) => setState(() => _filter = value.trim()),
+            onChanged: _setFilter,
           ),
         ),
         actions: _searching
@@ -4232,7 +4417,81 @@ class _DrivePageState extends ConsumerState<DrivePage>
               ),
             ),
           ],
+          if (_previewPaneFits) ...[
+            const SizedBox(width: 4),
+            M3eIconButton(
+              key: const ValueKey('drive-preview-pane-toggle'),
+              tooltip: _previewPaneVisible
+                  ? context.l10n.hidePreviewPane
+                  : context.l10n.showPreviewPane,
+              icon: Icons.thumbnail_bar,
+              selected: _previewPaneVisible,
+              containerColor: _previewPaneVisible
+                  ? Theme.of(context).colorScheme.primary
+                  : Theme.of(context).colorScheme.surfaceContainerHighest,
+              iconColor: _previewPaneVisible
+                  ? Theme.of(context).colorScheme.onPrimary
+                  : Theme.of(context).colorScheme.onSurfaceVariant,
+              onPressed: () => unawaited(_togglePreviewPane()),
+            ),
+          ],
         ],
+      ),
+    );
+  }
+
+  Widget _buildPreviewPane(double headerHeight) {
+    final scheme = Theme.of(context).colorScheme;
+    final target = _previewTarget;
+    final bottom = bottomObstructionHeight(context) + 24;
+    final Widget property = switch (target) {
+      _FilePreviewTarget() => KeyedSubtree(
+        key: ValueKey('drive-preview-file-${target.file.id}'),
+        child: _FileInfoSheet(file: target.file, page: this, embedded: true),
+      ),
+      _FolderPreviewTarget() => KeyedSubtree(
+        key: ValueKey('drive-preview-folder-${target.folder.id}'),
+        child: _FolderInfoSheet(
+          folder: target.folder,
+          page: this,
+          embedded: true,
+        ),
+      ),
+      null => const SizedBox.shrink(),
+    };
+    return Padding(
+      padding: EdgeInsets.only(top: headerHeight),
+      child: DecoratedBox(
+        key: const ValueKey('drive-preview-pane'),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLow,
+          border: Border(left: BorderSide(color: scheme.outlineVariant)),
+        ),
+        child: FastScrollbar(
+          controller: _previewScroll,
+          padding: EdgeInsets.zero,
+          child: CustomScrollView(
+            controller: _previewScroll,
+            slivers: [
+              if (target == null)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(24, 24, 24, bottom),
+                    child: EmptyHint(
+                      icon: Icons.document_search,
+                      text: context.l10n.previewPaneEmpty,
+                    ),
+                  ),
+                )
+              else
+                SliverPadding(
+                  padding: EdgeInsets.only(top: 8, bottom: bottom),
+                  sliver: SliverToBoxAdapter(child: property),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -4435,7 +4694,12 @@ class _DrivePageState extends ConsumerState<DrivePage>
     required bool grid,
     required bool animate,
   }) {
-    final selected = _selectedFolders.contains(folder.id);
+    final previewed =
+        !_selecting &&
+        _previewPaneVisible &&
+        _previewTarget is _FolderPreviewTarget &&
+        _previewTarget!.id == folder.id;
+    final selected = _selectedFolders.contains(folder.id) || previewed;
     final item = _AnimatedListItem(
       key: ValueKey('$_folderId-f-${folder.id}'),
       index: index,
@@ -4493,7 +4757,12 @@ class _DrivePageState extends ConsumerState<DrivePage>
     required bool grid,
     required bool animate,
   }) {
-    final selected = _selectedFiles.contains(file.id);
+    final previewed =
+        !_selecting &&
+        _previewPaneVisible &&
+        _previewTarget is _FilePreviewTarget &&
+        _previewTarget!.id == file.id;
+    final selected = _selectedFiles.contains(file.id) || previewed;
     final downloadKey = driveDownloadKey(
       _accounts.store.activeUid ?? '',
       file.id,
@@ -5440,10 +5709,15 @@ class _FolderNameDialogState extends State<_FolderNameDialog> {
 /// 文件属性弹窗：简介与下载数变动快，不读缓存——打开时先展示列表里的
 /// 现有信息，随后重新拉取最新简介与所在分页的最新条目渐入更新。
 class _FileInfoSheet extends ConsumerStatefulWidget {
-  const _FileInfoSheet({required this.file, required this.page});
+  const _FileInfoSheet({
+    required this.file,
+    required this.page,
+    this.embedded = false,
+  });
 
   final LzFile file;
   final _DrivePageState page;
+  final bool embedded;
 
   @override
   ConsumerState<_FileInfoSheet> createState() => _FileInfoSheetState();
@@ -5488,6 +5762,15 @@ class _FileInfoSheetState extends ConsumerState<_FileInfoSheet> {
   bool _resolvingDownload = false;
 
   final CancelToken _networkCancel = CancelToken();
+
+  @override
+  void didUpdateWidget(covariant _FileInfoSheet oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(widget.file, oldWidget.file)) return;
+    _file = widget.file;
+    // 外部改名时同步名称；属性页自己改名时状态已更新，不能退回父级旧快照。
+    if (_name == oldWidget.file.name) _name = widget.file.name;
+  }
 
   @override
   void initState() {
@@ -5678,18 +5961,26 @@ class _FileInfoSheetState extends ConsumerState<_FileInfoSheet> {
         await _editPassword();
       case _FileMenuAction.move:
         final moved = await widget.page._moveSingleFile(_currentFile);
-        if (moved && mounted) Navigator.of(context).pop();
+        if (moved && mounted) _finishAfterRemoval();
       case _FileMenuAction.rename:
         await _rename();
       case _FileMenuAction.editDescription:
         await _editDescription();
       case _FileMenuAction.delete:
         final deleted = await widget.page._deleteFile(_currentFile);
-        if (deleted && mounted) Navigator.of(context).pop();
+        if (deleted && mounted) _finishAfterRemoval();
       case _FileMenuAction.download:
       case _FileMenuAction.properties:
       case _FileMenuAction.copyLink:
         break;
+    }
+  }
+
+  void _finishAfterRemoval() {
+    if (widget.embedded) {
+      widget.page._clearPreviewTarget(fileId: _currentFile.id);
+    } else {
+      Navigator.of(context).pop();
     }
   }
 
@@ -5952,10 +6243,15 @@ Rect _quickActionAnchor(RenderBox group, int index) {
 enum _FolderQuickAction { link, qr, favorite, quickAccess, more }
 
 class _FolderInfoSheet extends ConsumerStatefulWidget {
-  const _FolderInfoSheet({required this.folder, required this.page});
+  const _FolderInfoSheet({
+    required this.folder,
+    required this.page,
+    this.embedded = false,
+  });
 
   final LzFolder folder;
   final _DrivePageState page;
+  final bool embedded;
 
   @override
   ConsumerState<_FolderInfoSheet> createState() => _FolderInfoSheetState();
@@ -5983,6 +6279,19 @@ class _FolderInfoSheetState extends ConsumerState<_FolderInfoSheet> {
   ShareInfo? _share;
   late bool _hasPwd = widget.folder.hasPwd;
   final CancelToken _networkCancel = CancelToken();
+
+  @override
+  void didUpdateWidget(covariant _FolderInfoSheet oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(widget.folder, oldWidget.folder)) return;
+    if (_name == oldWidget.folder.name) _name = widget.folder.name;
+    if (_desc == null || _desc == oldWidget.folder.desc) {
+      _desc = widget.folder.desc.isEmpty ? _desc : widget.folder.desc;
+    }
+    if (_hasPwd == oldWidget.folder.hasPwd) {
+      _hasPwd = widget.folder.hasPwd;
+    }
+  }
 
   @override
   void initState() {
@@ -6098,12 +6407,20 @@ class _FolderInfoSheetState extends ConsumerState<_FolderInfoSheet> {
         await _editDescription();
       case _FolderMenuAction.delete:
         final deleted = await widget.page._deleteFolder(_folder);
-        if (deleted && mounted) Navigator.of(context).pop();
+        if (deleted && mounted) _finishAfterRemoval();
       case _FolderMenuAction.open:
       case _FolderMenuAction.properties:
       case _FolderMenuAction.toggleQuickAccess:
       case _FolderMenuAction.copyLink:
         break;
+    }
+  }
+
+  void _finishAfterRemoval() {
+    if (widget.embedded) {
+      widget.page._clearPreviewTarget(folderId: widget.folder.id);
+    } else {
+      Navigator.of(context).pop();
     }
   }
 
@@ -6158,106 +6475,105 @@ class _FolderInfoSheetState extends ConsumerState<_FolderInfoSheet> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final folder = _folder;
-    return SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          PropertyHeaderCard(
-            icon: Icons.folder,
-            title: _name,
-            desc: _desc ?? folder.desc,
-            loading: _loading,
-          ),
-          // 常用操作：一行纯图标的标准按钮组（间距 6dp、md 尺寸、
-          // 宽度自适应弹窗，最多 80dp）
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
-            child: KeyedSubtree(
-              key: _quickActionGroupKey,
-              child: M3EIconButtonGroup<_FolderQuickAction>(
-                items: [
-                  M3EIconAction(
-                    value: _FolderQuickAction.link,
-                    icon: Icons.link_outlined,
-                    checkedIcon: Icons.link,
-                    tooltip: l10n.copyLink,
-                    // 复用弹窗打开时取的分享信息，等它回来再放开
-                    enabled: _share != null,
-                  ),
-                  M3EIconAction(
-                    value: _FolderQuickAction.qr,
-                    icon: Icons.qr_code,
-                    checkedIcon: Icons.qr_code,
-                    tooltip: l10n.showQr,
-                    enabled: _share != null,
-                  ),
-                  M3EIconAction(
-                    value: _FolderQuickAction.favorite,
-                    icon: Icons.star_border,
-                    checkedIcon: Icons.star_outline,
-                    tooltip: _favorite == true
-                        ? l10n.unfavorite
-                        : l10n.addFavorite,
-                    checked: _favorite == true,
-                    isToggle: true,
-                    // 收藏态要等分享信息 + 收藏表回来才知道，之前先置灰
-                    enabled: _favorite != null,
-                  ),
-                  M3EIconAction(
-                    value: _FolderQuickAction.quickAccess,
-                    icon: Icons.push_pin_outlined,
-                    checkedIcon: Icons.push_pin,
-                    tooltip: _pinned == true
-                        ? l10n.removeFromQuickAccess
-                        : l10n.addToQuickAccess,
-                    checked: _pinned == true,
-                    isToggle: true,
-                    // 固定态要读一次本地库，回来之前先置灰
-                    enabled: _pinned != null,
-                  ),
-                  M3EIconAction(
-                    value: _FolderQuickAction.more,
-                    icon: Icons.more_vert,
-                    checkedIcon: Icons.more_vert,
-                    tooltip: l10n.moreActions,
-                  ),
-                ],
-                onPressed: _runQuickAction,
-                onToggled: (action, checked) {
-                  if (action == _FolderQuickAction.favorite) {
-                    _toggleFavorite(checked);
-                  } else if (action == _FolderQuickAction.quickAccess) {
-                    _toggleQuickAccess();
-                  }
-                },
-              ),
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        PropertyHeaderCard(
+          icon: Icons.folder,
+          title: _name,
+          desc: _desc ?? folder.desc,
+          loading: _loading,
+        ),
+        // 常用操作：一行纯图标的标准按钮组（间距 6dp、md 尺寸、
+        // 宽度自适应弹窗，最多 80dp）
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
+          child: KeyedSubtree(
+            key: _quickActionGroupKey,
+            child: M3EIconButtonGroup<_FolderQuickAction>(
+              items: [
+                M3EIconAction(
+                  value: _FolderQuickAction.link,
+                  icon: Icons.link_outlined,
+                  checkedIcon: Icons.link,
+                  tooltip: l10n.copyLink,
+                  // 复用弹窗打开时取的分享信息，等它回来再放开
+                  enabled: _share != null,
+                ),
+                M3EIconAction(
+                  value: _FolderQuickAction.qr,
+                  icon: Icons.qr_code,
+                  checkedIcon: Icons.qr_code,
+                  tooltip: l10n.showQr,
+                  enabled: _share != null,
+                ),
+                M3EIconAction(
+                  value: _FolderQuickAction.favorite,
+                  icon: Icons.star_border,
+                  checkedIcon: Icons.star_outline,
+                  tooltip: _favorite == true
+                      ? l10n.unfavorite
+                      : l10n.addFavorite,
+                  checked: _favorite == true,
+                  isToggle: true,
+                  // 收藏态要等分享信息 + 收藏表回来才知道，之前先置灰
+                  enabled: _favorite != null,
+                ),
+                M3EIconAction(
+                  value: _FolderQuickAction.quickAccess,
+                  icon: Icons.push_pin_outlined,
+                  checkedIcon: Icons.push_pin,
+                  tooltip: _pinned == true
+                      ? l10n.removeFromQuickAccess
+                      : l10n.addToQuickAccess,
+                  checked: _pinned == true,
+                  isToggle: true,
+                  // 固定态要读一次本地库，回来之前先置灰
+                  enabled: _pinned != null,
+                ),
+                M3EIconAction(
+                  value: _FolderQuickAction.more,
+                  icon: Icons.more_vert,
+                  checkedIcon: Icons.more_vert,
+                  tooltip: l10n.moreActions,
+                ),
+              ],
+              onPressed: _runQuickAction,
+              onToggled: (action, checked) {
+                if (action == _FolderQuickAction.favorite) {
+                  _toggleFavorite(checked);
+                } else if (action == _FolderQuickAction.quickAccess) {
+                  _toggleQuickAccess();
+                }
+              },
             ),
           ),
-          SheetListGroup(
-            margin: SheetListGroup.endMargin,
-            children: [
-              PropertyDetailRow(label: l10n.propertyType, value: l10n.folder),
-              PropertyDetailRow(
-                label: l10n.propertySize,
-                value: _folderSize == null
-                    ? l10n.unknownValue
-                    : prettyLzSize(_folderSize!),
-              ),
-              PropertyDetailRow(
-                label: l10n.propertyFileCount,
-                value: _fileCount?.toString() ?? l10n.unknownValue,
-              ),
-              PropertyDetailRow(
-                label: l10n.accessPassword,
-                value: _hasPwd
-                    ? l10n.propertyPasswordEnabled
-                    : l10n.propertyPasswordDisabled,
-              ),
-            ],
-          ),
-        ],
-      ),
+        ),
+        SheetListGroup(
+          margin: SheetListGroup.endMargin,
+          children: [
+            PropertyDetailRow(label: l10n.propertyType, value: l10n.folder),
+            PropertyDetailRow(
+              label: l10n.propertySize,
+              value: _folderSize == null
+                  ? l10n.unknownValue
+                  : prettyLzSize(_folderSize!),
+            ),
+            PropertyDetailRow(
+              label: l10n.propertyFileCount,
+              value: _fileCount?.toString() ?? l10n.unknownValue,
+            ),
+            PropertyDetailRow(
+              label: l10n.accessPassword,
+              value: _hasPwd
+                  ? l10n.propertyPasswordEnabled
+                  : l10n.propertyPasswordDisabled,
+            ),
+          ],
+        ),
+      ],
     );
+    return widget.embedded ? content : SafeArea(child: content);
   }
 }
 

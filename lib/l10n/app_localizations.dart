@@ -3089,6 +3089,24 @@ abstract class AppLocalizations {
   /// **'网格视图'**
   String get gridView;
 
+  /// No description provided for @showPreviewPane.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示预览窗格'**
+  String get showPreviewPane;
+
+  /// No description provided for @hidePreviewPane.
+  ///
+  /// In zh, this message translates to:
+  /// **'隐藏预览窗格'**
+  String get hidePreviewPane;
+
+  /// No description provided for @previewPaneEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择一项内容即可查看详情'**
+  String get previewPaneEmpty;
+
   /// No description provided for @grid.
   ///
   /// In zh, this message translates to:

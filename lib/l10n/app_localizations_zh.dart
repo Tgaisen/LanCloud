@@ -1645,6 +1645,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get gridView => '网格视图';
 
   @override
+  String get showPreviewPane => '显示预览窗格';
+
+  @override
+  String get hidePreviewPane => '隐藏预览窗格';
+
+  @override
+  String get previewPaneEmpty => '选择一项内容即可查看详情';
+
+  @override
   String get grid => '网格';
 
   @override

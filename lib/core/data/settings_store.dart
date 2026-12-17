@@ -52,6 +52,7 @@ class SettingsStore {
   static const _keyClipboardLink = 'clipboard_link_prompt';
   static const _keyNavTransfers = 'nav_show_transfers';
   static const _keyNavFavorites = 'nav_show_favorites';
+  static const _keyDrivePreviewPane = 'drive_preview_pane';
   static const _keyMotionMode = 'motion_mode';
   static const _keyUpdateChannel = 'update_channel';
   static const _keyUpdateAutoCheck = 'update_auto_check';
@@ -68,6 +69,9 @@ class SettingsStore {
   String? downloadDirLabel;
   String language = 'system';
   bool gridView = true;
+
+  /// 网盘页是否允许显示预览窗格；空间不足时界面仍会暂时隐藏它。
+  bool drivePreviewPane = true;
   String launchPage = 'home';
 
   /// 首页目录打开方式：page = 新页面，drive = 跳转网盘页。
@@ -191,6 +195,7 @@ class SettingsStore {
     downloadDirTree = prefs.getString(_keyDownloadDirTree);
     downloadDirLabel = prefs.getString(_keyDownloadDirLabel);
     gridView = prefs.getBool(_keyGridView) ?? true;
+    drivePreviewPane = prefs.getBool(_keyDrivePreviewPane) ?? true;
     launchPage = prefs.getString(_keyLaunchPage) ?? 'home';
     homeFolderOpenMode = prefs.getString(_keyHomeFolderOpen) ?? 'drive';
     cacheFolders = prefs.getBool(_keyCacheFolders) ?? true;
@@ -581,6 +586,12 @@ class SettingsStore {
     await prefs.setBool(_keyGridView, value);
   }
 
+  Future<void> setDrivePreviewPane(bool value) async {
+    drivePreviewPane = value;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyDrivePreviewPane, value);
+  }
+
   // ------------------------------------------------------------------ backup
 
   /// 备份用：导出全部设置项（键名与存储键一致）。
@@ -590,6 +601,7 @@ class SettingsStore {
     _keyDownloadDirTree: downloadDirTree,
     _keyDownloadDirLabel: downloadDirLabel,
     _keyGridView: gridView,
+    _keyDrivePreviewPane: drivePreviewPane,
     _keyLaunchPage: launchPage,
     _keyHomeFolderOpen: homeFolderOpenMode,
     _keyCacheFolders: cacheFolders,

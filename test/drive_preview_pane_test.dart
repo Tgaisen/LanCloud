@@ -1,0 +1,303 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lancloud/ui/app_icons.dart';
+import 'package:lancloud/ui/drive_page.dart';
+import 'package:lancloud/ui/m3e.dart';
+// 应用用的是自己的 Symbols 图标集，和框架的 Icons 同名，按应用代码的习惯隐藏后者
+import 'package:material_ui/material_ui.dart' hide Icons;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/drive_property_test_support.dart';
+
+final Finder _previewPane = find.byKey(const ValueKey('drive-preview-pane'));
+
+Finder _inPane(String text) =>
+    find.descendant(of: _previewPane, matching: find.text(text));
+
+void main() {
+  setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
+
+  testWidgets('默认开启预览窗格：固定 360dp，空间不足时隐藏入口且不挤压列表', (tester) async {
+    final app = FakeDriveApp(FakeDriveClient());
+    await pumpDrive(tester, app, viewSize: const Size(879, 800));
+
+    expect(find.byTooltip('隐藏预览窗格'), findsNothing);
+    expect(find.byTooltip('显示预览窗格'), findsNothing);
+    expect(_previewPane, findsNothing);
+
+    tester.view.physicalSize = const Size(880, 800);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(_previewPane, findsOneWidget);
+    expect(tester.getSize(_previewPane).width, kDrivePreviewPaneWidth);
+    expect(tester.getTopLeft(_previewPane).dx, 520);
+    expect(_inPane('选择一项内容即可查看详情'), findsOneWidget);
+    expect(find.byTooltip('隐藏预览窗格'), findsOneWidget);
+    final toggle = tester.widget<M3eIconButton>(
+      find.byKey(const ValueKey('drive-preview-pane-toggle')),
+    );
+    expect(toggle.icon, Icons.thumbnail_bar);
+    expect(toggle.selected, isTrue);
+    expect(
+      tester.getTopRight(find.byType(FloatingActionButton)).dx,
+      lessThanOrEqualTo(520),
+    );
+  });
+
+  testWidgets('文件点按只更新窗格；手动关闭后恢复弹窗，再开启回到占位提示', (tester) async {
+    final client = FakeDriveClient();
+    final app = FakeDriveApp(client);
+    await pumpDrive(tester, app, viewSize: const Size(1000, 800));
+
+    await tester.tap(find.text('a.zip'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.byType(M3EBottomSheet), findsNothing);
+    expect(_inPane('a.zip'), findsOneWidget);
+    expect(_inPane('文件简介'), findsOneWidget);
+    expect(_inPane('ZIP 文件'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('隐藏预览窗格'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(app.environment.cachePageSettings.drivePreviewPane, isFalse);
+    expect(_previewPane, findsNothing);
+
+    await tester.tap(find.text('a.zip'));
+    await settleSheet(tester);
+    expect(find.byType(M3EBottomSheet), findsOneWidget);
+    expect(sheetText('a.zip'), findsOneWidget);
+
+    Navigator.of(tester.element(find.byType(M3EBottomSheet))).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byTooltip('显示预览窗格'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(app.environment.cachePageSettings.drivePreviewPane, isTrue);
+    expect(_inPane('选择一项内容即可查看详情'), findsOneWidget);
+    expect(_inPane('文件简介'), findsNothing);
+  });
+
+  testWidgets('窗口变窄自动隐藏时保留目标与已加载内容，恢复后不重复请求', (tester) async {
+    final client = FakeDriveClient();
+    final app = FakeDriveApp(client);
+    await pumpDrive(tester, app, viewSize: const Size(1000, 800));
+
+    await tester.tap(find.text('a.zip'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(client.shareFileCalls, 1);
+    expect(_inPane('文件简介'), findsOneWidget);
+
+    tester.view.physicalSize = const Size(800, 800);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(_previewPane, findsNothing);
+    expect(
+      find.byKey(const ValueKey('drive-preview-pane'), skipOffstage: false),
+      findsOneWidget,
+    );
+    expect(app.environment.cachePageSettings.drivePreviewPane, isTrue);
+
+    tester.view.physicalSize = const Size(1000, 800);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(_inPane('文件简介'), findsOneWidget);
+    expect(client.shareFileCalls, 1);
+  });
+
+  testWidgets('点击文件夹进入并显示该文件夹；路径栏离开后回到占位提示', (tester) async {
+    final client = FakeDriveClient();
+    final app = FakeDriveApp(client);
+    // 测试环境没有数据库插件；进入目录时不必记录最近使用。
+    app.environment.settingsState.store.recentLimit = 0;
+    await pumpDrive(tester, app, viewSize: const Size(1000, 800));
+
+    await tester.tap(find.text('子文件夹'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 800));
+
+    expect(find.byType(M3EBottomSheet), findsNothing);
+    expect(_inPane('子文件夹'), findsOneWidget);
+    expect(_inPane('文件夹简介'), findsOneWidget);
+    expect(_inPane('7'), findsOneWidget);
+    expect(client.shareFolderCalls, 1);
+
+    await tester.tap(find.text('根目录'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(_inPane('选择一项内容即可查看详情'), findsOneWidget);
+  });
+
+  testWidgets('文件菜单的“属性”路由到预览窗格', (tester) async {
+    final app = FakeDriveApp(FakeDriveClient());
+    await pumpDrive(tester, app, viewSize: const Size(1000, 800));
+
+    await tester.tap(find.byTooltip('文件操作'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.tap(menuRowText('属性'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(M3EBottomSheet), findsNothing);
+    expect(_inPane('a.zip'), findsOneWidget);
+    expect(_inPane('文件简介'), findsOneWidget);
+  });
+
+  testWidgets('顶栏“目录属性”在当前目录的非根目录下显示到窗格', (tester) async {
+    final app = FakeDriveApp(FakeDriveClient());
+    await pumpDrive(
+      tester,
+      app,
+      viewSize: const Size(1000, 800),
+      folderId: 'fd1',
+      folderName: '子文件夹',
+    );
+
+    await tester.tap(find.byTooltip('菜单'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.tap(menuRowText('目录属性'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.byType(M3EBottomSheet), findsNothing);
+    expect(_inPane('子文件夹'), findsOneWidget);
+    expect(_inPane('文件夹简介'), findsOneWidget);
+  });
+
+  testWidgets('窗格内重命名原地更新标题和列表，不关闭页面或弹出属性弹窗', (tester) async {
+    final client = FakeDriveClient();
+    final app = FakeDriveApp(client);
+    await pumpDrive(
+      tester,
+      app,
+      viewSize: const Size(1000, 800),
+      freeTier: true,
+    );
+
+    await tester.tap(find.text('a.zip'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(
+      find.descendant(of: _previewPane, matching: find.byTooltip('更多操作')),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.tap(menuRowText('重命名'));
+    await settleSheet(tester);
+    await tester.enterText(
+      find.byKey(const ValueKey('drive-rename-field')),
+      'b.zip',
+    );
+    await tester.tap(find.byKey(const ValueKey('drive-rename-confirm')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(client.renamedFiles, ['b.zip']);
+    expect(find.byType(M3EBottomSheet), findsNothing);
+    expect(_inPane('b.zip'), findsOneWidget);
+    expect(_inPane('a.zip'), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('窗格内删除成功后回到占位提示并移除列表项', (tester) async {
+    final client = FakeDriveClient();
+    final app = FakeDriveApp(client);
+    await pumpDrive(tester, app, viewSize: const Size(1000, 800));
+
+    await tester.tap(find.text('a.zip'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(
+      find.descendant(of: _previewPane, matching: find.byTooltip('更多操作')),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.tap(menuRowText('删除'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    final dialog = find.byType(AlertDialog);
+    expect(dialog, findsOneWidget);
+    await tester.tap(find.descendant(of: dialog, matching: find.text('删除')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump();
+
+    expect(client.deletedItems, [(id: 'f1', isFile: true)]);
+    expect(find.byType(M3EBottomSheet), findsNothing);
+    expect(_inPane('选择一项内容即可查看详情'), findsOneWidget);
+    expect(find.text('a.zip'), findsNothing);
+  });
+
+  testWidgets('筛选隐藏当前文件时清空窗格目标', (tester) async {
+    final app = FakeDriveApp(FakeDriveClient());
+    await pumpDrive(tester, app, viewSize: const Size(1000, 800));
+
+    await tester.tap(find.text('a.zip'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(_inPane('文件简介'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('搜索'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), '不存在');
+    await tester.pump();
+
+    expect(_inPane('选择一项内容即可查看详情'), findsOneWidget);
+    expect(_inPane('文件简介'), findsNothing);
+  });
+
+  testWidgets('多选沿用原有点按规则，不改变当前预览内容', (tester) async {
+    final app = FakeDriveApp(FakeDriveClient());
+    await pumpDrive(tester, app, viewSize: const Size(1000, 800));
+
+    await tester.tap(find.text('a.zip'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(_inPane('文件简介'), findsOneWidget);
+
+    final tile = find.byKey(const ValueKey('-1-l-f1'));
+    await tester.longPress(tile);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(_inPane('文件简介'), findsOneWidget);
+    expect(find.text('已选择 1 项'), findsOneWidget);
+
+    await tester.tap(tile);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(M3EBottomSheet), findsNothing);
+    expect(_inPane('文件简介'), findsOneWidget);
+  });
+
+  testWidgets('刷新后目标仍存在时保留同一预览，不重复挂载属性内容', (tester) async {
+    final client = FakeDriveClient();
+    final app = FakeDriveApp(client);
+    await pumpDrive(tester, app, viewSize: const Size(1000, 800));
+
+    await tester.tap(find.text('a.zip'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(client.shareFileCalls, 1);
+
+    await tester.tap(find.byTooltip('菜单'));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.tap(menuRowText('刷新'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 800));
+    await tester.pump();
+
+    expect(_inPane('a.zip'), findsOneWidget);
+    expect(_inPane('文件简介'), findsOneWidget);
+    expect(client.shareFileCalls, 1);
+  });
+}

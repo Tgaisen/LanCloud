@@ -15,12 +15,18 @@ class CachePageSettingsState {
   final ValueNotifier<int> revision = ValueNotifier(0);
 
   bool get gridView => store.gridView;
+  bool get drivePreviewPane => store.drivePreviewPane;
   String get launchPage => store.launchPage;
   bool get cacheFolders => store.cacheFolders;
   bool get loadAllPages => store.loadAllPages;
 
   Future<void> setGridView(bool value) async {
     await store.setGridView(value);
+    revision.value += 1;
+  }
+
+  Future<void> setDrivePreviewPane(bool value) async {
+    await store.setDrivePreviewPane(value);
     revision.value += 1;
   }
 
