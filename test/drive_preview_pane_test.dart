@@ -122,6 +122,69 @@ void main() {
     expect(_inPane('文件简介'), findsNothing);
   });
 
+  testWidgets('手动开关使用可中断的移入移出动画，关闭完成前保留预览内容', (tester) async {
+    final app = FakeDriveApp(FakeDriveClient());
+    await pumpDrive(tester, app, viewSize: const Size(1000, 800));
+
+    await tester.tap(find.text('a.zip'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.getRect(_previewPane).left, 640);
+
+    await tester.tap(find.byTooltip('隐藏预览窗格'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(app.environment.cachePageSettings.drivePreviewPane, isFalse);
+    final closing = tester.getRect(_previewPane);
+    expect(closing.left, greaterThan(640));
+    expect(closing.right, greaterThan(1000));
+    expect(_inPane('文件简介'), findsOneWidget);
+
+    // 退场中途反向打开：从当前位置和速度继续，不跳回起点，也不丢目标。
+    await tester.tap(find.byTooltip('显示预览窗格'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(app.environment.cachePageSettings.drivePreviewPane, isTrue);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(tester.getRect(_previewPane).left, closeTo(640, 0.01));
+    expect(_inPane('文件简介'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('隐藏预览窗格'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(_inPane('文件简介'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(_previewPane, findsNothing);
+
+    await tester.tap(find.byTooltip('显示预览窗格'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(_inPane('选择一项内容即可查看详情'), findsOneWidget);
+  });
+
+  testWidgets('关闭过渡动画时手动开关立即生效', (tester) async {
+    final app = FakeDriveApp(FakeDriveClient());
+    await app.environment.navigationAppearanceSettings.setTransitionAnimations(
+      false,
+    );
+    await pumpDrive(tester, app, viewSize: const Size(1000, 800));
+
+    await tester.tap(find.text('a.zip'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byTooltip('隐藏预览窗格'));
+    await tester.pump();
+    expect(_previewPane, findsNothing);
+
+    await tester.tap(find.byTooltip('显示预览窗格'));
+    await tester.pump();
+    expect(_previewPane, findsOneWidget);
+    expect(_inPane('选择一项内容即可查看详情'), findsOneWidget);
+  });
+
   testWidgets('窗口变窄自动隐藏时保留目标与已加载内容，恢复后不重复请求', (tester) async {
     final client = FakeDriveClient();
     final app = FakeDriveApp(client);

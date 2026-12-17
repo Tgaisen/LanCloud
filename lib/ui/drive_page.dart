@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:dio/dio.dart' show CancelToken, DioException, DioExceptionType;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/physics.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:path/path.dart' as p;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -347,6 +348,18 @@ class _DrivePageState extends ConsumerState<DrivePage>
   final ScrollController _previewScroll = ScrollController();
   final TextEditingController _searchController = TextEditingController();
 
+  /// 预览窗格展开进度。使用无界弹簧控制器保留速度，连续开关时可从当前
+  /// 位置和速度反向；布局只读取钳制到 0..1 后的可见进度。
+  late final AnimationController _previewPaneAnim =
+      AnimationController.unbounded(vsync: this);
+  bool _previewPaneMotionOpen = false;
+  bool _previewPaneSyncScheduled = false;
+  bool _previewPaneClearOnClose = false;
+  int _previewPaneMotionToken = 0;
+
+  double get _previewPaneReveal =>
+      _previewPaneAnim.value.clamp(0.0, 1.0).toDouble();
+
   /// 预览窗格中的单条选择；与多选集合分开，关闭窗格或切换目录时清空。
   _DrivePreviewTarget? _previewTarget;
 
@@ -497,6 +510,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
     _selAnim.dispose();
     _enterAnim.dispose();
     _exitAnim.dispose();
+    _previewPaneAnim.dispose();
     _scroll.dispose();
     _previewScroll.dispose();
     _searchController.dispose();
@@ -569,13 +583,79 @@ class _DrivePageState extends ConsumerState<DrivePage>
     if (matches) setState(() => _previewTarget = null);
   }
 
+  /// 页面首次布局、宽度跨过断点或设置被外部恢复时，窗格直接到位；
+  /// 只有用户点开关才播放进入/退出弹簧。仅宽度不足造成的隐藏不清目标。
+  void _schedulePreviewPaneMotionSync() {
+    final desired = _previewPaneFits && _cacheSettings.drivePreviewPane;
+    if (desired == _previewPaneMotionOpen || _previewPaneSyncScheduled) {
+      return;
+    }
+    _previewPaneSyncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _previewPaneSyncScheduled = false;
+      if (!mounted) return;
+      final nowDesired = _previewPaneFits && _cacheSettings.drivePreviewPane;
+      if (nowDesired == _previewPaneMotionOpen) return;
+      _previewPaneClearOnClose =
+          !nowDesired && !_cacheSettings.drivePreviewPane;
+      _setPreviewPaneMotion(open: nowDesired, animate: false);
+    });
+  }
+
+  void _setPreviewPaneMotion({required bool open, required bool animate}) {
+    _previewPaneMotionOpen = open;
+    final token = ++_previewPaneMotionToken;
+    if (!animate || !_animationsEnabled) {
+      _previewPaneAnim
+        ..stop()
+        ..value = open ? 1 : 0;
+      _finishPreviewPaneMotion(open: open, token: token);
+      return;
+    }
+    final motion = open
+        ? M3EMotion.expressiveSpatialDefault
+        : M3EMotion.expressiveSpatialFast;
+    _previewPaneAnim
+        .animateWith(
+          SpringSimulation(
+            SpringDescription.withDampingRatio(
+              mass: 1,
+              stiffness: motion.stiffness,
+              ratio: motion.damping,
+            ),
+            _previewPaneAnim.value,
+            open ? 1 : 0,
+            _previewPaneAnim.velocity,
+          ),
+        )
+        .whenComplete(() {
+          _finishPreviewPaneMotion(open: open, token: token);
+        });
+  }
+
+  void _finishPreviewPaneMotion({required bool open, required int token}) {
+    if (!mounted || token != _previewPaneMotionToken) return;
+    _previewPaneAnim.stop();
+    _previewPaneAnim.value = open ? 1 : 0;
+    if (!open && _previewPaneClearOnClose) {
+      _previewPaneClearOnClose = false;
+      if (_previewTarget != null) setState(() => _previewTarget = null);
+    }
+  }
+
   Future<void> _togglePreviewPane() async {
     if (_cacheSettings.drivePreviewPane) {
-      // 手动关闭代表结束当前预览；因窗口变窄而自动隐藏时不会走这里。
-      if (_previewTarget != null) setState(() => _previewTarget = null);
-      await _cacheSettings.setDrivePreviewPane(false);
+      // 手动关闭代表结束当前预览；目标等退场完成后再清，避免滑出途中
+      // 闪回占位提示。因窗口变窄而自动隐藏不会走这里。
+      _previewPaneClearOnClose = _previewTarget != null;
+      final saved = _cacheSettings.setDrivePreviewPane(false);
+      _setPreviewPaneMotion(open: false, animate: true);
+      await saved;
     } else {
-      await _cacheSettings.setDrivePreviewPane(true);
+      _previewPaneClearOnClose = false;
+      final saved = _cacheSettings.setDrivePreviewPane(true);
+      _setPreviewPaneMotion(open: true, animate: true);
+      await saved;
     }
   }
 
@@ -4006,7 +4086,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
             // 悬浮胶囊只在外壳里有；独立页面按系统导航栏避让即可。
             final floatingNavInShell =
                 inRootShell(context) && viewSettings.floatingNavBar;
-            final previewPaneVisible = _previewPaneVisible;
+            _schedulePreviewPaneMotionSync();
             return Scaffold(
               // 大屏外壳里的页面：背景交给外壳的圆角卡片
               backgroundColor: transparentPageBackground(context)
@@ -4022,7 +4102,6 @@ class _DrivePageState extends ConsumerState<DrivePage>
                     child: _buildPaneLayout(
                       grid: grid,
                       hideTopBar: viewSettings.hideTopBar,
-                      previewPaneVisible: previewPaneVisible,
                       headerHeight: headerHeight,
                     ),
                   ),
@@ -4133,10 +4212,8 @@ class _DrivePageState extends ConsumerState<DrivePage>
                   ),
                 ],
               ),
-              floatingActionButton: Padding(
-                padding: EdgeInsets.only(
-                  right: previewPaneVisible ? _previewPaneListReservation : 0,
-                ),
+              floatingActionButton: AnimatedBuilder(
+                animation: _previewPaneAnim,
                 child: ValueListenableBuilder<double>(
                   valueListenable: _navigation.barsHide,
                   builder: (context, hide, child) {
@@ -4203,6 +4280,12 @@ class _DrivePageState extends ConsumerState<DrivePage>
                     );
                   },
                 ),
+                builder: (BuildContext context, Widget? child) => Padding(
+                  padding: EdgeInsets.only(
+                    right: _previewPaneListReservation * _previewPaneReveal,
+                  ),
+                  child: child,
+                ),
               ),
             );
           },
@@ -4217,55 +4300,66 @@ class _DrivePageState extends ConsumerState<DrivePage>
   Widget _buildPaneLayout({
     required bool grid,
     required bool hideTopBar,
-    required bool previewPaneVisible,
     required double headerHeight,
   }) {
     final scheme = Theme.of(context).colorScheme;
-    final list = _DrivePaneSurface(
-      key: const ValueKey('drive-list-pane-surface'),
-      hide: _navigation.topBarHide,
-      hideTopBar: hideTopBar,
-      headerHeight: headerHeight,
-      framed: previewPaneVisible,
-      backgroundKey: const ValueKey('drive-list-pane'),
-      child: _buildBody(grid, hideTopBar),
-    );
-    final preview = Offstage(
-      offstage: !previewPaneVisible,
-      child: TickerMode(
-        enabled: previewPaneVisible,
-        child: _DrivePaneSurface(
-          key: const ValueKey('drive-preview-pane'),
-          hide: _navigation.topBarHide,
-          hideTopBar: hideTopBar,
-          headerHeight: headerHeight,
-          framed: previewPaneVisible,
-          backgroundKey: const ValueKey('drive-preview-pane-card'),
-          child: _buildPreviewPane(headerHeight),
-        ),
-      ),
-    );
-    return ColoredBox(
-      color: previewPaneVisible ? scheme.surfaceContainer : Colors.transparent,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Positioned(
-            left: 0,
-            right: previewPaneVisible ? _previewPaneListReservation : 0,
-            top: 0,
-            bottom: 0,
-            child: list,
+    final body = _buildBody(grid, hideTopBar);
+    final previewContent = _buildPreviewPane(headerHeight);
+    return AnimatedBuilder(
+      animation: _previewPaneAnim,
+      builder: (BuildContext context, _) {
+        final progress = _previewPaneReveal;
+        final framed = progress > 0;
+        final reservation = _previewPaneListReservation * progress;
+        return ColoredBox(
+          color: Color.lerp(
+            Colors.transparent,
+            scheme.surfaceContainer,
+            progress,
+          )!,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned(
+                left: 0,
+                right: reservation,
+                top: 0,
+                bottom: 0,
+                child: _DrivePaneSurface(
+                  key: const ValueKey('drive-list-pane-surface'),
+                  hide: _navigation.topBarHide,
+                  hideTopBar: hideTopBar,
+                  headerHeight: headerHeight,
+                  framed: framed,
+                  backgroundKey: const ValueKey('drive-list-pane'),
+                  child: body,
+                ),
+              ),
+              Positioned(
+                right: -kDrivePreviewPaneWidth * (1 - progress),
+                bottom: 0,
+                top: 0,
+                width: kDrivePreviewPaneWidth,
+                child: Offstage(
+                  offstage: !framed,
+                  child: TickerMode(
+                    enabled: framed,
+                    child: _DrivePaneSurface(
+                      key: const ValueKey('drive-preview-pane'),
+                      hide: _navigation.topBarHide,
+                      hideTopBar: hideTopBar,
+                      headerHeight: headerHeight,
+                      framed: framed,
+                      backgroundKey: const ValueKey('drive-preview-pane-card'),
+                      child: previewContent,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-          Positioned(
-            right: 0,
-            bottom: 0,
-            top: 0,
-            width: kDrivePreviewPaneWidth,
-            child: preview,
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -4738,7 +4832,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
   }) {
     final previewed =
         !_selecting &&
-        _previewPaneVisible &&
+        _previewPaneReveal > 0 &&
         _previewTarget is _FolderPreviewTarget &&
         _previewTarget!.id == folder.id;
     final selected = _selectedFolders.contains(folder.id);
@@ -4804,7 +4898,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
   }) {
     final previewed =
         !_selecting &&
-        _previewPaneVisible &&
+        _previewPaneReveal > 0 &&
         _previewTarget is _FilePreviewTarget &&
         _previewTarget!.id == file.id;
     final selected = _selectedFiles.contains(file.id);
