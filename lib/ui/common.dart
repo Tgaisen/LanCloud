@@ -4312,6 +4312,7 @@ class SegmentedList extends StatefulWidget {
     this.margin = const EdgeInsets.all(4),
     this.padding = EdgeInsets.zero,
     this.color,
+    this.selectedColor,
     this.outerRadius = 16,
     this.innerRadius = 4,
     this.selectedRadius = kM3eSelectedListItemRadius,
@@ -4328,6 +4329,9 @@ class SegmentedList extends StatefulWidget {
   final EdgeInsetsGeometry margin;
   final EdgeInsetsGeometry padding;
   final Color? color;
+
+  /// 选中项的容器色；未指定时使用 MD3 的 `primaryContainer`。
+  final Color? selectedColor;
 
   /// 组两端（外侧）圆角。
   final double outerRadius;
@@ -4373,7 +4377,14 @@ class _SegmentedListState extends State<SegmentedList> {
     }
   }
 
-  bool _isSelected(int index) => widget.isSelected?.call(index) ?? false;
+  bool _isSelected(int index) {
+    final callback = widget.isSelected;
+    if (callback != null) return callback(index);
+    return switch (widget.children[index]) {
+      M3ePickTile(:final selected) => selected,
+      _ => false,
+    };
+  }
 
   /// 选中项保持 MD3E 的 16dp 四角；其余条目沿用连接式分组圆角，
   /// 按下未选中条目时才做 shape morphing。
@@ -4418,6 +4429,7 @@ class _SegmentedListState extends State<SegmentedList> {
     int count, {
     bool standalone = false,
   }) {
+    final selected = _isSelected(index);
     return AnimatedContainer(
       // 把条目的 key 提到外层：单列时 Column 直接按 key 匹配，
       // 避免数据增删后元素（以及出现动画状态）被同位置的下一条目复用
@@ -4425,7 +4437,9 @@ class _SegmentedListState extends State<SegmentedList> {
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
       decoration: BoxDecoration(
-        color: widget.color ?? scheme.surfaceContainerLow,
+        color: selected
+            ? widget.selectedColor ?? scheme.primaryContainer
+            : widget.color ?? scheme.surfaceContainerLow,
         borderRadius: standalone
             ? _standaloneRadius(index)
             : _radiusFor(index, count),
@@ -4796,6 +4810,7 @@ class SegmentedSliverList extends StatefulWidget {
     this.trailing,
     this.margin = const EdgeInsets.all(4),
     this.color,
+    this.selectedColor,
     this.outerRadius = 16,
     this.innerRadius = 4,
     this.selectedRadius = kM3eSelectedListItemRadius,
@@ -4826,6 +4841,7 @@ class SegmentedSliverList extends StatefulWidget {
 
   final EdgeInsetsGeometry margin;
   final Color? color;
+  final Color? selectedColor;
   final double outerRadius;
   final double innerRadius;
   final double selectedRadius;
@@ -4926,11 +4942,14 @@ class _SegmentedSliverListState extends State<SegmentedSliverList> {
     bool standalone = false,
     required Widget child,
   }) {
+    final selected = _isSelected(index);
     return AnimatedContainer(
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
       decoration: BoxDecoration(
-        color: widget.color ?? scheme.surfaceContainerLow,
+        color: selected
+            ? widget.selectedColor ?? scheme.primaryContainer
+            : widget.color ?? scheme.surfaceContainerLow,
         borderRadius: standalone
             ? _standaloneRadius(index)
             : _radiusFor(index, count),

@@ -1008,9 +1008,9 @@ class M3eConnectedButtonGroup<T> extends StatelessWidget {
 /// **参考 M3 规范**：
 /// - 选择控件用 **radio button（单选）/ checkbox（多选）**——M3 列表明确
 ///   要求单选配 radio、多选配 checkbox，让人一眼看出能不能多选；
-/// - 选中状态**只由选择控件表示**（选中控件用 primary、未选中用
-///   on surface variant，都是 M3 给 radio / checkbox 定的角色），行的底色与
-///   文字不随选中变化——指示器已经把状态说清楚了，再加一层强调是重复的；
+/// - 选中行使用 `primaryContainer` 容器和 MD3E 的 16dp 外轮廓，文字与
+///   前导图标用配对的 `onPrimaryContainer`；radio / checkbox 仍保留，
+///   让选中不只是颜色变化；
 /// - 语义上单选是 radio（`checked` + 互斥组），多选是 checkbox；控件自身
 ///   的语义排除掉，整行只有一个节点。
 class M3ePickTile extends StatelessWidget {
@@ -1042,7 +1042,8 @@ class M3ePickTile extends StatelessWidget {
   final String? subtitle;
   final Widget? leading;
 
-  /// 选中态：次级色底 + on 次级色文字 + 尾部对勾。
+  /// 选中态：外层列表组填 `primaryContainer` 并展开到 16dp 圆角，
+  /// 行内文字与前导图标使用 `onPrimaryContainer`。
   final bool selected;
 
   final VoidCallback onTap;
@@ -1058,12 +1059,17 @@ class M3ePickTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Semantics(
       checked: selected,
       inMutuallyExclusiveGroup: singleSelect,
       enabled: enabled,
       child: ListTile(
         enabled: enabled,
+        selected: selected,
+        textColor: scheme.onSurface,
+        iconColor: scheme.onSurfaceVariant,
+        selectedColor: scheme.onPrimaryContainer,
         leading: leading,
         title: Text(label),
         subtitle: subtitle == null ? null : Text(subtitle!),

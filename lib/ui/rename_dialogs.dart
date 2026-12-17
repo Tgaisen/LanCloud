@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import '../core/rename_rule.dart';
 import '../l10n/l10n.dart';
 import 'common.dart';
+import 'm3e.dart';
 import 'reduce_motion.dart';
 
 /// 单个条目的名称修改。
@@ -259,22 +260,22 @@ class _BatchRenameDialogState extends State<_BatchRenameDialog> {
         const SizedBox(height: 12),
         DialogListGroup(
           children: [
-            CheckboxListTile(
-              value: _useRegex,
-              title: Text(l10n.useRegularExpression),
-              onChanged: (value) {
+            M3ePickTile(
+              label: l10n.useRegularExpression,
+              selected: _useRegex,
+              onTap: () {
                 setState(() {
-                  _useRegex = value ?? false;
+                  _useRegex = !_useRegex;
                   _error = null;
                 });
               },
             ),
-            CheckboxListTile(
-              value: _matchCase,
-              title: Text(l10n.matchCase),
-              onChanged: (value) {
+            M3ePickTile(
+              label: l10n.matchCase,
+              selected: _matchCase,
+              onTap: () {
                 setState(() {
-                  _matchCase = value ?? false;
+                  _matchCase = !_matchCase;
                   _error = null;
                 });
               },
