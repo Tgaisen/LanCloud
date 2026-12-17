@@ -95,6 +95,11 @@ void main() {
     expect(find.text('间隔过小易触发服务器限流'), findsOneWidget);
     // 值显示在行的尾部（不再开弹窗）
     expect(find.text('100 ms'), findsOneWidget);
+    final scheme = Theme.of(tester.element(slider)).colorScheme;
+    final valueText = tester.widget<Text>(find.text('100 ms'));
+    final subtitleText = tester.widget<Text>(find.text('间隔过小易触发服务器限流'));
+    expect(valueText.style?.color, subtitleText.style?.color);
+    expect(valueText.style?.color, scheme.onSurfaceVariant);
 
     // 滑杆绘制区向两端各溢出 thumbRadius；扣除后，轨道两端分别与标题
     // 左缘、当前值右缘对齐。

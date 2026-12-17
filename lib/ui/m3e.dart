@@ -2463,11 +2463,14 @@ class _M3eMenuRoute<T, R> extends PopupRoute<R> {
 
   @override
   Duration get reverseTransitionDuration =>
-      reduceMotion ? Duration.zero : const Duration(milliseconds: 220);
+      reduceMotion ? Duration.zero : _dismissDuration;
 
   /// 与 m3e_core 的 `M3EMenuAnimationStyle.popup` 默认值一致：
   /// 空间弹簧 800 / 0.6（允许 overshoot），效果弹簧 3800 / 1.0（透明度不弹）。
   static const Duration _popupDuration = Duration(milliseconds: 450);
+
+  /// 关闭直接跟随路由进度缩小并淡出，使用更短的时长保持收起利落。
+  static const Duration _dismissDuration = Duration(milliseconds: 140);
 
   static final SpringSimulation _spatialSpring = SpringSimulation(
     SpringDescription.withDampingRatio(mass: 1, stiffness: 800, ratio: 0.6),
@@ -2484,7 +2487,11 @@ class _M3eMenuRoute<T, R> extends PopupRoute<R> {
   );
 
   double _springProgress(SpringSimulation spring, Animation<double> animation) {
-    if (reduceMotion) return animation.value;
+    // 关闭时直接跟随路由进度缩小、淡出，不把弹簧的 overshoot 倒放出来；
+    // 打开过程仍使用 M3E 弹簧，保留原有的轻微回弹。
+    if (reduceMotion || animation.status == AnimationStatus.reverse) {
+      return animation.value;
+    }
     if (animation.value >= 1) return 1;
     final double seconds =
         animation.value *
@@ -2630,7 +2637,7 @@ class _M3eMenuRoute<T, R> extends PopupRoute<R> {
         ? screen.height - effectiveAnchor.top + anchorGap
         : null;
 
-    // popup 从锚点 / 鼠标所在的那一角整体弹性放大，收起时回到同一点。
+    // popup 从锚点 / 鼠标所在的那一角整体弹性放大，收起时直接缩回同一点。
     final bool anchorAtEnd = pointer == null ? alignEnd : opensLeft;
     final Alignment anchorCorner = opensAbove
         ? (anchorAtEnd ? Alignment.bottomRight : Alignment.bottomLeft)

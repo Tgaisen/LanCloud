@@ -125,6 +125,8 @@ void main() {
     );
     expect(scope.enabled, isFalse);
     expect(frequency.enabled, isFalse);
+    expect(scope.trailing, isNull);
+    expect(frequency.trailing, isNull);
     expect(find.text('上次检测：尚未检测'), findsNothing);
   });
 

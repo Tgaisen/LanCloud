@@ -132,7 +132,7 @@ class _SettingsSliderTileState<T> extends State<SettingsSliderTile<T>> {
                       Text(
                         widget.labelOf(value),
                         style: theme.textTheme.labelLarge?.copyWith(
-                          color: scheme.primary,
+                          color: scheme.onSurfaceVariant,
                         ),
                       ),
                     ],
