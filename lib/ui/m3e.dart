@@ -1804,6 +1804,7 @@ class M3eIconButton extends StatefulWidget {
     this.selected = false,
     this.containerColor,
     this.iconColor,
+    this.borderSide = BorderSide.none,
     this.enablePressedMorph = true,
   }) : assert(icon != null || iconBuilder != null, 'icon 和 iconBuilder 至少给一个');
 
@@ -1829,6 +1830,9 @@ class M3eIconButton extends StatefulWidget {
   /// 图标颜色；null = on surface variant（standard 风格）。给了可见容器时
   /// 一般传与容器配对 on 色（例如 secondaryContainer → onSecondaryContainer）。
   final Color? iconColor;
+
+  /// 容器描边；默认无边框。描边跟随容器一起参与按下 / 选中形变。
+  final BorderSide borderSide;
 
   /// 按下时是否执行 M3E“圆 → 8dp 方角”形状形变。
   ///
@@ -1923,6 +1927,7 @@ class _M3eIconButtonState extends State<M3eIconButton>
                       widget.enablePressedMorph ? _press.value : 0,
                     ),
                   ),
+                  side: widget.borderSide,
                 );
                 return Material(
                   color: containerColor ?? Colors.transparent,

@@ -37,6 +37,44 @@ void main() {
         findsOneWidget,
       );
     }
+
+    final red = find.byKey(const ValueKey('folder-color-red'));
+    final inkFinder = find.descendant(
+      of: red,
+      matching: find.byType(InkResponse),
+    );
+    Material material() => tester.widget<Material>(
+      find.descendant(of: red, matching: find.byType(Material)).first,
+    );
+    double radius() {
+      final shape = material().shape! as RoundedRectangleBorder;
+      return shape.borderRadius.resolve(TextDirection.ltr).topLeft.x;
+    }
+
+    // 与路径栏排序按钮同为 48dp 触控目标、40dp 容器；波纹跟随容器形状裁剪。
+    expect(tester.getSize(red), const Size(48, 48));
+    expect(tester.getSize(inkFinder), const Size(40, 40));
+    expect(material().clipBehavior, Clip.antiAlias);
+    final ink = tester.widget<InkResponse>(inkFinder);
+    expect(ink.containedInkWell, isTrue);
+    expect(ink.customBorder, material().shape);
+    expect(radius(), 20);
+
+    // 按住时圆形按钮按 MD3E 规则形变到 8dp 圆角，取消后弹回正圆。
+    final gesture = await tester.press(red);
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(radius(), lessThan(20));
+    final pressedShape = tester.widget<InkResponse>(inkFinder).customBorder!;
+    final pressedBorder = pressedShape as RoundedRectangleBorder;
+    expect(
+      pressedBorder.borderRadius.resolve(TextDirection.ltr).topLeft.x,
+      radius(),
+    );
+    await gesture.cancel();
+    await tester.pumpAndSettle();
+    expect(radius(), moreOrLessEquals(20, epsilon: 0.5));
+
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('folder-color-theme')),
@@ -45,7 +83,7 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.tap(find.byKey(const ValueKey('folder-color-red')));
+    await tester.tap(red);
     await tester.pumpAndSettle();
     expect(result?.preset, FolderColorPreset.red);
     expect(find.text('选择颜色'), findsNothing);

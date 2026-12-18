@@ -4,7 +4,7 @@ import '../core/folder_colors.dart';
 import '../l10n/l10n.dart';
 import 'app_icons.dart';
 import 'common.dart';
-import 'reduce_motion.dart';
+import 'm3e.dart';
 
 /// 颜色面板的类型化结果；[preset] 为 null 表示跟随主题。
 final class FolderColorSelection {
@@ -114,15 +114,12 @@ class _FolderColorPicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     // AlertDialog 会用 IntrinsicWidth 测量内容，不能在其中放 LayoutBuilder；
-    // 沿用表单弹窗的宽度计算，保留宽屏 8 列、窄屏 6 列。
+    // 沿用表单弹窗的宽度计算，颜色按钮与路径栏小图标按钮同为 48dp 触控目标。
     final contentWidth = dialogFormWidth(context).clamp(0.0, 440.0).toDouble();
-    final columns = contentWidth >= 420 ? 8 : 6;
-    const spacing = 4.0;
-    final width = (contentWidth - spacing * (columns - 1)) / columns;
     return SizedBox(
       width: contentWidth,
       child: Wrap(
-        spacing: spacing,
+        spacing: 4,
         runSpacing: 4,
         children: [
           _FolderColorSwatch(
@@ -130,7 +127,6 @@ class _FolderColorPicker extends StatelessWidget {
             label: _folderColorLabel(l10n, null),
             color: folderColorValue(context, null),
             selected: selected == null,
-            width: width,
           ),
           for (final preset in FolderColorPreset.values)
             _FolderColorSwatch(
@@ -138,7 +134,6 @@ class _FolderColorPicker extends StatelessWidget {
               label: _folderColorLabel(l10n, preset),
               color: folderColorValue(context, preset),
               selected: selected == preset,
-              width: width,
             ),
         ],
       ),
@@ -152,14 +147,12 @@ class _FolderColorSwatch extends StatelessWidget {
     required this.label,
     required this.color,
     required this.selected,
-    required this.width,
   });
 
   final FolderColorPreset? preset;
   final String label;
   final Color color;
   final bool selected;
-  final double width;
 
   @override
   Widget build(BuildContext context) {
@@ -168,50 +161,26 @@ class _FolderColorSwatch extends StatelessWidget {
         ThemeData.estimateBrightnessForColor(color) == Brightness.dark
         ? Colors.white
         : Colors.black87;
-    return Tooltip(
-      message: label,
-      child: Semantics(
-        button: true,
-        selected: selected,
-        label: label,
-        excludeSemantics: true,
-        child: SizedBox(
-          width: width,
-          height: 48,
-          child: Center(
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkResponse(
-                key: ValueKey('folder-color-${preset?.id ?? 'theme'}'),
-                onTap: () =>
-                    Navigator.of(context).pop(FolderColorSelection(preset)),
-                radius: 24,
-                customBorder: const CircleBorder(),
-                child: AnimatedContainer(
-                  duration: reduceMotionOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 160),
-                  curve: Curves.easeOutCubic,
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: color,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: selected
-                          ? scheme.onSurface
-                          : scheme.outlineVariant,
-                      width: selected ? 2 : 1,
-                    ),
-                  ),
-                  child: selected
-                      ? Icon(Icons.check, size: 20, color: foreground)
-                      : null,
-                ),
-              ),
-            ),
-          ),
+    void select() => Navigator.of(context).pop(FolderColorSelection(preset));
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      onTap: select,
+      excludeSemantics: true,
+      child: M3eIconButton(
+        key: ValueKey('folder-color-${preset?.id ?? 'theme'}'),
+        tooltip: label,
+        onPressed: select,
+        containerColor: color,
+        iconColor: foreground,
+        borderSide: BorderSide(
+          color: selected ? scheme.onSurface : scheme.outlineVariant,
+          width: selected ? 2 : 1,
         ),
+        iconBuilder: (context, iconColor) => selected
+            ? Icon(Icons.check, size: 24, color: iconColor)
+            : const SizedBox.shrink(),
       ),
     );
   }
