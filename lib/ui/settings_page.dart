@@ -1123,8 +1123,14 @@ class _SettingsCategoryPageState extends ConsumerState<SettingsCategoryPage>
       if (selected.contains(ClearDataOption.recents)) {
         await db.clearRecents(uid);
       }
+      if (selected.contains(ClearDataOption.folderColors)) {
+        await db.clearFolderColors(uid);
+      }
       if (selected.contains(ClearDataOption.otherAccounts)) {
         await db.clearOtherUsageData(uid);
+      }
+      if (selected.contains(ClearDataOption.otherAccountFolderColors)) {
+        await db.clearOtherFolderColors(uid);
       }
     } catch (_) {
       // 本地库出错时静默跳过：清除是尽力而为，不打断用户

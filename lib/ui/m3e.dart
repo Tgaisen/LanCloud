@@ -1588,6 +1588,8 @@ class M3eSelectionIcon extends StatefulWidget {
     required this.size,
     required this.color,
     required this.selectedColor,
+    this.fill,
+    this.selectedFill,
     this.selectedMotion = core.M3EMotion.expressiveSpatialFast,
     this.effectsMotion = core.M3EMotion.expressiveEffectsFast,
   });
@@ -1598,6 +1600,8 @@ class M3eSelectionIcon extends StatefulWidget {
   final double size;
   final Color color;
   final Color selectedColor;
+  final double? fill;
+  final double? selectedFill;
   final core.M3EMotion selectedMotion;
   final core.M3EMotion effectsMotion;
 
@@ -1700,6 +1704,7 @@ class _M3eSelectionIconState extends State<M3eSelectionIcon>
                           widget.icon,
                           size: widget.size,
                           color: widget.color,
+                          fill: widget.fill,
                         ),
                       ),
                     ),
@@ -1714,6 +1719,7 @@ class _M3eSelectionIconState extends State<M3eSelectionIcon>
                           widget.selectedIcon,
                           size: widget.size,
                           color: widget.selectedColor,
+                          fill: widget.selectedFill,
                         ),
                       ),
                     ),

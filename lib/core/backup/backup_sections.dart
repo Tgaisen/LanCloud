@@ -9,6 +9,9 @@ enum BackupSection {
   /// 常规：收藏夹
   favorites('favorites'),
 
+  /// 账号信息：网盘文件夹颜色
+  folderColors('folderColors'),
+
   /// 账号信息：快速访问
   quick('quick'),
 

@@ -413,7 +413,7 @@ void main() {
     // 确认弹窗：消息 + 「清除使用数据」复选行（列表组样式）
     expect(find.text('移除账号'), findsOneWidget);
     expect(find.text('清除使用数据'), findsOneWidget);
-    expect(find.text('清除此账号相关数据，如快速访问、最近使用'), findsOneWidget);
+    expect(find.text('清除此账号相关数据，包括快速访问、最近使用和文件夹颜色'), findsOneWidget);
     Checkbox checkbox() => tester.widget<Checkbox>(find.byType(Checkbox));
     expect(checkbox().value, isFalse);
 

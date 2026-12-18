@@ -9,6 +9,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart'
 
 import '../platform_support.dart';
 import '../favorite_monitor_models.dart';
+import '../folder_colors.dart';
 import 'account_data.dart';
 
 /// 快速访问里固定的一个网盘目录（按账号区分）。
@@ -124,7 +125,12 @@ class AppDb {
   /// 收藏/最近使用发生变化时自增，供首页即时刷新。
   final ValueNotifier<int> revision = ValueNotifier(0);
 
+  /// 文件夹颜色发生变化时自增，避免网盘与首页为无关的收藏/最近记录重载。
+  final ValueNotifier<int> folderColorRevision = ValueNotifier(0);
+
   void _touch() => revision.value += 1;
+
+  void _touchFolderColors() => folderColorRevision.value += 1;
 
   Future<Database> get db async {
     final existing = _db;
@@ -157,7 +163,7 @@ class AppDb {
     final path = p.join(await _databaseDirectory(), 'lancloud.db');
     return openDatabase(
       path,
-      version: 15,
+      version: 16,
       onCreate: (db, version) async {
         await db.execute(
           'CREATE TABLE favorites('
@@ -199,6 +205,14 @@ class AppDb {
           'ref TEXT NOT NULL,'
           'path TEXT DEFAULT "",'
           'created_at INTEGER NOT NULL)',
+        );
+        await db.execute(
+          'CREATE TABLE folder_colors('
+          'account TEXT NOT NULL,'
+          'folder_id TEXT NOT NULL,'
+          'color_id TEXT NOT NULL,'
+          'updated_at INTEGER NOT NULL,'
+          'PRIMARY KEY(account, folder_id))',
         );
         await db.execute(
           'CREATE TABLE transfers('
@@ -396,6 +410,18 @@ class AppDb {
               );
             }
           }
+        }
+        if (oldVersion < 16) {
+          // 文件夹颜色是本机整理信息，按账号与网盘目录 id 关联；
+          // 独立成表，避免取消快速访问或清理最近记录时连带丢失。
+          await db.execute(
+            'CREATE TABLE IF NOT EXISTS folder_colors('
+            'account TEXT NOT NULL,'
+            'folder_id TEXT NOT NULL,'
+            'color_id TEXT NOT NULL,'
+            'updated_at INTEGER NOT NULL,'
+            'PRIMARY KEY(account, folder_id))',
+          );
         }
       },
     );
@@ -847,6 +873,105 @@ class AppDb {
     _touch();
   }
 
+  // ----------------------------------------------------------- folder colors
+
+  /// 当前账号保存的文件夹颜色。未知标识（例如来自更高版本的备份）忽略并
+  /// 回退到跟随主题，但导入时仍保留原值，避免降级再升级后丢失。
+  Future<Map<String, FolderColorPreset>> folderColors(String account) async {
+    if (account.isEmpty) return const {};
+    final database = await db;
+    final rows = await database.query(
+      'folder_colors',
+      columns: ['folder_id', 'color_id'],
+      where: 'account = ?',
+      whereArgs: [account],
+    );
+    final result = <String, FolderColorPreset>{};
+    for (final row in rows) {
+      final preset = FolderColorPreset.fromId(row['color_id']);
+      if (preset != null) result['${row['folder_id']}'] = preset;
+    }
+    return result;
+  }
+
+  /// 设置或重置单个文件夹颜色；[color] 为 null 表示恢复跟随主题。
+  Future<void> setFolderColor({
+    required String account,
+    required String folderId,
+    required FolderColorPreset? color,
+  }) async {
+    if (account.isEmpty) {
+      throw ArgumentError.value(account, 'account', '账号不能为空');
+    }
+    if (folderId.isEmpty) {
+      throw ArgumentError.value(folderId, 'folderId', '文件夹 id 不能为空');
+    }
+    final database = await db;
+    final rows = await database.query(
+      'folder_colors',
+      columns: ['color_id'],
+      where: 'account = ? AND folder_id = ?',
+      whereArgs: [account, folderId],
+      limit: 1,
+    );
+    final current = rows.isEmpty ? null : '${rows.first['color_id']}';
+    final next = color?.id;
+    if (current == next) return;
+    if (color == null) {
+      await database.delete(
+        'folder_colors',
+        where: 'account = ? AND folder_id = ?',
+        whereArgs: [account, folderId],
+      );
+    } else {
+      await database.insert('folder_colors', {
+        'account': account,
+        'folder_id': folderId,
+        'color_id': color.id,
+        'updated_at': DateTime.now().millisecondsSinceEpoch,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    }
+    _touchFolderColors();
+  }
+
+  /// 网盘服务确认删除文件夹后清理对应颜色。
+  Future<void> removeFolderColors(
+    String account,
+    Iterable<String> folderIds,
+  ) async {
+    final ids = folderIds.where((id) => id.isNotEmpty).toList();
+    if (account.isEmpty || ids.isEmpty) return;
+    final database = await db;
+    final placeholders = List.filled(ids.length, '?').join(', ');
+    final changed = await database.delete(
+      'folder_colors',
+      where: 'account = ? AND folder_id IN ($placeholders)',
+      whereArgs: [account, ...ids],
+    );
+    if (changed > 0) _touchFolderColors();
+  }
+
+  Future<void> clearFolderColors(String account) async {
+    if (account.isEmpty) return;
+    final database = await db;
+    final changed = await database.delete(
+      'folder_colors',
+      where: 'account = ?',
+      whereArgs: [account],
+    );
+    if (changed > 0) _touchFolderColors();
+  }
+
+  Future<void> clearOtherFolderColors(String account) async {
+    final database = await db;
+    final changed = await database.delete(
+      'folder_colors',
+      where: 'account != ?',
+      whereArgs: [account],
+    );
+    if (changed > 0) _touchFolderColors();
+  }
+
   // ------------------------------------------------------------------ recents
 
   Future<void> addRecent({
@@ -1020,7 +1145,13 @@ class AppDb {
       where: 'account = ?',
       whereArgs: [account],
     );
+    await database.delete(
+      'folder_colors',
+      where: 'account = ?',
+      whereArgs: [account],
+    );
     _touch();
+    _touchFolderColors();
   }
 
   /// 删除某条最近使用记录（首页条目菜单的「删除此条记录」）。
@@ -1047,12 +1178,19 @@ class AppDb {
     bool favorites = true,
     bool pins = true,
     bool recents = true,
+    bool? folderColors,
   }) async {
     final database = await db;
+    // 旧的单项导出调用没有第四个参数：只要显式关掉过原有任一项，就按旧的
+    // 裁剪语义不附带颜色；无参导出仍包含全部本地表。备份服务显式传第四个
+    // 开关，因此“文件夹颜色”始终由备份分项单独控制。
+    final includeFolderColors = folderColors ?? (favorites && pins && recents);
     return {
       if (favorites) 'favorites': await database.query('favorites'),
       if (pins) 'pins': groupByAccount(await database.query('pins')),
       if (recents) 'recents': groupByAccount(await database.query('recents')),
+      if (includeFolderColors)
+        'folder_colors': groupByAccount(await database.query('folder_colors')),
     };
   }
 
@@ -1086,6 +1224,7 @@ class AppDb {
       'share_url',
       'opened_at',
     ],
+    'folder_colors': ['account', 'folder_id', 'color_id', 'updated_at'],
   };
 
   /// 恢复：整表替换备份里的数据，忽略未知列与非 Map 行。
@@ -1099,6 +1238,7 @@ class AppDb {
     bool mergeFavorites = false,
   }) async {
     final database = await db;
+    final touchesFolderColors = data.containsKey('folder_colors');
     await database.transaction((txn) async {
       for (final table in _tableColumns.keys) {
         final raw = data[table];
@@ -1157,5 +1297,6 @@ class AppDb {
       }
     });
     _touch();
+    if (touchesFolderColors) _touchFolderColors();
   }
 }

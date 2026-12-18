@@ -165,6 +165,7 @@ class BackupPreviewDetails extends StatelessWidget {
           switch (section) {
             BackupSection.settings => l10n.backupSectionSettings,
             BackupSection.favorites => l10n.backupSectionFavorites,
+            BackupSection.folderColors => l10n.backupSectionFolderColors,
             BackupSection.quick => l10n.backupSectionQuick,
             BackupSection.recents => l10n.backupSectionRecents,
             BackupSection.cookies => l10n.backupSectionCookies,

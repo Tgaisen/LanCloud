@@ -770,7 +770,7 @@ abstract class AppLocalizations {
   /// No description provided for @clearUsageDataSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'清除此账号相关数据，如快速访问、最近使用'**
+  /// **'清除此账号相关数据，包括快速访问、最近使用和文件夹颜色'**
   String get clearUsageDataSubtitle;
 
   /// No description provided for @cancel.
@@ -2072,8 +2072,20 @@ abstract class AppLocalizations {
   /// No description provided for @clearDataOtherAccountsSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'其他账号的相关数据，如快速访问、最近使用'**
+  /// **'其他账号的快速访问与最近使用'**
   String get clearDataOtherAccountsSubtitle;
+
+  /// No description provided for @clearDataFolderColors.
+  ///
+  /// In zh, this message translates to:
+  /// **'此账号的文件夹颜色'**
+  String get clearDataFolderColors;
+
+  /// No description provided for @clearDataOtherAccountFolderColors.
+  ///
+  /// In zh, this message translates to:
+  /// **'其他账号的文件夹颜色'**
+  String get clearDataOtherAccountFolderColors;
 
   /// No description provided for @clearDataLogs.
   ///
@@ -2566,6 +2578,168 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'可设置或关闭访问密码'**
   String get accessPasswordSubtitle;
+
+  /// No description provided for @changeFolderColor.
+  ///
+  /// In zh, this message translates to:
+  /// **'更改颜色'**
+  String get changeFolderColor;
+
+  /// No description provided for @folderColorPickerTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择颜色'**
+  String get folderColorPickerTitle;
+
+  /// No description provided for @folderColorFollowTheme.
+  ///
+  /// In zh, this message translates to:
+  /// **'跟随主题'**
+  String get folderColorFollowTheme;
+
+  /// No description provided for @folderColorSaveFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存文件夹颜色失败'**
+  String get folderColorSaveFailed;
+
+  /// No description provided for @folderColorBrown.
+  ///
+  /// In zh, this message translates to:
+  /// **'棕色'**
+  String get folderColorBrown;
+
+  /// No description provided for @folderColorMutedRed.
+  ///
+  /// In zh, this message translates to:
+  /// **'暖红'**
+  String get folderColorMutedRed;
+
+  /// No description provided for @folderColorRed.
+  ///
+  /// In zh, this message translates to:
+  /// **'红色'**
+  String get folderColorRed;
+
+  /// No description provided for @folderColorCoral.
+  ///
+  /// In zh, this message translates to:
+  /// **'珊瑚红'**
+  String get folderColorCoral;
+
+  /// No description provided for @folderColorOrange.
+  ///
+  /// In zh, this message translates to:
+  /// **'橙色'**
+  String get folderColorOrange;
+
+  /// No description provided for @folderColorAmber.
+  ///
+  /// In zh, this message translates to:
+  /// **'琥珀色'**
+  String get folderColorAmber;
+
+  /// No description provided for @folderColorYellow.
+  ///
+  /// In zh, this message translates to:
+  /// **'黄色'**
+  String get folderColorYellow;
+
+  /// No description provided for @folderColorPaleYellow.
+  ///
+  /// In zh, this message translates to:
+  /// **'浅黄'**
+  String get folderColorPaleYellow;
+
+  /// No description provided for @folderColorLime.
+  ///
+  /// In zh, this message translates to:
+  /// **'青柠色'**
+  String get folderColorLime;
+
+  /// No description provided for @folderColorGreen.
+  ///
+  /// In zh, this message translates to:
+  /// **'绿色'**
+  String get folderColorGreen;
+
+  /// No description provided for @folderColorEmerald.
+  ///
+  /// In zh, this message translates to:
+  /// **'翠绿色'**
+  String get folderColorEmerald;
+
+  /// No description provided for @folderColorMint.
+  ///
+  /// In zh, this message translates to:
+  /// **'薄荷绿'**
+  String get folderColorMint;
+
+  /// No description provided for @folderColorAqua.
+  ///
+  /// In zh, this message translates to:
+  /// **'水绿色'**
+  String get folderColorAqua;
+
+  /// No description provided for @folderColorCyan.
+  ///
+  /// In zh, this message translates to:
+  /// **'青色'**
+  String get folderColorCyan;
+
+  /// No description provided for @folderColorSkyBlue.
+  ///
+  /// In zh, this message translates to:
+  /// **'天蓝色'**
+  String get folderColorSkyBlue;
+
+  /// No description provided for @folderColorBlue.
+  ///
+  /// In zh, this message translates to:
+  /// **'蓝色'**
+  String get folderColorBlue;
+
+  /// No description provided for @folderColorPeriwinkle.
+  ///
+  /// In zh, this message translates to:
+  /// **'长春花蓝'**
+  String get folderColorPeriwinkle;
+
+  /// No description provided for @folderColorLavender.
+  ///
+  /// In zh, this message translates to:
+  /// **'薰衣草紫'**
+  String get folderColorLavender;
+
+  /// No description provided for @folderColorPurple.
+  ///
+  /// In zh, this message translates to:
+  /// **'紫色'**
+  String get folderColorPurple;
+
+  /// No description provided for @folderColorMagenta.
+  ///
+  /// In zh, this message translates to:
+  /// **'洋红色'**
+  String get folderColorMagenta;
+
+  /// No description provided for @folderColorPink.
+  ///
+  /// In zh, this message translates to:
+  /// **'粉色'**
+  String get folderColorPink;
+
+  /// No description provided for @folderColorRose.
+  ///
+  /// In zh, this message translates to:
+  /// **'玫瑰色'**
+  String get folderColorRose;
+
+  /// No description provided for @folderColorTaupe.
+  ///
+  /// In zh, this message translates to:
+  /// **'灰褐色'**
+  String get folderColorTaupe;
 
   /// No description provided for @folderPassword.
   ///
@@ -4714,6 +4888,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'收藏夹'**
   String get backupSectionFavorites;
+
+  /// No description provided for @backupSectionFolderColors.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件夹颜色'**
+  String get backupSectionFolderColors;
+
+  /// No description provided for @backupSectionFolderColorsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'各账号的文件夹颜色设置'**
+  String get backupSectionFolderColorsHint;
 
   /// No description provided for @backupSectionQuick.
   ///

@@ -2722,6 +2722,7 @@ class Md3ListItem extends StatefulWidget {
     this.selected = false,
     this.iconBoxColor,
     this.iconColor,
+    this.iconFill,
     this.iconIndicator,
     this.onIconTap,
     this.bottom,
@@ -2754,6 +2755,9 @@ class Md3ListItem extends StatefulWidget {
 
   /// 图标颜色，默认主题强调色（文件夹用主色，文件传类型色）。
   final Color? iconColor;
+
+  /// Material Symbols 的 FILL 轴；文件夹设置固定颜色时传 1 显示实心。
+  final double? iconFill;
 
   /// 图标块右上角的状态标记；不参与读屏，状态语义由副标题表达。
   final Widget? iconIndicator;
@@ -2874,6 +2878,7 @@ class _Md3ListItemState extends State<Md3ListItem>
                                     size: 22,
                                     color: widget.iconColor ?? scheme.primary,
                                     selectedColor: scheme.primary,
+                                    fill: widget.iconFill,
                                   ),
                                 ),
                                 if (widget.iconIndicator != null)
@@ -3857,6 +3862,7 @@ class PropertyHeaderCard extends StatelessWidget {
     this.desc = '',
     this.loading = false,
     this.iconColor,
+    this.iconFill,
     this.iconBoxColor,
     this.backgroundColor,
   });
@@ -3869,6 +3875,9 @@ class PropertyHeaderCard extends StatelessWidget {
 
   /// 图标颜色，默认用主题强调色（与文件夹图标一致）。
   final Color? iconColor;
+
+  /// Material Symbols 的 FILL 轴；彩色文件夹传 1，默认空心为 0。
+  final double? iconFill;
 
   /// 图标块底色，默认 surfaceContainerLowest（与网盘页文件项目一致）。
   final Color? iconBoxColor;
@@ -3916,6 +3925,7 @@ class PropertyHeaderCard extends StatelessWidget {
                       icon,
                       size: 22,
                       color: iconColor ?? scheme.primary,
+                      fill: iconFill,
                     ),
                   ),
                   const SizedBox(width: 14),

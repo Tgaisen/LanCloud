@@ -23,6 +23,7 @@ import '../core/drive_state.dart';
 import '../core/duplicate_files.dart';
 import '../core/file_picker_channel.dart';
 import '../core/file_name_collation.dart';
+import '../core/folder_colors.dart';
 import '../core/list_home_settings_state.dart';
 import '../core/navigation_appearance_settings_state.dart';
 import '../core/navigation_state.dart';
@@ -37,6 +38,7 @@ import 'app_icons.dart';
 import 'common.dart';
 import 'download_mark.dart';
 import 'duplicate_file_sheet.dart';
+import 'folder_color_picker.dart';
 import 'm3e.dart';
 import 'reduce_motion.dart';
 import 'rename_dialogs.dart';
@@ -126,6 +128,7 @@ enum _FolderMenuAction {
   properties,
   toggleQuickAccess,
   copyLink,
+  changeColor,
   password,
   rename,
   editDescription,
@@ -251,6 +254,11 @@ Future<_FolderMenuAction?> _showFolderActionMenu(
     ),
   ];
   final modifyingItems = <M3eMenuItem<_FolderMenuAction>>[
+    M3eMenuItem(
+      value: _FolderMenuAction.changeColor,
+      label: l10n.changeFolderColor,
+      icon: Icons.palette_outlined,
+    ),
     M3eMenuItem(
       value: _FolderMenuAction.password,
       label: l10n.accessPassword,
@@ -389,6 +397,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
   late String _folderId = widget.initialFolderId;
   List<PathNode> _path = [];
   List<LzFolder> _folders = [];
+  Map<String, FolderColorPreset> _folderColors = const {};
   List<LzFile> _files = [];
   int _page = 1;
   bool _hasMore = false;
@@ -481,6 +490,8 @@ class _DrivePageState extends ConsumerState<DrivePage>
     _navigation = ref.read(navigationStateProvider);
     _drive = ref.read(driveStateProvider);
     _db = ref.read(appDbProvider);
+    _db.folderColorRevision.addListener(_onFolderColorsChanged);
+    unawaited(_loadFolderColors());
     _cacheSettings = ref.read(cachePageSettingsStateProvider);
     _listHome = ref.read(listHomeSettingsStateProvider);
     _appearance = ref.read(navigationAppearanceSettingsStateProvider);
@@ -509,6 +520,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _db.folderColorRevision.removeListener(_onFolderColorsChanged);
     _drive.removeDriveProbe(_dropProbe);
     _keyboardUp.dispose();
     _drive.folderRequest.removeListener(_onDriveFolderRequest);
@@ -1263,6 +1275,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
   }
 
   Future<void> _load({bool force = false, bool animateEnter = false}) async {
+    unawaited(_loadFolderColors());
     final client = _activeClient();
     if (client == null) return;
     _cancelListingRequest();
@@ -2336,6 +2349,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
   }) async {
     final fileIdList = fileIds.toList();
     final folderIdList = folderIds.toList();
+    final activeUid = _accounts.store.activeUid ?? '';
     final total = fileIdList.length + folderIdList.length;
     if (total == 0) {
       return (
@@ -2407,6 +2421,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
     );
     if (deletedFolderIds.isNotEmpty) {
       await _db.removePins(deletedFolderIds.toList());
+      await _db.removeFolderColors(activeUid, deletedFolderIds);
     }
     if (mounted && (deletedFileIds.isNotEmpty || deletedFolderIds.isNotEmpty)) {
       await _removeItemsWithAnimation(
@@ -3460,6 +3475,52 @@ class _DrivePageState extends ConsumerState<DrivePage>
     }
   }
 
+  void _onFolderColorsChanged() {
+    unawaited(_loadFolderColors());
+  }
+
+  /// 读取当前账号的文件夹颜色；账号在读取期间切换时丢弃旧结果。
+  Future<void> _loadFolderColors() async {
+    final uid = _accounts.store.activeUid ?? '';
+    try {
+      final colors = await _db.folderColors(uid);
+      if (!mounted || (_accounts.store.activeUid ?? '') != uid) return;
+      setState(() => _folderColors = Map.unmodifiable(colors));
+    } catch (_) {
+      // 本地读取失败时按跟随主题显示，不影响网盘目录本身。
+    }
+  }
+
+  /// 打开颜色面板并把类型化结果写入本地库。
+  Future<void> _changeFolderColor(LzFolder folder) async {
+    final result = await showFolderColorPicker(
+      context,
+      selected: _folderColors[folder.id],
+    );
+    if (result == null || !mounted) return;
+    final uid = _accounts.store.activeUid ?? '';
+    if (uid.isEmpty) return;
+    try {
+      await _db.setFolderColor(
+        account: uid,
+        folderId: folder.id,
+        color: result.preset,
+      );
+      if (!mounted) return;
+      setState(() {
+        final next = Map<String, FolderColorPreset>.of(_folderColors);
+        if (result.preset == null) {
+          next.remove(folder.id);
+        } else {
+          next[folder.id] = result.preset!;
+        }
+        _folderColors = Map.unmodifiable(next);
+      });
+    } catch (_) {
+      if (mounted) showAppToast(context, context.l10n.folderColorSaveFailed);
+    }
+  }
+
   /// 文件夹改名 / 简介 / 密码变化后同步到列表、路径与缓存。
   void _applyFolderUpdate(
     String folderId, {
@@ -3726,6 +3787,8 @@ class _DrivePageState extends ConsumerState<DrivePage>
         await _toggleFolderQuickAccess(folder);
       case _FolderMenuAction.copyLink:
         await _copyFolderShareLink(folder);
+      case _FolderMenuAction.changeColor:
+        await _changeFolderColor(folder);
       case _FolderMenuAction.password:
         await _setFolderPasswd(folder);
       case _FolderMenuAction.rename:
@@ -4080,8 +4143,11 @@ class _DrivePageState extends ConsumerState<DrivePage>
     if (client == null) return false;
     // 删的是当前所在目录：删除成功后这个目录已经不存在了，要退回上一级
     final deletingCurrent = folder.id == _folderId;
+    final activeUid = _accounts.store.activeUid ?? '';
     try {
       await client.deleteItem(id: folder.id, isFile: false);
+      // 删除已经在服务端完成：即使页面随后被卸载，也要清理本地颜色。
+      await _db.removeFolderColors(activeUid, [folder.id]);
       if (!mounted) return true;
       // 删除的目录如果固定在快速访问里，一并移除
       await _db.removePin(folder.id);
@@ -4928,6 +4994,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
         _previewTarget!.id == folder.id;
     final selected = _selectedFolders.contains(folder.id);
     final highlighted = selected || previewed;
+    final colorPreset = _folderColors[folder.id];
     final item = _AnimatedListItem(
       key: ValueKey('$_folderId-f-${folder.id}'),
       index: index,
@@ -4945,6 +5012,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
       child: grid
           ? _FolderTile(
               folder: folder,
+              colorPreset: colorPreset,
               selected: selected,
               previewed: previewed,
               selecting: _selecting,
@@ -4958,6 +5026,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
             )
           : _FolderRow(
               folder: folder,
+              colorPreset: colorPreset,
               selected: selected,
               previewed: previewed,
               selecting: _selecting,
@@ -5328,6 +5397,7 @@ class _Listing {
 class _FolderTile extends StatelessWidget {
   const _FolderTile({
     required this.folder,
+    required this.colorPreset,
     required this.selected,
     required this.previewed,
     required this.selecting,
@@ -5337,6 +5407,7 @@ class _FolderTile extends StatelessWidget {
   });
 
   final LzFolder folder;
+  final FolderColorPreset? colorPreset;
   final bool selected;
 
   /// 单条预览目标：用与悬停相同的轻量色层，不显示多选的勾选图标。
@@ -5412,8 +5483,9 @@ class _FolderTile extends StatelessWidget {
                               icon: Icons.folder,
                               selectedIcon: Icons.check_circle,
                               size: 21,
-                              color: scheme.primary,
+                              color: folderColorValue(context, colorPreset),
                               selectedColor: scheme.primary,
+                              fill: colorPreset == null ? 0 : 1,
                             ),
                           ),
                         ),
@@ -5628,6 +5700,7 @@ class _DriveRow extends StatelessWidget {
     this.downloadKey,
     this.locked = false,
     this.iconColor,
+    this.iconFill,
   });
 
   final IconData icon;
@@ -5656,6 +5729,9 @@ class _DriveRow extends StatelessWidget {
 
   /// 图标颜色：文件夹用主题强调色，文件按类型着色。
   final Color? iconColor;
+
+  /// Material Symbols 的 FILL 轴；彩色文件夹传 1，其余保持图标默认。
+  final double? iconFill;
 
   @override
   Widget build(BuildContext context) {
@@ -5723,6 +5799,7 @@ class _DriveRow extends StatelessWidget {
                               size: 22,
                               color: iconColor ?? scheme.onSurfaceVariant,
                               selectedColor: scheme.primary,
+                              fill: iconFill,
                             ),
                           ),
                         ),
@@ -5788,6 +5865,7 @@ class _DriveRow extends StatelessWidget {
 class _FolderRow extends StatelessWidget {
   const _FolderRow({
     required this.folder,
+    required this.colorPreset,
     required this.selected,
     required this.previewed,
     required this.selecting,
@@ -5797,6 +5875,7 @@ class _FolderRow extends StatelessWidget {
   });
 
   final LzFolder folder;
+  final FolderColorPreset? colorPreset;
   final bool selected;
   final bool previewed;
   final bool selecting;
@@ -5811,7 +5890,8 @@ class _FolderRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return _DriveRow(
       icon: Icons.folder,
-      iconColor: Theme.of(context).colorScheme.primary,
+      iconColor: folderColorValue(context, colorPreset),
+      iconFill: colorPreset == null ? 0 : 1,
       selected: selected,
       previewed: previewed,
       selecting: selecting,
@@ -6752,6 +6832,9 @@ class _FolderInfoSheetState extends ConsumerState<_FolderInfoSheet> {
     );
     if (!mounted || action == null) return;
     switch (action) {
+      case _FolderMenuAction.changeColor:
+        await widget.page._changeFolderColor(_folder);
+        if (mounted) setState(() {});
       case _FolderMenuAction.password:
         await _editPassword();
       case _FolderMenuAction.rename:
@@ -6829,11 +6912,14 @@ class _FolderInfoSheetState extends ConsumerState<_FolderInfoSheet> {
     final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
     final folder = _folder;
+    final colorPreset = widget.page._folderColors[widget.folder.id];
     final content = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         PropertyHeaderCard(
           icon: Icons.folder,
+          iconColor: folderColorValue(context, colorPreset),
+          iconFill: colorPreset == null ? 0 : 1,
           title: _name,
           desc: _desc ?? folder.desc,
           loading: _loading,
