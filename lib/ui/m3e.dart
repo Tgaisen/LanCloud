@@ -1008,9 +1008,9 @@ class M3eConnectedButtonGroup<T> extends StatelessWidget {
 /// **参考 M3 规范**：
 /// - 选择控件用 **radio button（单选）/ checkbox（多选）**——M3 列表明确
 ///   要求单选配 radio、多选配 checkbox，让人一眼看出能不能多选；
-/// - 选中行使用 `primaryContainer` 容器和 MD3E 的 16dp 外轮廓，文字与
-///   前导图标用配对的 `onPrimaryContainer`；radio / checkbox 仍保留，
-///   让选中不只是颜色变化；
+/// - 选中态由 radio / checkbox 表示；只有弹窗里的列表组会额外给选中行
+///   铺 `primaryContainer` 容器和 MD3E 的 16dp 外轮廓，文字与前导图标用
+///   配对的 `onPrimaryContainer`。页面正文里的选项列表保持连接式分组外观；
 /// - 语义上单选是 radio（`checked` + 互斥组），多选是 checkbox；控件自身
 ///   的语义排除掉，整行只有一个节点。
 class M3ePickTile extends StatelessWidget {
@@ -1042,8 +1042,7 @@ class M3ePickTile extends StatelessWidget {
   final String? subtitle;
   final Widget? leading;
 
-  /// 选中态：外层列表组填 `primaryContainer` 并展开到 16dp 圆角，
-  /// 行内文字与前导图标使用 `onPrimaryContainer`。
+  /// 是否选中。弹窗里的列表组会据此强调整行；页面正文只改变选择控件。
   final bool selected;
 
   final VoidCallback onTap;
@@ -1060,13 +1059,14 @@ class M3ePickTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final highlighted = selected && M3ePickHighlight.of(context);
     return Semantics(
       checked: selected,
       inMutuallyExclusiveGroup: singleSelect,
       enabled: enabled,
       child: ListTile(
         enabled: enabled,
-        selected: selected,
+        selected: highlighted,
         textColor: scheme.onSurface,
         iconColor: scheme.onSurfaceVariant,
         selectedColor: scheme.onPrimaryContainer,
@@ -1098,6 +1098,29 @@ class M3ePickTile extends StatelessWidget {
           : IgnorePointer(child: Opacity(opacity: 0.38, child: selector)),
     );
   }
+}
+
+/// 通知 [M3ePickTile] 是否启用整行选中高亮。
+///
+/// 只有弹窗里的列表组会开启：选中行铺 `primaryContainer` 并展开到 16dp
+/// 四角。页面正文中的选项列表只由 radio / checkbox 表示选中，行底色与
+/// 连接式分组圆角保持不变。
+class M3ePickHighlight extends InheritedWidget {
+  const M3ePickHighlight({
+    super.key,
+    required this.enabled,
+    required super.child,
+  });
+
+  final bool enabled;
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<M3ePickHighlight>()?.enabled ??
+      false;
+
+  @override
+  bool updateShouldNotify(M3ePickHighlight oldWidget) =>
+      enabled != oldWidget.enabled;
 }
 
 /// 设置类正文统一外边距：左右 16dp、顶部 8dp、底部 16dp。

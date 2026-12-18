@@ -4308,7 +4308,8 @@ class AdaptiveSliverRows extends StatelessWidget {
 /// MD3 Expressive 连接式列表（Connected）：
 /// - 组外侧圆角 [outerRadius]（默认 16dp），组内相邻处圆角 [innerRadius]（默认 4dp）
 /// - 条目之间用空白间隔（[gap]）而不是分割线
-/// - [isSelected] 命中的条目四角使用 [selectedRadius]，不被组内连接圆角裁剪
+/// - [isSelected] 命中（或 [highlightSelected] 时选中的 [M3ePickTile]）的条目
+///   四角使用 [selectedRadius]，不被组内连接圆角裁剪
 /// - 按下时未选中条目做 Shape Morphing（相邻条目的相邻角同步收圆）
 class SegmentedList extends StatefulWidget {
   const SegmentedList({
@@ -4322,6 +4323,7 @@ class SegmentedList extends StatefulWidget {
     this.innerRadius = 4,
     this.selectedRadius = kM3eSelectedListItemRadius,
     this.isSelected,
+    this.highlightSelected = false,
     this.pressedRadius = 28,
     this.gap = 2,
     this.adaptive = false,
@@ -4349,6 +4351,14 @@ class SegmentedList extends StatefulWidget {
 
   /// 根据条目下标判断是否为多选选中态。
   final bool Function(int index)? isSelected;
+
+  /// 是否为列表里的 [M3ePickTile] 启用整行选中高亮。
+  ///
+  /// 开启后，选中的 [M3ePickTile] 会切到 [selectedColor]（默认
+  /// `primaryContainer`）并展开到 [selectedRadius] 四角；关闭时只由
+  /// radio / checkbox 表示选中，选中行保持连接式分组圆角与容器色。
+  /// 弹窗预设 [DialogListGroup] / [SheetListGroup] 会开启。
+  final bool highlightSelected;
 
   /// 按下时该条目的圆角。
   final double pressedRadius;
@@ -4385,6 +4395,7 @@ class _SegmentedListState extends State<SegmentedList> {
   bool _isSelected(int index) {
     final callback = widget.isSelected;
     if (callback != null) return callback(index);
+    if (!widget.highlightSelected) return false;
     return switch (widget.children[index]) {
       M3ePickTile(:final selected) => selected,
       _ => false,
@@ -4481,12 +4492,15 @@ class _SegmentedListState extends State<SegmentedList> {
     );
   }
 
+  Widget _withHighlightScope(Widget child) =>
+      M3ePickHighlight(enabled: widget.highlightSelected, child: child);
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final count = widget.children.length;
     if (!widget.adaptive) {
-      return _singleColumn(context, scheme, count);
+      return _withHighlightScope(_singleColumn(context, scheme, count));
     }
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
@@ -4500,20 +4514,22 @@ class _SegmentedListState extends State<SegmentedList> {
         if (widget.adaptive && columns > 1) {
           // 多列：每个条目独立成卡（四周都是外侧圆角，按下时整体放大），
           // 行优先铺开；条目自带的底色已经负责区分，不需要再套分组容器。
-          return Padding(
-            padding: widget.margin,
-            child: AdaptiveListRows(
-              spacing: widget.adaptiveSpacing,
-              minItemWidth: widget.minItemWidth,
-              maxColumns: widget.maxColumns,
-              children: [
-                for (var i = 0; i < count; i++)
-                  _item(context, scheme, i, 1, standalone: true),
-              ],
+          return _withHighlightScope(
+            Padding(
+              padding: widget.margin,
+              child: AdaptiveListRows(
+                spacing: widget.adaptiveSpacing,
+                minItemWidth: widget.minItemWidth,
+                maxColumns: widget.maxColumns,
+                children: [
+                  for (var i = 0; i < count; i++)
+                    _item(context, scheme, i, 1, standalone: true),
+                ],
+              ),
             ),
           );
         }
-        return _singleColumn(context, scheme, count);
+        return _withHighlightScope(_singleColumn(context, scheme, count));
       },
     );
   }
@@ -4554,6 +4570,7 @@ class SheetListGroup extends StatelessWidget {
   Widget build(BuildContext context) => SegmentedList(
     color: color ?? Theme.of(context).colorScheme.surfaceContainer,
     margin: margin,
+    highlightSelected: true,
     children: children,
   );
 }
@@ -4770,6 +4787,7 @@ class DialogListGroup extends StatelessWidget {
   Widget build(BuildContext context) => SegmentedList(
     color: Theme.of(context).colorScheme.surfaceContainerHighest,
     margin: margin,
+    highlightSelected: true,
     children: children,
   );
 }

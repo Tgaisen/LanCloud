@@ -36,6 +36,9 @@ enum _ProfileDeepPage { backupOptions, licenseDetail }
 
 enum _ProfilePaneTransition { topLevel, forward, backward }
 
+/// 右窗格层级前进 / 返回时的 Shared Axis 时长，与设置层级保持同一节奏。
+const Duration _kSharedAxisPaneTransitionDuration = Duration(milliseconds: 300);
+
 enum _AccountSwitcherAction { updateCurrentAccount }
 
 enum _PersonalCenterTarget { web, mobile }
@@ -191,7 +194,8 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
 
   /// 右窗格切换身份。备份选项是备份内容发起的异步子页，进入后要保留
   /// [BackupContent] 的 State，否则确认选项后的保存/落盘 continuation 会
-  /// 因原 State 已卸载而直接返回。
+  /// 因原 State 已卸载而直接返回；因此备份内的深层切换由
+  /// [_SharedAxisPaneReveal] 在原位完成，不再更换外层窗格 key。
   Object get _paneSwitcherKey =>
       _subPage == ProfileSubPage.backup ? (_detail, _subPage) : _paneKey;
 
@@ -933,7 +937,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
                             ? Duration.zero
                             : _paneTransition == _ProfilePaneTransition.topLevel
                             ? kTopLevelTransitionDuration
-                            : const Duration(milliseconds: 300),
+                            : _kSharedAxisPaneTransitionDuration,
                         reverse:
                             _paneTransition == _ProfilePaneTransition.backward,
                         layoutBuilder: (entries) =>
@@ -1017,15 +1021,8 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
       final backupKey = (_detail, _subPage, null, null);
       final showingOptions = deep == _ProfileDeepPage.backupOptions;
       final optionsController = _backupOptionsController;
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          Offstage(
-            offstage: showingOptions,
-            child: _buildBackupContentPane(context, scrollKey: backupKey),
-          ),
-          if (showingOptions && optionsController != null)
-            _paneScrollView(
+      final options = showingOptions && optionsController != null
+          ? _paneScrollView(
               context,
               controller: _paneScroll(_paneKey),
               children: [
@@ -1039,8 +1036,12 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
                   onResult: _completeBackupOptions,
                 ),
               ],
-            ),
-        ],
+            )
+          : null;
+      return _SharedAxisPaneReveal(
+        showingTop: options != null,
+        bottom: _buildBackupContentPane(context, scrollKey: backupKey),
+        top: options,
       );
     }
     if (deep == _ProfileDeepPage.licenseDetail) {
@@ -1465,6 +1466,141 @@ class _ProfileDetailPaneSurface extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// 在同一窗格内用水平 Shared Axis 叠出 / 退回上层内容。
+///
+/// [bottom] 始终保持挂载（上层显示时只是 Offstage），这样「备份与恢复」里
+/// 进入「立即备份 / 备份选项」再返回时，[BackupContent] 的 State 与异步
+/// 保存流程不会因转场被卸载。上层退场期间保留最后一份内容直到动画结束。
+class _SharedAxisPaneReveal extends StatefulWidget {
+  const _SharedAxisPaneReveal({
+    required this.showingTop,
+    required this.bottom,
+    this.top,
+  });
+
+  final bool showingTop;
+  final Widget bottom;
+  final Widget? top;
+
+  @override
+  State<_SharedAxisPaneReveal> createState() => _SharedAxisPaneRevealState();
+}
+
+class _SharedAxisPaneRevealState extends State<_SharedAxisPaneReveal>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  Widget? _top;
+  int _presentation = 0;
+  bool _showingTop = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: _kSharedAxisPaneTransitionDuration,
+    );
+    _showingTop = widget.showingTop && widget.top != null;
+    if (_showingTop) {
+      _top = widget.top;
+      _presentation = 1;
+      _controller.value = 1;
+    }
+    _controller.addStatusListener(_handleStatus);
+  }
+
+  void _handleStatus(AnimationStatus status) {
+    if (!mounted) return;
+    if (status == AnimationStatus.completed && _showingTop) {
+      // 转场结束这一刻刷新 Offstage，让底层真正退出绘制、命中与语义树。
+      setState(() {});
+      return;
+    }
+    if (status == AnimationStatus.dismissed && !_showingTop && _top != null) {
+      setState(() => _top = null);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _SharedAxisPaneReveal oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nextShowing = widget.showingTop && widget.top != null;
+    if (nextShowing) {
+      // 仍在上层时跟随父级最新内容，保持同一个页面 State。
+      _top = widget.top;
+    }
+    if (nextShowing == _showingTop) return;
+    _showingTop = nextShowing;
+    if (nextShowing) {
+      _presentation += 1;
+      if (reduceMotionOf(context)) {
+        _controller.value = 1;
+      } else {
+        _controller.forward(from: 0);
+      }
+      return;
+    }
+    if (reduceMotionOf(context)) {
+      _top = null;
+      _controller.value = 0;
+    } else {
+      _controller.reverse(from: 1);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.removeStatusListener(_handleStatus);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final top = _top;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Offstage(
+          // 上层稳定显示后把底层移出布局；转场期间两层都参与 Shared Axis。
+          offstage: _showingTop && _controller.isCompleted,
+          child: ExcludeSemantics(
+            excluding: _showingTop,
+            child: IgnorePointer(
+              ignoring: _showingTop,
+              child: SharedAxisTransition(
+                animation: const AlwaysStoppedAnimation<double>(1),
+                secondaryAnimation: _controller,
+                transitionType: SharedAxisTransitionType.horizontal,
+                fillColor: Colors.transparent,
+                child: widget.bottom,
+              ),
+            ),
+          ),
+        ),
+        if (top != null)
+          IgnorePointer(
+            ignoring: !_showingTop,
+            child: ExcludeSemantics(
+              excluding: !_showingTop,
+              child: SharedAxisTransition(
+                animation: _controller,
+                secondaryAnimation: const AlwaysStoppedAnimation<double>(0),
+                transitionType: SharedAxisTransitionType.horizontal,
+                fillColor: Colors.transparent,
+                child: KeyedSubtree(
+                  key: ValueKey<int>(_presentation),
+                  child: top,
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

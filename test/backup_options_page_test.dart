@@ -81,6 +81,58 @@ void main() {
     expect(result, isNull);
   });
 
+  testWidgets('页面内备份内容选项：选中只更新复选框，不展开圆角也不填主容器色', (tester) async {
+    await tester.pumpWidget(
+      _host(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showBackupOptionsPage(
+              context,
+              initialSections: const {},
+              confirmLabel: '继续',
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    final target = find.descendant(
+      of: find.byType(BackupOptionsPage),
+      matching: find.text('收藏夹'),
+    );
+    await tester.ensureVisible(target);
+    await tester.pumpAndSettle();
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+
+    final tileFinder = find.widgetWithText(M3ePickTile, '收藏夹');
+    expect(tester.widget<M3ePickTile>(tileFinder).selected, isTrue);
+    expect(
+      tester
+          .widget<Checkbox>(
+            find.descendant(of: tileFinder, matching: find.byType(Checkbox)),
+          )
+          .value,
+      isTrue,
+    );
+    final scheme = Theme.of(tester.element(tileFinder)).colorScheme;
+    final row = find
+        .ancestor(of: tileFinder, matching: find.byType(AnimatedContainer))
+        .first;
+    final decoration =
+        tester.widget<AnimatedContainer>(row).decoration! as BoxDecoration;
+    expect(decoration.color, scheme.surfaceContainerLow);
+    expect(decoration.borderRadius, BorderRadius.circular(4));
+    final listTile = tester.widget<ListTile>(
+      find.descendant(of: tileFinder, matching: find.byType(ListTile)),
+    );
+    expect(listTile.selected, isFalse);
+    expect(listTile.textColor, scheme.onSurface);
+  });
+
   testWidgets('首次设置备份密码可以显示；敏感内容强制加密', (tester) async {
     BackupOptionsResult? result;
     await tester.pumpWidget(
