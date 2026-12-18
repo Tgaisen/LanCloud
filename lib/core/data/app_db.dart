@@ -1120,17 +1120,21 @@ class AppDb {
     _touch();
   }
 
-  /// 清掉除 [account] 以外其它账号的快速访问与最近使用
+  /// 清掉除 [account] 以外其它账号的快速访问、最近使用与文件夹颜色
   /// （「清除数据」的「其他账号数据」；account 为空的旧数据同样算「其它」）。
   Future<void> clearOtherUsageData(String account) async {
     final database = await db;
-    await database.delete('pins', where: 'account != ?', whereArgs: [account]);
-    await database.delete(
-      'recents',
-      where: 'account != ?',
-      whereArgs: [account],
-    );
+    final removedFolderColors = await database.transaction<int>((txn) async {
+      await txn.delete('pins', where: 'account != ?', whereArgs: [account]);
+      await txn.delete('recents', where: 'account != ?', whereArgs: [account]);
+      return txn.delete(
+        'folder_colors',
+        where: 'account != ?',
+        whereArgs: [account],
+      );
+    });
     _touch();
+    if (removedFolderColors > 0) _touchFolderColors();
   }
 
   /// 移除某个账号在本机留下的使用数据：快速访问与最近使用。

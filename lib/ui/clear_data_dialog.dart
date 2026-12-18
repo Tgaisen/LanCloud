@@ -10,7 +10,6 @@ enum ClearDataOption {
   recents,
   folderColors,
   otherAccounts,
-  otherAccountFolderColors,
   logs,
   registry,
 }
@@ -80,7 +79,6 @@ Future<ClearDataDialogResult?> showClearDataDialog(
                 group(l10n.clearDataGroupOthers, [
                   ...selectionRows([
                     ClearDataOption.otherAccounts,
-                    ClearDataOption.otherAccountFolderColors,
                     ClearDataOption.logs,
                     if (showWindowsRegistryAction) ClearDataOption.registry,
                   ]),
@@ -219,8 +217,6 @@ String _clearDataName(AppLocalizations l10n, ClearDataOption option) =>
       ClearDataOption.recents => l10n.recent,
       ClearDataOption.folderColors => l10n.clearDataFolderColors,
       ClearDataOption.otherAccounts => l10n.clearDataOtherAccounts,
-      ClearDataOption.otherAccountFolderColors =>
-        l10n.clearDataOtherAccountFolderColors,
       ClearDataOption.logs => l10n.clearDataLogs,
       ClearDataOption.registry => l10n.clearDataRegistry,
     };

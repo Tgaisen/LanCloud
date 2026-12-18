@@ -18,9 +18,13 @@ Future<FolderColorSelection?> showFolderColorPicker(
   BuildContext context, {
   FolderColorPreset? selected,
 }) {
-  return showAppSheet<FolderColorSelection>(
-    context,
-    child: _FolderColorPicker(selected: selected),
+  return showDialog<FolderColorSelection>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      scrollable: true,
+      title: Text(dialogContext.l10n.folderColorPickerTitle),
+      content: _FolderColorPicker(selected: selected),
+    ),
   );
 }
 
@@ -109,57 +113,34 @@ class _FolderColorPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              l10n.folderColorPickerTitle,
-              style: theme.textTheme.titleLarge,
+    // AlertDialog 会用 IntrinsicWidth 测量内容，不能在其中放 LayoutBuilder；
+    // 沿用表单弹窗的宽度计算，保留宽屏 8 列、窄屏 6 列。
+    final contentWidth = dialogFormWidth(context).clamp(0.0, 440.0).toDouble();
+    final columns = contentWidth >= 420 ? 8 : 6;
+    const spacing = 4.0;
+    final width = (contentWidth - spacing * (columns - 1)) / columns;
+    return SizedBox(
+      width: contentWidth,
+      child: Wrap(
+        spacing: spacing,
+        runSpacing: 4,
+        children: [
+          _FolderColorSwatch(
+            preset: null,
+            label: _folderColorLabel(l10n, null),
+            color: folderColorValue(context, null),
+            selected: selected == null,
+            width: width,
+          ),
+          for (final preset in FolderColorPreset.values)
+            _FolderColorSwatch(
+              preset: preset,
+              label: _folderColorLabel(l10n, preset),
+              color: folderColorValue(context, preset),
+              selected: selected == preset,
+              width: width,
             ),
-            const SizedBox(height: 16),
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final columns = constraints.maxWidth >= 420 ? 8 : 6;
-                    const spacing = 4.0;
-                    final width =
-                        (constraints.maxWidth - spacing * (columns - 1)) /
-                        columns;
-                    return Wrap(
-                      spacing: spacing,
-                      runSpacing: 4,
-                      children: [
-                        _FolderColorSwatch(
-                          preset: null,
-                          label: _folderColorLabel(l10n, null),
-                          color: folderColorValue(context, null),
-                          selected: selected == null,
-                          width: width,
-                        ),
-                        for (final preset in FolderColorPreset.values)
-                          _FolderColorSwatch(
-                            preset: preset,
-                            label: _folderColorLabel(l10n, preset),
-                            color: folderColorValue(context, preset),
-                            selected: selected == preset,
-                            width: width,
-                          ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ),
-          ],
-        ),
+        ],
       ),
     );
   }

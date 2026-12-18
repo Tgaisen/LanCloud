@@ -71,6 +71,14 @@ void main() {
       isNull,
     );
     expect(
+      tester.getTopLeft(find.text('最近使用')).dy,
+      lessThan(tester.getTopLeft(find.text('文件夹颜色')).dy),
+    );
+    expect(
+      tester.getTopLeft(find.text('文件夹颜色')).dy,
+      lessThan(tester.getTopLeft(find.text('账号列表与 Cookie')).dy),
+    );
+    expect(
       tester
           .widget<TextField>(
             find.byKey(const ValueKey('backup-options-passphrase')),

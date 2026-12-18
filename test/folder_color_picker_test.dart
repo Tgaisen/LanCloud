@@ -28,6 +28,8 @@ void main() {
 
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(BottomSheet), findsNothing);
     expect(find.text('选择颜色'), findsOneWidget);
     for (final preset in [null, ...FolderColorPreset.values]) {
       expect(

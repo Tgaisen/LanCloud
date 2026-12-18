@@ -2072,20 +2072,14 @@ abstract class AppLocalizations {
   /// No description provided for @clearDataOtherAccountsSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'其他账号的快速访问与最近使用'**
+  /// **'其他账号的快速访问、最近使用、文件夹颜色等数据'**
   String get clearDataOtherAccountsSubtitle;
 
   /// No description provided for @clearDataFolderColors.
   ///
   /// In zh, this message translates to:
-  /// **'此账号的文件夹颜色'**
+  /// **'文件夹颜色'**
   String get clearDataFolderColors;
-
-  /// No description provided for @clearDataOtherAccountFolderColors.
-  ///
-  /// In zh, this message translates to:
-  /// **'其他账号的文件夹颜色'**
-  String get clearDataOtherAccountFolderColors;
 
   /// No description provided for @clearDataLogs.
   ///

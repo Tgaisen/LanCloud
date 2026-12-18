@@ -1122,14 +1122,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get clearDataOtherAccountsSubtitle =>
-      'Quick access and recent items for other accounts';
+      'Quick access, recent items, folder colors, and similar data for other accounts';
 
   @override
-  String get clearDataFolderColors => 'This account\'s folder colors';
-
-  @override
-  String get clearDataOtherAccountFolderColors =>
-      'Other accounts\' folder colors';
+  String get clearDataFolderColors => 'Folder colors';
 
   @override
   String get clearDataLogs => 'App logs';

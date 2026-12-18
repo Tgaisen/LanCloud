@@ -589,10 +589,10 @@ void main() {
     // 选项与说明
     expect(find.text('快速访问'), findsOneWidget);
     expect(find.text('最近使用'), findsOneWidget);
-    expect(find.text('此账号的文件夹颜色'), findsOneWidget);
+    expect(find.text('文件夹颜色'), findsOneWidget);
     expect(find.text('其他账号数据'), findsOneWidget);
-    expect(find.text('其他账号的快速访问与最近使用'), findsOneWidget);
-    expect(find.text('其他账号的文件夹颜色'), findsOneWidget);
+    expect(find.text('其他账号的快速访问、最近使用、文件夹颜色等数据'), findsOneWidget);
+    expect(find.text('其他账号的文件夹颜色'), findsNothing);
     expect(find.text('运行日志'), findsOneWidget);
     // 注册表项目只有 Windows 端才有
     expect(find.text('注册表项目'), findsNothing);

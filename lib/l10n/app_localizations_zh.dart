@@ -1068,13 +1068,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get clearDataOtherAccounts => '其他账号数据';
 
   @override
-  String get clearDataOtherAccountsSubtitle => '其他账号的快速访问与最近使用';
+  String get clearDataOtherAccountsSubtitle => '其他账号的快速访问、最近使用、文件夹颜色等数据';
 
   @override
-  String get clearDataFolderColors => '此账号的文件夹颜色';
-
-  @override
-  String get clearDataOtherAccountFolderColors => '其他账号的文件夹颜色';
+  String get clearDataFolderColors => '文件夹颜色';
 
   @override
   String get clearDataLogs => '运行日志';
