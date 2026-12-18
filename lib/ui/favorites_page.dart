@@ -789,6 +789,9 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
             : null,
         title: item.displayName,
         subtitle: _subtitle(item),
+        semanticsType: isFolder
+            ? l10n.folder
+            : fileKindLabel(fileKindFor(item.name), l10n),
         titleMaxLines: 2,
         subtitleMaxLines: 2,
         selected: selected,

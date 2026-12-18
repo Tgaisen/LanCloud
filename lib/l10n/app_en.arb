@@ -522,6 +522,7 @@
   "folderInfoSubtitle": "Change name and description",
   "accessPassword": "Access password",
   "accessPasswordSubtitle": "Set or disable the access password",
+  "accessPasswordSet": "Access password set",
   "changeFolderColor": "Change color",
   "folderColorPickerTitle": "Choose a color",
   "folderColorFollowTheme": "Follow theme",
@@ -549,6 +550,14 @@
   "folderColorPink": "Pink",
   "folderColorRose": "Rose",
   "folderColorTaupe": "Taupe",
+  "folderWithColor": "Folder color: {color}",
+  "@folderWithColor": {
+    "placeholders": {
+      "color": {
+        "type": "String"
+      }
+    }
+  },
   "folderPassword": "Folder password",
   "filePassword": "File password",
   "enablePassword": "Enable access password",
@@ -737,7 +746,24 @@
   "folderActions": "Folder actions",
   "fileActions": "File actions",
   "downloaded": "Downloaded",
+  "addedToDownloads": "Added to downloads",
   "folder": "Folder",
+  "fileKindPdf": "PDF file",
+  "fileKindDocument": "Document",
+  "fileKindEbook": "E-book",
+  "fileKindSpreadsheet": "Spreadsheet",
+  "fileKindPresentation": "Presentation",
+  "fileKindText": "Text file",
+  "fileKindCode": "Code file",
+  "fileKindImage": "Image",
+  "fileKindAudio": "Audio",
+  "fileKindVideo": "Video",
+  "fileKindArchive": "Compressed file",
+  "fileKindDisc": "Disc image",
+  "fileKindAndroid": "Android package",
+  "fileKindExecutable": "Executable",
+  "fileKindFont": "Font",
+  "fileKindOther": "Other file",
   "fileCount": "{count} files",
   "openFolder": "Open folder",
   "chooseTargetFolder": "Choose destination folder",

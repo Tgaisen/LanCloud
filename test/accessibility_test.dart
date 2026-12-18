@@ -462,6 +462,44 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('Md3ListItem 按标题类型、副标题顺序提供读屏名称，尾部按钮保持独立', (tester) async {
+    final handle = tester.ensureSemantics();
+
+    await tester.pumpWidget(
+      host(
+        Md3ListItem(
+          icon: Icons.folder,
+          title: '示例文件夹名称',
+          subtitle: '副标题内容',
+          semanticsType: '文件夹的颜色为绿色',
+          selected: true,
+          onTap: () {},
+          trailing: M3eIconButton(
+            tooltip: '更多操作',
+            icon: Icons.more_vert,
+            onPressed: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final nodes = semanticsNodes(tester);
+    final row = nodes
+        .firstWhere((node) => node.getSemanticsData().label.contains('示例文件夹名称'))
+        .getSemanticsData();
+    expect(row.label, '示例文件夹名称. 文件夹的颜色为绿色\n副标题内容');
+    expect(row.label, isNot(contains('更多操作')));
+    expect(row.hasAction(SemanticsAction.tap), isTrue);
+    expect(row.flagsCollection.isSelected.name, 'isTrue');
+
+    final menu = nodes
+        .firstWhere((node) => node.getSemanticsData().label == '更多操作')
+        .getSemanticsData();
+    expect(menu.hasAction(SemanticsAction.tap), isTrue);
+    handle.dispose();
+  });
+
   // 「进入多选」的播报文案走本地化，且只有真正进入多选那一刻才发。
   testWidgets('进入多选播报本地化文案', (tester) async {
     final announcements = <String>[];

@@ -94,6 +94,13 @@ String _folderColorLabel(AppLocalizations l10n, FolderColorPreset? preset) {
   };
 }
 
+/// 文件夹在读屏中的类型说明：未手动设置颜色时只读“文件夹”，
+/// 设置后复用颜色面板的本地化颜色名。
+String folderSemanticsLabel(AppLocalizations l10n, FolderColorPreset? preset) =>
+    preset == null
+    ? l10n.folder
+    : l10n.folderWithColor(_folderColorLabel(l10n, preset));
+
 class _FolderColorPicker extends StatelessWidget {
   const _FolderColorPicker({required this.selected});
 

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/core/folder_colors.dart';
 import 'package:lancloud/l10n/delegates.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
+import 'package:lancloud/l10n/app_localizations_zh.dart';
 import 'package:lancloud/ui/app_icons.dart';
 import 'package:lancloud/ui/folder_color_picker.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
@@ -96,5 +97,17 @@ void main() {
     expect(FolderColorPreset.fromId('red'), FolderColorPreset.red);
     expect(FolderColorPreset.fromId('future_color'), isNull);
     expect(FolderColorPreset.fromId(null), isNull);
+  });
+
+  test('文件夹读屏说明复用颜色名，未手动设置颜色时不读颜色', () {
+    final l10n = AppLocalizationsZh();
+    expect(folderSemanticsLabel(l10n, null), '文件夹');
+    expect(folderSemanticsLabel(l10n, FolderColorPreset.green), '文件夹的颜色为绿色');
+    final labels = {
+      for (final preset in FolderColorPreset.values)
+        folderSemanticsLabel(l10n, preset),
+    };
+    expect(labels.length, FolderColorPreset.values.length);
+    expect(labels.every((label) => label.startsWith('文件夹的颜色为')), isTrue);
   });
 }

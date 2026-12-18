@@ -157,6 +157,7 @@ class _HomePageState extends ConsumerState<HomePage>
         iconFill: colorPreset == null ? 0 : 1,
         title: item.name,
         subtitle: quickAccessPathLabel(l10n, item),
+        semanticsType: folderSemanticsLabel(l10n, colorPreset),
         trailing: Builder(
           builder: (BuildContext buttonContext) => M3eIconButton(
             tooltip: l10n.moreActions,
@@ -199,6 +200,9 @@ class _HomePageState extends ConsumerState<HomePage>
         subtitle: item.kind.startsWith('share')
             ? l10n.sharedContent
             : l10n.myDrive,
+        semanticsType: isFolder
+            ? folderSemanticsLabel(l10n, colorPreset)
+            : fileKindLabel(fileKindFor(item.name), l10n),
         trailing: Builder(
           builder: (BuildContext buttonContext) => M3eIconButton(
             tooltip: l10n.moreActions,

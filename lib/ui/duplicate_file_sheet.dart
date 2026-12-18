@@ -249,6 +249,7 @@ class _DuplicateFileTile extends StatelessWidget {
         iconColor: fileIconColor(file.name, brightness: scheme.brightness),
         title: file.name,
         subtitle: lzFileListSubtitle(context, file),
+        semanticsType: fileKindLabel(fileKindFor(file.name), context.l10n),
         selected: selected,
         onTap: onTap,
       ),

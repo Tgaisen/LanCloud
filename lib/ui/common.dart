@@ -1035,6 +1035,34 @@ FileKind fileKindFor(String name) {
   }
 }
 
+/// 文件分类 → 读屏用的类型文案；新增分类时由穷尽 switch 提醒补齐。
+String fileKindLabel(FileKind kind, AppLocalizations l10n) => switch (kind) {
+  FileKind.pdf => l10n.fileKindPdf,
+  FileKind.document => l10n.fileKindDocument,
+  FileKind.ebook => l10n.fileKindEbook,
+  FileKind.spreadsheet => l10n.fileKindSpreadsheet,
+  FileKind.presentation => l10n.fileKindPresentation,
+  FileKind.text => l10n.fileKindText,
+  FileKind.code => l10n.fileKindCode,
+  FileKind.image => l10n.fileKindImage,
+  FileKind.audio => l10n.fileKindAudio,
+  FileKind.video => l10n.fileKindVideo,
+  FileKind.archive => l10n.fileKindArchive,
+  FileKind.disc => l10n.fileKindDisc,
+  FileKind.android => l10n.fileKindAndroid,
+  FileKind.executable => l10n.fileKindExecutable,
+  FileKind.font => l10n.fileKindFont,
+  FileKind.other => l10n.fileKindOther,
+};
+
+/// 按朗读顺序拼接语义片段；显式句点用于形成 TTS 停顿，空片段会被忽略。
+///
+/// Flutter 合并多个子节点的语义标签时还会插入换行，TalkBack 同样按停顿处理。
+String joinSemanticParts(Iterable<String> parts) => parts
+    .map((part) => part.trim())
+    .where((part) => part.isNotEmpty)
+    .join('. ');
+
 /// 分类 → 文件图标（描边样式）。
 IconData iconForFileKind(FileKind kind) {
   switch (kind) {
@@ -2714,6 +2742,7 @@ class Md3ListItem extends StatefulWidget {
     required this.icon,
     required this.title,
     this.subtitle = '',
+    this.semanticsType,
     this.onTap,
     this.onLongPress,
     this.onSecondaryTap,
@@ -2735,6 +2764,10 @@ class Md3ListItem extends StatefulWidget {
   final IconData icon;
   final String title;
   final String subtitle;
+
+  /// 读屏在标题后追加的类型或颜色说明（例如“文件夹”“文件夹的颜色为绿色”
+  /// “PDF 文件”）。仅影响语义标签，不改变界面文字；为空时不追加。
+  final String? semanticsType;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
@@ -2830,6 +2863,10 @@ class _Md3ListItemState extends State<Md3ListItem>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final semanticsType = widget.semanticsType?.trim() ?? '';
+    final titleSemanticsLabel = semanticsType.isEmpty
+        ? null
+        : joinSemanticParts([widget.title, semanticsType]);
     final motion = M3ePressMotion(
       builder: (context, onHighlightChanged, scaleChild) {
         final item = Material(
@@ -2900,6 +2937,7 @@ class _Md3ListItemState extends State<Md3ListItem>
                             children: [
                               Text(
                                 widget.title,
+                                semanticsLabel: titleSemanticsLabel,
                                 maxLines: widget.titleMaxLines,
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.bodyLarge,

@@ -2579,6 +2579,12 @@ abstract class AppLocalizations {
   /// **'可设置或关闭访问密码'**
   String get accessPasswordSubtitle;
 
+  /// No description provided for @accessPasswordSet.
+  ///
+  /// In zh, this message translates to:
+  /// **'已设置访问密码'**
+  String get accessPasswordSet;
+
   /// No description provided for @changeFolderColor.
   ///
   /// In zh, this message translates to:
@@ -2740,6 +2746,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'灰褐色'**
   String get folderColorTaupe;
+
+  /// No description provided for @folderWithColor.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件夹的颜色为{color}'**
+  String folderWithColor(String color);
 
   /// No description provided for @folderPassword.
   ///
@@ -3497,11 +3509,113 @@ abstract class AppLocalizations {
   /// **'已下载'**
   String get downloaded;
 
+  /// No description provided for @addedToDownloads.
+  ///
+  /// In zh, this message translates to:
+  /// **'已加入下载'**
+  String get addedToDownloads;
+
   /// No description provided for @folder.
   ///
   /// In zh, this message translates to:
   /// **'文件夹'**
   String get folder;
+
+  /// No description provided for @fileKindPdf.
+  ///
+  /// In zh, this message translates to:
+  /// **'PDF 文件'**
+  String get fileKindPdf;
+
+  /// No description provided for @fileKindDocument.
+  ///
+  /// In zh, this message translates to:
+  /// **'文档'**
+  String get fileKindDocument;
+
+  /// No description provided for @fileKindEbook.
+  ///
+  /// In zh, this message translates to:
+  /// **'电子书'**
+  String get fileKindEbook;
+
+  /// No description provided for @fileKindSpreadsheet.
+  ///
+  /// In zh, this message translates to:
+  /// **'表格'**
+  String get fileKindSpreadsheet;
+
+  /// No description provided for @fileKindPresentation.
+  ///
+  /// In zh, this message translates to:
+  /// **'演示文稿'**
+  String get fileKindPresentation;
+
+  /// No description provided for @fileKindText.
+  ///
+  /// In zh, this message translates to:
+  /// **'文本文件'**
+  String get fileKindText;
+
+  /// No description provided for @fileKindCode.
+  ///
+  /// In zh, this message translates to:
+  /// **'代码文件'**
+  String get fileKindCode;
+
+  /// No description provided for @fileKindImage.
+  ///
+  /// In zh, this message translates to:
+  /// **'图片'**
+  String get fileKindImage;
+
+  /// No description provided for @fileKindAudio.
+  ///
+  /// In zh, this message translates to:
+  /// **'音频'**
+  String get fileKindAudio;
+
+  /// No description provided for @fileKindVideo.
+  ///
+  /// In zh, this message translates to:
+  /// **'视频'**
+  String get fileKindVideo;
+
+  /// No description provided for @fileKindArchive.
+  ///
+  /// In zh, this message translates to:
+  /// **'压缩文件'**
+  String get fileKindArchive;
+
+  /// No description provided for @fileKindDisc.
+  ///
+  /// In zh, this message translates to:
+  /// **'磁盘映像'**
+  String get fileKindDisc;
+
+  /// No description provided for @fileKindAndroid.
+  ///
+  /// In zh, this message translates to:
+  /// **'安卓安装包'**
+  String get fileKindAndroid;
+
+  /// No description provided for @fileKindExecutable.
+  ///
+  /// In zh, this message translates to:
+  /// **'可执行文件'**
+  String get fileKindExecutable;
+
+  /// No description provided for @fileKindFont.
+  ///
+  /// In zh, this message translates to:
+  /// **'字体'**
+  String get fileKindFont;
+
+  /// No description provided for @fileKindOther.
+  ///
+  /// In zh, this message translates to:
+  /// **'其他文件'**
+  String get fileKindOther;
 
   /// No description provided for @fileCount.
   ///

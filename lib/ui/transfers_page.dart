@@ -1923,6 +1923,7 @@ class _TransferTile extends StatelessWidget {
         iconColor: fileIconColor(task.name, brightness: scheme.brightness),
         title: task.name,
         subtitle: _statusLine(l10n),
+        semanticsType: fileKindLabel(fileKindFor(task.name), l10n),
         titleMaxLines: 2,
         subtitleMaxLines: 2,
         selected: selected,

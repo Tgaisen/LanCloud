@@ -193,14 +193,14 @@ void main() {
     final handle = tester.ensureSemantics();
     await host(tester, grid: true);
 
-    for (final (name, menuLabel) in [
-      ('测试文件夹', '文件夹操作'),
-      ('测试文件.zip', '文件操作'),
+    for (final (name, firstLine, menuLabel) in [
+      ('测试文件夹', '测试文件夹. 文件夹', '文件夹操作'),
+      ('测试文件.zip', '测试文件.zip. 压缩文件. 1.0 MB', '文件操作'),
     ]) {
       final datas = semanticsDataWith(tester, name);
-      // 本体：label 第一行就是名字（没有被 ⋯ 的 tooltip 拼进来），可点、可长按
+      // 本体：label 以名称、类型开头（没有被 ⋯ 的 tooltip 拼进来），可点、可长按
       final body = datas
-          .where((d) => d.label.split('\n').first == name)
+          .where((d) => d.label.split('\n').first == firstLine)
           .toList();
       expect(body, hasLength(1), reason: name);
       expect(body.single.hasAction(SemanticsAction.tap), isTrue, reason: name);
@@ -229,7 +229,7 @@ void main() {
     final selectedBody = semanticsDataWith(
       tester,
       '测试文件夹',
-    ).where((d) => d.label.split('\n').first == '测试文件夹').toList();
+    ).where((d) => d.label.split('\n').first == '测试文件夹. 文件夹').toList();
     expect(selectedBody, hasLength(1));
     expect(selectedBody.single.flagsCollection.isSelected.name, 'isTrue');
     expect(selectedBody.single.hasAction(SemanticsAction.tap), isTrue);

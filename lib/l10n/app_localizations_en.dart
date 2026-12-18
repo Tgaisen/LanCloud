@@ -1415,6 +1415,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accessPasswordSubtitle => 'Set or disable the access password';
 
   @override
+  String get accessPasswordSet => 'Access password set';
+
+  @override
   String get changeFolderColor => 'Change color';
 
   @override
@@ -1494,6 +1497,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get folderColorTaupe => 'Taupe';
+
+  @override
+  String folderWithColor(String color) {
+    return 'Folder color: $color';
+  }
 
   @override
   String get folderPassword => 'Folder password';
@@ -1933,7 +1941,58 @@ class AppLocalizationsEn extends AppLocalizations {
   String get downloaded => 'Downloaded';
 
   @override
+  String get addedToDownloads => 'Added to downloads';
+
+  @override
   String get folder => 'Folder';
+
+  @override
+  String get fileKindPdf => 'PDF file';
+
+  @override
+  String get fileKindDocument => 'Document';
+
+  @override
+  String get fileKindEbook => 'E-book';
+
+  @override
+  String get fileKindSpreadsheet => 'Spreadsheet';
+
+  @override
+  String get fileKindPresentation => 'Presentation';
+
+  @override
+  String get fileKindText => 'Text file';
+
+  @override
+  String get fileKindCode => 'Code file';
+
+  @override
+  String get fileKindImage => 'Image';
+
+  @override
+  String get fileKindAudio => 'Audio';
+
+  @override
+  String get fileKindVideo => 'Video';
+
+  @override
+  String get fileKindArchive => 'Compressed file';
+
+  @override
+  String get fileKindDisc => 'Disc image';
+
+  @override
+  String get fileKindAndroid => 'Android package';
+
+  @override
+  String get fileKindExecutable => 'Executable';
+
+  @override
+  String get fileKindFont => 'Font';
+
+  @override
+  String get fileKindOther => 'Other file';
 
   @override
   String fileCount(int count) {

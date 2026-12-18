@@ -5425,6 +5425,11 @@ class _FolderTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
+    final titleSemanticsLabel = joinSemanticParts([
+      folder.name,
+      folderSemanticsLabel(l10n, colorPreset),
+    ]);
     final previewColor = Color.alphaBlend(
       scheme.onSurfaceVariant.withValues(alpha: 0.08),
       scheme.surfaceContainerLow,
@@ -5507,14 +5512,19 @@ class _FolderTile extends StatelessWidget {
                     const Spacer(),
                     Text(
                       folder.name,
+                      semanticsLabel: titleSemanticsLabel,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
                     if (folder.hasPwd)
-                      const Padding(
-                        padding: EdgeInsets.only(top: 2),
-                        child: Icon(Icons.lock_outline, size: 14),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Icon(
+                          Icons.lock_outline,
+                          size: 14,
+                          semanticLabel: l10n.accessPasswordSet,
+                        ),
                       ),
                   ],
                 ),
@@ -5561,6 +5571,13 @@ class _FileTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
+    final sizeText = prettyLzSize(file.size);
+    final titleSemanticsLabel = joinSemanticParts([
+      file.name,
+      fileKindLabel(fileKindFor(file.name), l10n),
+      sizeText,
+    ]);
     final previewColor = Color.alphaBlend(
       scheme.onSurfaceVariant.withValues(alpha: 0.08),
       scheme.surfaceContainerLow,
@@ -5643,6 +5660,7 @@ class _FileTile extends StatelessWidget {
                     const Spacer(),
                     Text(
                       file.name,
+                      semanticsLabel: titleSemanticsLabel,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodyMedium,
@@ -5659,15 +5677,21 @@ class _FileTile extends StatelessWidget {
                           trailingGap: 4,
                         ),
                         if (file.hasPwd) ...[
-                          const Icon(Icons.lock_outline, size: 12),
+                          Icon(
+                            Icons.lock_outline,
+                            size: 12,
+                            semanticLabel: l10n.accessPasswordSet,
+                          ),
                           const SizedBox(width: 4),
                         ],
                         Flexible(
-                          child: Text(
-                            prettyLzSize(file.size),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.bodySmall,
+                          child: ExcludeSemantics(
+                            child: Text(
+                              sizeText,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
                           ),
                         ),
                       ],
@@ -5693,6 +5717,7 @@ class _DriveRow extends StatelessWidget {
     required this.selecting,
     required this.title,
     required this.subtitle,
+    required this.semanticsType,
     required this.menuTooltip,
     required this.onTap,
     required this.onMenu,
@@ -5713,6 +5738,7 @@ class _DriveRow extends StatelessWidget {
   final bool selecting;
   final String title;
   final String subtitle;
+  final String semanticsType;
   final String menuTooltip;
 
   /// 「已加入下载」标记的匹配键；文件夹没有下载任务，传 null。
@@ -5737,6 +5763,8 @@ class _DriveRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final l10n = context.l10n;
+    final titleSemanticsLabel = joinSemanticParts([title, semanticsType]);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
       // 选中时圆角跟着做形状过渡（shape morph）
@@ -5810,6 +5838,7 @@ class _DriveRow extends StatelessWidget {
                             children: [
                               Text(
                                 title,
+                                semanticsLabel: titleSemanticsLabel,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.bodyLarge,
@@ -5838,6 +5867,7 @@ class _DriveRow extends StatelessWidget {
                               Icons.lock_outline,
                               size: 16,
                               color: scheme.onSurfaceVariant,
+                              semanticLabel: l10n.accessPasswordSet,
                             ),
                           ),
                         HideKeepingSpace(
@@ -5897,6 +5927,7 @@ class _FolderRow extends StatelessWidget {
       selecting: selecting,
       title: folder.name,
       subtitle: folder.desc,
+      semanticsType: folderSemanticsLabel(context.l10n, colorPreset),
       locked: folder.hasPwd,
       menuTooltip: context.l10n.folderActions,
       onTap: onTap,
@@ -5947,6 +5978,7 @@ class _FileRow extends StatelessWidget {
       selecting: selecting,
       title: file.name,
       subtitle: lzFileListSubtitle(context, file),
+      semanticsType: fileKindLabel(fileKindFor(file.name), context.l10n),
       locked: file.hasPwd,
       menuTooltip: context.l10n.fileActions,
       onTap: onTap,

@@ -867,6 +867,7 @@ class _ShareFolderPageState extends ConsumerState<ShareFolderPage> {
                               iconColor: scheme.primary,
                               title: sub.name,
                               subtitle: sub.desc,
+                              semanticsType: context.l10n.folder,
                               onTap: () => _openSubfolder(sub),
                               onSecondaryTap: _selecting
                                   ? null
@@ -914,6 +915,10 @@ class _ShareFolderPageState extends ConsumerState<ShareFolderPage> {
                                 if (file.time.isNotEmpty) file.time,
                                 if (file.invalid) l10n.fileInvalid,
                               ].where((e) => e.isNotEmpty).join(' · '),
+                              semanticsType: fileKindLabel(
+                                fileKindFor(file.name),
+                                l10n,
+                              ),
                               selected:
                                   _selecting && _selected.contains(file.url),
                               // 失效条目不能下载 / 复制，也就不参与多选
