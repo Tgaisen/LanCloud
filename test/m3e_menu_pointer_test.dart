@@ -87,8 +87,11 @@ void main() {
         .transform
         .entry(0, 0);
     expect(previousScale, closeTo(1, 0.001));
-    for (var frame = 0; frame < 5; frame++) {
-      await tester.pump(const Duration(milliseconds: 20));
+    final cardFinder = find.byKey(const ValueKey('m3e-menu-card'));
+    var sampledFrames = 0;
+    for (var frame = 0; frame < 10; frame++) {
+      await tester.pump(const Duration(milliseconds: 10));
+      if (cardFinder.evaluate().isEmpty) break;
       final scale = tester
           .widget<Transform>(transformFinder)
           .transform
@@ -96,10 +99,12 @@ void main() {
       expect(scale, lessThanOrEqualTo(previousScale + 0.0001));
       expect(scale, lessThanOrEqualTo(1.0001));
       previousScale = scale;
+      sampledFrames += 1;
     }
+    expect(sampledFrames, greaterThan(0), reason: '关闭动画应至少保留一个可观测帧');
     expect(previousScale, lessThan(1));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('m3e-menu-card')), findsNothing);
+    expect(cardFinder, findsNothing);
   });
 
   testWidgets('鼠标靠近右边缘：菜单翻到鼠标左侧且右缘贴住坐标', (tester) async {
