@@ -2495,7 +2495,7 @@ class _M3eMenuRoute<T, R> extends PopupRoute<R> {
   static const Duration _popupDuration = Duration(milliseconds: 450);
 
   /// 关闭直接跟随路由进度缩小并淡出，使用更短的时长保持收起利落。
-  static const Duration _dismissDuration = Duration(milliseconds: 140);
+  static const Duration _dismissDuration = Duration(milliseconds: 80);
 
   static final SpringSimulation _spatialSpring = SpringSimulation(
     SpringDescription.withDampingRatio(mass: 1, stiffness: 800, ratio: 0.6),
