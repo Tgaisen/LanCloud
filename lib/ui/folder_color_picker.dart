@@ -119,6 +119,7 @@ class _FolderColorPicker extends StatelessWidget {
     return SizedBox(
       width: contentWidth,
       child: Wrap(
+        alignment: WrapAlignment.center,
         spacing: 4,
         runSpacing: 4,
         children: [

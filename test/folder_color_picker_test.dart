@@ -60,6 +60,24 @@ void main() {
     expect(ink.customBorder, material().shape);
     expect(radius(), 20);
 
+    // 每行按钮在内容区内水平居中，左右留白对称。
+    final grid = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(Wrap),
+    );
+    expect(grid, findsOneWidget);
+    final gridRect = tester.getRect(grid);
+    final firstRect = tester.getRect(
+      find.byKey(const ValueKey('folder-color-theme')),
+    );
+    final rowEndRect = tester.getRect(
+      find.byKey(const ValueKey('folder-color-yellow')),
+    );
+    expect(
+      firstRect.left - gridRect.left,
+      moreOrLessEquals(gridRect.right - rowEndRect.right, epsilon: 0.01),
+    );
+
     // 按住时圆形按钮按 MD3E 规则形变到 8dp 圆角，取消后弹回正圆。
     final gesture = await tester.press(red);
     await tester.pump(const Duration(milliseconds: 150));
