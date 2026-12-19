@@ -20,9 +20,9 @@ CI 构建和验证。
    gh workflow run release.yml
    ```
 
-3. 等待校验、Android、Windows、Linux Preview 和发布任务全部成功。
+3. 等待校验、Android、Windows、Linux 和发布任务全部成功。
 4. 打开 [Releases](https://github.com/Tgaisen/LanCloud/releases)，检查六个二进制
-   产物、Linux Preview 说明和更新日志，再发布 draft。
+   产物、Linux 包说明和更新日志，再发布 draft。
 
 自动与手动运行都默认创建 draft。只有确认不需要人工检查时才传
 `-f draft=false`。已经正式发布的版本会跳过构建，不能被替换；要重新发布必须递增
@@ -90,12 +90,12 @@ LanCloud_linux_<版本>_amd64.deb
 LanCloud_linux_<版本>_x86_64.rpm
 ```
 
-Linux 包标记为 Preview；CI 安装和 headless 启动通过不等于完成正式功能验收。
+Linux 功能未经完整验证；CI 安装和 headless 启动通过不等于完成正式功能验收。
 GitHub Release 页面直接展示每个资产的 SHA-256，不再生成 `SHA256SUMS.txt`。
 Windows 便携版内嵌网页仍依赖系统 WebView2。
 
 发布说明默认由 `gh --generate-notes` 生成；分类、显式覆盖和自动追加的 Linux
-Preview 小节见 [RELEASE_NOTES.md](RELEASE_NOTES.md)。
+说明小节见 [RELEASE_NOTES.md](RELEASE_NOTES.md)。
 
 ## 本地发布
 

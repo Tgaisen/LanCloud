@@ -1,6 +1,6 @@
 # Linux 人工验收
 
-Linux 以 DEB / RPM Preview 发布，尚未达到 Android、Windows 的正式验收范围。
+Linux 功能未经完整验证，尚未达到 Android、Windows 的正式验收范围。
 本清单记录真机已确认的范围和仍需补测的场景，不作为当前发布门禁。构建与安装见
 [LINUX_BUILD.md](LINUX_BUILD.md)，能力边界见
 [PLATFORM_COMPATIBILITY.md](PLATFORM_COMPATIBILITY.md)。

@@ -333,8 +333,8 @@ if ($DryRun) {
   return
 }
 
-# ---------------------------------------------------------------- Linux 标记
-function Add-LinuxPreviewNotice {
+# ---------------------------------------------------------------- Linux 说明
+function Add-LinuxNotice {
   if (!$RequireLinux) {
     return
   }
@@ -342,18 +342,18 @@ function Add-LinuxPreviewNotice {
     'release', 'view', $Tag, '--json', 'body', '--jq', '.body'
   ) -Capture -Quiet)
   $body = ($bodyLines -join "`n").TrimEnd()
-  if ($body -match '(?m)^## Linux Preview\s*$') {
+  if ($body -match '(?m)^## Linux\b') {
     return
   }
 
   $notice = @'
 
-## Linux Preview
+## Linux
 
-Linux DEB/RPM 当前为预览版，仅提供 x86_64。理论下限为 Ubuntu 24.04+/
+Linux DEB/RPM 仅提供 x86_64。理论下限为 Ubuntu 24.04+/
 Debian 13+（DEB）与 Fedora 43/44（RPM）；实测环境为 Ubuntu 26.04.1、
 Fedora 44 WSL2 和 Fedora 43 构建容器。
-Linux 尚未完成与 Android、Windows 相同范围的产品验收；遇到问题请通过 GitHub Issues 反馈。
+Linux 功能未经完整验证，尚未完成与 Android、Windows 相同范围的产品验收；遇到问题请通过 GitHub Issues 反馈。
 '@
   $notesPath = Join-Path ([IO.Path]::GetTempPath()) (
     "lancloud-release-$Tag-$([guid]::NewGuid().ToString('N')).md"
@@ -372,7 +372,7 @@ Linux 尚未完成与 Android、Windows 相同范围的产品验收；遇到问�
   }
 }
 
-Add-LinuxPreviewNotice
+Add-LinuxNotice
 
 # ---------------------------------------------------------------- 核对
 $releaseInfo = (& $gh release view $Tag --json isDraft,url,assets 2>$null) -join "`n"

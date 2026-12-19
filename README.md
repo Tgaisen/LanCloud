@@ -1,6 +1,6 @@
 # LanCloud（蓝云）
 
-蓝奏云第三方 Flutter 客户端，面向 Android、Windows 和 Linux Preview。
+蓝奏云第三方 Flutter 客户端，面向 Android、Windows 和 Linux。
 
 <div align="center">
 <img src="assets/images/screenshots/screenshot_1.png" width="47%" alt="home_fold" />&nbsp;
@@ -26,7 +26,7 @@
 | --- | --- | --- |
 | Android | ✅ | Android 7+ |
 | Windows | ✅ | Windows 10 1809+；解压便携版后使用；网页功能需要 WebView2 |
-| Linux | ✅ | Ubuntu 24.04+、Debian 13+、Fedora 43/44；Preview 阶段，功能未经完整验证 |
+| Linux | ✅ | Ubuntu 24.04+、Debian 13+、Fedora 43/44；功能未经完整验证 |
 | HarmonyOS NEXT | ❌ | 暂缓，等待 Flutter OpenHarmony 社区适配 Flutter 3.50 |
 | iOS、macOS 等其他平台 | ❌ | 暂无规划 |
 
