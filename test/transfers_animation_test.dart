@@ -11,6 +11,7 @@ import 'package:lancloud/core/transfer/transfer_manager_provider.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/l10n/delegates.dart';
 import 'package:lancloud/ui/common.dart';
+import 'package:lancloud/ui/top_level_transition.dart';
 import 'package:lancloud/ui/transfers_page.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -76,7 +77,7 @@ void main() {
     expect(opacities, everyElement(1.0));
   });
 
-  testWidgets('上传下载切换使用官方 Fade Through', (tester) async {
+  testWidgets('上传下载切换使用 TopLevelTransition', (tester) async {
     await pumpPage(tester, [
       TransferTask(
         id: 'download',
@@ -95,18 +96,18 @@ void main() {
     final switcher = tester.widget<PageTransitionSwitcher>(
       find.byType(PageTransitionSwitcher),
     );
-    expect(switcher.duration, const Duration(milliseconds: 300));
-    expect(find.byType(FadeThroughTransition), findsOneWidget);
+    expect(switcher.duration, kTopLevelTransitionDuration);
+    expect(find.byType(TopLevelTransition), findsOneWidget);
 
     await tester.tap(find.text('上传').hitTestable());
     await tester.pump();
 
-    expect(find.byType(FadeThroughTransition), findsNWidgets(2));
+    expect(find.byType(TopLevelTransition), findsNWidgets(2));
     expect(find.text('download.zip'), findsOneWidget);
     expect(find.text('upload.zip'), findsOneWidget);
 
     await tester.pumpAndSettle();
-    expect(find.byType(FadeThroughTransition), findsOneWidget);
+    expect(find.byType(TopLevelTransition), findsOneWidget);
     expect(find.text('download.zip'), findsNothing);
     expect(find.text('upload.zip'), findsOneWidget);
   });

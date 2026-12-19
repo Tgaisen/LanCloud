@@ -164,6 +164,7 @@ class BackupService {
         favorites: sections.contains(BackupSection.favorites),
         pins: sections.contains(BackupSection.quick),
         recents: sections.contains(BackupSection.recents),
+        folderColors: sections.contains(BackupSection.folderColors),
       ),
     };
     // 可选：把 WebDAV 服务器配置（含密码）一起备份

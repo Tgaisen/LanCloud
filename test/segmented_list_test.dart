@@ -23,7 +23,7 @@ BorderRadius radiusOf(WidgetTester tester, int index) {
 }
 
 void main() {
-  testWidgets('连接式列表：外侧 16dp、相邻处 4dp、用空白间隔', (tester) async {
+  testWidgets('连接式列表：外侧 16dp、相邻处 4dp，选中项保持四角 16dp', (tester) async {
     await tester.pumpWidget(host());
 
     expect(
@@ -49,6 +49,66 @@ void main() {
     // 条目之间是空白间隔，没有分割线
     expect(find.byType(Divider), findsNothing);
     expect(find.byType(SizedBox), findsNWidgets(2));
+
+    var selectedIndex = 1;
+    late StateSetter setHost;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              setHost = setState;
+              return SegmentedList(
+                isSelected: (index) => index == selectedIndex,
+                children: const [
+                  ListTile(title: Text('A')),
+                  ListTile(title: Text('B')),
+                  ListTile(title: Text('C')),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 中间项选中后不再被组内的 4dp 连接圆角收窄，相邻项保持原分组形状。
+    expect(radiusOf(tester, 1), BorderRadius.circular(16));
+    expect(radiusOf(tester, 0).bottomLeft, const Radius.circular(4));
+
+    // 按下已选中项也保持 16dp，不触发表面形状的放大。
+    final gesture = await tester.startGesture(tester.getCenter(find.text('B')));
+    await tester.pumpAndSettle();
+    expect(radiusOf(tester, 1), BorderRadius.circular(16));
+    expect(radiusOf(tester, 0).bottomLeft, const Radius.circular(4));
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    setHost(() => selectedIndex = -1);
+    await tester.pumpAndSettle();
+    expect(radiusOf(tester, 1), BorderRadius.circular(4));
+
+    // 懒加载的 sliver 版本使用同一套选中态外轮廓。
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CustomScrollView(
+            slivers: [
+              SegmentedSliverList(
+                itemCount: 3,
+                isSelected: (index) => index == 1,
+                itemBuilder: (context, index) =>
+                    ListTile(title: Text(String.fromCharCode(65 + index))),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(radiusOf(tester, 1), BorderRadius.circular(16));
+    expect(radiusOf(tester, 0).bottomLeft, const Radius.circular(4));
   });
 
   testWidgets('按下条目做 shape morphing，相邻条目相邻角同步收圆', (tester) async {

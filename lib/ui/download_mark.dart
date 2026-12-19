@@ -72,6 +72,8 @@ class DownloadMarkIcon extends StatelessWidget {
             task.status == TransferStatus.saving
                 ? Icons.save
                 : Icons.download_done,
+            // 只在实际存在未取消的下载任务时读屏；图标本身不再单列名称。
+            semanticLabel: context.l10n.addedToDownloads,
             size: size,
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),

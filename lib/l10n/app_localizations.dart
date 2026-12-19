@@ -770,7 +770,7 @@ abstract class AppLocalizations {
   /// No description provided for @clearUsageDataSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'清除此账号相关数据，如快速访问、最近使用'**
+  /// **'清除此账号相关数据，包括快速访问、最近使用和文件夹颜色'**
   String get clearUsageDataSubtitle;
 
   /// No description provided for @cancel.
@@ -2072,8 +2072,14 @@ abstract class AppLocalizations {
   /// No description provided for @clearDataOtherAccountsSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'其他账号的相关数据，如快速访问、最近使用'**
+  /// **'其他账号的快速访问、最近使用、文件夹颜色等数据'**
   String get clearDataOtherAccountsSubtitle;
+
+  /// No description provided for @clearDataFolderColors.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件夹颜色'**
+  String get clearDataFolderColors;
 
   /// No description provided for @clearDataLogs.
   ///
@@ -2566,6 +2572,180 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'可设置或关闭访问密码'**
   String get accessPasswordSubtitle;
+
+  /// No description provided for @accessPasswordSet.
+  ///
+  /// In zh, this message translates to:
+  /// **'已设置访问密码'**
+  String get accessPasswordSet;
+
+  /// No description provided for @changeFolderColor.
+  ///
+  /// In zh, this message translates to:
+  /// **'更改颜色'**
+  String get changeFolderColor;
+
+  /// No description provided for @folderColorPickerTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择颜色'**
+  String get folderColorPickerTitle;
+
+  /// No description provided for @folderColorFollowTheme.
+  ///
+  /// In zh, this message translates to:
+  /// **'跟随主题'**
+  String get folderColorFollowTheme;
+
+  /// No description provided for @folderColorSaveFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存文件夹颜色失败'**
+  String get folderColorSaveFailed;
+
+  /// No description provided for @folderColorBrown.
+  ///
+  /// In zh, this message translates to:
+  /// **'棕色'**
+  String get folderColorBrown;
+
+  /// No description provided for @folderColorMutedRed.
+  ///
+  /// In zh, this message translates to:
+  /// **'暖红'**
+  String get folderColorMutedRed;
+
+  /// No description provided for @folderColorRed.
+  ///
+  /// In zh, this message translates to:
+  /// **'红色'**
+  String get folderColorRed;
+
+  /// No description provided for @folderColorCoral.
+  ///
+  /// In zh, this message translates to:
+  /// **'珊瑚红'**
+  String get folderColorCoral;
+
+  /// No description provided for @folderColorOrange.
+  ///
+  /// In zh, this message translates to:
+  /// **'橙色'**
+  String get folderColorOrange;
+
+  /// No description provided for @folderColorAmber.
+  ///
+  /// In zh, this message translates to:
+  /// **'琥珀色'**
+  String get folderColorAmber;
+
+  /// No description provided for @folderColorYellow.
+  ///
+  /// In zh, this message translates to:
+  /// **'黄色'**
+  String get folderColorYellow;
+
+  /// No description provided for @folderColorPaleYellow.
+  ///
+  /// In zh, this message translates to:
+  /// **'浅黄'**
+  String get folderColorPaleYellow;
+
+  /// No description provided for @folderColorLime.
+  ///
+  /// In zh, this message translates to:
+  /// **'青柠色'**
+  String get folderColorLime;
+
+  /// No description provided for @folderColorGreen.
+  ///
+  /// In zh, this message translates to:
+  /// **'绿色'**
+  String get folderColorGreen;
+
+  /// No description provided for @folderColorEmerald.
+  ///
+  /// In zh, this message translates to:
+  /// **'翠绿色'**
+  String get folderColorEmerald;
+
+  /// No description provided for @folderColorMint.
+  ///
+  /// In zh, this message translates to:
+  /// **'薄荷绿'**
+  String get folderColorMint;
+
+  /// No description provided for @folderColorAqua.
+  ///
+  /// In zh, this message translates to:
+  /// **'水绿色'**
+  String get folderColorAqua;
+
+  /// No description provided for @folderColorCyan.
+  ///
+  /// In zh, this message translates to:
+  /// **'青色'**
+  String get folderColorCyan;
+
+  /// No description provided for @folderColorSkyBlue.
+  ///
+  /// In zh, this message translates to:
+  /// **'天蓝色'**
+  String get folderColorSkyBlue;
+
+  /// No description provided for @folderColorBlue.
+  ///
+  /// In zh, this message translates to:
+  /// **'蓝色'**
+  String get folderColorBlue;
+
+  /// No description provided for @folderColorPeriwinkle.
+  ///
+  /// In zh, this message translates to:
+  /// **'长春花蓝'**
+  String get folderColorPeriwinkle;
+
+  /// No description provided for @folderColorLavender.
+  ///
+  /// In zh, this message translates to:
+  /// **'薰衣草紫'**
+  String get folderColorLavender;
+
+  /// No description provided for @folderColorPurple.
+  ///
+  /// In zh, this message translates to:
+  /// **'紫色'**
+  String get folderColorPurple;
+
+  /// No description provided for @folderColorMagenta.
+  ///
+  /// In zh, this message translates to:
+  /// **'洋红色'**
+  String get folderColorMagenta;
+
+  /// No description provided for @folderColorPink.
+  ///
+  /// In zh, this message translates to:
+  /// **'粉色'**
+  String get folderColorPink;
+
+  /// No description provided for @folderColorRose.
+  ///
+  /// In zh, this message translates to:
+  /// **'玫瑰色'**
+  String get folderColorRose;
+
+  /// No description provided for @folderColorTaupe.
+  ///
+  /// In zh, this message translates to:
+  /// **'灰褐色'**
+  String get folderColorTaupe;
+
+  /// No description provided for @folderWithColor.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件夹的颜色为{color}'**
+  String folderWithColor(String color);
 
   /// No description provided for @folderPassword.
   ///
@@ -3089,6 +3269,24 @@ abstract class AppLocalizations {
   /// **'网格视图'**
   String get gridView;
 
+  /// No description provided for @showPreviewPane.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示预览窗格'**
+  String get showPreviewPane;
+
+  /// No description provided for @hidePreviewPane.
+  ///
+  /// In zh, this message translates to:
+  /// **'隐藏预览窗格'**
+  String get hidePreviewPane;
+
+  /// No description provided for @previewPaneEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择一项内容即可查看详情'**
+  String get previewPaneEmpty;
+
   /// No description provided for @grid.
   ///
   /// In zh, this message translates to:
@@ -3305,11 +3503,113 @@ abstract class AppLocalizations {
   /// **'已下载'**
   String get downloaded;
 
+  /// No description provided for @addedToDownloads.
+  ///
+  /// In zh, this message translates to:
+  /// **'已加入下载'**
+  String get addedToDownloads;
+
   /// No description provided for @folder.
   ///
   /// In zh, this message translates to:
   /// **'文件夹'**
   String get folder;
+
+  /// No description provided for @fileKindPdf.
+  ///
+  /// In zh, this message translates to:
+  /// **'PDF 文件'**
+  String get fileKindPdf;
+
+  /// No description provided for @fileKindDocument.
+  ///
+  /// In zh, this message translates to:
+  /// **'文档'**
+  String get fileKindDocument;
+
+  /// No description provided for @fileKindEbook.
+  ///
+  /// In zh, this message translates to:
+  /// **'电子书'**
+  String get fileKindEbook;
+
+  /// No description provided for @fileKindSpreadsheet.
+  ///
+  /// In zh, this message translates to:
+  /// **'表格'**
+  String get fileKindSpreadsheet;
+
+  /// No description provided for @fileKindPresentation.
+  ///
+  /// In zh, this message translates to:
+  /// **'演示文稿'**
+  String get fileKindPresentation;
+
+  /// No description provided for @fileKindText.
+  ///
+  /// In zh, this message translates to:
+  /// **'文本文件'**
+  String get fileKindText;
+
+  /// No description provided for @fileKindCode.
+  ///
+  /// In zh, this message translates to:
+  /// **'代码文件'**
+  String get fileKindCode;
+
+  /// No description provided for @fileKindImage.
+  ///
+  /// In zh, this message translates to:
+  /// **'图片'**
+  String get fileKindImage;
+
+  /// No description provided for @fileKindAudio.
+  ///
+  /// In zh, this message translates to:
+  /// **'音频'**
+  String get fileKindAudio;
+
+  /// No description provided for @fileKindVideo.
+  ///
+  /// In zh, this message translates to:
+  /// **'视频'**
+  String get fileKindVideo;
+
+  /// No description provided for @fileKindArchive.
+  ///
+  /// In zh, this message translates to:
+  /// **'压缩文件'**
+  String get fileKindArchive;
+
+  /// No description provided for @fileKindDisc.
+  ///
+  /// In zh, this message translates to:
+  /// **'磁盘映像'**
+  String get fileKindDisc;
+
+  /// No description provided for @fileKindAndroid.
+  ///
+  /// In zh, this message translates to:
+  /// **'安卓安装包'**
+  String get fileKindAndroid;
+
+  /// No description provided for @fileKindExecutable.
+  ///
+  /// In zh, this message translates to:
+  /// **'可执行文件'**
+  String get fileKindExecutable;
+
+  /// No description provided for @fileKindFont.
+  ///
+  /// In zh, this message translates to:
+  /// **'字体'**
+  String get fileKindFont;
+
+  /// No description provided for @fileKindOther.
+  ///
+  /// In zh, this message translates to:
+  /// **'其他文件'**
+  String get fileKindOther;
 
   /// No description provided for @fileCount.
   ///
@@ -4696,6 +4996,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'收藏夹'**
   String get backupSectionFavorites;
+
+  /// No description provided for @backupSectionFolderColors.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件夹颜色'**
+  String get backupSectionFolderColors;
+
+  /// No description provided for @backupSectionFolderColorsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'各账号的文件夹颜色设置'**
+  String get backupSectionFolderColorsHint;
 
   /// No description provided for @backupSectionQuick.
   ///

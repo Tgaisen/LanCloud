@@ -7,6 +7,7 @@ import 'package:lancloud/core/transfer/transfer_manager.dart';
 import 'package:lancloud/core/transfer/transfer_manager_provider.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/ui/app_icons.dart';
+import 'package:lancloud/ui/common.dart';
 import 'package:lancloud/ui/download_mark.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -184,6 +185,7 @@ void main() {
   });
 
   testWidgets('DownloadMarkIcon：有任务时显示，取消后消失', (tester) async {
+    final handle = tester.ensureSemantics();
     final environment = AppEnvironment();
     addTearDown(environment.dispose);
     final manager = buildTransferManagerForEnvironment(environment);
@@ -199,18 +201,72 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [transferManagerProvider.overrideWithValue(manager)],
-        child: const MaterialApp(
-          home: Scaffold(
+        child: MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('zh'),
+          home: const Scaffold(
             body: Center(child: DownloadMarkIcon(markKey: '1:f1')),
           ),
         ),
       ),
     );
+    await tester.pump();
     expect(find.byIcon(Icons.download_done), findsOneWidget);
+    expect(find.bySemanticsLabel('已加入下载'), findsOneWidget);
 
     manager.cancel('d1');
     await tester.pump();
     expect(find.byIcon(Icons.download_done), findsNothing);
+    expect(find.bySemanticsLabel('已加入下载'), findsNothing);
+    handle.dispose();
+  });
+
+  testWidgets('Md3ListItem：下载标记只在真实任务存在时并入名称末尾', (tester) async {
+    final handle = tester.ensureSemantics();
+    final environment = AppEnvironment();
+    addTearDown(environment.dispose);
+    final manager = buildTransferManagerForEnvironment(environment);
+    final task = TransferTask(
+      id: 'd1',
+      kind: TransferKind.download,
+      name: '示例文件.pdf',
+      accountUid: '',
+      refId: '1:f1',
+    )..status = TransferStatus.running;
+    manager.tasks.add(task);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [transferManagerProvider.overrideWithValue(manager)],
+        child: MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('zh'),
+          home: Scaffold(
+            body: Md3ListItem(
+              icon: Icons.folder,
+              title: '示例文件.pdf',
+              subtitle: '副标题内容',
+              semanticsType: 'PDF 文件',
+              badge: const DownloadMarkIcon(markKey: '1:f1'),
+              onTap: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(
+      find.bySemanticsLabel('示例文件.pdf. PDF 文件\n副标题内容\n已加入下载'),
+      findsOneWidget,
+    );
+
+    manager.cancel('d1');
+    await tester.pump();
+    expect(find.bySemanticsLabel('示例文件.pdf. PDF 文件\n副标题内容'), findsOneWidget);
+    expect(find.byIcon(Icons.download_done), findsNothing);
+    handle.dispose();
   });
 
   testWidgets('DownloadMarkIcon：没有 Provider 时静默不显示', (tester) async {

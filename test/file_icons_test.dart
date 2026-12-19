@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/core/account_state.dart';
@@ -17,6 +18,7 @@ import 'package:lancloud/core/drive_cache.dart';
 import 'package:lancloud/core/transfer/transfer_manager.dart';
 import 'package:lancloud/core/transfer/transfer_manager_provider.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
+import 'package:lancloud/l10n/app_localizations_zh.dart';
 import 'package:lancloud/l10n/delegates.dart';
 import 'package:lancloud/ui/app_icons.dart' as app_icons;
 import 'package:lancloud/ui/common.dart';
@@ -31,8 +33,13 @@ import 'support/transfer_test_support.dart'
 Future<void> host(
   WidgetTester tester, {
   required bool grid,
+  bool folderHasPwd = false,
+  String folderDesc = '',
   bool fileHasPwd = false,
   bool markDownloaded = false,
+  String fileSize = '1M',
+  String fileTime = '',
+  int downs = 0,
 }) async {
   SharedPreferences.setMockInitialValues({});
   final environment = AppEnvironment();
@@ -45,13 +52,21 @@ Future<void> host(
   environment.drive.cache.put(
     '-1',
     CachedFolder(
-      folders: [LzFolder(id: 'f1', name: '测试文件夹', desc: '')],
+      folders: [
+        LzFolder(
+          id: 'f1',
+          name: '测试文件夹',
+          desc: folderDesc,
+          hasPwd: folderHasPwd,
+        ),
+      ],
       files: [
         LzFile(
           id: 'l1',
           name: '测试文件.zip',
-          size: '1M',
-          time: '',
+          size: fileSize,
+          time: fileTime,
+          downs: downs,
           hasPwd: fileHasPwd,
         ),
       ],
@@ -116,6 +131,25 @@ Color? boxColorOf(WidgetTester tester, IconData icon) {
   );
   return (box.decoration as BoxDecoration).color;
 }
+
+List<SemanticsNode> _semanticsNodes(WidgetTester tester) {
+  final owner = tester.binding.renderViews.first.owner!.semanticsOwner!;
+  final result = <SemanticsNode>[];
+  void walk(SemanticsNode node) {
+    result.add(node);
+    node.visitChildren((child) {
+      walk(child);
+      return true;
+    });
+  }
+
+  walk(owner.rootSemanticsNode!);
+  return result;
+}
+
+SemanticsNode _semanticsNodeContaining(WidgetTester tester, String label) =>
+    _semanticsNodes(tester)
+        .firstWhere((node) => node.getSemanticsData().label.contains(label));
 
 void main() {
   // 分类覆盖蓝奏云允许上传的全部类型（其余落到 other）。
@@ -204,6 +238,36 @@ void main() {
     });
     expect(fileKindFor('没有扩展名'), FileKind.other);
     expect(fileKindFor('.gitignore'), FileKind.other, reason: '点开头不算扩展名');
+  });
+
+  test('文件分类 → 读屏类型文案完整覆盖', () {
+    const expectedLabels = <FileKind, String>{
+      FileKind.pdf: 'PDF 文件',
+      FileKind.document: '文档',
+      FileKind.ebook: '电子书',
+      FileKind.spreadsheet: '表格',
+      FileKind.presentation: '演示文稿',
+      FileKind.text: '文本文件',
+      FileKind.code: '代码文件',
+      FileKind.image: '图片',
+      FileKind.audio: '音频',
+      FileKind.video: '视频',
+      FileKind.archive: '压缩文件',
+      FileKind.disc: '磁盘映像',
+      FileKind.android: '安卓安装包',
+      FileKind.executable: '可执行文件',
+      FileKind.font: '字体',
+      FileKind.other: '其他文件',
+    };
+    expect(expectedLabels.keys.toSet(), FileKind.values.toSet());
+    final l10n = AppLocalizationsZh();
+    for (final entry in expectedLabels.entries) {
+      expect(
+        fileKindLabel(entry.key, l10n),
+        entry.value,
+        reason: '${entry.key}',
+      );
+    }
   });
 
   test('图标沿用原有形状：pdf / 文档 / 表格 / 演示 / 压缩包 / 安装包', () {
@@ -428,5 +492,70 @@ void main() {
       boxColorOf(tester, app_icons.Icons.folder_zip_outlined),
       scheme.surfaceContainerHigh,
     );
+  });
+
+  testWidgets('网盘页列表：按名称、类型、副标题、图标顺序播报', (tester) async {
+    final handle = tester.ensureSemantics();
+    await host(
+      tester,
+      grid: false,
+      folderDesc: '文件夹副标题',
+      folderHasPwd: true,
+      fileHasPwd: true,
+      markDownloaded: true,
+      fileSize: '2M',
+      fileTime: '1 天前',
+      downs: 4,
+    );
+
+    final folder = _semanticsNodeContaining(tester, '测试文件夹');
+    final folderData = folder.getSemanticsData();
+    expect(folderData.label, '测试文件夹. 文件夹\n文件夹副标题\n已设置访问密码');
+    expect(folderData.hasAction(SemanticsAction.tap), isTrue);
+
+    final file = _semanticsNodeContaining(tester, '测试文件.zip');
+    final fileData = file.getSemanticsData();
+    expect(
+      fileData.label,
+      '测试文件.zip. 压缩文件\n2.0 MB · 1 天前 · 下载数 4\n已加入下载\n已设置访问密码',
+    );
+    expect(fileData.label, isNot(contains('文件操作')));
+    expect(fileData.hasAction(SemanticsAction.tap), isTrue);
+    final menu = _semanticsNodes(tester)
+        .firstWhere((node) => node.getSemanticsData().label == '文件操作');
+    expect(menu.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+    handle.dispose();
+  });
+
+  testWidgets('网盘页网格：只读网格内实际展示的信息', (tester) async {
+    final handle = tester.ensureSemantics();
+    await host(
+      tester,
+      grid: true,
+      folderDesc: '文件夹副标题',
+      folderHasPwd: true,
+      fileHasPwd: true,
+      markDownloaded: true,
+      fileSize: '2M',
+      fileTime: '1 天前',
+      downs: 4,
+    );
+
+    final folderData = _semanticsNodeContaining(
+      tester,
+      '测试文件夹',
+    ).getSemanticsData();
+    expect(folderData.label, '测试文件夹. 文件夹\n已设置访问密码');
+    expect(folderData.label, isNot(contains('文件夹副标题')));
+
+    final fileData = _semanticsNodeContaining(
+      tester,
+      '测试文件.zip',
+    ).getSemanticsData();
+    expect(fileData.label, '测试文件.zip. 压缩文件. 2.0 MB\n已加入下载\n已设置访问密码');
+    expect(fileData.label, isNot(contains('1 天前')));
+    expect(fileData.label, isNot(contains('下载数')));
+    expect(fileData.label, isNot(contains('文件操作')));
+    handle.dispose();
   });
 }

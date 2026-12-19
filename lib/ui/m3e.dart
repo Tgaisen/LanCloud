@@ -1008,9 +1008,9 @@ class M3eConnectedButtonGroup<T> extends StatelessWidget {
 /// **参考 M3 规范**：
 /// - 选择控件用 **radio button（单选）/ checkbox（多选）**——M3 列表明确
 ///   要求单选配 radio、多选配 checkbox，让人一眼看出能不能多选；
-/// - 选中状态**只由选择控件表示**（选中控件用 primary、未选中用
-///   on surface variant，都是 M3 给 radio / checkbox 定的角色），行的底色与
-///   文字不随选中变化——指示器已经把状态说清楚了，再加一层强调是重复的；
+/// - 选中态由 radio / checkbox 表示；只有弹窗里的列表组会额外给选中行
+///   铺 `primaryContainer` 容器和 MD3E 的 16dp 外轮廓，文字与前导图标用
+///   配对的 `onPrimaryContainer`。页面正文里的选项列表保持连接式分组外观；
 /// - 语义上单选是 radio（`checked` + 互斥组），多选是 checkbox；控件自身
 ///   的语义排除掉，整行只有一个节点。
 class M3ePickTile extends StatelessWidget {
@@ -1042,7 +1042,7 @@ class M3ePickTile extends StatelessWidget {
   final String? subtitle;
   final Widget? leading;
 
-  /// 选中态：次级色底 + on 次级色文字 + 尾部对勾。
+  /// 是否选中。弹窗里的列表组会据此强调整行；页面正文只改变选择控件。
   final bool selected;
 
   final VoidCallback onTap;
@@ -1058,12 +1058,18 @@ class M3ePickTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final highlighted = selected && M3ePickHighlight.of(context);
     return Semantics(
       checked: selected,
       inMutuallyExclusiveGroup: singleSelect,
       enabled: enabled,
       child: ListTile(
         enabled: enabled,
+        selected: highlighted,
+        textColor: scheme.onSurface,
+        iconColor: scheme.onSurfaceVariant,
+        selectedColor: scheme.onPrimaryContainer,
         leading: leading,
         title: Text(label),
         subtitle: subtitle == null ? null : Text(subtitle!),
@@ -1092,6 +1098,29 @@ class M3ePickTile extends StatelessWidget {
           : IgnorePointer(child: Opacity(opacity: 0.38, child: selector)),
     );
   }
+}
+
+/// 通知 [M3ePickTile] 是否启用整行选中高亮。
+///
+/// 只有弹窗里的列表组会开启：选中行铺 `primaryContainer` 并展开到 16dp
+/// 四角。页面正文中的选项列表只由 radio / checkbox 表示选中，行底色与
+/// 连接式分组圆角保持不变。
+class M3ePickHighlight extends InheritedWidget {
+  const M3ePickHighlight({
+    super.key,
+    required this.enabled,
+    required super.child,
+  });
+
+  final bool enabled;
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<M3ePickHighlight>()?.enabled ??
+      false;
+
+  @override
+  bool updateShouldNotify(M3ePickHighlight oldWidget) =>
+      enabled != oldWidget.enabled;
 }
 
 /// 设置类正文统一外边距：左右 16dp、顶部 8dp、底部 16dp。
@@ -1559,6 +1588,8 @@ class M3eSelectionIcon extends StatefulWidget {
     required this.size,
     required this.color,
     required this.selectedColor,
+    this.fill,
+    this.selectedFill,
     this.selectedMotion = core.M3EMotion.expressiveSpatialFast,
     this.effectsMotion = core.M3EMotion.expressiveEffectsFast,
   });
@@ -1569,6 +1600,8 @@ class M3eSelectionIcon extends StatefulWidget {
   final double size;
   final Color color;
   final Color selectedColor;
+  final double? fill;
+  final double? selectedFill;
   final core.M3EMotion selectedMotion;
   final core.M3EMotion effectsMotion;
 
@@ -1671,6 +1704,7 @@ class _M3eSelectionIconState extends State<M3eSelectionIcon>
                           widget.icon,
                           size: widget.size,
                           color: widget.color,
+                          fill: widget.fill,
                         ),
                       ),
                     ),
@@ -1685,6 +1719,7 @@ class _M3eSelectionIconState extends State<M3eSelectionIcon>
                           widget.selectedIcon,
                           size: widget.size,
                           color: widget.selectedColor,
+                          fill: widget.selectedFill,
                         ),
                       ),
                     ),
@@ -1769,6 +1804,7 @@ class M3eIconButton extends StatefulWidget {
     this.selected = false,
     this.containerColor,
     this.iconColor,
+    this.borderSide = BorderSide.none,
     this.enablePressedMorph = true,
   }) : assert(icon != null || iconBuilder != null, 'icon 和 iconBuilder 至少给一个');
 
@@ -1794,6 +1830,9 @@ class M3eIconButton extends StatefulWidget {
   /// 图标颜色；null = on surface variant（standard 风格）。给了可见容器时
   /// 一般传与容器配对 on 色（例如 secondaryContainer → onSecondaryContainer）。
   final Color? iconColor;
+
+  /// 容器描边；默认无边框。描边跟随容器一起参与按下 / 选中形变。
+  final BorderSide borderSide;
 
   /// 按下时是否执行 M3E“圆 → 8dp 方角”形状形变。
   ///
@@ -1888,6 +1927,7 @@ class _M3eIconButtonState extends State<M3eIconButton>
                       widget.enablePressedMorph ? _press.value : 0,
                     ),
                   ),
+                  side: widget.borderSide,
                 );
                 return Material(
                   color: containerColor ?? Colors.transparent,
@@ -2255,6 +2295,8 @@ class M3eMenuRow extends StatelessWidget {
           : null,
       child: MenuItemButton(
         onPressed: enabled ? onTap : null,
+        // 悬停只显示悬停态，不把焦点留在最后接触的选项上。
+        requestFocusOnHover: false,
         // 菜单里的项目是竖排文案：必须显式指定 vertical，MenuItemButton 才会把
         // 文案放进 Expanded（+ClipRect）里约束住；默认的 horizontal 是给 MenuBar
         // 用的，文案会拿到无约束宽度、直接溢出卡片（长文案就是被卡片裁掉）。
@@ -2457,11 +2499,14 @@ class _M3eMenuRoute<T, R> extends PopupRoute<R> {
 
   @override
   Duration get reverseTransitionDuration =>
-      reduceMotion ? Duration.zero : const Duration(milliseconds: 220);
+      reduceMotion ? Duration.zero : _dismissDuration;
 
   /// 与 m3e_core 的 `M3EMenuAnimationStyle.popup` 默认值一致：
   /// 空间弹簧 800 / 0.6（允许 overshoot），效果弹簧 3800 / 1.0（透明度不弹）。
   static const Duration _popupDuration = Duration(milliseconds: 450);
+
+  /// 关闭直接跟随路由进度缩小并淡出，使用更短的时长保持收起利落。
+  static const Duration _dismissDuration = Duration(milliseconds: 80);
 
   static final SpringSimulation _spatialSpring = SpringSimulation(
     SpringDescription.withDampingRatio(mass: 1, stiffness: 800, ratio: 0.6),
@@ -2478,7 +2523,11 @@ class _M3eMenuRoute<T, R> extends PopupRoute<R> {
   );
 
   double _springProgress(SpringSimulation spring, Animation<double> animation) {
-    if (reduceMotion) return animation.value;
+    // 关闭时直接跟随路由进度缩小、淡出，不把弹簧的 overshoot 倒放出来；
+    // 打开过程仍使用 M3E 弹簧，保留原有的轻微回弹。
+    if (reduceMotion || animation.status == AnimationStatus.reverse) {
+      return animation.value;
+    }
     if (animation.value >= 1) return 1;
     final double seconds =
         animation.value *
@@ -2624,7 +2673,7 @@ class _M3eMenuRoute<T, R> extends PopupRoute<R> {
         ? screen.height - effectiveAnchor.top + anchorGap
         : null;
 
-    // popup 从锚点 / 鼠标所在的那一角整体弹性放大，收起时回到同一点。
+    // popup 从锚点 / 鼠标所在的那一角整体弹性放大，收起时直接缩回同一点。
     final bool anchorAtEnd = pointer == null ? alignEnd : opensLeft;
     final Alignment anchorCorner = opensAbove
         ? (anchorAtEnd ? Alignment.bottomRight : Alignment.bottomLeft)

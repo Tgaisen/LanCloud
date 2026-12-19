@@ -13,7 +13,7 @@ import 'package:lancloud/ui/m3e.dart';
 import 'support/drive_property_test_support.dart';
 
 void main() {
-  testWidgets('已添加下载的文件：属性弹窗下载按钮 checked，点击弹五项菜单', (tester) async {
+  testWidgets('已加入下载的文件：属性弹窗下载按钮 checked，点击弹五项菜单', (tester) async {
     final client = FakeDriveClient();
     final app = FakeDriveApp(client);
     final manager = buildTransferManagerForEnvironment(app.environment);
@@ -69,7 +69,7 @@ void main() {
     expect(toggleButton(tester, '下载').checked, isFalse);
   });
 
-  testWidgets('已添加下载的文件：菜单「删除记录与文件」连带删掉本地文件并恢复未下载', (tester) async {
+  testWidgets('已加入下载的文件：菜单「删除记录与文件」连带删掉本地文件并恢复未下载', (tester) async {
     final app = FakeDriveApp(FakeDriveClient());
     final manager = buildTransferManagerForEnvironment(app.environment);
     final dir = Directory.systemTemp.createTempSync('lancloud-del-mark');
@@ -120,7 +120,7 @@ void main() {
     expect(toggleButton(tester, '下载').checked, isFalse);
   });
 
-  testWidgets('已添加下载但失败：属性弹窗显示「下载失败」+ 下载关闭图标', (tester) async {
+  testWidgets('已加入下载但失败：属性弹窗显示「下载失败」+ 下载关闭图标', (tester) async {
     final app = FakeDriveApp(FakeDriveClient());
     final manager = buildTransferManagerForEnvironment(app.environment);
     manager.tasks.add(

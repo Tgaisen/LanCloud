@@ -9,6 +9,7 @@ import 'package:lancloud/core/backup/backup_sections.dart';
 import 'package:lancloud/core/backup/backup_service.dart';
 import 'package:lancloud/core/backup/webdav_client.dart';
 import 'package:lancloud/core/backup/webdav_store.dart';
+import 'package:lancloud/core/folder_colors.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -410,5 +411,55 @@ void main() {
     expect(store.url, isEmpty);
     expect(store.password, isEmpty);
     expect(store.backupPassphrase, isEmpty);
+  });
+
+  test('文件夹颜色独立备份，并在勾选该分项时恢复', () async {
+    SharedPreferences.setMockInitialValues({});
+    final environment = _environment();
+    final service = BackupService(
+      backupDependenciesFor(environment),
+      webdav: _MemoryWebdavStore(),
+    );
+    await environment.db.setFolderColor(
+      account: 'backup-account',
+      folderId: 'folder-1',
+      color: FolderColorPreset.red,
+    );
+
+    final withoutColors = jsonDecode(
+      await service.encode(sections: {BackupSection.quick}),
+    ) as Map;
+    expect(
+      (withoutColors['tables'] as Map).containsKey('folder_colors'),
+      isFalse,
+    );
+
+    final content = await service.encode(
+      sections: {BackupSection.folderColors},
+    );
+    final encoded = jsonDecode(content) as Map;
+    expect(encoded['sections'], contains('folderColors'));
+    expect((encoded['tables'] as Map).containsKey('folder_colors'), isTrue);
+
+    await environment.db.setFolderColor(
+      account: 'backup-account',
+      folderId: 'folder-1',
+      color: FolderColorPreset.blue,
+    );
+    await service.restoreFromString(content);
+    expect(
+      (await environment.db.folderColors('backup-account'))['folder-1'],
+      FolderColorPreset.red,
+    );
+
+    // 旧版备份没有该分项：备份里的其它表可以恢复，本机颜色保持不变。
+    await service.restoreFromString(
+      '{"app":"lancloud","format":3,"sections":["favorites"],'
+      '"tables":{"favorites":[]}}',
+    );
+    expect(
+      (await environment.db.folderColors('backup-account'))['folder-1'],
+      FolderColorPreset.red,
+    );
   });
 }

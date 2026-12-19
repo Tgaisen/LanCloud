@@ -333,47 +333,6 @@ if ($DryRun) {
   return
 }
 
-# ---------------------------------------------------------------- Linux 标记
-function Add-LinuxPreviewNotice {
-  if (!$RequireLinux) {
-    return
-  }
-  $bodyLines = @(Invoke-ReleaseTool -Exe $gh -Arguments @(
-    'release', 'view', $Tag, '--json', 'body', '--jq', '.body'
-  ) -Capture -Quiet)
-  $body = ($bodyLines -join "`n").TrimEnd()
-  if ($body -match '(?m)^## Linux Preview\s*$') {
-    return
-  }
-
-  $notice = @'
-
-## Linux Preview
-
-Linux DEB/RPM 当前为预览版，仅提供 x86_64。理论下限为 Ubuntu 24.04+/
-Debian 13+（DEB）与 Fedora 43/44（RPM）；实测环境为 Ubuntu 26.04.1、
-Fedora 44 WSL2 和 Fedora 43 构建容器。
-Linux 尚未完成与 Android、Windows 相同范围的产品验收；遇到问题请通过 GitHub Issues 反馈。
-'@
-  $notesPath = Join-Path ([IO.Path]::GetTempPath()) (
-    "lancloud-release-$Tag-$([guid]::NewGuid().ToString('N')).md"
-  )
-  try {
-    [IO.File]::WriteAllText(
-      $notesPath,
-      $body + $notice,
-      [Text.UTF8Encoding]::new($false)
-    )
-    Invoke-ReleaseTool -Exe $gh -Arguments @(
-      'release', 'edit', $Tag, '--notes-file', $notesPath
-    )
-  } finally {
-    Remove-Item -LiteralPath $notesPath -Force -ErrorAction SilentlyContinue
-  }
-}
-
-Add-LinuxPreviewNotice
-
 # ---------------------------------------------------------------- 核对
 $releaseInfo = (& $gh release view $Tag --json isDraft,url,assets 2>$null) -join "`n"
 if ($LASTEXITCODE -ne 0) {

@@ -1,19 +1,19 @@
 # 回归基线
 
-> 最近实测：2026-12-14，Windows。
+> 最近实测：2026-12-19，Windows（测试为全量）。
 >
-> 本文只保留最近一次全量结果，用于判断后续红灯是否由当前改动引入。增量结果写进
+> 本文只保留最近一次验证结果，用于判断后续红灯是否由当前改动引入。增量结果写进
 > 当次交付说明，不再累积到仓库文档；需要旧数据时从 Git 历史查看。
 
 | 命令 | 范围 | 结果 | 耗时 |
 | --- | --- | --- | --- |
-| `tools\agent.cmd format` | 全部 Dart 文件 | 428 files，0 changed | 2.72 s |
-| `tools\agent.cmd analyze` | 全量 | No issues found | 15.1 s |
-| `tools\agent.cmd test` | 全量（含 Windows golden） | 1143 tests，全部通过 | 4 min 13 s |
+| `tools\agent.cmd format` | 全部 Dart 文件 | 435 files，0 changed | 3.27 s |
+| `tools\agent.cmd analyze` | 增量 13 个改动文件 | No issues found | 6.6 s |
+| `tools\agent.cmd test` | 全量（含 Windows golden） | 1178 tests，全部通过 | 3 min 11 s |
 
-全量分析 0 issue 是硬基线。增量通过不能替代全量结论；若测试红灯只在本次改动后
-出现，先修本次问题，再判断是否需要更新基线。`integration_test` 需要设备或桌面
-环境，单独运行，不计入上表的 1143 项。
+全量分析 0 issue 是硬基线（上次全量实测为 2026-12-17）。增量通过不能替代全量
+结论；若测试红灯只在本次改动后出现，先修本次问题，再判断是否需要更新基线。
+`integration_test` 需要设备或桌面环境，单独运行，不计入上表的 1178 项。
 
 测试入口在改动无法映射到测试文件时会自动跑全量；共享测试基座的修改会带上所有
 导入它的测试。用例总数发生变化时，用同口径的全量运行结果更新本文，并写明日期和

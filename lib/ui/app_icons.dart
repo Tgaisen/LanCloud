@@ -135,6 +135,7 @@ class Icons {
   static const IconData refresh = Symbols.refresh;
   static const IconData restore_from_trash_outlined =
       Symbols.restore_from_trash;
+  static const IconData router = Symbols.router;
   static const IconData search = Symbols.search;
   static const IconData save = Symbols.save;
   static const IconData security = Symbols.security;
@@ -173,6 +174,7 @@ class Icons {
   static const IconData system_update = Symbols.system_update;
   static const IconData table_chart_outlined = Symbols.table_chart;
   static const IconData text_snippet = Symbols.text_snippet;
+  static const IconData thumbnail_bar = Symbols.thumbnail_bar;
   static const IconData timer_outlined = Symbols.timer;
   static const IconData translate = Symbols.translate;
   static const IconData tune = Symbols.tune;

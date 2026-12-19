@@ -83,12 +83,12 @@ void main() {
           .onPressed,
       isNull,
     );
-    // 常规 2 + 账号信息 2 + 敏感信息 2；账号条目只在勾 Cookie 时随备份写入，
+    // 常规 2 + 账号信息 3 + 敏感信息 2；账号条目只在勾 Cookie 时随备份写入，
     // 所以没有单独的「账号列表」分项
     final l10n = AppLocalizationsZh();
     expect(
       find.descendant(of: optionsPage, matching: find.byType(M3ePickTile)),
-      findsNWidgets(6),
+      findsNWidgets(7),
     );
     // 保护备份与备份内容各一组
     expect(

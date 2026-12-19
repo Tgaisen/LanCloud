@@ -397,7 +397,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get clearUsageDataSubtitle =>
-      'Removes data related to this account, such as quick access and recent items';
+      'Removes related data for this account, including quick access, recent items and folder colors';
 
   @override
   String get cancel => 'Cancel';
@@ -1122,7 +1122,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get clearDataOtherAccountsSubtitle =>
-      'Data related to other accounts, such as quick access and recent items';
+      'Quick access, recent items, folder colors, and similar data for other accounts';
+
+  @override
+  String get clearDataFolderColors => 'Folder colors';
 
   @override
   String get clearDataLogs => 'App logs';
@@ -1406,6 +1409,95 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accessPasswordSubtitle => 'Set or disable the access password';
+
+  @override
+  String get accessPasswordSet => 'Access password set';
+
+  @override
+  String get changeFolderColor => 'Change color';
+
+  @override
+  String get folderColorPickerTitle => 'Choose a color';
+
+  @override
+  String get folderColorFollowTheme => 'Follow theme';
+
+  @override
+  String get folderColorSaveFailed => 'Could not save the folder color';
+
+  @override
+  String get folderColorBrown => 'Brown';
+
+  @override
+  String get folderColorMutedRed => 'Muted red';
+
+  @override
+  String get folderColorRed => 'Red';
+
+  @override
+  String get folderColorCoral => 'Coral';
+
+  @override
+  String get folderColorOrange => 'Orange';
+
+  @override
+  String get folderColorAmber => 'Amber';
+
+  @override
+  String get folderColorYellow => 'Yellow';
+
+  @override
+  String get folderColorPaleYellow => 'Pale yellow';
+
+  @override
+  String get folderColorLime => 'Lime';
+
+  @override
+  String get folderColorGreen => 'Green';
+
+  @override
+  String get folderColorEmerald => 'Emerald';
+
+  @override
+  String get folderColorMint => 'Mint';
+
+  @override
+  String get folderColorAqua => 'Aqua';
+
+  @override
+  String get folderColorCyan => 'Cyan';
+
+  @override
+  String get folderColorSkyBlue => 'Sky blue';
+
+  @override
+  String get folderColorBlue => 'Blue';
+
+  @override
+  String get folderColorPeriwinkle => 'Periwinkle';
+
+  @override
+  String get folderColorLavender => 'Lavender';
+
+  @override
+  String get folderColorPurple => 'Purple';
+
+  @override
+  String get folderColorMagenta => 'Magenta';
+
+  @override
+  String get folderColorPink => 'Pink';
+
+  @override
+  String get folderColorRose => 'Rose';
+
+  @override
+  String get folderColorTaupe => 'Taupe';
+
+  @override
+  String folderWithColor(String color) {
+    return 'Folder color: $color';
+  }
 
   @override
   String get folderPassword => 'Folder password';
@@ -1712,6 +1804,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gridView => 'Grid view';
 
   @override
+  String get showPreviewPane => 'Show preview pane';
+
+  @override
+  String get hidePreviewPane => 'Hide preview pane';
+
+  @override
+  String get previewPaneEmpty => 'Select an item to view details';
+
+  @override
   String get grid => 'Grid';
 
   @override
@@ -1836,7 +1937,58 @@ class AppLocalizationsEn extends AppLocalizations {
   String get downloaded => 'Downloaded';
 
   @override
+  String get addedToDownloads => 'Added to downloads';
+
+  @override
   String get folder => 'Folder';
+
+  @override
+  String get fileKindPdf => 'PDF file';
+
+  @override
+  String get fileKindDocument => 'Document';
+
+  @override
+  String get fileKindEbook => 'E-book';
+
+  @override
+  String get fileKindSpreadsheet => 'Spreadsheet';
+
+  @override
+  String get fileKindPresentation => 'Presentation';
+
+  @override
+  String get fileKindText => 'Text file';
+
+  @override
+  String get fileKindCode => 'Code file';
+
+  @override
+  String get fileKindImage => 'Image';
+
+  @override
+  String get fileKindAudio => 'Audio';
+
+  @override
+  String get fileKindVideo => 'Video';
+
+  @override
+  String get fileKindArchive => 'Compressed file';
+
+  @override
+  String get fileKindDisc => 'Disc image';
+
+  @override
+  String get fileKindAndroid => 'Android package';
+
+  @override
+  String get fileKindExecutable => 'Executable';
+
+  @override
+  String get fileKindFont => 'Font';
+
+  @override
+  String get fileKindOther => 'Other file';
 
   @override
   String fileCount(int count) {
@@ -2620,6 +2772,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backupSectionFavorites => 'Favorites';
+
+  @override
+  String get backupSectionFolderColors => 'Folder colors';
+
+  @override
+  String get backupSectionFolderColorsHint =>
+      'Folder color settings for each account';
 
   @override
   String get backupSectionQuick => 'Quick access';

@@ -193,14 +193,14 @@ void main() {
     final handle = tester.ensureSemantics();
     await host(tester, grid: true);
 
-    for (final (name, menuLabel) in [
-      ('测试文件夹', '文件夹操作'),
-      ('测试文件.zip', '文件操作'),
+    for (final (name, firstLine, menuLabel) in [
+      ('测试文件夹', '测试文件夹. 文件夹', '文件夹操作'),
+      ('测试文件.zip', '测试文件.zip. 压缩文件. 1.0 MB', '文件操作'),
     ]) {
       final datas = semanticsDataWith(tester, name);
-      // 本体：label 第一行就是名字（没有被 ⋯ 的 tooltip 拼进来），可点、可长按
+      // 本体：label 以名称、类型开头（没有被 ⋯ 的 tooltip 拼进来），可点、可长按
       final body = datas
-          .where((d) => d.label.split('\n').first == name)
+          .where((d) => d.label.split('\n').first == firstLine)
           .toList();
       expect(body, hasLength(1), reason: name);
       expect(body.single.hasAction(SemanticsAction.tap), isTrue, reason: name);
@@ -229,7 +229,7 @@ void main() {
     final selectedBody = semanticsDataWith(
       tester,
       '测试文件夹',
-    ).where((d) => d.label.split('\n').first == '测试文件夹').toList();
+    ).where((d) => d.label.split('\n').first == '测试文件夹. 文件夹').toList();
     expect(selectedBody, hasLength(1));
     expect(selectedBody.single.flagsCollection.isSelected.name, 'isTrue');
     expect(selectedBody.single.hasAction(SemanticsAction.tap), isTrue);
@@ -371,7 +371,8 @@ void main() {
     handle.dispose();
   });
 
-  // 列表形态（设置里的「列表」视图）同样要保占位：走的是 _DriveRow。
+  // 列表形态（设置里的「列表」视图）同样要保占位：走公共 Md3ListItem，
+  // 外轮廓圆角与连接式分组由 SegmentedSliverList 控制。
   testWidgets('网盘列表视图进入多选也保留 ⋯ 占位', (tester) async {
     final handle = tester.ensureSemantics();
     final environment = await host(tester, grid: false);
@@ -381,10 +382,63 @@ void main() {
     final folderHeight = tester.getSize(folderItem).height;
     final fileHeight = tester.getSize(fileItem).height;
     expect(hasSemanticsLabel(tester, '文件夹操作'), isTrue);
+    expect(
+      find.descendant(of: folderItem, matching: find.byType(Md3ListItem)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: fileItem, matching: find.byType(Md3ListItem)),
+      findsOneWidget,
+    );
+
+    BorderRadius rowRadius(Finder item) {
+      final frame = tester.widget<AnimatedContainer>(
+        find.ancestor(of: item, matching: find.byType(AnimatedContainer)).first,
+      );
+      return (frame.decoration! as BoxDecoration).borderRadius! as BorderRadius;
+    }
+
+    double iconRadius(Finder item) {
+      final container = tester.widget<AnimatedContainer>(
+        find
+            .descendant(
+              of: find.descendant(of: item, matching: find.byType(Md3ListItem)),
+              matching: find.byType(AnimatedContainer),
+            )
+            .first,
+      );
+      final decoration = container.decoration! as BoxDecoration;
+      return (decoration.borderRadius! as BorderRadius).topLeft.x;
+    }
+
+    expect(
+      rowRadius(folderItem),
+      const BorderRadius.only(
+        topLeft: Radius.circular(16),
+        topRight: Radius.circular(16),
+        bottomLeft: Radius.circular(4),
+        bottomRight: Radius.circular(4),
+      ),
+    );
+    expect(
+      rowRadius(fileItem),
+      const BorderRadius.only(
+        topLeft: Radius.circular(4),
+        topRight: Radius.circular(4),
+        bottomLeft: Radius.circular(16),
+        bottomRight: Radius.circular(16),
+      ),
+    );
+    expect(iconRadius(fileItem), 12);
 
     await tester.longPress(find.text('测试文件.zip'));
     await tester.pumpAndSettle();
     expect(environment.navigation.selectionMode, isTrue);
+    expect(
+      rowRadius(fileItem),
+      BorderRadius.circular(kM3eSelectedListItemRadius),
+    );
+    expect(iconRadius(fileItem), 12);
     expect(tester.getSize(folderItem).height, folderHeight);
     expect(tester.getSize(fileItem).height, fileHeight);
     expect(hasSemanticsLabel(tester, '文件夹操作'), isFalse);
@@ -393,6 +447,16 @@ void main() {
     // 先退出多选再收尾：页面 dispose 时不能去动已销毁的控制器
     await tester.tap(find.byTooltip('退出多选'));
     await tester.pumpAndSettle();
+    expect(
+      rowRadius(fileItem),
+      const BorderRadius.only(
+        topLeft: Radius.circular(4),
+        topRight: Radius.circular(4),
+        bottomLeft: Radius.circular(16),
+        bottomRight: Radius.circular(16),
+      ),
+    );
+    expect(iconRadius(fileItem), 12);
     handle.dispose();
   });
 }

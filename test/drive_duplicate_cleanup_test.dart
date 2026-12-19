@@ -293,7 +293,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.getTopLeft(find.text('该目录下的同名文件')).dy, titleY);
-    expect(find.byKey(const ValueKey('same-name-cancel')), findsOneWidget);
+    expect(find.byKey(const ValueKey('same-name-cancel')), findsNothing);
     expect(find.byKey(const ValueKey('same-name-delete')), findsOneWidget);
   });
 
@@ -338,6 +338,14 @@ void main() {
     await handleGesture.up();
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(title).dy, closeTo(initialY, 1));
+
+    final closeGesture = await tester.startGesture(
+      Offset(sheet.center.dx, sheet.top + 24),
+    );
+    await _smoothDrag(tester, closeGesture, 500);
+    await closeGesture.up();
+    await tester.pumpAndSettle();
+    expect(title, findsNothing);
   });
 
   testWidgets('同名文件单项删除失败时保留失败项并提示部分成功', (tester) async {

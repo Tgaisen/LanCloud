@@ -379,16 +379,21 @@ void main() {
     }
   });
 
-  testWidgets('数据组底部是「清理缓存」，点击弹出确认弹窗（取消不清理）', (tester) async {
+  testWidgets('数据组顺序为「清理缓存」→「清除数据」，清理缓存弹出确认弹窗（取消不清理）', (tester) async {
     await pumpSettings(tester, SettingsCategory.privacyData);
 
     final entry = find.text('清理缓存');
+    final clearData = find.text('清除数据');
     await tester.ensureVisible(entry);
     await tester.pumpAndSettle();
-    // 它在「最近使用条数」下面：数据组最后一项
+    // 数据组顺序：最近使用条数 → 清理缓存 → 清除数据
     expect(
       tester.getTopLeft(entry).dy,
       greaterThan(tester.getTopLeft(find.text('最近使用条数')).dy),
+    );
+    expect(
+      tester.getTopLeft(clearData).dy,
+      greaterThan(tester.getTopLeft(entry).dy),
     );
 
     await tester.tap(entry);
@@ -526,7 +531,7 @@ void main() {
   testWidgets('「清除数据」未勾选时清除按钮置灰，勾选后可用', (tester) async {
     await pumpSettings(tester, SettingsCategory.privacyData);
     final entry = find.text('清除数据');
-    // 直接滚到底：清除数据是隐私组的最后一项
+    // 直接滚到底：清除数据是数据组的最后一项
     await tester.drag(
       find.byType(SettingsCategoryPage),
       const Offset(0, -1200),
@@ -568,7 +573,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final entry = find.text('清除数据');
-    // 直接滚到底：清除数据是隐私组的最后一项
+    // 直接滚到底：清除数据是数据组的最后一项
     await tester.drag(
       find.byType(SettingsCategoryPage),
       const Offset(0, -1200),
@@ -589,8 +594,10 @@ void main() {
     // 选项与说明
     expect(find.text('快速访问'), findsOneWidget);
     expect(find.text('最近使用'), findsOneWidget);
+    expect(find.text('文件夹颜色'), findsOneWidget);
     expect(find.text('其他账号数据'), findsOneWidget);
-    expect(find.text('其他账号的相关数据，如快速访问、最近使用'), findsOneWidget);
+    expect(find.text('其他账号的快速访问、最近使用、文件夹颜色等数据'), findsOneWidget);
+    expect(find.text('其他账号的文件夹颜色'), findsNothing);
     expect(find.text('运行日志'), findsOneWidget);
     // 注册表项目只有 Windows 端才有
     expect(find.text('注册表项目'), findsNothing);
@@ -624,7 +631,7 @@ void main() {
     try {
       await pumpSettings(tester, SettingsCategory.privacyData);
       final entry = find.text('清除数据');
-      // 直接滚到底：清除数据是隐私组的最后一项
+      // 直接滚到底：清除数据是数据组的最后一项
       await tester.drag(
         find.byType(SettingsCategoryPage),
         const Offset(0, -1200),

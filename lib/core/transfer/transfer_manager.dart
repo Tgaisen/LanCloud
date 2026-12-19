@@ -186,7 +186,7 @@ class TransferManager extends ChangeNotifier {
     _syncTaskNotification(task);
   }
 
-  /// 某个文件的下载状态（用于「已添加下载」标记）：找最近一条匹配的下载任务，
+  /// 某个文件的下载状态（用于「已加入下载」标记）：找最近一条匹配的下载任务，
   /// 已取消的不算。
   ///
   /// [key] 对网盘文件是 `"账号uid:文件id"`（匹配任务的 [TransferTask.refId]），

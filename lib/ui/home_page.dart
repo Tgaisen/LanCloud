@@ -10,6 +10,7 @@ import '../core/data/app_db.dart';
 import '../core/data/app_db_provider.dart';
 import '../core/drive_state.dart';
 import '../core/favorites/favorite_monitor.dart';
+import '../core/folder_colors.dart';
 import '../core/lanzou_link.dart';
 import '../core/list_home_settings_state.dart';
 import '../core/navigation_appearance_settings_state.dart';
@@ -19,6 +20,7 @@ import '../l10n/l10n.dart';
 import 'app_icons.dart';
 import 'common.dart';
 import 'drive_page.dart';
+import 'folder_color_picker.dart';
 import 'm3e.dart';
 import 'qr_scan.dart';
 import 'scroll_tint.dart';
@@ -46,6 +48,7 @@ class _HomePageState extends ConsumerState<HomePage>
     with AutomaticKeepAliveClientMixin {
   List<RecentItem> _recents = [];
   List<PinItem> _quick = [];
+  Map<String, FolderColorPreset> _folderColors = const {};
 
   /// 正在播放删除动画的条目（动画播完再真正删库）
   final Set<String> _removingQuick = {};
@@ -76,12 +79,14 @@ class _HomePageState extends ConsumerState<HomePage>
     _recentsExpanded = _listHome.recentsExpanded;
     _load();
     _db.revision.addListener(_load);
+    _db.folderColorRevision.addListener(_loadFolderColors);
     _navigation.activeTab.addListener(_onActiveTabChanged);
   }
 
   @override
   void dispose() {
     _db.revision.removeListener(_load);
+    _db.folderColorRevision.removeListener(_loadFolderColors);
     _navigation.activeTab.removeListener(_onActiveTabChanged);
     _scroll.dispose();
     super.dispose();
@@ -139,15 +144,20 @@ class _HomePageState extends ConsumerState<HomePage>
     final scheme = Theme.of(context).colorScheme;
     final removing = _removingQuick.contains(item.ref);
     final kind = _shareRefKind(item.ref);
+    final colorPreset = kind == 'folder' ? _folderColors[item.ref] : null;
     // 菜单要贴在被点的 ⋯ 下方，所以这里得拿到行 / 按钮各自的 context
     return Builder(
       builder: (BuildContext rowContext) => Md3ListItem(
         key: ValueKey('quick-${item.ref}'),
         removing: removing,
         icon: Icons.folder,
-        iconColor: scheme.primary,
+        iconColor: kind == 'folder'
+            ? folderColorValue(context, colorPreset)
+            : scheme.primary,
+        iconFill: colorPreset == null ? 0 : 1,
         title: item.name,
         subtitle: quickAccessPathLabel(l10n, item),
+        semanticsType: folderSemanticsLabel(l10n, colorPreset),
         trailing: Builder(
           builder: (BuildContext buttonContext) => M3eIconButton(
             tooltip: l10n.moreActions,
@@ -172,6 +182,7 @@ class _HomePageState extends ConsumerState<HomePage>
   Widget _recentItem(BuildContext context, int i, AppLocalizations l10n) {
     final item = _recents[i];
     final isFolder = item.kind.toLowerCase().contains('folder');
+    final colorPreset = item.kind == 'folder' ? _folderColors[item.ref] : null;
     final scheme = Theme.of(context).colorScheme;
     // 菜单要贴在被点的 ⋯ 下方，所以这里得拿到行 / 按钮各自的 context
     return Builder(
@@ -180,12 +191,18 @@ class _HomePageState extends ConsumerState<HomePage>
         removing: _removingRecents.contains(item.ref),
         icon: isFolder ? Icons.folder : iconForFile(item.name),
         iconColor: isFolder
-            ? scheme.primary
+            ? item.kind == 'folder'
+                  ? folderColorValue(context, colorPreset)
+                  : scheme.primary
             : fileIconColor(item.name, brightness: scheme.brightness),
+        iconFill: colorPreset == null ? 0 : 1,
         title: item.name,
         subtitle: item.kind.startsWith('share')
             ? l10n.sharedContent
             : l10n.myDrive,
+        semanticsType: isFolder
+            ? folderSemanticsLabel(l10n, colorPreset)
+            : fileKindLabel(fileKindFor(item.name), l10n),
         trailing: Builder(
           builder: (BuildContext buttonContext) => M3eIconButton(
             tooltip: l10n.moreActions,
@@ -399,6 +416,7 @@ class _HomePageState extends ConsumerState<HomePage>
 
   Future<void> _load() async {
     final uid = ref.read(accountStateProvider).store.activeUid ?? '';
+    unawaited(_loadFolderColors());
     try {
       final recents = await _db.recents(uid, limit: 6);
       final pins = await _db.pins(uid);
@@ -415,6 +433,21 @@ class _HomePageState extends ConsumerState<HomePage>
       unawaited(_backfillRecentShareUrls(uid, recents));
     } catch (_) {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  /// 只重读文件夹颜色；设置颜色不需要连带刷新快速访问与最近记录。
+  Future<void> _loadFolderColors() async {
+    final uid = ref.read(accountStateProvider).store.activeUid ?? '';
+    try {
+      final colors = await _db.folderColors(uid);
+      if (!mounted ||
+          (ref.read(accountStateProvider).store.activeUid ?? '') != uid) {
+        return;
+      }
+      setState(() => _folderColors = Map.unmodifiable(colors));
+    } catch (_) {
+      // 本地读取失败时按未设置颜色显示，不打断首页其它内容。
     }
   }
 
@@ -607,7 +640,7 @@ class _HomePageState extends ConsumerState<HomePage>
                             ),
                             const SizedBox(width: 20),
                             ExpressiveIconButton(
-                              icon: Icons.swap_vert,
+                              icon: Icons.swap_vertical_circle,
                               label: l10n.transferCenter,
                               badge: running > 0 ? '$running' : null,
                               onPressed: () => navigation.switchTab(2),

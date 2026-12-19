@@ -55,7 +55,7 @@ tools\agent.cmd gen-l10n      # 修改 arb 后
 - 产品能力按 `PlatformCapabilities` 判断，未知平台默认关闭；Android ABI 等底层
   探测留在 `PlatformSupport` 或专用适配器。输入形态用 `PointerSupport` 与可用
   宽度判断。业务 UI 不直接写 `Platform.is*`。
-- 当前交付平台是 Android、Windows；Linux 是 Preview，仍需按
+- 当前交付平台是 Android、Windows、Linux；Linux 功能未经完整验证，仍需按
   `docs/LINUX_ACCEPTANCE.md` 记录人工验收。iOS 只保留 Flutter 平台壳，没有
   `macos/` 或 `web/`。HarmonyOS NEXT 已搁置，不创建 `ohos/`，也不提前接入相关
   插件或发布配置。

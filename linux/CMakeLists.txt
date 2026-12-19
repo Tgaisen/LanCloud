@@ -97,9 +97,9 @@ set(INSTALL_BUNDLE_APPLICATIONS_DIR
 set(INSTALL_BUNDLE_ICON_ROOT_DIR "${INSTALL_BUNDLE_SHARE_DIR}/icons/hicolor")
 
 # Desktop entries cannot reliably resolve a relocatable executable name that
-# is not installed into PATH. The preview bundle therefore carries the current
-# absolute bundle path; a future system package should regenerate this entry
-# for its final install prefix.
+# is not installed into PATH. The build bundle therefore carries the current
+# absolute bundle path; system packages regenerate this entry for their final
+# install prefix.
 set(DESKTOP_FILE_NAME "${APPLICATION_ID}.desktop")
 set(DESKTOP_FILE_TEMPLATE
   "${CMAKE_CURRENT_SOURCE_DIR}/${DESKTOP_FILE_NAME}.in")

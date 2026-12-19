@@ -2,8 +2,11 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:animations/animations.dart';
 import 'package:dio/dio.dart' show CancelToken, DioException, DioExceptionType;
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/physics.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:path/path.dart' as p;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,6 +23,7 @@ import '../core/drive_state.dart';
 import '../core/duplicate_files.dart';
 import '../core/file_picker_channel.dart';
 import '../core/file_name_collation.dart';
+import '../core/folder_colors.dart';
 import '../core/list_home_settings_state.dart';
 import '../core/navigation_appearance_settings_state.dart';
 import '../core/navigation_state.dart';
@@ -34,11 +38,13 @@ import 'app_icons.dart';
 import 'common.dart';
 import 'download_mark.dart';
 import 'duplicate_file_sheet.dart';
+import 'folder_color_picker.dart';
 import 'm3e.dart';
 import 'reduce_motion.dart';
 import 'rename_dialogs.dart';
 import 'search_options_button.dart';
 import 'scroll_tint.dart';
+import 'top_level_transition.dart';
 
 /// 目录进入动画：总时长要容纳常见一屏条目的错峰起点；单项动画与步长
 /// 仍保持原来的 232 / 26ms，后续条目再按列表数量缩放到可用时间内。
@@ -46,6 +52,44 @@ const Duration _driveEnterDuration = Duration(milliseconds: 720);
 const double _driveEnterDurationMs = 720;
 const double _driveEnterItemDurationMs = 232;
 const double _driveEnterStepMs = 26;
+
+/// 网盘预览窗格的固定宽度，以及开启两栏时左侧列表至少要保留的宽度。
+const double kDrivePreviewPaneWidth = 360;
+const double kDrivePreviewPaneMinListWidth = 520;
+const double kDrivePreviewPaneGap = 8;
+const double kDrivePreviewPaneBreakpoint =
+    kDrivePreviewPaneWidth +
+    kDrivePreviewPaneMinListWidth +
+    kDrivePreviewPaneGap;
+const double _previewPaneListReservation =
+    kDrivePreviewPaneWidth + kDrivePreviewPaneGap;
+const Duration _previewPaneOpenLayoutDuration = Duration(milliseconds: 250);
+const Duration _previewPaneCloseLayoutDuration = Duration(milliseconds: 120);
+
+/// 右窗格当前展示的对象；模型随列表刷新更新，目标 ID 不变时属性页继续保留。
+sealed class _DrivePreviewTarget {
+  const _DrivePreviewTarget();
+
+  String get id;
+}
+
+final class _FilePreviewTarget extends _DrivePreviewTarget {
+  const _FilePreviewTarget(this.file);
+
+  final LzFile file;
+
+  @override
+  String get id => file.id;
+}
+
+final class _FolderPreviewTarget extends _DrivePreviewTarget {
+  const _FolderPreviewTarget(this.folder);
+
+  final LzFolder folder;
+
+  @override
+  String get id => folder.id;
+}
 
 /// 文件夹没有时间 / 大小字段，按网盘页的既有约定处理：
 /// 时间升序沿用服务端顺序，降序反转；名称按拼音比较；大小 / 下载数保持原序。
@@ -84,6 +128,7 @@ enum _FolderMenuAction {
   properties,
   toggleQuickAccess,
   copyLink,
+  changeColor,
   password,
   rename,
   editDescription,
@@ -210,6 +255,11 @@ Future<_FolderMenuAction?> _showFolderActionMenu(
   ];
   final modifyingItems = <M3eMenuItem<_FolderMenuAction>>[
     M3eMenuItem(
+      value: _FolderMenuAction.changeColor,
+      label: l10n.changeFolderColor,
+      icon: Icons.palette_outlined,
+    ),
+    M3eMenuItem(
       value: _FolderMenuAction.password,
       label: l10n.accessPassword,
       icon: Icons.lock_outline,
@@ -307,11 +357,47 @@ class _DrivePageState extends ConsumerState<DrivePage>
   int _enterFileCount = 1;
 
   final ScrollController _scroll = ScrollController();
+  final ScrollController _previewScroll = ScrollController();
   final TextEditingController _searchController = TextEditingController();
+
+  /// 预览窗格展开进度。使用无界弹簧控制器保留速度，连续开关时可从当前
+  /// 位置和速度反向；布局只读取钳制到 0..1 后的可见进度。
+  late final AnimationController _previewPaneAnim =
+      AnimationController.unbounded(vsync: this);
+  late final AnimationController _previewPaneLayoutAnim = AnimationController(
+    vsync: this,
+    value: 0,
+  );
+  bool _previewPaneMotionOpen = false;
+  bool _previewPaneSyncScheduled = false;
+  bool _previewPaneClearOnClose = false;
+  int _previewPaneMotionToken = 0;
+  int _previewPaneSession = 0;
+
+  double get _previewPaneReveal =>
+      _previewPaneAnim.value.clamp(0.0, 1.0).toDouble();
+
+  double get _previewPaneLayoutProgress =>
+      _previewPaneLayoutAnim.value.clamp(0.0, 1.0).toDouble();
+
+  /// 预览窗格中的单条选择；与多选集合分开，关闭窗格或切换目录时清空。
+  _DrivePreviewTarget? _previewTarget;
+
+  /// 列表中的单条预览高亮。由左窗格是否处于双卡片布局派生，只在显隐
+  /// 真正翻转时 setState；窗口瞬间最大化 / 还原也能在下一次构建同步。
+  bool _previewPaneTargetHighlighted = false;
+
+  /// 当前页面宽度能否同时容纳预览窗格和最小列表；由 build 中的
+  /// LayoutBuilder 写入，点按回调据此决定走右窗格还是原属性弹窗。
+  bool _previewPaneFits = false;
+
+  bool get _previewPaneVisible =>
+      _previewPaneFits && _cacheSettings.drivePreviewPane;
 
   late String _folderId = widget.initialFolderId;
   List<PathNode> _path = [];
   List<LzFolder> _folders = [];
+  Map<String, FolderColorPreset> _folderColors = const {};
   List<LzFile> _files = [];
   int _page = 1;
   bool _hasMore = false;
@@ -404,6 +490,8 @@ class _DrivePageState extends ConsumerState<DrivePage>
     _navigation = ref.read(navigationStateProvider);
     _drive = ref.read(driveStateProvider);
     _db = ref.read(appDbProvider);
+    _db.folderColorRevision.addListener(_onFolderColorsChanged);
+    unawaited(_loadFolderColors());
     _cacheSettings = ref.read(cachePageSettingsStateProvider);
     _listHome = ref.read(listHomeSettingsStateProvider);
     _appearance = ref.read(navigationAppearanceSettingsStateProvider);
@@ -417,6 +505,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
       _path = [PathNode(id: widget.initialFolderId, name: widget.initialName!)];
     }
     _scroll.addListener(_onScroll);
+    _previewPaneLayoutAnim.addListener(_onPreviewPaneLayoutChanged);
     _drive.folderRequest.addListener(_onDriveFolderRequest);
     if (_drive.folderRequest.value != null) {
       // 首页请求的目录：直接加载目标目录，不再先加载根目录
@@ -431,6 +520,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _db.folderColorRevision.removeListener(_onFolderColorsChanged);
     _drive.removeDriveProbe(_dropProbe);
     _keyboardUp.dispose();
     _drive.folderRequest.removeListener(_onDriveFolderRequest);
@@ -449,7 +539,11 @@ class _DrivePageState extends ConsumerState<DrivePage>
     _selAnim.dispose();
     _enterAnim.dispose();
     _exitAnim.dispose();
+    _previewPaneLayoutAnim.removeListener(_onPreviewPaneLayoutChanged);
+    _previewPaneAnim.dispose();
+    _previewPaneLayoutAnim.dispose();
     _scroll.dispose();
+    _previewScroll.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -470,6 +564,176 @@ class _DrivePageState extends ConsumerState<DrivePage>
   bool get _animationsEnabled =>
       _appearance.transitionAnimations && !_systemReduceMotion;
 
+  void _selectPreviewTarget(_DrivePreviewTarget target) {
+    if (!_previewPaneVisible || _selecting) return;
+    setState(() => _previewTarget = target);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _previewScroll.hasClients) {
+        _previewScroll.jumpTo(0);
+      }
+    });
+  }
+
+  /// 列表或过滤条件变化后重新核对目标：仍在当前可见结果中才保留。
+  /// 刚进入的当前文件夹不在自己的列表里，因此单独按 `_folderId` 视为有效。
+  _DrivePreviewTarget? _validatedPreviewTarget() {
+    final target = _previewTarget;
+    if (target == null) return null;
+    switch (target) {
+      case _FilePreviewTarget():
+        for (final file in _visibleFiles) {
+          if (file.id == target.id) return _FilePreviewTarget(file);
+        }
+        return null;
+      case _FolderPreviewTarget():
+        if (target.id == _folderId && _folderId != '-1') {
+          final name = _path.isEmpty ? target.folder.name : _path.last.name;
+          return _FolderPreviewTarget(
+            LzFolder(
+              id: target.folder.id,
+              name: name,
+              desc: target.folder.desc,
+              hasPwd: target.folder.hasPwd,
+            ),
+          );
+        }
+        for (final folder in _visibleFolders) {
+          if (folder.id == target.id) return _FolderPreviewTarget(folder);
+        }
+        return null;
+    }
+  }
+
+  void _clearPreviewTarget({String? fileId, String? folderId}) {
+    final target = _previewTarget;
+    if (target == null) return;
+    final matches = switch (target) {
+      _FilePreviewTarget() => fileId == null || target.id == fileId,
+      _FolderPreviewTarget() => folderId == null || target.id == folderId,
+    };
+    if (matches) setState(() => _previewTarget = null);
+  }
+
+  bool get _shouldHighlightPreviewTarget =>
+      !_selecting && _previewTarget != null && _previewPaneLayoutProgress > 0;
+
+  void _syncPreviewPaneTargetHighlight({required bool notifyWidgets}) {
+    final next = _shouldHighlightPreviewTarget;
+    if (next == _previewPaneTargetHighlighted) return;
+    _previewPaneTargetHighlighted = next;
+    if (notifyWidgets && mounted) setState(() {});
+  }
+
+  void _onPreviewPaneLayoutChanged() {
+    _syncPreviewPaneTargetHighlight(notifyWidgets: true);
+  }
+
+  /// 页面首次布局、宽度跨过断点或设置被外部恢复时，窗格直接到位；
+  /// 只有用户点开关才播放进入/退出弹簧。仅宽度不足造成的隐藏不清目标。
+  void _schedulePreviewPaneMotionSync() {
+    final desired = _previewPaneFits && _cacheSettings.drivePreviewPane;
+    if (desired == _previewPaneMotionOpen || _previewPaneSyncScheduled) {
+      return;
+    }
+    _previewPaneSyncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _previewPaneSyncScheduled = false;
+      if (!mounted) return;
+      final nowDesired = _previewPaneFits && _cacheSettings.drivePreviewPane;
+      if (nowDesired == _previewPaneMotionOpen) return;
+      _previewPaneClearOnClose =
+          !nowDesired && !_cacheSettings.drivePreviewPane;
+      _setPreviewPaneMotion(open: nowDesired, animate: false);
+    });
+  }
+
+  void _setPreviewPaneMotion({required bool open, required bool animate}) {
+    _previewPaneMotionOpen = open;
+    final token = ++_previewPaneMotionToken;
+    if (!animate || !_animationsEnabled) {
+      _previewPaneAnim
+        ..stop()
+        ..value = open ? 1 : 0;
+      _previewPaneLayoutAnim
+        ..stop()
+        ..value = open ? 1 : 0;
+      _finishPreviewPaneMotion(open: open, token: token);
+      return;
+    }
+    final motion = open
+        ? M3EMotion.expressiveSpatialDefault
+        : M3EMotion.expressiveSpatialFast;
+    _previewPaneAnim
+        .animateWith(
+          SpringSimulation(
+            SpringDescription.withDampingRatio(
+              mass: 1,
+              stiffness: motion.stiffness,
+              ratio: motion.damping,
+            ),
+            _previewPaneAnim.value,
+            open ? 1 : 0,
+            _previewPaneAnim.velocity,
+          ),
+        )
+        .whenComplete(() {
+          _finishPreviewPaneMotion(open: open, token: token);
+        });
+    // 左卡片、间隙和 FAB 不跟随弹簧：分别用匹配两档空间运动节奏的
+    // 固定时长缓动，避免列表宽度在退场时回弹。
+    _previewPaneLayoutAnim
+      ..stop()
+      ..duration = open
+          ? _previewPaneOpenLayoutDuration
+          : _previewPaneCloseLayoutDuration;
+    unawaited(
+      _previewPaneLayoutAnim.animateTo(
+        open ? 1 : 0,
+        curve: open ? Curves.easeOutSine : Curves.easeOutCubic,
+      ),
+    );
+  }
+
+  void _finishPreviewPaneMotion({required bool open, required int token}) {
+    if (!mounted || token != _previewPaneMotionToken) return;
+    _previewPaneAnim.stop();
+    _previewPaneAnim.value = open ? 1 : 0;
+    _previewPaneLayoutAnim.stop();
+    _previewPaneLayoutAnim.value = open ? 1 : 0;
+    if (!open && _previewPaneClearOnClose) {
+      _previewPaneClearOnClose = false;
+      // 换一颗 switcher：退场结束时窗格已处于 TickerMode 暂停区，
+      // 让旧详情立即随 State 释放，不在下次打开时恢复成待播放的转场。
+      setState(() {
+        _previewPaneSession += 1;
+        _previewTarget = null;
+      });
+    }
+  }
+
+  Future<void> _togglePreviewPane() async {
+    if (_cacheSettings.drivePreviewPane) {
+      // 手动关闭代表结束当前预览；目标等退场完成后再清，避免滑出途中
+      // 闪回占位提示。因窗口变窄而自动隐藏不会走这里。
+      _previewPaneClearOnClose = _previewTarget != null;
+      final saved = _cacheSettings.setDrivePreviewPane(false);
+      _setPreviewPaneMotion(open: false, animate: true);
+      await saved;
+    } else {
+      _previewPaneClearOnClose = false;
+      final saved = _cacheSettings.setDrivePreviewPane(true);
+      _setPreviewPaneMotion(open: true, animate: true);
+      await saved;
+    }
+  }
+
+  void _setFilter(String value) {
+    setState(() {
+      _filter = value.trim();
+      _previewTarget = _validatedPreviewTarget();
+    });
+  }
+
   /// 首页选择“网盘页打开”时：跳转到请求的目录。
   void _onDriveFolderRequest() {
     final folderId = _drive.folderRequest.value;
@@ -487,6 +751,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
     _directoryOriginPath = List<PathNode>.of(_path);
     _directorySwitching = true;
     _pendingDirectoryId = folderId;
+    if (_previewTarget != null) setState(() => _previewTarget = null);
     _publishCanHandleBack();
     _cancelListingRequest();
     try {
@@ -557,6 +822,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
     setState(() {
       _folderId = originId;
       _path = List<PathNode>.of(originPath);
+      _previewTarget = null;
       _filter = '';
       _searchController.clear();
       _loading = false;
@@ -731,6 +997,12 @@ class _DrivePageState extends ConsumerState<DrivePage>
       _page = page ?? _page;
       _hasMore = hasMore ?? _hasMore;
       if (path != null) _path = path;
+      final target = _previewTarget;
+      if ((target is _FilePreviewTarget && goneFiles.contains(target.id)) ||
+          (target is _FolderPreviewTarget && goneFolders.contains(target.id))) {
+        _previewTarget = null;
+      }
+      _previewTarget = _validatedPreviewTarget();
     });
 
     if (addedFolders.isNotEmpty || addedFiles.isNotEmpty) {
@@ -750,6 +1022,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
           _removingFiles.removeAll(goneFiles);
           _folders = folders;
           _files = files;
+          _previewTarget = _validatedPreviewTarget();
         });
         _updateCacheSnapshot();
       });
@@ -799,6 +1072,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
         for (final folder in _folders)
           if (!folderIds.contains(folder.id)) folder,
       ];
+      _previewTarget = _validatedPreviewTarget();
     });
     _updateCacheSnapshot();
   }
@@ -896,6 +1170,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
     setState(() {
       _folderId = '-1';
       _path = const [];
+      _previewTarget = null;
       _folders = [];
       _files = [];
       _filter = '';
@@ -973,6 +1248,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
       _searching = false;
       _filter = '';
       _searchController.clear();
+      _previewTarget = _validatedPreviewTarget();
     });
   }
 
@@ -999,6 +1275,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
   }
 
   Future<void> _load({bool force = false, bool animateEnter = false}) async {
+    unawaited(_loadFolderColors());
     final client = _activeClient();
     if (client == null) return;
     _cancelListingRequest();
@@ -1021,6 +1298,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
         _loadFailed = false;
         _autoRetriesLeft = _maxAutoRetries;
         _error = null;
+        _previewTarget = _validatedPreviewTarget();
       });
       _playEnterAnimation(animate: animateEnter);
       if (_cacheSettings.loadAllPages && _hasMore) {
@@ -1070,6 +1348,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
         _appearingFolders.clear();
         _pulsingFiles.clear();
         _pulsingFolders.clear();
+        _previewTarget = _validatedPreviewTarget();
       });
       _playEnterAnimation(animate: animateEnter || !force);
       // 目录内容不足一屏时继续补页，让「已经到底了」立刻可见
@@ -1327,7 +1606,9 @@ class _DrivePageState extends ConsumerState<DrivePage>
   }
 
   void _onSearchOptionsChanged() {
-    if (mounted) setState(() {});
+    if (mounted) {
+      setState(() => _previewTarget = _validatedPreviewTarget());
+    }
   }
 
   void _enterSelection({String? fileId, String? folderId}) {
@@ -1421,6 +1702,11 @@ class _DrivePageState extends ConsumerState<DrivePage>
       return;
     }
     if (_directorySwitching) return;
+    // 先让右窗格进入加载态；目录切换完成后仍把刚进入的文件夹视为
+    // 当前目录属性，直到用户点选其它内容或离开这个目录。
+    if (_previewPaneVisible) {
+      _selectPreviewTarget(_FolderPreviewTarget(folder));
+    }
     final navGeneration = ++_directoryNavGeneration;
     _directorySwitching = true;
     _pendingDirectoryId = folder.id;
@@ -1446,6 +1732,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
         _filter = '';
         _searchController.clear();
         _pendingDirectoryId = null;
+        _previewTarget = _validatedPreviewTarget();
       });
       await _load();
       if (!mounted || navGeneration != _directoryNavGeneration) return;
@@ -1478,6 +1765,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
       setState(() {
         _path = newPath;
         _folderId = targetId;
+        _previewTarget = null;
         _filter = '';
         _searchController.clear();
         _pendingDirectoryId = null;
@@ -1761,12 +2049,8 @@ class _DrivePageState extends ConsumerState<DrivePage>
           await _toggleFolderQuickAccess(currentFolder);
         }
       case _DriveMenuAction.folderProperties:
-        await showAppSheet<void>(
-          context,
-          child: _FolderInfoSheet(
-            folder: LzFolder(id: _folderId, name: _path.last.name, desc: ''),
-            page: this,
-          ),
+        await _showFolderProperties(
+          LzFolder(id: _folderId, name: _path.last.name, desc: ''),
         );
     }
   }
@@ -2065,6 +2349,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
   }) async {
     final fileIdList = fileIds.toList();
     final folderIdList = folderIds.toList();
+    final activeUid = _accounts.store.activeUid ?? '';
     final total = fileIdList.length + folderIdList.length;
     if (total == 0) {
       return (
@@ -2136,6 +2421,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
     );
     if (deletedFolderIds.isNotEmpty) {
       await _db.removePins(deletedFolderIds.toList());
+      await _db.removeFolderColors(activeUid, deletedFolderIds);
     }
     if (mounted && (deletedFileIds.isNotEmpty || deletedFolderIds.isNotEmpty)) {
       await _removeItemsWithAnimation(
@@ -2629,6 +2915,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
             else
               node,
         ];
+        _previewTarget = _validatedPreviewTarget();
       });
       for (final entry in renamedFolders.entries) {
         _drive.cache.renameFolder(entry.key, entry.value);
@@ -2738,6 +3025,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
                 )
               : fo,
       ];
+      _previewTarget = _validatedPreviewTarget();
     });
     _pulseItems(fileIds: successfulFileIds, folderIds: successfulFolderIds);
     _updateCacheSnapshot();
@@ -2865,6 +3153,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
                 )
               : fo,
       ];
+      _previewTarget = _validatedPreviewTarget();
     });
     _pulseItems(fileIds: successfulFileIds, folderIds: successfulFolderIds);
     _updateCacheSnapshot();
@@ -2956,6 +3245,10 @@ class _DrivePageState extends ConsumerState<DrivePage>
       _toggleFileSelection(file.id);
       return;
     }
+    if (_previewPaneVisible) {
+      _selectPreviewTarget(_FilePreviewTarget(file));
+      return;
+    }
     // 与文件夹属性等弹窗保持一致：统一使用 showAppSheet（内容自适应高度 +
     // 到顶后继续下拉带走弹窗的手感）
     await showAppSheet<void>(
@@ -2999,6 +3292,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
     if (!mounted) return;
     setState(() {
       _files = [for (final f in _files) f.id == fresh.id ? fresh : f];
+      _previewTarget = _validatedPreviewTarget();
     });
   }
 
@@ -3161,6 +3455,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
                   )
                 : f,
         ];
+        _previewTarget = _validatedPreviewTarget();
       });
       _pulseItems(fileIds: {file.id});
       _updateCacheSnapshot();
@@ -3177,6 +3472,52 @@ class _DrivePageState extends ConsumerState<DrivePage>
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(context.l10n.lanzouError(e))));
+    }
+  }
+
+  void _onFolderColorsChanged() {
+    unawaited(_loadFolderColors());
+  }
+
+  /// 读取当前账号的文件夹颜色；账号在读取期间切换时丢弃旧结果。
+  Future<void> _loadFolderColors() async {
+    final uid = _accounts.store.activeUid ?? '';
+    try {
+      final colors = await _db.folderColors(uid);
+      if (!mounted || (_accounts.store.activeUid ?? '') != uid) return;
+      setState(() => _folderColors = Map.unmodifiable(colors));
+    } catch (_) {
+      // 本地读取失败时按跟随主题显示，不影响网盘目录本身。
+    }
+  }
+
+  /// 打开颜色面板并把类型化结果写入本地库。
+  Future<void> _changeFolderColor(LzFolder folder) async {
+    final result = await showFolderColorPicker(
+      context,
+      selected: _folderColors[folder.id],
+    );
+    if (result == null || !mounted) return;
+    final uid = _accounts.store.activeUid ?? '';
+    if (uid.isEmpty) return;
+    try {
+      await _db.setFolderColor(
+        account: uid,
+        folderId: folder.id,
+        color: result.preset,
+      );
+      if (!mounted) return;
+      setState(() {
+        final next = Map<String, FolderColorPreset>.of(_folderColors);
+        if (result.preset == null) {
+          next.remove(folder.id);
+        } else {
+          next[folder.id] = result.preset!;
+        }
+        _folderColors = Map.unmodifiable(next);
+      });
+    } catch (_) {
+      if (mounted) showAppToast(context, context.l10n.folderColorSaveFailed);
     }
   }
 
@@ -3205,6 +3546,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
             node.id == folderId ? PathNode(id: node.id, name: name) : node,
         ];
       }
+      _previewTarget = _validatedPreviewTarget();
     });
     _pulseItems(folderIds: {folderId});
     // 缓存里也要改名，否则再进入该目录时路径栏会显示旧名称
@@ -3300,6 +3642,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
                   )
                 : f,
         ];
+        _previewTarget = _validatedPreviewTarget();
       });
       _pulseItems(fileIds: {file.id});
       _updateCacheSnapshot();
@@ -3342,6 +3685,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
                   )
                 : f,
         ];
+        _previewTarget = _validatedPreviewTarget();
       });
       _pulseItems(fileIds: {file.id});
       _updateCacheSnapshot();
@@ -3443,6 +3787,8 @@ class _DrivePageState extends ConsumerState<DrivePage>
         await _toggleFolderQuickAccess(folder);
       case _FolderMenuAction.copyLink:
         await _copyFolderShareLink(folder);
+      case _FolderMenuAction.changeColor:
+        await _changeFolderColor(folder);
       case _FolderMenuAction.password:
         await _setFolderPasswd(folder);
       case _FolderMenuAction.rename:
@@ -3458,6 +3804,10 @@ class _DrivePageState extends ConsumerState<DrivePage>
   ///
   /// 从 ⋯ 菜单进来时说的就是这个文件夹本身，不用再给一个「打开」。
   Future<void> _showFolderProperties(LzFolder folder) async {
+    if (_previewPaneVisible) {
+      _selectPreviewTarget(_FolderPreviewTarget(folder));
+      return;
+    }
     await showAppSheet<void>(
       context,
       child: _FolderInfoSheet(folder: folder, page: this),
@@ -3793,8 +4143,11 @@ class _DrivePageState extends ConsumerState<DrivePage>
     if (client == null) return false;
     // 删的是当前所在目录：删除成功后这个目录已经不存在了，要退回上一级
     final deletingCurrent = folder.id == _folderId;
+    final activeUid = _accounts.store.activeUid ?? '';
     try {
       await client.deleteItem(id: folder.id, isFile: false);
+      // 删除已经在服务端完成：即使页面随后被卸载，也要清理本地颜色。
+      await _db.removeFolderColors(activeUid, [folder.id]);
       if (!mounted) return true;
       // 删除的目录如果固定在快速访问里，一并移除
       await _db.removePin(folder.id);
@@ -3817,216 +4170,321 @@ class _DrivePageState extends ConsumerState<DrivePage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    _syncPreviewPaneTargetHighlight(notifyWidgets: false);
     // 发布当前目录：拖拽文件落下来时的确认条要显示"上传到 根目录/abc"
     _drive.location.value = DriveLocation(
       id: _folderId,
       path: [for (final node in _path) node.name].join('/'),
     );
 
-    return AnimatedBuilder(
-      animation: Listenable.merge([
-        _selAnim,
-        _exitAnim,
-        _cacheSettings.revision,
-        _appearance.revision,
-      ]),
-      builder: (context, _) {
-        final viewSettings = (
-          gridView: _cacheSettings.gridView,
-          floatingNavBar: _appearance.floatingNavBar,
-          hideTopBar: _appearance.hideTopBar,
-          hideBottomBar: _appearance.hideBottomBar,
-        );
-        final grid = viewSettings.gridView;
-        final selectedCount = _selectedFiles.length + _selectedFolders.length;
-        final headerHeight =
-            MediaQuery.paddingOf(context).top +
-            kToolbarHeight +
-            kDrivePathBarHeight;
-        // 底部被占住的高度（外壳底栏 / 系统导航栏），用来把 FAB 抬到它上面。
-        // 必须在页面上下文里读：FAB 槽位的 MediaQuery 已经把底部内边距清掉了。
-        final bottomObstruction = bottomObstructionHeight(context);
-        // 悬浮胶囊只在外壳里有；独立页面按系统导航栏避让即可。
-        final floatingNavInShell =
-            inRootShell(context) && viewSettings.floatingNavBar;
-        return Scaffold(
-          // 大屏外壳里的页面：背景交给外壳的圆角卡片
-          backgroundColor: transparentPageBackground(context)
-              ? Colors.transparent
-              : null,
-          // 键盘弹出时不压缩页面：搜索框在顶栏，页面由外层底栏 Scaffold
-          // 压到键盘上沿即可（FAB 的留白见 floatingActionButton）
-          resizeToAvoidBottomInset: false,
-          body: Stack(
-            children: [
-              // 小屏：正文区整体让开左右挖孔 / 侧边导航栏；顶栏（浮层）保持原样
-              BodySideInset(child: _buildBody(grid, viewSettings.hideTopBar)),
-              // 顶栏浮层：与底栏共用收起进度，切换视图时会下滑出现
-              Positioned(
-                left: 0,
-                right: 0,
-                top: 0,
-                child: TopBarOverlay(
-                  height: headerHeight,
-                  background: topBarBackgroundColor(
-                    context,
-                    Theme.of(context).colorScheme,
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        _previewPaneFits =
+            constraints.maxWidth.isFinite &&
+            constraints.maxWidth >= kDrivePreviewPaneBreakpoint;
+        return AnimatedBuilder(
+          animation: Listenable.merge([
+            _selAnim,
+            _exitAnim,
+            _cacheSettings.revision,
+            _appearance.revision,
+          ]),
+          builder: (context, _) {
+            final viewSettings = (
+              gridView: _cacheSettings.gridView,
+              floatingNavBar: _appearance.floatingNavBar,
+              hideTopBar: _appearance.hideTopBar,
+              hideBottomBar: _appearance.hideBottomBar,
+            );
+            final grid = viewSettings.gridView;
+            final selectedCount =
+                _selectedFiles.length + _selectedFolders.length;
+            final headerHeight =
+                MediaQuery.paddingOf(context).top +
+                kToolbarHeight +
+                kDrivePathBarHeight;
+            // 底部被占住的高度（外壳底栏 / 系统导航栏），用来把 FAB 抬到它上面。
+            // 必须在页面上下文里读：FAB 槽位的 MediaQuery 已经把底部内边距清掉了。
+            final bottomObstruction = bottomObstructionHeight(context);
+            // 悬浮胶囊只在外壳里有；独立页面按系统导航栏避让即可。
+            final floatingNavInShell =
+                inRootShell(context) && viewSettings.floatingNavBar;
+            _schedulePreviewPaneMotionSync();
+            return Scaffold(
+              // 大屏外壳里的页面：背景交给外壳的圆角卡片
+              backgroundColor: transparentPageBackground(context)
+                  ? Colors.transparent
+                  : null,
+              // 键盘弹出时不压缩页面：搜索框在顶栏，页面由外层底栏 Scaffold
+              // 压到键盘上沿即可（FAB 的留白见 floatingActionButton）
+              resizeToAvoidBottomInset: false,
+              body: Stack(
+                children: [
+                  // 小屏：正文区整体让开左右挖孔 / 侧边导航栏；顶栏（浮层）保持原样
+                  BodySideInset(
+                    child: _buildPaneLayout(
+                      grid: grid,
+                      hideTopBar: viewSettings.hideTopBar,
+                      headerHeight: headerHeight,
+                    ),
                   ),
-                  // 显式高度：带 bottom（路径栏）的 AppBar 需要有限高度约束
-                  builder: (context) =>
-                      SizedBox(height: headerHeight, child: _topBar(context)),
-                ),
-              ),
-              // 多选时只覆盖顶栏；路径栏保持可见，平时透明且不拦截点击
-              Positioned(
-                left: 0,
-                right: 0,
-                top: 0,
-                child: IgnorePointer(
-                  ignoring: !_selecting,
-                  child: Opacity(
-                    opacity: _selAnim.value,
-                    child: Material(
-                      elevation: 0,
-                      // 多选条需要独立不透明底：小屏跟随滚动渐变色，大屏
-                      // 固定侧栏同色 surfaceContainer。
-                      color: selectionBarBackgroundColor(
+                  // 顶栏浮层：与底栏共用收起进度，切换视图时会下滑出现
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: 0,
+                    child: TopBarOverlay(
+                      height: headerHeight,
+                      background: topBarBackgroundColor(
                         context,
                         Theme.of(context).colorScheme,
                       ),
-                      // 显式高度：Stack 的 Positioned 不提供高度约束
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.translucent,
-                        onTap: _scrollToTop,
-                        child: SizedBox(
-                          height:
-                              MediaQuery.paddingOf(context).top +
-                              kToolbarHeight,
-                          child: _selectionAppBar(selectedCount),
+                      // 显式高度：带 bottom（路径栏）的 AppBar 需要有限高度约束
+                      builder: (context) => SizedBox(
+                        height: headerHeight,
+                        child: _topBar(context),
+                      ),
+                    ),
+                  ),
+                  // 多选时只覆盖顶栏；路径栏保持可见，平时透明且不拦截点击
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: 0,
+                    child: IgnorePointer(
+                      ignoring: !_selecting,
+                      child: Opacity(
+                        opacity: _selAnim.value,
+                        child: Material(
+                          elevation: 0,
+                          // 多选条需要独立不透明底：小屏跟随滚动渐变色，大屏
+                          // 固定侧栏同色 surfaceContainer。
+                          color: selectionBarBackgroundColor(
+                            context,
+                            Theme.of(context).colorScheme,
+                          ),
+                          // 显式高度：Stack 的 Positioned 不提供高度约束
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.translucent,
+                            onTap: _scrollToTop,
+                            child: SizedBox(
+                              height:
+                                  MediaQuery.paddingOf(context).top +
+                                  kToolbarHeight,
+                              child: _selectionAppBar(selectedCount),
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: IgnorePointer(
+                      ignoring: !_selecting,
+                      child: AnimatedOpacity(
+                        opacity: _selecting ? 1 : 0,
+                        duration: _anim,
+                        curve: Curves.easeInOut,
+                        child: BatchActionBar(
+                          children: [
+                            BatchAction(
+                              icon: Icons.download_outlined,
+                              label: context.l10n.download,
+                              onPressed: _selectedFiles.isEmpty
+                                  ? null
+                                  : _batchDownload,
+                            ),
+                            BatchAction(
+                              icon: Icons.copy,
+                              label: context.l10n.copyLink,
+                              onPressed: selectedCount == 0
+                                  ? null
+                                  : _batchCopyLinks,
+                            ),
+                            BatchAction(
+                              icon: Icons.star_outline,
+                              label: context.l10n.favorite,
+                              onPressed: selectedCount == 0
+                                  ? null
+                                  : _batchFavorite,
+                            ),
+                            BatchAction(
+                              icon: Icons.delete_outline,
+                              label: context.l10n.delete,
+                              onPressed: selectedCount == 0
+                                  ? null
+                                  : _deleteSelected,
+                            ),
+                            Builder(
+                              builder: (BuildContext anchorContext) =>
+                                  BatchAction(
+                                    icon: Icons.more_horiz,
+                                    label: context.l10n.more,
+                                    onPressed: selectedCount == 0
+                                        ? null
+                                        : () => _batchMore(anchorContext),
+                                  ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              floatingActionButton: AnimatedBuilder(
+                animation: _previewPaneLayoutAnim,
+                child: ValueListenableBuilder<double>(
+                  valueListenable: _navigation.barsHide,
+                  builder: (context, hide, child) {
+                    // 只跟随“底栏收起”设置：底栏跟随滚动时 FAB 也同步下滑，
+                    // 多选等程序化隐藏则用补间动画，方向统一为上滑显示、下滑消失。
+                    final follow = viewSettings.hideBottomBar
+                        ? hide.clamp(0.0, 1.0)
+                        : 0.0;
+                    return ValueListenableBuilder<bool>(
+                      valueListenable: _keyboardUp,
+                      builder: (context, keyboardUp, _) {
+                        // 悬浮底栏留白：键盘弹出时底栏沉在键盘下方、屏幕上看不见，
+                        // 此时页面已被外层 Scaffold 压到键盘上沿，FAB 停在键盘上方即可，
+                        // 不能再叠加底栏高度，否则会高出约一个底栏的距离。
+                        // 普通底栏同理：外壳开了 extendBody 后，FAB 按系统手势区
+                        // 算出来的位置会落到底栏下面，这里按底栏总高度把它抬回去。
+                        // 悬浮样式的胶囊自带上下留白（16 / 12），减 20 后落在胶囊上沿之上。
+                        final lift = keyboardUp
+                            ? 0.0
+                            : math.max(
+                                0.0,
+                                floatingNavInShell
+                                    ? bottomObstruction - 20.0
+                                    : bottomObstruction,
+                              );
+                        return AnimatedPadding(
+                          padding: EdgeInsets.only(bottom: lift),
+                          duration: _anim,
+                          curve: Curves.easeOutCubic,
+                          child: TweenAnimationBuilder<double>(
+                            tween: Tween(begin: 0, end: _selecting ? 1.0 : 0.0),
+                            duration: _anim,
+                            curve: Curves.easeOutCubic,
+                            builder: (context, selecting, child) {
+                              // 搜索展开键盘时直接收起：FAB 浮到键盘上方没什么用，
+                              // 还会挡住列表内容
+                              final t = math.max(
+                                math.max(selecting, follow),
+                                keyboardUp ? 1.0 : 0.0,
+                              );
+                              return IgnorePointer(
+                                ignoring: t > 0.85,
+                                child: Opacity(
+                                  opacity: (1 - t).clamp(0.0, 1.0),
+                                  child: Transform.translate(
+                                    offset: Offset(0, 150 * t),
+                                    child: child,
+                                  ),
+                                ),
+                              );
+                            },
+                            child: Builder(
+                              builder: (BuildContext anchorContext) =>
+                                  FloatingActionButton.extended(
+                                    onPressed: () =>
+                                        _showAddMenu(anchorContext),
+                                    icon: const Icon(Icons.add),
+                                    label: Text(context.l10n.add),
+                                  ),
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+                builder: (BuildContext context, Widget? child) => Padding(
+                  padding: EdgeInsets.only(
+                    right:
+                        _previewPaneListReservation *
+                        _previewPaneLayoutProgress,
+                  ),
+                  child: child,
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  /// 双窗格时左侧列表和右侧属性各占一张 16dp 圆角卡片；关闭窗格后列表
+  /// 恢复原来的整页表面。右侧子树始终保留，因此只是因宽度不足自动隐藏时，
+  /// 已选中的属性和加载结果都能在恢复宽度后继续显示。
+  Widget _buildPaneLayout({
+    required bool grid,
+    required bool hideTopBar,
+    required double headerHeight,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final body = _buildBody(grid, hideTopBar);
+    final previewContent = _buildPreviewPane(headerHeight);
+    return AnimatedBuilder(
+      animation: Listenable.merge([_previewPaneAnim, _previewPaneLayoutAnim]),
+      builder: (BuildContext context, _) {
+        final layoutProgress = _previewPaneLayoutProgress;
+        final paneProgress = _previewPaneReveal;
+        final listFramed = layoutProgress > 0;
+        final previewFramed = paneProgress > 0;
+        final surfaceProgress = math.max(layoutProgress, paneProgress);
+        final reservation = _previewPaneListReservation * layoutProgress;
+        return ColoredBox(
+          color: Color.lerp(
+            Colors.transparent,
+            scheme.surfaceContainer,
+            surfaceProgress,
+          )!,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned(
+                left: 0,
+                right: reservation,
+                top: 0,
+                bottom: 0,
+                child: _DrivePaneSurface(
+                  key: const ValueKey('drive-list-pane-surface'),
+                  hide: _navigation.topBarHide,
+                  hideTopBar: hideTopBar,
+                  headerHeight: headerHeight,
+                  framed: listFramed,
+                  backgroundKey: const ValueKey('drive-list-pane'),
+                  child: body,
                 ),
               ),
               Positioned(
-                left: 0,
-                right: 0,
+                right: -kDrivePreviewPaneWidth * (1 - paneProgress),
                 bottom: 0,
-                child: IgnorePointer(
-                  ignoring: !_selecting,
-                  child: AnimatedOpacity(
-                    opacity: _selecting ? 1 : 0,
-                    duration: _anim,
-                    curve: Curves.easeInOut,
-                    child: BatchActionBar(
-                      children: [
-                        BatchAction(
-                          icon: Icons.download_outlined,
-                          label: context.l10n.download,
-                          onPressed: _selectedFiles.isEmpty
-                              ? null
-                              : _batchDownload,
-                        ),
-                        BatchAction(
-                          icon: Icons.copy,
-                          label: context.l10n.copyLink,
-                          onPressed: selectedCount == 0
-                              ? null
-                              : _batchCopyLinks,
-                        ),
-                        BatchAction(
-                          icon: Icons.star_outline,
-                          label: context.l10n.favorite,
-                          onPressed: selectedCount == 0 ? null : _batchFavorite,
-                        ),
-                        BatchAction(
-                          icon: Icons.delete_outline,
-                          label: context.l10n.delete,
-                          onPressed: selectedCount == 0
-                              ? null
-                              : _deleteSelected,
-                        ),
-                        Builder(
-                          builder: (BuildContext anchorContext) => BatchAction(
-                            icon: Icons.more_horiz,
-                            label: context.l10n.more,
-                            onPressed: selectedCount == 0
-                                ? null
-                                : () => _batchMore(anchorContext),
-                          ),
-                        ),
-                      ],
+                top: 0,
+                width: kDrivePreviewPaneWidth,
+                child: Offstage(
+                  offstage: !previewFramed,
+                  child: TickerMode(
+                    enabled: previewFramed,
+                    child: _DrivePaneSurface(
+                      key: const ValueKey('drive-preview-pane'),
+                      hide: _navigation.topBarHide,
+                      hideTopBar: hideTopBar,
+                      headerHeight: headerHeight,
+                      framed: previewFramed,
+                      backgroundKey: const ValueKey('drive-preview-pane-card'),
+                      child: previewContent,
                     ),
                   ),
                 ),
               ),
             ],
-          ),
-          floatingActionButton: ValueListenableBuilder<double>(
-            valueListenable: _navigation.barsHide,
-            builder: (context, hide, child) {
-              // 只跟随“底栏收起”设置：底栏跟随滚动时 FAB 也同步下滑，
-              // 多选等程序化隐藏则用补间动画，方向统一为上滑显示、下滑消失。
-              final follow = viewSettings.hideBottomBar
-                  ? hide.clamp(0.0, 1.0)
-                  : 0.0;
-              return ValueListenableBuilder<bool>(
-                valueListenable: _keyboardUp,
-                builder: (context, keyboardUp, _) {
-                  // 悬浮底栏留白：键盘弹出时底栏沉在键盘下方、屏幕上看不见，
-                  // 此时页面已被外层 Scaffold 压到键盘上沿，FAB 停在键盘上方即可，
-                  // 不能再叠加底栏高度，否则会高出约一个底栏的距离。
-                  // 普通底栏同理：外壳开了 extendBody 后，FAB 按系统手势区
-                  // 算出来的位置会落到底栏下面，这里按底栏总高度把它抬回去。
-                  // 悬浮样式的胶囊自带上下留白（16 / 12），减 20 后落在胶囊上沿之上。
-                  final lift = keyboardUp
-                      ? 0.0
-                      : math.max(
-                          0.0,
-                          floatingNavInShell
-                              ? bottomObstruction - 20.0
-                              : bottomObstruction,
-                        );
-                  return AnimatedPadding(
-                    padding: EdgeInsets.only(bottom: lift),
-                    duration: _anim,
-                    curve: Curves.easeOutCubic,
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween(begin: 0, end: _selecting ? 1.0 : 0.0),
-                      duration: _anim,
-                      curve: Curves.easeOutCubic,
-                      builder: (context, selecting, child) {
-                        // 搜索展开键盘时直接收起：FAB 浮到键盘上方没什么用，
-                        // 还会挡住列表内容
-                        final t = math.max(
-                          math.max(selecting, follow),
-                          keyboardUp ? 1.0 : 0.0,
-                        );
-                        return IgnorePointer(
-                          ignoring: t > 0.85,
-                          child: Opacity(
-                            opacity: (1 - t).clamp(0.0, 1.0),
-                            child: Transform.translate(
-                              offset: Offset(0, 150 * t),
-                              child: child,
-                            ),
-                          ),
-                        );
-                      },
-                      child: Builder(
-                        builder: (BuildContext anchorContext) =>
-                            FloatingActionButton.extended(
-                              onPressed: () => _showAddMenu(anchorContext),
-                              icon: const Icon(Icons.add),
-                              label: Text(context.l10n.add),
-                            ),
-                      ),
-                    ),
-                  );
-                },
-              );
-            },
           ),
         );
       },
@@ -4063,7 +4521,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
               hintText: context.l10n.searchCurrentFolder,
               border: InputBorder.none,
             ),
-            onChanged: (value) => setState(() => _filter = value.trim()),
+            onChanged: _setFilter,
           ),
         ),
         actions: _searching
@@ -4165,9 +4623,9 @@ class _DrivePageState extends ConsumerState<DrivePage>
     final grid = _cacheSettings.gridView;
     final compact = MediaQuery.sizeOf(context).width < kLargeLayoutBreakpoint;
     return Padding(
-      // 小屏的独立图标按钮与 AppBar actions 一样贴边、相邻无额外间距；
-      // 大屏仍保留连接视图组右侧的 12dp 呼吸位。
-      padding: EdgeInsets.only(right: compact ? 0 : 12),
+      // 小屏独立图标按钮、大屏切换视图按钮组，以及预览开关，都与 AppBar
+      // actions 一样贴同一右边缘，使最右侧 48dp 触控目标的中心上下对齐。
+      padding: EdgeInsets.zero,
       child: Row(
         children: [
           Expanded(
@@ -4232,8 +4690,108 @@ class _DrivePageState extends ConsumerState<DrivePage>
               ),
             ),
           ],
+          if (_previewPaneFits) ...[
+            const SizedBox(width: 4),
+            M3eIconButton(
+              key: const ValueKey('drive-preview-pane-toggle'),
+              tooltip: _previewPaneVisible
+                  ? context.l10n.hidePreviewPane
+                  : context.l10n.showPreviewPane,
+              icon: Icons.thumbnail_bar,
+              selected: _previewPaneVisible,
+              containerColor: _previewPaneVisible
+                  ? Theme.of(context).colorScheme.secondary
+                  : Theme.of(context).colorScheme.secondaryContainer,
+              iconColor: _previewPaneVisible
+                  ? Theme.of(context).colorScheme.onSecondary
+                  : Theme.of(context).colorScheme.onSecondaryContainer,
+              onPressed: () => unawaited(_togglePreviewPane()),
+            ),
+          ],
         ],
       ),
+    );
+  }
+
+  Widget _buildPreviewPane(double headerHeight) {
+    final target = _previewTarget;
+    final safeBottom = bottomObstructionHeight(context);
+    final emptyBottom = safeBottom + 24;
+    final Widget property = switch (target) {
+      _FilePreviewTarget() => KeyedSubtree(
+        key: ValueKey('drive-preview-file-${target.file.id}'),
+        child: _FileInfoSheet(file: target.file, page: this, embedded: true),
+      ),
+      _FolderPreviewTarget() => KeyedSubtree(
+        key: ValueKey('drive-preview-folder-${target.folder.id}'),
+        child: _FolderInfoSheet(
+          folder: target.folder,
+          page: this,
+          embedded: true,
+        ),
+      ),
+      null => const SizedBox.shrink(),
+    };
+    final contentKey = switch (target) {
+      _FilePreviewTarget() => 'file-${target.file.id}',
+      _FolderPreviewTarget() => 'folder-${target.folder.id}',
+      null => 'empty',
+    };
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        // 预览窗格内容从顶栏下沿开始：空态保留 8dp；信息卡自身顶边距 4dp，
+        // 这里再留 12dp，使卡片顶部到窗格上沿的可见留白同为 16dp，与左右一致。
+        final topGap = target == null ? 8.0 : 12.0;
+        final viewportRest = math.max(
+          0.0,
+          constraints.maxHeight - headerHeight - topGap,
+        );
+        final content = target == null
+            ? SizedBox(
+                height: viewportRest,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(24, 16, 24, emptyBottom),
+                  child: EmptyHint(
+                    icon: Icons.document_search,
+                    text: context.l10n.previewPaneEmpty,
+                  ),
+                ),
+              )
+            : Padding(
+                key: const ValueKey('drive-preview-property-bottom-safe-area'),
+                padding: EdgeInsets.only(bottom: safeBottom),
+                child: property,
+              );
+        return FastScrollbar(
+          controller: _previewScroll,
+          padding: EdgeInsets.only(top: headerHeight),
+          child: CustomScrollView(
+            controller: _previewScroll,
+            slivers: [
+              // 与左侧列表一致：内容从顶栏下沿开始，滚动后可以进入顶栏区域。
+              SliverToBoxAdapter(
+                child: SizedBox(height: headerHeight + topGap),
+              ),
+              SliverToBoxAdapter(
+                child: PageTransitionSwitcher(
+                  key: ValueKey('drive-preview-switcher-$_previewPaneSession'),
+                  duration: _animationsEnabled
+                      ? kTopLevelTransitionDuration
+                      : Duration.zero,
+                  reverse: false,
+                  transitionBuilder: topLevelTransitionBuilder,
+                  layoutBuilder: (List<Widget> entries) =>
+                      Stack(alignment: Alignment.topCenter, children: entries),
+                  child: KeyedSubtree(
+                    key: ValueKey('drive-preview-content-$contentKey'),
+                    child: content,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -4308,86 +4866,80 @@ class _DrivePageState extends ConsumerState<DrivePage>
     }
     final showFolders = _filter.isEmpty || folders.isNotEmpty;
     final animate = _animationsEnabled;
-    // 列表模式：首行顶部留白与左右内边距一致（12dp）；
-    // 行自带 12dp 横向内边距，列间距靠它即可，纵向沿用原来的 3+3
-    const listTopPadding = EdgeInsets.only(top: 12);
-    final filesTopPadding = showFolders && folders.isNotEmpty
-        ? EdgeInsets.zero
-        : listTopPadding;
+    final folderCount = showFolders ? folders.length : 0;
+    final listItemCount = folderCount + files.length;
     return [
-      if (showFolders && folders.isNotEmpty)
-        if (grid)
-          SliverPadding(
-            // 网格视图：顶部留白与左右一致（12dp）
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-            sliver: SliverGrid.builder(
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 150,
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-                childAspectRatio: 0.86,
-              ),
-              itemCount: folders.length,
-              itemBuilder: (context, index) => _folderItem(
-                folders[index],
-                index,
-                itemCount: _enterFolderCount,
-                grid: true,
-                animate: animate,
-              ),
+      if (grid && showFolders && folders.isNotEmpty)
+        SliverPadding(
+          // 网格视图：顶部留白与左右一致（12dp）
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          sliver: SliverGrid.builder(
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 150,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 0.86,
             ),
-          )
-        else
-          SliverPadding(
-            padding: listTopPadding,
-            // 列表模式保持单列：多栏浏览由显式网格模式承担，避免用户选了
-            // 列表却在大窗口里被自动改成三列按钮卡片。
-            sliver: SliverList.builder(
-              itemCount: folders.length,
-              itemBuilder: (context, index) => _folderItem(
-                folders[index],
-                index,
-                itemCount: _enterFolderCount,
-                grid: false,
-                animate: animate,
-              ),
+            itemCount: folders.length,
+            itemBuilder: (context, index) => _folderItem(
+              folders[index],
+              index,
+              itemCount: _enterFolderCount,
+              grid: true,
+              animate: animate,
             ),
           ),
-      if (files.isNotEmpty)
-        if (grid)
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-            sliver: SliverGrid.builder(
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 150,
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-                childAspectRatio: 0.86,
-              ),
-              itemCount: files.length,
-              itemBuilder: (context, index) => _fileItem(
-                files[index],
-                index,
-                itemCount: _enterFileCount,
-                grid: true,
-                animate: animate,
-              ),
+        ),
+      if (grid && files.isNotEmpty)
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          sliver: SliverGrid.builder(
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 150,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 0.86,
             ),
-          )
-        else
-          SliverPadding(
-            padding: filesTopPadding,
-            sliver: SliverList.builder(
-              itemCount: files.length,
-              itemBuilder: (context, index) => _fileItem(
-                files[index],
-                index,
-                itemCount: _enterFileCount,
-                grid: false,
-                animate: animate,
-              ),
+            itemCount: files.length,
+            itemBuilder: (context, index) => _fileItem(
+              files[index],
+              index,
+              itemCount: _enterFileCount,
+              grid: true,
+              animate: animate,
             ),
           ),
+        ),
+      if (!grid && listItemCount > 0)
+        SliverPadding(
+          // 外层 12 + SegmentedSliverList 自带 4：顶部与左右留白一致（16dp）。
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          // 列表视图始终单列：多栏浏览由显式网格模式承担，避免用户选了
+          // 列表却在大窗口里被自动改成多列按钮卡片；其他页面仍按各自的
+          // SegmentedSliverList(adaptive: true) 自适应多列。
+          sliver: SegmentedSliverList(
+            itemCount: listItemCount,
+            isSelected: (int index) => index < folderCount
+                ? _selectedFolders.contains(folders[index].id)
+                : _selectedFiles.contains(files[index - folderCount].id),
+            itemBuilder: (BuildContext context, int index) =>
+                index < folderCount
+                ? _folderItem(
+                    folders[index],
+                    index,
+                    itemCount: _enterFolderCount,
+                    grid: false,
+                    animate: animate,
+                  )
+                : _fileItem(
+                    files[index - folderCount],
+                    index - folderCount,
+                    itemCount: _enterFileCount,
+                    grid: false,
+                    animate: animate,
+                  ),
+          ),
+        ),
       SliverToBoxAdapter(
         child: Padding(
           // 底栏让位统一由 shellBottomBarInset 负责；这里额外给悬浮的
@@ -4435,25 +4987,37 @@ class _DrivePageState extends ConsumerState<DrivePage>
     required bool grid,
     required bool animate,
   }) {
+    final previewed =
+        _previewPaneTargetHighlighted &&
+        _previewTarget is _FolderPreviewTarget &&
+        _previewTarget!.id == folder.id;
     final selected = _selectedFolders.contains(folder.id);
+    final highlighted = selected || previewed;
+    final colorPreset = _folderColors[folder.id];
+    final removing = _removingFolders.contains(folder.id);
+    final pulsing = _pulsingFolders.contains(folder.id);
     final item = _AnimatedListItem(
       key: ValueKey('$_folderId-f-${folder.id}'),
       index: index,
       itemCount: itemCount,
       enter: _enterAnim,
       enabled: animate,
-      removing: _removingFolders.contains(folder.id),
+      // 列表项的移除 / 高亮动画由 Md3ListItem 自己处理；网格卡片继续交给
+      // _AnimatedListItem，保持网格原有动效不变。
+      removing: grid && removing,
       appearing: _appearingFolders.contains(folder.id),
-      pulsing: _pulsingFolders.contains(folder.id),
+      pulsing: grid && pulsing,
       collapse: !grid,
       pulsePadding: grid
           ? const EdgeInsets.all(4)
           : const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-      pulseRadius: grid ? 18 : (selected ? 14 : 18),
+      pulseRadius: grid ? 18 : (selected ? kM3eSelectedListItemRadius : 18),
       child: grid
           ? _FolderTile(
               folder: folder,
+              colorPreset: colorPreset,
               selected: selected,
+              previewed: previewed,
               selecting: _selecting,
               onTap: () => _openFolder(folder),
               onMenu: (buttonContext, {pointerPosition}) => _folderMenu(
@@ -4465,8 +5029,12 @@ class _DrivePageState extends ConsumerState<DrivePage>
             )
           : _FolderRow(
               folder: folder,
+              colorPreset: colorPreset,
               selected: selected,
+              previewed: previewed,
               selecting: _selecting,
+              removing: removing,
+              pulse: pulsing ? 1 : 0,
               onTap: () => _openFolder(folder),
               onMenu: (buttonContext, {pointerPosition}) => _folderMenu(
                 folder,
@@ -4482,7 +5050,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
     // 没有 label 的独立节点，TalkBack 聚焦的是可点节点，就读不到「已选中」了。
     return grid
         ? item
-        : Semantics(selected: selected ? true : null, child: item);
+        : Semantics(selected: highlighted ? true : null, child: item);
   }
 
   /// 单个文件条目的动画包装。
@@ -4493,30 +5061,39 @@ class _DrivePageState extends ConsumerState<DrivePage>
     required bool grid,
     required bool animate,
   }) {
+    final previewed =
+        _previewPaneTargetHighlighted &&
+        _previewTarget is _FilePreviewTarget &&
+        _previewTarget!.id == file.id;
     final selected = _selectedFiles.contains(file.id);
+    final highlighted = selected || previewed;
     final downloadKey = driveDownloadKey(
       _accounts.store.activeUid ?? '',
       file.id,
     );
+    final removing = _removingFiles.contains(file.id);
+    final pulsing = _pulsingFiles.contains(file.id);
     final item = _AnimatedListItem(
       key: ValueKey('$_folderId-l-${file.id}'),
       index: index,
       itemCount: itemCount,
       enter: _enterAnim,
       enabled: animate,
-      removing: _removingFiles.contains(file.id),
+      // 同上：列表项交给 Md3ListItem，网格卡片保持原有动画。
+      removing: grid && removing,
       appearing: _appearingFiles.contains(file.id),
-      pulsing: _pulsingFiles.contains(file.id),
+      pulsing: grid && pulsing,
       collapse: !grid,
       pulsePadding: grid
           ? const EdgeInsets.all(4)
           : const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-      pulseRadius: grid ? 18 : (selected ? 14 : 18),
+      pulseRadius: grid ? 18 : (selected ? kM3eSelectedListItemRadius : 18),
       child: grid
           ? _FileTile(
               file: file,
               downloadKey: downloadKey,
               selected: selected,
+              previewed: previewed,
               selecting: _selecting,
               onTap: () => _fileActions(file),
               onMenu: (buttonContext, {pointerPosition}) => _fileMenu(
@@ -4530,7 +5107,10 @@ class _DrivePageState extends ConsumerState<DrivePage>
               file: file,
               downloadKey: downloadKey,
               selected: selected,
+              previewed: previewed,
               selecting: _selecting,
+              removing: removing,
+              pulse: pulsing ? 1 : 0,
               onTap: () => _fileActions(file),
               onMenu: (buttonContext, {pointerPosition}) => _fileMenu(
                 file,
@@ -4543,8 +5123,89 @@ class _DrivePageState extends ConsumerState<DrivePage>
     // 同上：网格卡片自己在卡片内标注（见 [_FileTile]）
     return grid
         ? item
-        : Semantics(selected: selected ? true : null, child: item);
+        : Semantics(selected: highlighted ? true : null, child: item);
   }
+}
+
+/// 一块独立的网盘窗格：卡片底和内容共用同一个圆角与顶边位置。
+///
+/// 顶栏可收起时卡片顶边与内容裁剪一起上移；左侧列表仍按原滚动偏移
+/// 从顶栏下穿过，因此双窗格不会改变原来的滚动收起行为。
+class _DrivePaneSurface extends StatelessWidget {
+  const _DrivePaneSurface({
+    super.key,
+    required this.hide,
+    required this.hideTopBar,
+    required this.headerHeight,
+    required this.framed,
+    required this.backgroundKey,
+    required this.child,
+  });
+
+  final ValueListenable<double> hide;
+  final bool hideTopBar;
+  final double headerHeight;
+  final bool framed;
+  final Key backgroundKey;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<double>(
+      valueListenable: hide,
+      child: child,
+      builder: (BuildContext context, double value, Widget? child) {
+        final t = hideTopBar ? value.clamp(0.0, 1.0) : 0.0;
+        final top = framed ? headerHeight * (1 - t) : 0.0;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Positioned(
+              left: 0,
+              right: 0,
+              top: top,
+              bottom: 0,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(framed ? 16 : 0),
+                child: ColoredBox(
+                  key: backgroundKey,
+                  color: framed
+                      ? Theme.of(context).scaffoldBackgroundColor
+                      : Colors.transparent,
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: ClipPath(
+                clipper: _DrivePaneContentClipper(top: top, rounded: framed),
+                child: child!,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _DrivePaneContentClipper extends CustomClipper<Path> {
+  const _DrivePaneContentClipper({required this.top, required this.rounded});
+
+  final double top;
+  final bool rounded;
+
+  @override
+  Path getClip(Size size) {
+    final clippedTop = top.clamp(0.0, size.height).toDouble();
+    final rect = Rect.fromLTRB(0, clippedTop, size.width, size.height);
+    if (!rounded) return Path()..addRect(rect);
+    return Path()
+      ..addRRect(RRect.fromRectAndRadius(rect, const Radius.circular(16)));
+  }
+
+  @override
+  bool shouldReclip(_DrivePaneContentClipper oldClipper) =>
+      oldClipper.top != top || oldClipper.rounded != rounded;
 }
 
 /// 列表项动画：
@@ -4746,7 +5407,9 @@ class _Listing {
 class _FolderTile extends StatelessWidget {
   const _FolderTile({
     required this.folder,
+    required this.colorPreset,
     required this.selected,
+    required this.previewed,
     required this.selecting,
     required this.onTap,
     required this.onMenu,
@@ -4754,7 +5417,11 @@ class _FolderTile extends StatelessWidget {
   });
 
   final LzFolder folder;
+  final FolderColorPreset? colorPreset;
   final bool selected;
+
+  /// 单条预览目标：用与悬停相同的轻量色层，不显示多选的勾选图标。
+  final bool previewed;
 
   /// 多选期间隐藏行内 ⋯ 菜单（和收藏 / 传输页一致），避免误触。
   final bool selecting;
@@ -4768,18 +5435,31 @@ class _FolderTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
+    final titleSemanticsLabel = joinSemanticParts([
+      folder.name,
+      folderSemanticsLabel(l10n, colorPreset),
+    ]);
+    final previewColor = Color.alphaBlend(
+      scheme.onSurfaceVariant.withValues(alpha: 0.08),
+      scheme.surfaceContainerLow,
+    );
     return M3ePressMotion(
       builder: (context, onHighlightChanged, scaleChild) => Card(
         clipBehavior: Clip.antiAlias,
         // 与列表项（Md3ListItem）同底色
-        color: selected ? scheme.primaryContainer : scheme.surfaceContainerLow,
+        color: selected
+            ? scheme.primaryContainer
+            : previewed
+            ? previewColor
+            : scheme.surfaceContainerLow,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         // 选中态标在可点节点外层：读屏聚焦卡片本体时能听到「已选中」。
         // 注意不能包进 InkWell 里面（内容层）：那样整张卡片的文字会并进
         // ⋯ 按钮那颗节点，卡片本体反而成了没有 label 的节点，读屏进不去。
         child: Semantics(
           // 只在选中时标注：普通浏览不额外读「未选中」
-          selected: selected ? true : null,
+          selected: selected || previewed ? true : null,
           child: InkWell(
             onTap: onTap,
             onLongPress: onLongPress,
@@ -4818,8 +5498,9 @@ class _FolderTile extends StatelessWidget {
                               icon: Icons.folder,
                               selectedIcon: Icons.check_circle,
                               size: 21,
-                              color: scheme.primary,
+                              color: folderColorValue(context, colorPreset),
                               selectedColor: scheme.primary,
+                              fill: colorPreset == null ? 0 : 1,
                             ),
                           ),
                         ),
@@ -4841,14 +5522,19 @@ class _FolderTile extends StatelessWidget {
                     const Spacer(),
                     Text(
                       folder.name,
+                      semanticsLabel: titleSemanticsLabel,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
                     if (folder.hasPwd)
-                      const Padding(
-                        padding: EdgeInsets.only(top: 2),
-                        child: Icon(Icons.lock_outline, size: 14),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Icon(
+                          Icons.lock_outline,
+                          size: 14,
+                          semanticLabel: l10n.accessPasswordSet,
+                        ),
                       ),
                   ],
                 ),
@@ -4866,6 +5552,7 @@ class _FileTile extends StatelessWidget {
     required this.file,
     required this.downloadKey,
     required this.selected,
+    required this.previewed,
     required this.selecting,
     required this.onTap,
     required this.onMenu,
@@ -4879,6 +5566,9 @@ class _FileTile extends StatelessWidget {
 
   final bool selected;
 
+  /// 单条预览目标：用与悬停相同的轻量色层，不显示多选的勾选图标。
+  final bool previewed;
+
   /// 多选期间隐藏行内 ⋯ 菜单（和收藏 / 传输页一致），避免误触。
   final bool selecting;
   final VoidCallback onTap;
@@ -4891,18 +5581,33 @@ class _FileTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
+    final sizeText = prettyLzSize(file.size);
+    final titleSemanticsLabel = joinSemanticParts([
+      file.name,
+      fileKindLabel(fileKindFor(file.name), l10n),
+      sizeText,
+    ]);
+    final previewColor = Color.alphaBlend(
+      scheme.onSurfaceVariant.withValues(alpha: 0.08),
+      scheme.surfaceContainerLow,
+    );
     return M3ePressMotion(
       builder: (context, onHighlightChanged, scaleChild) => Card(
         clipBehavior: Clip.antiAlias,
         // 与列表项（Md3ListItem）同底色
-        color: selected ? scheme.primaryContainer : scheme.surfaceContainerLow,
+        color: selected
+            ? scheme.primaryContainer
+            : previewed
+            ? previewColor
+            : scheme.surfaceContainerLow,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         // 选中态标在可点节点外层：读屏聚焦卡片本体时能听到「已选中」。
         // 注意不能包进 InkWell 里面（内容层）：那样整张卡片的文字会并进
         // ⋯ 按钮那颗节点，卡片本体反而成了没有 label 的节点，读屏进不去。
         child: Semantics(
           // 只在选中时标注：普通浏览不额外读「未选中」
-          selected: selected ? true : null,
+          selected: selected || previewed ? true : null,
           child: InkWell(
             onTap: onTap,
             onLongPress: onLongPress,
@@ -4965,6 +5670,7 @@ class _FileTile extends StatelessWidget {
                     const Spacer(),
                     Text(
                       file.name,
+                      semanticsLabel: titleSemanticsLabel,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodyMedium,
@@ -4981,15 +5687,21 @@ class _FileTile extends StatelessWidget {
                           trailingGap: 4,
                         ),
                         if (file.hasPwd) ...[
-                          const Icon(Icons.lock_outline, size: 12),
+                          Icon(
+                            Icons.lock_outline,
+                            size: 12,
+                            semanticLabel: l10n.accessPasswordSet,
+                          ),
                           const SizedBox(width: 4),
                         ],
                         Flexible(
-                          child: Text(
-                            prettyLzSize(file.size),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.bodySmall,
+                          child: ExcludeSemantics(
+                            child: Text(
+                              sizeText,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
                           ),
                         ),
                       ],
@@ -5005,184 +5717,38 @@ class _FileTile extends StatelessWidget {
   }
 }
 
-/// MD3E 列表项：用留白分隔而不是分割线；图标放在圆角色块里；
-/// 选中时整行填充主色容器，圆角与图标块同步做形状过渡。
-class _DriveRow extends StatelessWidget {
-  const _DriveRow({
-    required this.icon,
-    required this.selected,
-    required this.selecting,
-    required this.title,
-    required this.subtitle,
-    required this.menuTooltip,
-    required this.onTap,
-    required this.onMenu,
-    required this.onLongPress,
-    this.downloadKey,
-    this.locked = false,
-    this.iconColor,
-  });
-
-  final IconData icon;
-  final bool selected;
-
-  /// 多选期间隐藏行内 ⋯ 菜单（和收藏 / 传输页一致），避免误触。
-  final bool selecting;
-  final String title;
-  final String subtitle;
-  final String menuTooltip;
-
-  /// 「已加入下载」标记的匹配键；文件夹没有下载任务，传 null。
-  final String? downloadKey;
-
-  final VoidCallback onTap;
-
-  /// ⋯（或鼠标右键）触发；鼠标右键时额外带上全局坐标。
-  final void Function(BuildContext buttonContext, {Offset? pointerPosition})
-  onMenu;
-  final VoidCallback onLongPress;
-
-  final bool locked;
-
-  /// 图标颜色：文件夹用主题强调色，文件按类型着色。
-  final Color? iconColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-      // 选中时圆角跟着做形状过渡（shape morph）
-      child: M3ePressMotion(
-        builder: (context, onHighlightChanged, scaleChild) =>
-            TweenAnimationBuilder<double>(
-              tween: Tween<double>(begin: 18, end: selected ? 14 : 18),
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              builder: (context, radius, child) => Material(
-                color: selected ? scheme.primaryContainer : Colors.transparent,
-                borderRadius: BorderRadius.circular(radius),
-                clipBehavior: Clip.antiAlias,
-                child: child,
-              ),
-              child: InkWell(
-                onTap: onTap,
-                onLongPress: onLongPress,
-                onHighlightChanged: onHighlightChanged,
-                // 鼠标右键 = 点 ⋯ 菜单（同一套操作；多选时和 ⋯ 一起失效）
-                onSecondaryTapUp: selecting
-                    ? null
-                    : (TapUpDetails details) => onMenu(
-                        context,
-                        pointerPosition: details.globalPosition,
-                      ),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 8, 2, 8),
-                  child: scaleChild(
-                    Row(
-                      children: [
-                        IconBoxTap(
-                          onTap: iconTapFor(
-                            selected: selected,
-                            onTap: onTap,
-                            onLongPress: onLongPress,
-                          ),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 220),
-                            curve: Curves.easeOutCubic,
-                            width: 42,
-                            height: 42,
-                            decoration: BoxDecoration(
-                              color: selected
-                                  ? scheme.surface
-                                  : scheme.surfaceContainerHigh,
-                              borderRadius: BorderRadius.circular(
-                                selected ? 14 : 12,
-                              ),
-                            ),
-                            child: M3eSelectionIcon(
-                              selected: selected,
-                              icon: icon,
-                              selectedIcon: Icons.check_circle,
-                              size: 22,
-                              color: iconColor ?? scheme.onSurfaceVariant,
-                              selectedColor: scheme.primary,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodyLarge,
-                              ),
-                              if (subtitle.isNotEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 2),
-                                  child: Text(
-                                    subtitle,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: scheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        if (downloadKey != null)
-                          DownloadMarkIcon(markKey: downloadKey!, size: 16),
-                        if (locked)
-                          Padding(
-                            padding: const EdgeInsets.only(left: 4),
-                            child: Icon(
-                              Icons.lock_outline,
-                              size: 16,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        HideKeepingSpace(
-                          hidden: selecting,
-                          child: Builder(
-                            builder: (BuildContext buttonContext) =>
-                                M3eIconButton(
-                                  tooltip: menuTooltip,
-                                  icon: Icons.more_vert,
-                                  onPressed: () => onMenu(buttonContext),
-                                ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-      ),
-    );
-  }
-}
-
+/// 网盘列表项：外观与尺寸统一交给公共 [Md3ListItem]（图标 42dp / 圆角 12、
+/// 内边距 10/8、标题 bodyLarge、副标题 bodyMedium、尾部 M3eIconButton），
+/// 外层底色、圆角与分隔由 [SegmentedSliverList] 统一绘制。
 class _FolderRow extends StatelessWidget {
   const _FolderRow({
     required this.folder,
+    required this.colorPreset,
     required this.selected,
+    required this.previewed,
     required this.selecting,
+    required this.removing,
+    required this.pulse,
     required this.onTap,
     required this.onMenu,
     required this.onLongPress,
   });
 
   final LzFolder folder;
+  final FolderColorPreset? colorPreset;
   final bool selected;
+
+  /// 单条预览目标：只叠一层轻量色层，保持普通行形，不切换成多选样式。
+  final bool previewed;
+
+  /// 多选期间隐藏行内 ⋯ 菜单（和收藏 / 传输页一致），避免误触。
   final bool selecting;
+
+  /// 删除前置 true：交给 [Md3ListItem] 淡出并收起高度。
+  final bool removing;
+
+  /// 修改后由 0 变 1：交给 [Md3ListItem] 播放一次高亮闪烁。
+  final int pulse;
   final VoidCallback onTap;
 
   /// ⋯（或鼠标右键）触发；鼠标右键时额外带上全局坐标。
@@ -5192,18 +5758,63 @@ class _FolderRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _DriveRow(
-      icon: Icons.folder,
-      iconColor: Theme.of(context).colorScheme.primary,
-      selected: selected,
-      selecting: selecting,
-      title: folder.name,
-      subtitle: folder.desc,
-      locked: folder.hasPwd,
-      menuTooltip: context.l10n.folderActions,
-      onTap: onTap,
-      onMenu: onMenu,
-      onLongPress: onLongPress,
+    final scheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
+    final previewColor = Color.alphaBlend(
+      scheme.onSurfaceVariant.withValues(alpha: 0.08),
+      scheme.surfaceContainerLow,
+    );
+    return ColoredBox(
+      // 选中态由 Md3ListItem 自己使用整行主色容器；预览态只在未选中时
+      // 叠一层与网格卡片一致的轻量底色。
+      color: previewed && !selected ? previewColor : Colors.transparent,
+      child: Builder(
+        builder: (BuildContext rowContext) => Md3ListItem(
+          icon: Icons.folder,
+          iconColor: folderColorValue(context, colorPreset),
+          iconFill: colorPreset == null ? 0 : 1,
+          title: folder.name,
+          subtitle: folder.desc,
+          semanticsType: folderSemanticsLabel(l10n, colorPreset),
+          selected: selected,
+          removing: removing,
+          pulse: pulse,
+          onTap: onTap,
+          onLongPress: onLongPress,
+          onIconTap: iconTapFor(
+            selected: selected,
+            onTap: onTap,
+            onLongPress: onLongPress,
+          ),
+          // 桌面端右键 = 点 ⋯ 菜单（同一套操作；多选时和 ⋯ 一起失效）
+          onSecondaryTap: selecting
+              ? null
+              : (Offset position) =>
+                    onMenu(rowContext, pointerPosition: position),
+          badge: folder.hasPwd
+              ? Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: Icon(
+                    Icons.lock_outline,
+                    size: 16,
+                    color: scheme.onSurfaceVariant,
+                    semanticLabel: l10n.accessPasswordSet,
+                  ),
+                )
+              : null,
+          // 多选时隐藏 ⋯，但保留占位：条目高度不会跳
+          trailing: HideKeepingSpace(
+            hidden: selecting,
+            child: Builder(
+              builder: (BuildContext buttonContext) => M3eIconButton(
+                tooltip: l10n.folderActions,
+                icon: Icons.more_vert,
+                onPressed: () => onMenu(buttonContext),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -5213,7 +5824,10 @@ class _FileRow extends StatelessWidget {
     required this.file,
     required this.downloadKey,
     required this.selected,
+    required this.previewed,
     required this.selecting,
+    required this.removing,
+    required this.pulse,
     required this.onTap,
     required this.onMenu,
     required this.onLongPress,
@@ -5225,7 +5839,18 @@ class _FileRow extends StatelessWidget {
   final String downloadKey;
 
   final bool selected;
+
+  /// 单条预览目标：只叠一层轻量色层，保持普通行形，不切换成多选样式。
+  final bool previewed;
+
+  /// 多选期间隐藏行内 ⋯ 菜单（和收藏 / 传输页一致），避免误触。
   final bool selecting;
+
+  /// 删除前置 true：交给 [Md3ListItem] 淡出并收起高度。
+  final bool removing;
+
+  /// 修改后由 0 变 1：交给 [Md3ListItem] 播放一次高亮闪烁。
+  final int pulse;
   final VoidCallback onTap;
 
   /// ⋯（或鼠标右键）触发；鼠标右键时额外带上全局坐标。
@@ -5235,22 +5860,68 @@ class _FileRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _DriveRow(
-      icon: iconForFile(file.name),
-      downloadKey: downloadKey,
-      iconColor: fileIconColor(
-        file.name,
-        brightness: Theme.of(context).colorScheme.brightness,
+    final scheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
+    final previewColor = Color.alphaBlend(
+      scheme.onSurfaceVariant.withValues(alpha: 0.08),
+      scheme.surfaceContainerLow,
+    );
+    return ColoredBox(
+      color: previewed && !selected ? previewColor : Colors.transparent,
+      child: Builder(
+        builder: (BuildContext rowContext) => Md3ListItem(
+          icon: iconForFile(file.name),
+          iconColor: fileIconColor(file.name, brightness: scheme.brightness),
+          title: file.name,
+          subtitle: lzFileListSubtitle(context, file),
+          semanticsType: fileKindLabel(fileKindFor(file.name), l10n),
+          selected: selected,
+          removing: removing,
+          pulse: pulse,
+          onTap: onTap,
+          onLongPress: onLongPress,
+          onIconTap: iconTapFor(
+            selected: selected,
+            onTap: onTap,
+            onLongPress: onLongPress,
+          ),
+          // 桌面端右键 = 点 ⋯ 菜单（同一套操作；多选时和 ⋯ 一起失效）
+          onSecondaryTap: selecting
+              ? null
+              : (Offset position) =>
+                    onMenu(rowContext, pointerPosition: position),
+          // 已加入下载标记与访问密码锁并排放在尾部操作前：
+          // 文件夹没有下载任务，只有锁。
+          badge: file.hasPwd
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DownloadMarkIcon(markKey: downloadKey, size: 16),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 4),
+                      child: Icon(
+                        Icons.lock_outline,
+                        size: 16,
+                        color: scheme.onSurfaceVariant,
+                        semanticLabel: l10n.accessPasswordSet,
+                      ),
+                    ),
+                  ],
+                )
+              : DownloadMarkIcon(markKey: downloadKey, size: 16),
+          // 多选时隐藏 ⋯，但保留占位：条目高度不会跳
+          trailing: HideKeepingSpace(
+            hidden: selecting,
+            child: Builder(
+              builder: (BuildContext buttonContext) => M3eIconButton(
+                tooltip: l10n.fileActions,
+                icon: Icons.more_vert,
+                onPressed: () => onMenu(buttonContext),
+              ),
+            ),
+          ),
+        ),
       ),
-      selected: selected,
-      selecting: selecting,
-      title: file.name,
-      subtitle: lzFileListSubtitle(context, file),
-      locked: file.hasPwd,
-      menuTooltip: context.l10n.fileActions,
-      onTap: onTap,
-      onMenu: onMenu,
-      onLongPress: onLongPress,
     );
   }
 }
@@ -5439,10 +6110,15 @@ class _FolderNameDialogState extends State<_FolderNameDialog> {
 /// 文件属性弹窗：简介与下载数变动快，不读缓存——打开时先展示列表里的
 /// 现有信息，随后重新拉取最新简介与所在分页的最新条目渐入更新。
 class _FileInfoSheet extends ConsumerStatefulWidget {
-  const _FileInfoSheet({required this.file, required this.page});
+  const _FileInfoSheet({
+    required this.file,
+    required this.page,
+    this.embedded = false,
+  });
 
   final LzFile file;
   final _DrivePageState page;
+  final bool embedded;
 
   @override
   ConsumerState<_FileInfoSheet> createState() => _FileInfoSheetState();
@@ -5487,6 +6163,15 @@ class _FileInfoSheetState extends ConsumerState<_FileInfoSheet> {
   bool _resolvingDownload = false;
 
   final CancelToken _networkCancel = CancelToken();
+
+  @override
+  void didUpdateWidget(covariant _FileInfoSheet oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(widget.file, oldWidget.file)) return;
+    _file = widget.file;
+    // 外部改名时同步名称；属性页自己改名时状态已更新，不能退回父级旧快照。
+    if (_name == oldWidget.file.name) _name = widget.file.name;
+  }
 
   @override
   void initState() {
@@ -5677,18 +6362,26 @@ class _FileInfoSheetState extends ConsumerState<_FileInfoSheet> {
         await _editPassword();
       case _FileMenuAction.move:
         final moved = await widget.page._moveSingleFile(_currentFile);
-        if (moved && mounted) Navigator.of(context).pop();
+        if (moved && mounted) _finishAfterRemoval();
       case _FileMenuAction.rename:
         await _rename();
       case _FileMenuAction.editDescription:
         await _editDescription();
       case _FileMenuAction.delete:
         final deleted = await widget.page._deleteFile(_currentFile);
-        if (deleted && mounted) Navigator.of(context).pop();
+        if (deleted && mounted) _finishAfterRemoval();
       case _FileMenuAction.download:
       case _FileMenuAction.properties:
       case _FileMenuAction.copyLink:
         break;
+    }
+  }
+
+  void _finishAfterRemoval() {
+    if (widget.embedded) {
+      widget.page._clearPreviewTarget(fileId: _currentFile.id);
+    } else {
+      Navigator.of(context).pop();
     }
   }
 
@@ -5762,11 +6455,14 @@ class _FileInfoSheetState extends ConsumerState<_FileInfoSheet> {
           title: _name,
           desc: _desc,
           loading: _loading,
+          backgroundColor: widget.embedded ? scheme.surfaceContainerLow : null,
         ),
         // 常用操作：一行纯图标的标准按钮组（间距 6dp、md 尺寸、
         // 宽度自适应弹窗，最多 80dp）
         Padding(
-          padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
+          // 信息卡底边距 16dp；按钮组 bottom 12dp + 属性列表 top 4dp，
+          // 配合本行顶部 0dp，两段垂直间距均为 16dp。
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
           // 菜单（showM3eMenu）要贴在被点的那一段下面，所以这里得量按钮组的
           // 真实位置：挂个 GlobalKey 给它。
           child: KeyedSubtree(
@@ -5901,6 +6597,7 @@ class _FileInfoSheetState extends ConsumerState<_FileInfoSheet> {
         ),
         SheetListGroup(
           margin: SheetListGroup.endMargin,
+          color: widget.embedded ? scheme.surfaceContainerLow : null,
           children: [
             PropertyDetailRow(
               label: l10n.propertyType,
@@ -5951,10 +6648,15 @@ Rect _quickActionAnchor(RenderBox group, int index) {
 enum _FolderQuickAction { link, qr, favorite, quickAccess, more }
 
 class _FolderInfoSheet extends ConsumerStatefulWidget {
-  const _FolderInfoSheet({required this.folder, required this.page});
+  const _FolderInfoSheet({
+    required this.folder,
+    required this.page,
+    this.embedded = false,
+  });
 
   final LzFolder folder;
   final _DrivePageState page;
+  final bool embedded;
 
   @override
   ConsumerState<_FolderInfoSheet> createState() => _FolderInfoSheetState();
@@ -5982,6 +6684,19 @@ class _FolderInfoSheetState extends ConsumerState<_FolderInfoSheet> {
   ShareInfo? _share;
   late bool _hasPwd = widget.folder.hasPwd;
   final CancelToken _networkCancel = CancelToken();
+
+  @override
+  void didUpdateWidget(covariant _FolderInfoSheet oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(widget.folder, oldWidget.folder)) return;
+    if (_name == oldWidget.folder.name) _name = widget.folder.name;
+    if (_desc == null || _desc == oldWidget.folder.desc) {
+      _desc = widget.folder.desc.isEmpty ? _desc : widget.folder.desc;
+    }
+    if (_hasPwd == oldWidget.folder.hasPwd) {
+      _hasPwd = widget.folder.hasPwd;
+    }
+  }
 
   @override
   void initState() {
@@ -6089,6 +6804,9 @@ class _FolderInfoSheetState extends ConsumerState<_FolderInfoSheet> {
     );
     if (!mounted || action == null) return;
     switch (action) {
+      case _FolderMenuAction.changeColor:
+        await widget.page._changeFolderColor(_folder);
+        if (mounted) setState(() {});
       case _FolderMenuAction.password:
         await _editPassword();
       case _FolderMenuAction.rename:
@@ -6097,12 +6815,20 @@ class _FolderInfoSheetState extends ConsumerState<_FolderInfoSheet> {
         await _editDescription();
       case _FolderMenuAction.delete:
         final deleted = await widget.page._deleteFolder(_folder);
-        if (deleted && mounted) Navigator.of(context).pop();
+        if (deleted && mounted) _finishAfterRemoval();
       case _FolderMenuAction.open:
       case _FolderMenuAction.properties:
       case _FolderMenuAction.toggleQuickAccess:
       case _FolderMenuAction.copyLink:
         break;
+    }
+  }
+
+  void _finishAfterRemoval() {
+    if (widget.embedded) {
+      widget.page._clearPreviewTarget(folderId: widget.folder.id);
+    } else {
+      Navigator.of(context).pop();
     }
   }
 
@@ -6156,107 +6882,114 @@ class _FolderInfoSheetState extends ConsumerState<_FolderInfoSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
     final folder = _folder;
-    return SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          PropertyHeaderCard(
-            icon: Icons.folder,
-            title: _name,
-            desc: _desc ?? folder.desc,
-            loading: _loading,
-          ),
-          // 常用操作：一行纯图标的标准按钮组（间距 6dp、md 尺寸、
-          // 宽度自适应弹窗，最多 80dp）
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
-            child: KeyedSubtree(
-              key: _quickActionGroupKey,
-              child: M3EIconButtonGroup<_FolderQuickAction>(
-                items: [
-                  M3EIconAction(
-                    value: _FolderQuickAction.link,
-                    icon: Icons.link_outlined,
-                    checkedIcon: Icons.link,
-                    tooltip: l10n.copyLink,
-                    // 复用弹窗打开时取的分享信息，等它回来再放开
-                    enabled: _share != null,
-                  ),
-                  M3EIconAction(
-                    value: _FolderQuickAction.qr,
-                    icon: Icons.qr_code,
-                    checkedIcon: Icons.qr_code,
-                    tooltip: l10n.showQr,
-                    enabled: _share != null,
-                  ),
-                  M3EIconAction(
-                    value: _FolderQuickAction.favorite,
-                    icon: Icons.star_border,
-                    checkedIcon: Icons.star_outline,
-                    tooltip: _favorite == true
-                        ? l10n.unfavorite
-                        : l10n.addFavorite,
-                    checked: _favorite == true,
-                    isToggle: true,
-                    // 收藏态要等分享信息 + 收藏表回来才知道，之前先置灰
-                    enabled: _favorite != null,
-                  ),
-                  M3EIconAction(
-                    value: _FolderQuickAction.quickAccess,
-                    icon: Icons.push_pin_outlined,
-                    checkedIcon: Icons.push_pin,
-                    tooltip: _pinned == true
-                        ? l10n.removeFromQuickAccess
-                        : l10n.addToQuickAccess,
-                    checked: _pinned == true,
-                    isToggle: true,
-                    // 固定态要读一次本地库，回来之前先置灰
-                    enabled: _pinned != null,
-                  ),
-                  M3EIconAction(
-                    value: _FolderQuickAction.more,
-                    icon: Icons.more_vert,
-                    checkedIcon: Icons.more_vert,
-                    tooltip: l10n.moreActions,
-                  ),
-                ],
-                onPressed: _runQuickAction,
-                onToggled: (action, checked) {
-                  if (action == _FolderQuickAction.favorite) {
-                    _toggleFavorite(checked);
-                  } else if (action == _FolderQuickAction.quickAccess) {
-                    _toggleQuickAccess();
-                  }
-                },
-              ),
+    final colorPreset = widget.page._folderColors[widget.folder.id];
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        PropertyHeaderCard(
+          icon: Icons.folder,
+          iconColor: folderColorValue(context, colorPreset),
+          iconFill: colorPreset == null ? 0 : 1,
+          title: _name,
+          desc: _desc ?? folder.desc,
+          loading: _loading,
+          backgroundColor: widget.embedded ? scheme.surfaceContainerLow : null,
+        ),
+        // 常用操作：一行纯图标的标准按钮组（间距 6dp、md 尺寸、
+        // 宽度自适应弹窗，最多 80dp）
+        Padding(
+          // 信息卡底边距 16dp；按钮组 bottom 12dp + 属性列表 top 4dp，
+          // 配合本行顶部 0dp，两段垂直间距均为 16dp。
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+          child: KeyedSubtree(
+            key: _quickActionGroupKey,
+            child: M3EIconButtonGroup<_FolderQuickAction>(
+              items: [
+                M3EIconAction(
+                  value: _FolderQuickAction.link,
+                  icon: Icons.link_outlined,
+                  checkedIcon: Icons.link,
+                  tooltip: l10n.copyLink,
+                  // 复用弹窗打开时取的分享信息，等它回来再放开
+                  enabled: _share != null,
+                ),
+                M3EIconAction(
+                  value: _FolderQuickAction.qr,
+                  icon: Icons.qr_code,
+                  checkedIcon: Icons.qr_code,
+                  tooltip: l10n.showQr,
+                  enabled: _share != null,
+                ),
+                M3EIconAction(
+                  value: _FolderQuickAction.favorite,
+                  icon: Icons.star_border,
+                  checkedIcon: Icons.star_outline,
+                  tooltip: _favorite == true
+                      ? l10n.unfavorite
+                      : l10n.addFavorite,
+                  checked: _favorite == true,
+                  isToggle: true,
+                  // 收藏态要等分享信息 + 收藏表回来才知道，之前先置灰
+                  enabled: _favorite != null,
+                ),
+                M3EIconAction(
+                  value: _FolderQuickAction.quickAccess,
+                  icon: Icons.push_pin_outlined,
+                  checkedIcon: Icons.push_pin,
+                  tooltip: _pinned == true
+                      ? l10n.removeFromQuickAccess
+                      : l10n.addToQuickAccess,
+                  checked: _pinned == true,
+                  isToggle: true,
+                  // 固定态要读一次本地库，回来之前先置灰
+                  enabled: _pinned != null,
+                ),
+                M3EIconAction(
+                  value: _FolderQuickAction.more,
+                  icon: Icons.more_vert,
+                  checkedIcon: Icons.more_vert,
+                  tooltip: l10n.moreActions,
+                ),
+              ],
+              onPressed: _runQuickAction,
+              onToggled: (action, checked) {
+                if (action == _FolderQuickAction.favorite) {
+                  _toggleFavorite(checked);
+                } else if (action == _FolderQuickAction.quickAccess) {
+                  _toggleQuickAccess();
+                }
+              },
             ),
           ),
-          SheetListGroup(
-            margin: SheetListGroup.endMargin,
-            children: [
-              PropertyDetailRow(label: l10n.propertyType, value: l10n.folder),
-              PropertyDetailRow(
-                label: l10n.propertySize,
-                value: _folderSize == null
-                    ? l10n.unknownValue
-                    : prettyLzSize(_folderSize!),
-              ),
-              PropertyDetailRow(
-                label: l10n.propertyFileCount,
-                value: _fileCount?.toString() ?? l10n.unknownValue,
-              ),
-              PropertyDetailRow(
-                label: l10n.accessPassword,
-                value: _hasPwd
-                    ? l10n.propertyPasswordEnabled
-                    : l10n.propertyPasswordDisabled,
-              ),
-            ],
-          ),
-        ],
-      ),
+        ),
+        SheetListGroup(
+          margin: SheetListGroup.endMargin,
+          color: widget.embedded ? scheme.surfaceContainerLow : null,
+          children: [
+            PropertyDetailRow(label: l10n.propertyType, value: l10n.folder),
+            PropertyDetailRow(
+              label: l10n.propertySize,
+              value: _folderSize == null
+                  ? l10n.unknownValue
+                  : prettyLzSize(_folderSize!),
+            ),
+            PropertyDetailRow(
+              label: l10n.propertyFileCount,
+              value: _fileCount?.toString() ?? l10n.unknownValue,
+            ),
+            PropertyDetailRow(
+              label: l10n.accessPassword,
+              value: _hasPwd
+                  ? l10n.propertyPasswordEnabled
+                  : l10n.propertyPasswordDisabled,
+            ),
+          ],
+        ),
+      ],
     );
+    return widget.embedded ? content : SafeArea(child: content);
   }
 }
 

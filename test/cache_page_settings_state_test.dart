@@ -13,12 +13,14 @@ void main() {
     final state = CachePageSettingsState(settings, DriveCache());
 
     await state.setGridView(false);
+    await state.setDrivePreviewPane(false);
     await state.setLaunchPage('drive');
     await state.setCacheFolders(false);
     await state.setLoadAllPages(true);
 
-    expect(state.revision.value, 4);
+    expect(state.revision.value, 5);
     expect(state.gridView, isFalse);
+    expect(state.drivePreviewPane, isFalse);
     expect(state.launchPage, 'drive');
     expect(state.cacheFolders, isFalse);
     expect(state.loadAllPages, isTrue);
@@ -57,5 +59,18 @@ void main() {
       identical(container.read(cachePageSettingsStateProvider), state),
       isTrue,
     );
+  });
+
+  test('预览窗格默认允许，手动关闭会持久化并随设置备份恢复', () async {
+    final settings = SettingsStore();
+    final state = CachePageSettingsState(settings, DriveCache());
+    expect(state.drivePreviewPane, isTrue);
+
+    await state.setDrivePreviewPane(false);
+    expect(settings.toJson()['drive_preview_pane'], isFalse);
+
+    final restored = SettingsStore();
+    await restored.applyJson(<String, Object?>{'drive_preview_pane': false});
+    expect(restored.drivePreviewPane, isFalse);
   });
 }

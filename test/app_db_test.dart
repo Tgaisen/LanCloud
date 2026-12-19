@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/core/data/app_db.dart';
 import 'package:lancloud/core/favorite_monitor_models.dart';
+import 'package:lancloud/core/folder_colors.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -515,11 +516,21 @@ void main() {
     );
   });
 
-  test('清除数据的分类清法：此账号只清自己，「其他账号数据」清掉其余账号', () async {
+  test('清除数据的分类清法：此账号只清自己，「其他账号数据」清掉其余账号全部数据', () async {
     final db = AppDb.instance;
 
     await db.addPin(account: 'data-a', name: 'A', ref: 'data-a-pin');
     await db.addPin(account: 'data-b', name: 'B', ref: 'data-b-pin');
+    await db.setFolderColor(
+      account: 'data-a',
+      folderId: 'data-a-folder',
+      color: FolderColorPreset.red,
+    );
+    await db.setFolderColor(
+      account: 'data-b',
+      folderId: 'data-b-folder',
+      color: FolderColorPreset.blue,
+    );
     await db.addRecent(
       account: 'data-a',
       kind: 'folder',
@@ -538,14 +549,18 @@ void main() {
     expect(await db.isPinned('data-a', 'data-a-pin'), isFalse);
     expect(await db.isPinned('data-b', 'data-b-pin'), isTrue);
 
-    // 其他账号数据：清掉除当前账号外的快速访问与最近使用
+    // 其他账号数据：清掉除当前账号外的快速访问、最近使用与文件夹颜色
     await db.clearOtherUsageData('data-a');
     expect(await db.isPinned('data-b', 'data-b-pin'), isFalse);
     expect(await db.recents('data-b'), isEmpty);
+    expect(await db.folderColors('data-b'), isEmpty);
     // 当前账号自己的最近使用还在（要清得单独勾「最近使用」）
     expect(
       (await db.recents('data-a')).map((r) => r.ref),
       contains('data-a-recent'),
     );
+    expect(await db.folderColors('data-a'), {
+      'data-a-folder': FolderColorPreset.red,
+    });
   });
 }

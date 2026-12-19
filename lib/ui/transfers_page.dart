@@ -26,6 +26,7 @@ import 'file_open_feedback.dart';
 import 'm3e.dart';
 import 'reduce_motion.dart';
 import 'scroll_tint.dart';
+import 'top_level_transition.dart';
 import 'transfer_rename_dialogs.dart';
 
 /// 传输条目 ⋯ 菜单里的动作。
@@ -199,7 +200,6 @@ class TransfersPage extends ConsumerStatefulWidget {
 class _TransfersPageState extends ConsumerState<TransfersPage>
     with AutomaticKeepAliveClientMixin, TickerProviderStateMixin {
   static const _anim = Duration(milliseconds: 200);
-  static const _tabTransitionDuration = Duration(milliseconds: 300);
 
   /// 传输页默认展示下载列表。
   int _tab = 1;
@@ -1042,17 +1042,10 @@ class _TransfersPageState extends ConsumerState<TransfersPage>
                 child: PageTransitionSwitcher(
                   duration: reduceMotionOf(context)
                       ? Duration.zero
-                      : _tabTransitionDuration,
+                      : kTopLevelTransitionDuration,
                   layoutBuilder: (entries) =>
                       Stack(fit: StackFit.expand, children: entries),
-                  transitionBuilder:
-                      (child, primaryAnimation, secondaryAnimation) =>
-                          FadeThroughTransition(
-                            animation: primaryAnimation,
-                            secondaryAnimation: secondaryAnimation,
-                            fillColor: Colors.transparent,
-                            child: child,
-                          ),
+                  transitionBuilder: topLevelTransitionBuilder,
                   child: _TransferScrollPane(
                     key: ValueKey(activeKind),
                     listSliver: listSliver,
@@ -1247,7 +1240,7 @@ class _TransfersPageState extends ConsumerState<TransfersPage>
 
 /// 单个传输 Tab 的滚动正文。
 ///
-/// 每个 PageTransitionSwitcher child 自己持有控制器，确保 Fade Through 期间
+/// 每个 PageTransitionSwitcher child 自己持有控制器，确保 TopLevel 转场期间
 /// 旧、新列表并存时不会把同一个 ScrollController 挂到两个 ScrollView 上。
 class _TransferScrollPane extends StatefulWidget {
   const _TransferScrollPane({
@@ -1552,6 +1545,7 @@ class _TransferListSliver extends StatelessWidget {
                 (t) => ValueKey('transfer-${t.id}'),
               ),
               itemCount: active.length,
+              isSelected: (index) => selected.contains(active[index].id),
               itemBuilder: (context, index) => _TransferTile(
                 key: ValueKey('transfer-${active[index].id}'),
                 task: active[index],
@@ -1605,6 +1599,7 @@ class _TransferListSliver extends StatelessWidget {
                 (t) => ValueKey('transfer-${t.id}'),
               ),
               itemCount: pending.length,
+              isSelected: (index) => selected.contains(pending[index].id),
               itemBuilder: (context, index) => _TransferTile(
                 key: ValueKey('transfer-${pending[index].id}'),
                 task: pending[index],
@@ -1653,6 +1648,7 @@ class _TransferListSliver extends StatelessWidget {
                 (t) => ValueKey('transfer-${t.id}'),
               ),
               itemCount: skipped.length,
+              isSelected: (index) => selected.contains(skipped[index].id),
               itemBuilder: (context, index) => _TransferTile(
                 key: ValueKey('transfer-${skipped[index].id}'),
                 task: skipped[index],
@@ -1701,6 +1697,7 @@ class _TransferListSliver extends StatelessWidget {
                 (t) => ValueKey('transfer-${t.id}'),
               ),
               itemCount: failed.length,
+              isSelected: (index) => selected.contains(failed[index].id),
               itemBuilder: (context, index) => _TransferTile(
                 key: ValueKey('transfer-${failed[index].id}'),
                 task: failed[index],
@@ -1750,6 +1747,7 @@ class _TransferListSliver extends StatelessWidget {
               ),
               // 与收藏页同色（SegmentedList 默认 surfaceContainerLow）
               itemCount: completed.length,
+              isSelected: (index) => selected.contains(completed[index].id),
               itemBuilder: (context, index) => _TransferTile(
                 key: ValueKey('transfer-${completed[index].id}'),
                 task: completed[index],
@@ -1925,6 +1923,7 @@ class _TransferTile extends StatelessWidget {
         iconColor: fileIconColor(task.name, brightness: scheme.brightness),
         title: task.name,
         subtitle: _statusLine(l10n),
+        semanticsType: fileKindLabel(fileKindFor(task.name), l10n),
         titleMaxLines: 2,
         subtitleMaxLines: 2,
         selected: selected,

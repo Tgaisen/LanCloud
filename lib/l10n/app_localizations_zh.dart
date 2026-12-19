@@ -374,7 +374,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get clearUsageData => '清除使用数据';
 
   @override
-  String get clearUsageDataSubtitle => '清除此账号相关数据，如快速访问、最近使用';
+  String get clearUsageDataSubtitle => '清除此账号相关数据，包括快速访问、最近使用和文件夹颜色';
 
   @override
   String get cancel => '取消';
@@ -1068,7 +1068,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get clearDataOtherAccounts => '其他账号数据';
 
   @override
-  String get clearDataOtherAccountsSubtitle => '其他账号的相关数据，如快速访问、最近使用';
+  String get clearDataOtherAccountsSubtitle => '其他账号的快速访问、最近使用、文件夹颜色等数据';
+
+  @override
+  String get clearDataFolderColors => '文件夹颜色';
 
   @override
   String get clearDataLogs => '运行日志';
@@ -1344,6 +1347,95 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get accessPasswordSubtitle => '可设置或关闭访问密码';
+
+  @override
+  String get accessPasswordSet => '已设置访问密码';
+
+  @override
+  String get changeFolderColor => '更改颜色';
+
+  @override
+  String get folderColorPickerTitle => '选择颜色';
+
+  @override
+  String get folderColorFollowTheme => '跟随主题';
+
+  @override
+  String get folderColorSaveFailed => '保存文件夹颜色失败';
+
+  @override
+  String get folderColorBrown => '棕色';
+
+  @override
+  String get folderColorMutedRed => '暖红';
+
+  @override
+  String get folderColorRed => '红色';
+
+  @override
+  String get folderColorCoral => '珊瑚红';
+
+  @override
+  String get folderColorOrange => '橙色';
+
+  @override
+  String get folderColorAmber => '琥珀色';
+
+  @override
+  String get folderColorYellow => '黄色';
+
+  @override
+  String get folderColorPaleYellow => '浅黄';
+
+  @override
+  String get folderColorLime => '青柠色';
+
+  @override
+  String get folderColorGreen => '绿色';
+
+  @override
+  String get folderColorEmerald => '翠绿色';
+
+  @override
+  String get folderColorMint => '薄荷绿';
+
+  @override
+  String get folderColorAqua => '水绿色';
+
+  @override
+  String get folderColorCyan => '青色';
+
+  @override
+  String get folderColorSkyBlue => '天蓝色';
+
+  @override
+  String get folderColorBlue => '蓝色';
+
+  @override
+  String get folderColorPeriwinkle => '长春花蓝';
+
+  @override
+  String get folderColorLavender => '薰衣草紫';
+
+  @override
+  String get folderColorPurple => '紫色';
+
+  @override
+  String get folderColorMagenta => '洋红色';
+
+  @override
+  String get folderColorPink => '粉色';
+
+  @override
+  String get folderColorRose => '玫瑰色';
+
+  @override
+  String get folderColorTaupe => '灰褐色';
+
+  @override
+  String folderWithColor(String color) {
+    return '文件夹的颜色为$color';
+  }
 
   @override
   String get folderPassword => '文件夹密码';
@@ -1645,6 +1737,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get gridView => '网格视图';
 
   @override
+  String get showPreviewPane => '显示预览窗格';
+
+  @override
+  String get hidePreviewPane => '隐藏预览窗格';
+
+  @override
+  String get previewPaneEmpty => '选择一项内容即可查看详情';
+
+  @override
   String get grid => '网格';
 
   @override
@@ -1767,7 +1868,58 @@ class AppLocalizationsZh extends AppLocalizations {
   String get downloaded => '已下载';
 
   @override
+  String get addedToDownloads => '已加入下载';
+
+  @override
   String get folder => '文件夹';
+
+  @override
+  String get fileKindPdf => 'PDF 文件';
+
+  @override
+  String get fileKindDocument => '文档';
+
+  @override
+  String get fileKindEbook => '电子书';
+
+  @override
+  String get fileKindSpreadsheet => '表格';
+
+  @override
+  String get fileKindPresentation => '演示文稿';
+
+  @override
+  String get fileKindText => '文本文件';
+
+  @override
+  String get fileKindCode => '代码文件';
+
+  @override
+  String get fileKindImage => '图片';
+
+  @override
+  String get fileKindAudio => '音频';
+
+  @override
+  String get fileKindVideo => '视频';
+
+  @override
+  String get fileKindArchive => '压缩文件';
+
+  @override
+  String get fileKindDisc => '磁盘映像';
+
+  @override
+  String get fileKindAndroid => '安卓安装包';
+
+  @override
+  String get fileKindExecutable => '可执行文件';
+
+  @override
+  String get fileKindFont => '字体';
+
+  @override
+  String get fileKindOther => '其他文件';
 
   @override
   String fileCount(int count) {
@@ -2514,6 +2666,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get backupSectionFavorites => '收藏夹';
+
+  @override
+  String get backupSectionFolderColors => '文件夹颜色';
+
+  @override
+  String get backupSectionFolderColorsHint => '各账号的文件夹颜色设置';
 
   @override
   String get backupSectionQuick => '快速访问';

@@ -37,16 +37,19 @@ Future<AppEnvironment> pumpSettings(
   return environment;
 }
 
-/// 弹窗里的某一行（选择项）：返回包着色块的那个 Material。
-Finder pickRow(String label) => find
-    .ancestor(
-      of: find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.text(label),
-      ),
-      matching: find.byType(Material),
-    )
-    .first;
+/// 弹窗里的选择行由 SegmentedList 的外层 AnimatedContainer 负责底色和圆角。
+BoxDecoration pickRowDecoration(WidgetTester tester, String label) {
+  final row = find
+      .ancestor(
+        of: find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text(label),
+        ),
+        matching: find.byType(AnimatedContainer),
+      )
+      .first;
+  return tester.widget<AnimatedContainer>(row).decoration! as BoxDecoration;
+}
 
 void main() {
   testWidgets('主题模式：行内 tonal 按钮组，选中项带对勾，点一下即切换', (tester) async {
@@ -92,6 +95,11 @@ void main() {
     expect(find.text('间隔过小易触发服务器限流'), findsOneWidget);
     // 值显示在行的尾部（不再开弹窗）
     expect(find.text('100 ms'), findsOneWidget);
+    final scheme = Theme.of(tester.element(slider)).colorScheme;
+    final valueText = tester.widget<Text>(find.text('100 ms'));
+    final subtitleText = tester.widget<Text>(find.text('间隔过小易触发服务器限流'));
+    expect(valueText.style?.color, subtitleText.style?.color);
+    expect(valueText.style?.color, scheme.onSurfaceVariant);
 
     // 滑杆绘制区向两端各溢出 thumbRadius；扣除后，轨道两端分别与标题
     // 左缘、当前值右缘对齐。
@@ -129,8 +137,20 @@ void main() {
 
     final scheme = Theme.of(tester.element(find.byType(AlertDialog)))
         .colorScheme;
-    // 选中态只由 radio 表示：行的底色不随选中变化（没有 tonal 强调）
-    expect(tester.widget<Material>(pickRow('跟随系统')).color, isNull);
+    // 选中行：主容器色 + MD3E 16dp 外轮廓；文字使用配对的前景色。
+    final selectedPickFinder = find.byWidgetPredicate(
+      (widget) => widget is M3ePickTile && widget.selected,
+    );
+    expect(selectedPickFinder, findsOneWidget);
+    final selectedPick = tester.widget<M3ePickTile>(selectedPickFinder);
+    final selectedDecoration = pickRowDecoration(tester, selectedPick.label);
+    expect(selectedDecoration.color, scheme.primaryContainer);
+    expect(selectedDecoration.borderRadius, BorderRadius.circular(16));
+    final selectedTile = tester.widget<ListTile>(
+      find.descendant(of: selectedPickFinder, matching: find.byType(ListTile)),
+    );
+    expect(selectedTile.selected, isTrue);
+    expect(selectedTile.selectedColor, scheme.onPrimaryContainer);
     expect(
       find.descendant(
         of: find.byType(AlertDialog),
@@ -162,8 +182,14 @@ void main() {
           .left,
       24,
     );
-    // 未选中项同样无填充
-    expect(tester.widget<Material>(pickRow('English')).color, isNull);
+    // 未选中项保持列表组容器色，不被选中态覆盖。
+    final unselectedPick = tester
+        .widgetList<M3ePickTile>(find.byType(M3ePickTile))
+        .firstWhere((tile) => !tile.selected);
+    expect(
+      pickRowDecoration(tester, unselectedPick.label).color,
+      scheme.surfaceContainerHighest,
+    );
 
     await tester.tap(
       find.descendant(
@@ -192,12 +218,20 @@ void main() {
       lessThan(tester.getTopLeft(find.text('传输')).dy),
       reason: '提示文案应位于选项列表之前',
     );
-    // 关闭状态：checkbox 未勾选；打开后：checkbox 勾选（行的底色始终不变化）
-    expect(tester.widget<Material>(pickRow('传输')).color, isNull);
+    final scheme = Theme.of(tester.element(find.byType(AlertDialog)))
+        .colorScheme;
+    // 关闭状态：checkbox 未勾选，行保持列表组容器色。
+    expect(
+      pickRowDecoration(tester, '传输').color,
+      scheme.surfaceContainerHighest,
+    );
     expect(
       tester
           .widget<Checkbox>(
-            find.descendant(of: pickRow('传输'), matching: find.byType(Checkbox)),
+            find.descendant(
+              of: find.widgetWithText(M3ePickTile, '传输'),
+              matching: find.byType(Checkbox),
+            ),
           )
           .value,
       isFalse,
@@ -206,11 +240,17 @@ void main() {
       find.descendant(of: find.byType(AlertDialog), matching: find.text('传输')),
     );
     await tester.pumpAndSettle();
-    expect(tester.widget<Material>(pickRow('传输')).color, isNull);
+    // 打开后：checkbox 勾选，同一行切到主容器色并展开到 16dp 外轮廓。
+    final selectedDecoration = pickRowDecoration(tester, '传输');
+    expect(selectedDecoration.color, scheme.primaryContainer);
+    expect(selectedDecoration.borderRadius, BorderRadius.circular(16));
     expect(
       tester
           .widget<Checkbox>(
-            find.descendant(of: pickRow('传输'), matching: find.byType(Checkbox)),
+            find.descendant(
+              of: find.widgetWithText(M3ePickTile, '传输'),
+              matching: find.byType(Checkbox),
+            ),
           )
           .value,
       isTrue,

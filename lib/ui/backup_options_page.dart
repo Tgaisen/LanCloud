@@ -200,6 +200,7 @@ class _BackupOptionsPageState extends State<BackupOptionsPage> {
       switch (section) {
         BackupSection.settings => l10n.backupSectionSettings,
         BackupSection.favorites => l10n.backupSectionFavorites,
+        BackupSection.folderColors => l10n.backupSectionFolderColors,
         BackupSection.quick => l10n.backupSectionQuick,
         BackupSection.recents => l10n.backupSectionRecents,
         BackupSection.cookies => l10n.backupSectionCookies,
@@ -210,6 +211,7 @@ class _BackupOptionsPageState extends State<BackupOptionsPage> {
       switch (section) {
         BackupSection.quick => l10n.backupSectionQuickHint,
         BackupSection.recents => l10n.backupSectionRecentsHint,
+        BackupSection.folderColors => l10n.backupSectionFolderColorsHint,
         BackupSection.cookies => l10n.backupSectionCookiesHint,
         BackupSection.webdavAccount => l10n.backupSectionWebdavHint,
         _ => null,

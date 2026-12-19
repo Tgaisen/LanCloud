@@ -1,6 +1,6 @@
 # Linux 构建与运行
 
-Linux 以 DEB/RPM Preview 发布，尚未完成与 Android、Windows 相同范围的产品验收。
+Linux 功能未经完整验证，尚未完成与 Android、Windows 相同范围的产品验收。
 内嵌网页使用 `webview_all_linux` 和 WebKitGTK 4.1，不需要编译 WPE WebKit。
 
 ## 构建依赖

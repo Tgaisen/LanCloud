@@ -5,7 +5,14 @@ import 'app_icons.dart' as app_icons;
 import 'common.dart';
 import 'm3e.dart';
 
-enum ClearDataOption { quickAccess, recents, otherAccounts, logs, registry }
+enum ClearDataOption {
+  quickAccess,
+  recents,
+  folderColors,
+  otherAccounts,
+  logs,
+  registry,
+}
 
 enum ClearDataAction {
   clearSelected,
@@ -66,6 +73,7 @@ Future<ClearDataDialogResult?> showClearDataDialog(
                     ...selectionRows(const [
                       ClearDataOption.quickAccess,
                       ClearDataOption.recents,
+                      ClearDataOption.folderColors,
                     ]),
                   ]),
                 group(l10n.clearDataGroupOthers, [
@@ -207,6 +215,7 @@ String _clearDataName(AppLocalizations l10n, ClearDataOption option) =>
     switch (option) {
       ClearDataOption.quickAccess => l10n.quickAccess,
       ClearDataOption.recents => l10n.recent,
+      ClearDataOption.folderColors => l10n.clearDataFolderColors,
       ClearDataOption.otherAccounts => l10n.clearDataOtherAccounts,
       ClearDataOption.logs => l10n.clearDataLogs,
       ClearDataOption.registry => l10n.clearDataRegistry,

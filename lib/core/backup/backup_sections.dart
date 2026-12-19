@@ -12,8 +12,11 @@ enum BackupSection {
   /// 账号信息：快速访问
   quick('quick'),
 
-  /// 账号信息：快速访问与最近使用。
+  /// 账号信息：最近使用。
   recents('recents'),
+
+  /// 账号信息：网盘文件夹颜色
+  folderColors('folderColors'),
 
   /// 敏感信息：Cookie（等同于登录凭据）
   cookies('cookies'),

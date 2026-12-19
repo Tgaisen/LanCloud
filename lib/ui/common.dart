@@ -89,6 +89,9 @@ const double kAdaptiveDenseListItemMinWidth = 360;
 /// 列表自适应布局最多三栏，避免宽窗口出现难以扫读的过多列。
 const int kAdaptiveListMaxColumns = 3;
 
+/// MD3 Expressive 列表选中项的外轮廓圆角（`CornerLarge`）。
+const double kM3eSelectedListItemRadius = 16;
+
 /// 按实际可用宽度计算能放下多少个完整条目。
 ///
 /// M3 只给出窗口断点和自适应原则，不规定列表在某个断点必须固定几栏；
@@ -1031,6 +1034,34 @@ FileKind fileKindFor(String name) {
       return FileKind.other;
   }
 }
+
+/// 文件分类 → 读屏用的类型文案；新增分类时由穷尽 switch 提醒补齐。
+String fileKindLabel(FileKind kind, AppLocalizations l10n) => switch (kind) {
+  FileKind.pdf => l10n.fileKindPdf,
+  FileKind.document => l10n.fileKindDocument,
+  FileKind.ebook => l10n.fileKindEbook,
+  FileKind.spreadsheet => l10n.fileKindSpreadsheet,
+  FileKind.presentation => l10n.fileKindPresentation,
+  FileKind.text => l10n.fileKindText,
+  FileKind.code => l10n.fileKindCode,
+  FileKind.image => l10n.fileKindImage,
+  FileKind.audio => l10n.fileKindAudio,
+  FileKind.video => l10n.fileKindVideo,
+  FileKind.archive => l10n.fileKindArchive,
+  FileKind.disc => l10n.fileKindDisc,
+  FileKind.android => l10n.fileKindAndroid,
+  FileKind.executable => l10n.fileKindExecutable,
+  FileKind.font => l10n.fileKindFont,
+  FileKind.other => l10n.fileKindOther,
+};
+
+/// 按朗读顺序拼接语义片段；显式句点用于形成 TTS 停顿，空片段会被忽略。
+///
+/// Flutter 合并多个子节点的语义标签时还会插入换行，TalkBack 同样按停顿处理。
+String joinSemanticParts(Iterable<String> parts) => parts
+    .map((part) => part.trim())
+    .where((part) => part.isNotEmpty)
+    .join('. ');
 
 /// 分类 → 文件图标（描边样式）。
 IconData iconForFileKind(FileKind kind) {
@@ -2711,6 +2742,7 @@ class Md3ListItem extends StatefulWidget {
     required this.icon,
     required this.title,
     this.subtitle = '',
+    this.semanticsType,
     this.onTap,
     this.onLongPress,
     this.onSecondaryTap,
@@ -2719,6 +2751,7 @@ class Md3ListItem extends StatefulWidget {
     this.selected = false,
     this.iconBoxColor,
     this.iconColor,
+    this.iconFill,
     this.iconIndicator,
     this.onIconTap,
     this.bottom,
@@ -2731,6 +2764,10 @@ class Md3ListItem extends StatefulWidget {
   final IconData icon;
   final String title;
   final String subtitle;
+
+  /// 读屏在标题后追加的类型或颜色说明（例如“文件夹”“文件夹的颜色为绿色”
+  /// “PDF 文件”）。仅影响语义标签，不改变界面文字；为空时不追加。
+  final String? semanticsType;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
@@ -2743,7 +2780,7 @@ class Md3ListItem extends StatefulWidget {
   /// 尾部操作前的小标记（例如「已加入下载」小图标）；没有就传 null。
   final Widget? badge;
 
-  /// 多选选中态：整行填主色容器，圆角由外层分组控制。
+  /// 多选选中态：整行填主色容器，外轮廓圆角由外层分组控制。
   final bool selected;
 
   /// 图标块底色，默认 surfaceContainerHigh（与网盘页列表项一致）。
@@ -2751,6 +2788,9 @@ class Md3ListItem extends StatefulWidget {
 
   /// 图标颜色，默认主题强调色（文件夹用主色，文件传类型色）。
   final Color? iconColor;
+
+  /// Material Symbols 的 FILL 轴；文件夹设置固定颜色时传 1 显示实心。
+  final double? iconFill;
 
   /// 图标块右上角的状态标记；不参与读屏，状态语义由副标题表达。
   final Widget? iconIndicator;
@@ -2823,6 +2863,10 @@ class _Md3ListItemState extends State<Md3ListItem>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final semanticsType = widget.semanticsType?.trim() ?? '';
+    final titleSemanticsLabel = semanticsType.isEmpty
+        ? null
+        : joinSemanticParts([widget.title, semanticsType]);
     final motion = M3ePressMotion(
       builder: (context, onHighlightChanged, scaleChild) {
         final item = Material(
@@ -2871,6 +2915,7 @@ class _Md3ListItemState extends State<Md3ListItem>
                                     size: 22,
                                     color: widget.iconColor ?? scheme.primary,
                                     selectedColor: scheme.primary,
+                                    fill: widget.iconFill,
                                   ),
                                 ),
                                 if (widget.iconIndicator != null)
@@ -2892,6 +2937,7 @@ class _Md3ListItemState extends State<Md3ListItem>
                             children: [
                               Text(
                                 widget.title,
+                                semanticsLabel: titleSemanticsLabel,
                                 maxLines: widget.titleMaxLines,
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.bodyLarge,
@@ -3854,7 +3900,9 @@ class PropertyHeaderCard extends StatelessWidget {
     this.desc = '',
     this.loading = false,
     this.iconColor,
+    this.iconFill,
     this.iconBoxColor,
+    this.backgroundColor,
   });
 
   final IconData icon;
@@ -3866,20 +3914,28 @@ class PropertyHeaderCard extends StatelessWidget {
   /// 图标颜色，默认用主题强调色（与文件夹图标一致）。
   final Color? iconColor;
 
+  /// Material Symbols 的 FILL 轴；彩色文件夹传 1，默认空心为 0。
+  final double? iconFill;
+
   /// 图标块底色，默认 surfaceContainerLowest（与网盘页文件项目一致）。
   final Color? iconBoxColor;
+
+  /// 信息卡容器底色；null 时沿用底部弹窗的 surfaceContainer。
+  final Color? backgroundColor;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+      // 与属性弹窗 / 预览窗格下方的列表组使用同一外边距（左右和底边 16dp）。
+      padding: SheetListGroup.endMargin,
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          // 比弹窗底色（surfaceContainerLow）深一档，卡片才不会糊在弹窗上
-          color: scheme.surfaceContainer,
+          // 默认比弹窗底色（surfaceContainerLow）深一档，卡片才不会糊在
+          // 弹窗上；嵌入独立窗格时可传入适合该表面层级的容器色。
+          color: backgroundColor ?? scheme.surfaceContainer,
           borderRadius: BorderRadius.circular(24),
         ),
         // 简介是拉取到之后才补上的：整卡高度跟着内容平滑变化，不要瞬间变高
@@ -3908,6 +3964,7 @@ class PropertyHeaderCard extends StatelessWidget {
                       icon,
                       size: 22,
                       color: iconColor ?? scheme.primary,
+                      fill: iconFill,
                     ),
                   ),
                   const SizedBox(width: 14),
@@ -4300,7 +4357,9 @@ class AdaptiveSliverRows extends StatelessWidget {
 /// MD3 Expressive 连接式列表（Connected）：
 /// - 组外侧圆角 [outerRadius]（默认 16dp），组内相邻处圆角 [innerRadius]（默认 4dp）
 /// - 条目之间用空白间隔（[gap]）而不是分割线
-/// - 按下时该条目圆角做 Shape Morphing（相邻条目的相邻角同步收圆）
+/// - [isSelected] 命中（或 [highlightSelected] 时选中的 [M3ePickTile]）的条目
+///   四角使用 [selectedRadius]，不被组内连接圆角裁剪
+/// - 按下时未选中条目做 Shape Morphing（相邻条目的相邻角同步收圆）
 class SegmentedList extends StatefulWidget {
   const SegmentedList({
     super.key,
@@ -4308,8 +4367,12 @@ class SegmentedList extends StatefulWidget {
     this.margin = const EdgeInsets.all(4),
     this.padding = EdgeInsets.zero,
     this.color,
+    this.selectedColor,
     this.outerRadius = 16,
     this.innerRadius = 4,
+    this.selectedRadius = kM3eSelectedListItemRadius,
+    this.isSelected,
+    this.highlightSelected = false,
     this.pressedRadius = 28,
     this.gap = 2,
     this.adaptive = false,
@@ -4323,11 +4386,28 @@ class SegmentedList extends StatefulWidget {
   final EdgeInsetsGeometry padding;
   final Color? color;
 
+  /// 选中项的容器色；未指定时使用 MD3 的 `primaryContainer`。
+  final Color? selectedColor;
+
   /// 组两端（外侧）圆角。
   final double outerRadius;
 
   /// 组内相邻处的圆角。
   final double innerRadius;
+
+  /// 选中项的四角圆角；选中态不被组内连接圆角收窄。
+  final double selectedRadius;
+
+  /// 根据条目下标判断是否为多选选中态。
+  final bool Function(int index)? isSelected;
+
+  /// 是否为列表里的 [M3ePickTile] 启用整行选中高亮。
+  ///
+  /// 开启后，选中的 [M3ePickTile] 会切到 [selectedColor]（默认
+  /// `primaryContainer`）并展开到 [selectedRadius] 四角；关闭时只由
+  /// radio / checkbox 表示选中，选中行保持连接式分组圆角与容器色。
+  /// 弹窗预设 [DialogListGroup] / [SheetListGroup] 会开启。
+  final bool highlightSelected;
 
   /// 按下时该条目的圆角。
   final double pressedRadius;
@@ -4361,23 +4441,50 @@ class _SegmentedListState extends State<SegmentedList> {
     }
   }
 
-  /// 计算单个条目的圆角：组外侧 16dp、组内相邻处 4dp；
-  /// 按下时整体放大，相邻条目的相邻角同步收圆。
-  BorderRadius _radiusFor(int index, int count) => connectedItemRadius(
-    index: index,
-    count: count,
-    outer: widget.outerRadius,
-    inner: widget.innerRadius,
-    pressedIndex: _pressedIndex,
-    pressedRadius: widget.pressedRadius,
-  );
+  bool _isSelected(int index) {
+    final callback = widget.isSelected;
+    if (callback != null) return callback(index);
+    if (!widget.highlightSelected) return false;
+    return switch (widget.children[index]) {
+      M3ePickTile(:final selected) => selected,
+      _ => false,
+    };
+  }
+
+  /// 选中项保持 MD3E 的 16dp 四角；其余条目沿用连接式分组圆角，
+  /// 按下未选中条目时才做 shape morphing。
+  BorderRadius _radiusFor(int index, int count) {
+    if (_isSelected(index)) {
+      return BorderRadius.circular(widget.selectedRadius);
+    }
+    final pressed = _pressedIndex;
+    final pressedIndex =
+        pressed != null &&
+            pressed >= 0 &&
+            pressed < count &&
+            !_isSelected(pressed)
+        ? pressed
+        : null;
+    return connectedItemRadius(
+      index: index,
+      count: count,
+      outer: widget.outerRadius,
+      inner: widget.innerRadius,
+      pressedIndex: pressedIndex,
+      pressedRadius: widget.pressedRadius,
+    );
+  }
 
   /// 独立成卡（多列）时的圆角：四周都是外侧圆角，按下时才整体放大到
   /// [SegmentedList.pressedRadius]。这里不能复用 [_radiusFor]：多列下每个条目
   /// 自成一组，但下标仍是列表里的真实下标，用整组的 index/count 去算会把
   /// 除第一个以外的条目当成“组内中间项”而给出内圆角。
   BorderRadius _standaloneRadius(int index) => BorderRadius.circular(
-    _pressedIndex == index ? widget.pressedRadius : widget.outerRadius,
+    _isSelected(index)
+        ? widget.selectedRadius
+        : _pressedIndex == index
+        ? widget.pressedRadius
+        : widget.outerRadius,
   );
 
   Widget _item(
@@ -4387,6 +4494,7 @@ class _SegmentedListState extends State<SegmentedList> {
     int count, {
     bool standalone = false,
   }) {
+    final selected = _isSelected(index);
     return AnimatedContainer(
       // 把条目的 key 提到外层：单列时 Column 直接按 key 匹配，
       // 避免数据增删后元素（以及出现动画状态）被同位置的下一条目复用
@@ -4394,7 +4502,9 @@ class _SegmentedListState extends State<SegmentedList> {
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
       decoration: BoxDecoration(
-        color: widget.color ?? scheme.surfaceContainerLow,
+        color: selected
+            ? widget.selectedColor ?? scheme.primaryContainer
+            : widget.color ?? scheme.surfaceContainerLow,
         borderRadius: standalone
             ? _standaloneRadius(index)
             : _radiusFor(index, count),
@@ -4431,12 +4541,15 @@ class _SegmentedListState extends State<SegmentedList> {
     );
   }
 
+  Widget _withHighlightScope(Widget child) =>
+      M3ePickHighlight(enabled: widget.highlightSelected, child: child);
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final count = widget.children.length;
     if (!widget.adaptive) {
-      return _singleColumn(context, scheme, count);
+      return _withHighlightScope(_singleColumn(context, scheme, count));
     }
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
@@ -4450,20 +4563,22 @@ class _SegmentedListState extends State<SegmentedList> {
         if (widget.adaptive && columns > 1) {
           // 多列：每个条目独立成卡（四周都是外侧圆角，按下时整体放大），
           // 行优先铺开；条目自带的底色已经负责区分，不需要再套分组容器。
-          return Padding(
-            padding: widget.margin,
-            child: AdaptiveListRows(
-              spacing: widget.adaptiveSpacing,
-              minItemWidth: widget.minItemWidth,
-              maxColumns: widget.maxColumns,
-              children: [
-                for (var i = 0; i < count; i++)
-                  _item(context, scheme, i, 1, standalone: true),
-              ],
+          return _withHighlightScope(
+            Padding(
+              padding: widget.margin,
+              child: AdaptiveListRows(
+                spacing: widget.adaptiveSpacing,
+                minItemWidth: widget.minItemWidth,
+                maxColumns: widget.maxColumns,
+                children: [
+                  for (var i = 0; i < count; i++)
+                    _item(context, scheme, i, 1, standalone: true),
+                ],
+              ),
             ),
           );
         }
-        return _singleColumn(context, scheme, count);
+        return _withHighlightScope(_singleColumn(context, scheme, count));
       },
     );
   }
@@ -4484,6 +4599,7 @@ class SheetListGroup extends StatelessWidget {
     super.key,
     required this.children,
     this.margin = const EdgeInsets.fromLTRB(16, 4, 16, 4),
+    this.color,
   });
 
   final List<Widget> children;
@@ -4492,14 +4608,18 @@ class SheetListGroup extends StatelessWidget {
   /// 把上边距提到 16（两组内容之间的间距与列表的左右边距同值）。
   final EdgeInsetsGeometry margin;
 
+  /// 列表组容器底色；null 时使用底部弹窗预设的 surfaceContainer。
+  final Color? color;
+
   /// 弹窗内容最后一块的组外边距：下边距与左右同值（16dp，M3 间距刻度的
   /// space200），即列表组到弹窗底边也按窗体边距留 16dp。
   static const EdgeInsets endMargin = EdgeInsets.fromLTRB(16, 4, 16, 16);
 
   @override
   Widget build(BuildContext context) => SegmentedList(
-    color: Theme.of(context).colorScheme.surfaceContainer,
+    color: color ?? Theme.of(context).colorScheme.surfaceContainer,
     margin: margin,
+    highlightSelected: true,
     children: children,
   );
 }
@@ -4716,6 +4836,7 @@ class DialogListGroup extends StatelessWidget {
   Widget build(BuildContext context) => SegmentedList(
     color: Theme.of(context).colorScheme.surfaceContainerHighest,
     margin: margin,
+    highlightSelected: true,
     children: children,
   );
 }
@@ -4753,7 +4874,8 @@ class SliverColumn extends StatelessWidget {
 /// 算准，滑块长度保持稳定。
 ///
 /// 单列时视觉与 [SegmentedList] 完全一致：组外侧 [outerRadius]、
-/// 组内相邻处 [innerRadius]、条目间隔 [gap]、按下时 shape morphing；
+/// 组内相邻处 [innerRadius]、[isSelected] 命中项的 [selectedRadius]、
+/// 条目间隔 [gap]、按下时 shape morphing；
 /// 可用宽度足够时同样按 [adaptiveColumnsForWidth] 铺成多列、每个条目独立成卡。
 class SegmentedSliverList extends StatefulWidget {
   const SegmentedSliverList({
@@ -4764,8 +4886,11 @@ class SegmentedSliverList extends StatefulWidget {
     this.trailing,
     this.margin = const EdgeInsets.all(4),
     this.color,
+    this.selectedColor,
     this.outerRadius = 16,
     this.innerRadius = 4,
+    this.selectedRadius = kM3eSelectedListItemRadius,
+    this.isSelected,
     this.pressedRadius = 28,
     this.gap = 2,
     this.adaptive = false,
@@ -4792,8 +4917,13 @@ class SegmentedSliverList extends StatefulWidget {
 
   final EdgeInsetsGeometry margin;
   final Color? color;
+  final Color? selectedColor;
   final double outerRadius;
   final double innerRadius;
+  final double selectedRadius;
+
+  /// 根据条目下标判断是否为多选选中态。
+  final bool Function(int index)? isSelected;
   final double pressedRadius;
   final double gap;
 
@@ -4822,17 +4952,36 @@ class _SegmentedSliverListState extends State<SegmentedSliverList> {
     }
   }
 
-  BorderRadius _radiusFor(int index, int count) => connectedItemRadius(
-    index: index,
-    count: count,
-    outer: widget.outerRadius,
-    inner: widget.innerRadius,
-    pressedIndex: _pressedIndex,
-    pressedRadius: widget.pressedRadius,
-  );
+  bool _isSelected(int index) => widget.isSelected?.call(index) ?? false;
+
+  BorderRadius _radiusFor(int index, int count) {
+    if (_isSelected(index)) {
+      return BorderRadius.circular(widget.selectedRadius);
+    }
+    final pressed = _pressedIndex;
+    final pressedIndex =
+        pressed != null &&
+            pressed >= 0 &&
+            pressed < count &&
+            !_isSelected(pressed)
+        ? pressed
+        : null;
+    return connectedItemRadius(
+      index: index,
+      count: count,
+      outer: widget.outerRadius,
+      inner: widget.innerRadius,
+      pressedIndex: pressedIndex,
+      pressedRadius: widget.pressedRadius,
+    );
+  }
 
   BorderRadius _standaloneRadius(int index) => BorderRadius.circular(
-    _pressedIndex == index ? widget.pressedRadius : widget.outerRadius,
+    _isSelected(index)
+        ? widget.selectedRadius
+        : _pressedIndex == index
+        ? widget.pressedRadius
+        : widget.outerRadius,
   );
 
   /// 多列时的一格：key 挂在行内直接子节点上，同一行内的条目能按 key 复用。
@@ -4869,11 +5018,14 @@ class _SegmentedSliverListState extends State<SegmentedSliverList> {
     bool standalone = false,
     required Widget child,
   }) {
+    final selected = _isSelected(index);
     return AnimatedContainer(
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
       decoration: BoxDecoration(
-        color: widget.color ?? scheme.surfaceContainerLow,
+        color: selected
+            ? widget.selectedColor ?? scheme.primaryContainer
+            : widget.color ?? scheme.surfaceContainerLow,
         borderRadius: standalone
             ? _standaloneRadius(index)
             : _radiusFor(index, count),

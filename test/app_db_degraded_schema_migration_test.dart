@@ -86,7 +86,13 @@ void main() {
 
     final columns = await database.rawQuery('PRAGMA table_info(transfers)');
     expect(columns.where((row) => row['name'] == 'folder_name'), hasLength(1));
-    expect(await database.getVersion(), 15);
+    expect(await database.getVersion(), 16);
+    expect(
+      await database.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'folder_colors'",
+      ),
+      hasLength(1),
+    );
 
     final transfer = (await appDb.loadTransfers()).single;
     expect(transfer['name'], '旧文件.zip');

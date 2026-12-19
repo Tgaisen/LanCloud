@@ -473,4 +473,58 @@ void main() {
     );
     await tester.pumpAndSettle();
   });
+
+  testWidgets('大屏备份与恢复：进入立即备份 / 备份选项走水平 SharedAxis', (tester) async {
+    await pumpTwoPane(tester);
+    await tester.tap(find.text('隐私与数据'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, '备份与恢复'));
+    await tester.pumpAndSettle();
+
+    List<SharedAxisTransition> horizontalTransitions() => tester
+        .widgetList<SharedAxisTransition>(find.byType(SharedAxisTransition))
+        .where(
+          (transition) =>
+              transition.transitionType == SharedAxisTransitionType.horizontal,
+        )
+        .toList();
+
+    // 立即备份：进入时旧内容仍在参与退场，转场结束后才让位。
+    await tester.tap(find.widgetWithText(ListTile, '立即备份'));
+    await tester.pump();
+    expect(find.byType(BackupOptionsPage), findsOneWidget);
+    expect(find.text('本地备份'), findsOneWidget);
+    final entering = horizontalTransitions();
+    expect(entering.length, greaterThanOrEqualTo(2));
+    expect(
+      entering.every(
+        (transition) => transition.fillColor == Colors.transparent,
+      ),
+      isTrue,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(BackupOptionsPage), findsOneWidget);
+    expect(find.text('本地备份'), findsNothing);
+
+    // 返回：退出动画期间仍保留选项页，结束后卸载并回到备份与恢复。
+    await tester.tap(find.byTooltip('返回'));
+    await tester.pump();
+    expect(find.byType(BackupOptionsPage), findsOneWidget);
+    expect(find.text('本地备份'), findsOneWidget);
+    expect(horizontalTransitions().length, greaterThanOrEqualTo(2));
+    await tester.pumpAndSettle();
+    expect(find.byType(BackupOptionsPage), findsNothing);
+    expect(find.text('本地备份'), findsOneWidget);
+
+    // WebDAV 的备份选项入口同样使用层级 Shared Axis。
+    await tester.tap(find.widgetWithText(ListTile, '备份选项'));
+    await tester.pump();
+    expect(find.byType(BackupOptionsPage), findsOneWidget);
+    expect(find.text('本地备份'), findsOneWidget);
+    expect(horizontalTransitions().length, greaterThanOrEqualTo(2));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('返回'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BackupOptionsPage), findsNothing);
+  });
 }

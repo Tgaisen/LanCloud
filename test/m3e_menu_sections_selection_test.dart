@@ -105,6 +105,13 @@ SemanticsData _semanticsDataForLabel(WidgetTester tester, String label) {
   return _semanticsNodeForLabel(tester, label).getSemanticsData();
 }
 
+BoxDecoration _pickDecoration(WidgetTester tester, String label) {
+  final row = find
+      .ancestor(of: find.text(label), matching: find.byType(AnimatedContainer))
+      .first;
+  return tester.widget<AnimatedContainer>(row).decoration! as BoxDecoration;
+}
+
 void main() {
   testWidgets('宽菜单多分组始终使用 divider', (tester) async {
     final semantics = tester.ensureSemantics();
@@ -489,9 +496,21 @@ void main() {
 
     expect(find.byType(SheetListGroup), findsNWidgets(2));
     expect(find.byType(Checkbox), findsNWidgets(2));
+    final scheme = Theme.of(tester.element(find.text('选项 A'))).colorScheme;
+    expect(_pickDecoration(tester, '选项 A').color, scheme.primaryContainer);
+    expect(
+      _pickDecoration(tester, '选项 A').borderRadius,
+      BorderRadius.circular(16),
+    );
+    expect(_pickDecoration(tester, '选项 B').color, scheme.surfaceContainer);
     await tester.tap(find.text('选项 B'));
     await tester.pumpAndSettle();
     expect(changed.last, {'a', 'b'});
+    expect(_pickDecoration(tester, '选项 B').color, scheme.primaryContainer);
+    expect(
+      _pickDecoration(tester, '选项 B').borderRadius,
+      BorderRadius.circular(16),
+    );
     expect(find.text('选项 A'), findsOneWidget);
     expect(find.text('选项 B'), findsOneWidget);
   });

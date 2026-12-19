@@ -77,10 +77,6 @@ class _SameNamedFilesSheet extends StatefulWidget {
 class _SameNamedFilesSheetState extends State<_SameNamedFilesSheet> {
   final Set<String> _selected = <String>{};
 
-  void _cancel() {
-    Navigator.of(context).pop();
-  }
-
   void _toggleFile(String fileId) {
     setState(() {
       if (!_selected.remove(fileId)) _selected.add(fileId);
@@ -118,12 +114,6 @@ class _SameNamedFilesSheetState extends State<_SameNamedFilesSheet> {
             ),
           ),
           const SizedBox(width: 8),
-          M3eIconButton(
-            key: const ValueKey('same-name-cancel'),
-            tooltip: l10n.cancel,
-            icon: Icons.close,
-            onPressed: _cancel,
-          ),
           M3eIconButton(
             key: const ValueKey('same-name-delete'),
             tooltip: l10n.delete,
@@ -196,6 +186,8 @@ class _SameNamedFilesSheetState extends State<_SameNamedFilesSheet> {
                     SliverToBoxAdapter(child: _groupHeader(context, group)),
                     SegmentedSliverList(
                       itemCount: group.files.length,
+                      isSelected: (index) =>
+                          _selected.contains(group.files[index].id),
                       margin: const EdgeInsets.fromLTRB(16, 0, 16, 4),
                       color: Theme.of(context).colorScheme.surfaceContainer,
                       itemBuilder: (context, index) => _fileTile(group, index),
@@ -257,6 +249,7 @@ class _DuplicateFileTile extends StatelessWidget {
         iconColor: fileIconColor(file.name, brightness: scheme.brightness),
         title: file.name,
         subtitle: lzFileListSubtitle(context, file),
+        semanticsType: fileKindLabel(fileKindFor(file.name), context.l10n),
         selected: selected,
         onTap: onTap,
       ),

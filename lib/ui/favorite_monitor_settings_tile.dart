@@ -87,7 +87,6 @@ class FavoriteCheckScopeSettingsTile extends ConsumerWidget {
           leading: const Icon(Icons.checklist),
           title: Text(l10n.favoriteCheckScope),
           subtitle: Text(subtitle),
-          trailing: const Icon(Icons.chevron_right),
           onTap: settings.autoCheck
               ? () => unawaited(_chooseScope(context, ref, settings))
               : null,
@@ -133,7 +132,6 @@ class FavoriteCheckFrequencySettingsTile extends ConsumerWidget {
         subtitle: Text(
           favoriteCheckFrequencyLabel(context.l10n, settings.frequency),
         ),
-        trailing: const Icon(Icons.chevron_right),
         onTap: settings.autoCheck
             ? () => unawaited(_chooseFrequency(context, ref, settings))
             : null,

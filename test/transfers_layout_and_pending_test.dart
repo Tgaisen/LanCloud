@@ -10,6 +10,7 @@ import 'package:lancloud/core/transfer/transfer_manager.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/ui/app_icons.dart' as app_icons;
 import 'package:lancloud/ui/common.dart';
+import 'package:lancloud/ui/m3e.dart';
 import 'package:lancloud/ui/transfers_page.dart';
 
 import 'package:lancloud/l10n/delegates.dart';
@@ -457,20 +458,14 @@ void main() {
     );
     expect(dialogTitle.textAlign, TextAlign.start);
 
-    final regexTile = tester.widget<CheckboxListTile>(
-      find.ancestor(
-        of: find.text('正则表达式'),
-        matching: find.byType(CheckboxListTile),
-      ),
+    final regexTile = tester.widget<M3ePickTile>(
+      find.ancestor(of: find.text('正则表达式'), matching: find.byType(M3ePickTile)),
     );
-    final caseTile = tester.widget<CheckboxListTile>(
-      find.ancestor(
-        of: find.text('区分大小写'),
-        matching: find.byType(CheckboxListTile),
-      ),
+    final caseTile = tester.widget<M3ePickTile>(
+      find.ancestor(of: find.text('区分大小写'), matching: find.byType(M3ePickTile)),
     );
-    expect(regexTile.value, isFalse);
-    expect(caseTile.value, isFalse);
+    expect(regexTile.selected, isFalse);
+    expect(caseTile.selected, isFalse);
 
     await tester.enterText(
       find.byKey(const ValueKey('upload-batch-rename-search')),
