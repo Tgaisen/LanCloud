@@ -4861,86 +4861,81 @@ class _DrivePageState extends ConsumerState<DrivePage>
     }
     final showFolders = _filter.isEmpty || folders.isNotEmpty;
     final animate = _animationsEnabled;
-    // 列表模式：首行顶部留白与左右内边距一致（12dp）；
-    // 行自带 12dp 横向内边距，列间距靠它即可，纵向沿用原来的 3+3
-    const listTopPadding = EdgeInsets.only(top: 12);
-    final filesTopPadding = showFolders && folders.isNotEmpty
-        ? EdgeInsets.zero
-        : listTopPadding;
+    final folderCount = showFolders ? folders.length : 0;
+    final listItemCount = folderCount + files.length;
     return [
-      if (showFolders && folders.isNotEmpty)
-        if (grid)
-          SliverPadding(
-            // 网格视图：顶部留白与左右一致（12dp）
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-            sliver: SliverGrid.builder(
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 150,
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-                childAspectRatio: 0.86,
-              ),
-              itemCount: folders.length,
-              itemBuilder: (context, index) => _folderItem(
-                folders[index],
-                index,
-                itemCount: _enterFolderCount,
-                grid: true,
-                animate: animate,
-              ),
+      if (grid && showFolders && folders.isNotEmpty)
+        SliverPadding(
+          // 网格视图：顶部留白与左右一致（12dp）
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          sliver: SliverGrid.builder(
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 150,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 0.86,
             ),
-          )
-        else
-          SliverPadding(
-            padding: listTopPadding,
-            // 列表模式保持单列：多栏浏览由显式网格模式承担，避免用户选了
-            // 列表却在大窗口里被自动改成三列按钮卡片。
-            sliver: SliverList.builder(
-              itemCount: folders.length,
-              itemBuilder: (context, index) => _folderItem(
-                folders[index],
-                index,
-                itemCount: _enterFolderCount,
-                grid: false,
-                animate: animate,
-              ),
+            itemCount: folders.length,
+            itemBuilder: (context, index) => _folderItem(
+              folders[index],
+              index,
+              itemCount: _enterFolderCount,
+              grid: true,
+              animate: animate,
             ),
           ),
-      if (files.isNotEmpty)
-        if (grid)
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-            sliver: SliverGrid.builder(
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 150,
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-                childAspectRatio: 0.86,
-              ),
-              itemCount: files.length,
-              itemBuilder: (context, index) => _fileItem(
-                files[index],
-                index,
-                itemCount: _enterFileCount,
-                grid: true,
-                animate: animate,
-              ),
+        ),
+      if (grid && files.isNotEmpty)
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          sliver: SliverGrid.builder(
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 150,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 0.86,
             ),
-          )
-        else
-          SliverPadding(
-            padding: filesTopPadding,
-            sliver: SliverList.builder(
-              itemCount: files.length,
-              itemBuilder: (context, index) => _fileItem(
-                files[index],
-                index,
-                itemCount: _enterFileCount,
-                grid: false,
-                animate: animate,
-              ),
+            itemCount: files.length,
+            itemBuilder: (context, index) => _fileItem(
+              files[index],
+              index,
+              itemCount: _enterFileCount,
+              grid: true,
+              animate: animate,
             ),
           ),
+        ),
+      if (!grid && listItemCount > 0)
+        SliverPadding(
+          // 与首页 / 收藏 / 传输一致：外层 12 + SegmentedSliverList 自带 4；
+          // 顶部再留 4，首行图标顶线与网格卡片对齐。
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          // 列表视图始终单列：多栏浏览由显式网格模式承担，避免用户选了
+          // 列表却在大窗口里被自动改成多列按钮卡片；其他页面仍按各自的
+          // SegmentedSliverList(adaptive: true) 自适应多列。
+          sliver: SegmentedSliverList(
+            itemCount: listItemCount,
+            isSelected: (int index) => index < folderCount
+                ? _selectedFolders.contains(folders[index].id)
+                : _selectedFiles.contains(files[index - folderCount].id),
+            itemBuilder: (BuildContext context, int index) =>
+                index < folderCount
+                ? _folderItem(
+                    folders[index],
+                    index,
+                    itemCount: _enterFolderCount,
+                    grid: false,
+                    animate: animate,
+                  )
+                : _fileItem(
+                    files[index - folderCount],
+                    index - folderCount,
+                    itemCount: _enterFileCount,
+                    grid: false,
+                    animate: animate,
+                  ),
+          ),
+        ),
       SliverToBoxAdapter(
         child: Padding(
           // 底栏让位统一由 shellBottomBarInset 负责；这里额外给悬浮的
@@ -4995,15 +4990,19 @@ class _DrivePageState extends ConsumerState<DrivePage>
     final selected = _selectedFolders.contains(folder.id);
     final highlighted = selected || previewed;
     final colorPreset = _folderColors[folder.id];
+    final removing = _removingFolders.contains(folder.id);
+    final pulsing = _pulsingFolders.contains(folder.id);
     final item = _AnimatedListItem(
       key: ValueKey('$_folderId-f-${folder.id}'),
       index: index,
       itemCount: itemCount,
       enter: _enterAnim,
       enabled: animate,
-      removing: _removingFolders.contains(folder.id),
+      // 列表项的移除 / 高亮动画由 Md3ListItem 自己处理；网格卡片继续交给
+      // _AnimatedListItem，保持网格原有动效不变。
+      removing: grid && removing,
       appearing: _appearingFolders.contains(folder.id),
-      pulsing: _pulsingFolders.contains(folder.id),
+      pulsing: grid && pulsing,
       collapse: !grid,
       pulsePadding: grid
           ? const EdgeInsets.all(4)
@@ -5030,6 +5029,8 @@ class _DrivePageState extends ConsumerState<DrivePage>
               selected: selected,
               previewed: previewed,
               selecting: _selecting,
+              removing: removing,
+              pulse: pulsing ? 1 : 0,
               onTap: () => _openFolder(folder),
               onMenu: (buttonContext, {pointerPosition}) => _folderMenu(
                 folder,
@@ -5066,15 +5067,18 @@ class _DrivePageState extends ConsumerState<DrivePage>
       _accounts.store.activeUid ?? '',
       file.id,
     );
+    final removing = _removingFiles.contains(file.id);
+    final pulsing = _pulsingFiles.contains(file.id);
     final item = _AnimatedListItem(
       key: ValueKey('$_folderId-l-${file.id}'),
       index: index,
       itemCount: itemCount,
       enter: _enterAnim,
       enabled: animate,
-      removing: _removingFiles.contains(file.id),
+      // 同上：列表项交给 Md3ListItem，网格卡片保持原有动画。
+      removing: grid && removing,
       appearing: _appearingFiles.contains(file.id),
-      pulsing: _pulsingFiles.contains(file.id),
+      pulsing: grid && pulsing,
       collapse: !grid,
       pulsePadding: grid
           ? const EdgeInsets.all(4)
@@ -5101,6 +5105,8 @@ class _DrivePageState extends ConsumerState<DrivePage>
               selected: selected,
               previewed: previewed,
               selecting: _selecting,
+              removing: removing,
+              pulse: pulsing ? 1 : 0,
               onTap: () => _fileActions(file),
               onMenu: (buttonContext, {pointerPosition}) => _fileMenu(
                 file,
@@ -5707,191 +5713,9 @@ class _FileTile extends StatelessWidget {
   }
 }
 
-/// MD3E 列表项：用留白分隔而不是分割线；图标放在圆角色块里；
-/// 选中时整行填充主色容器，外轮廓形变为 MD3E 的 16dp 圆角；图标块圆角固定。
-class _DriveRow extends StatelessWidget {
-  const _DriveRow({
-    required this.icon,
-    required this.selected,
-    required this.previewed,
-    required this.selecting,
-    required this.title,
-    required this.subtitle,
-    required this.semanticsType,
-    required this.menuTooltip,
-    required this.onTap,
-    required this.onMenu,
-    required this.onLongPress,
-    this.downloadKey,
-    this.locked = false,
-    this.iconColor,
-    this.iconFill,
-  });
-
-  final IconData icon;
-  final bool selected;
-
-  /// 单条预览目标：沿用 InkWell 悬停色层，保持普通行形，不切换成多选样式。
-  final bool previewed;
-
-  /// 多选期间隐藏行内 ⋯ 菜单（和收藏 / 传输页一致），避免误触。
-  final bool selecting;
-  final String title;
-  final String subtitle;
-  final String semanticsType;
-  final String menuTooltip;
-
-  /// 「已加入下载」标记的匹配键；文件夹没有下载任务，传 null。
-  final String? downloadKey;
-
-  final VoidCallback onTap;
-
-  /// ⋯（或鼠标右键）触发；鼠标右键时额外带上全局坐标。
-  final void Function(BuildContext buttonContext, {Offset? pointerPosition})
-  onMenu;
-  final VoidCallback onLongPress;
-
-  final bool locked;
-
-  /// 图标颜色：文件夹用主题强调色，文件按类型着色。
-  final Color? iconColor;
-
-  /// Material Symbols 的 FILL 轴；彩色文件夹传 1，其余保持图标默认。
-  final double? iconFill;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final l10n = context.l10n;
-    final titleSemanticsLabel = joinSemanticParts([title, semanticsType]);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-      // 选中时圆角跟着做形状过渡（shape morph）
-      child: M3ePressMotion(
-        builder: (context, onHighlightChanged, scaleChild) =>
-            TweenAnimationBuilder<double>(
-              tween: Tween<double>(
-                begin: 18,
-                end: selected ? kM3eSelectedListItemRadius : 18,
-              ),
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              builder: (context, radius, child) => Material(
-                color: selected
-                    ? scheme.primaryContainer
-                    : previewed
-                    ? scheme.onSurfaceVariant.withValues(alpha: 0.08)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(radius),
-                clipBehavior: Clip.antiAlias,
-                child: child,
-              ),
-              child: InkWell(
-                onTap: onTap,
-                onLongPress: onLongPress,
-                onHighlightChanged: onHighlightChanged,
-                // 鼠标右键 = 点 ⋯ 菜单（同一套操作；多选时和 ⋯ 一起失效）
-                onSecondaryTapUp: selecting
-                    ? null
-                    : (TapUpDetails details) => onMenu(
-                        context,
-                        pointerPosition: details.globalPosition,
-                      ),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 8, 2, 8),
-                  child: scaleChild(
-                    Row(
-                      children: [
-                        IconBoxTap(
-                          onTap: iconTapFor(
-                            selected: selected,
-                            onTap: onTap,
-                            onLongPress: onLongPress,
-                          ),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 220),
-                            curve: Curves.easeOutCubic,
-                            width: 42,
-                            height: 42,
-                            decoration: BoxDecoration(
-                              color: selected
-                                  ? scheme.surface
-                                  : scheme.surfaceContainerHigh,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: M3eSelectionIcon(
-                              selected: selected,
-                              icon: icon,
-                              selectedIcon: Icons.check_circle,
-                              size: 22,
-                              color: iconColor ?? scheme.onSurfaceVariant,
-                              selectedColor: scheme.primary,
-                              fill: iconFill,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                title,
-                                semanticsLabel: titleSemanticsLabel,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodyLarge,
-                              ),
-                              if (subtitle.isNotEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 2),
-                                  child: Text(
-                                    subtitle,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: scheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        if (downloadKey != null)
-                          DownloadMarkIcon(markKey: downloadKey!, size: 16),
-                        if (locked)
-                          Padding(
-                            padding: const EdgeInsets.only(left: 4),
-                            child: Icon(
-                              Icons.lock_outline,
-                              size: 16,
-                              color: scheme.onSurfaceVariant,
-                              semanticLabel: l10n.accessPasswordSet,
-                            ),
-                          ),
-                        HideKeepingSpace(
-                          hidden: selecting,
-                          child: Builder(
-                            builder: (BuildContext buttonContext) =>
-                                M3eIconButton(
-                                  tooltip: menuTooltip,
-                                  icon: Icons.more_vert,
-                                  onPressed: () => onMenu(buttonContext),
-                                ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-      ),
-    );
-  }
-}
-
+/// 网盘列表项：外观与尺寸统一交给公共 [Md3ListItem]（图标 42dp / 圆角 12、
+/// 内边距 10/8、标题 bodyLarge、副标题 bodyMedium、尾部 M3eIconButton），
+/// 外层底色、圆角与分隔由 [SegmentedSliverList] 统一绘制。
 class _FolderRow extends StatelessWidget {
   const _FolderRow({
     required this.folder,
@@ -5899,6 +5723,8 @@ class _FolderRow extends StatelessWidget {
     required this.selected,
     required this.previewed,
     required this.selecting,
+    required this.removing,
+    required this.pulse,
     required this.onTap,
     required this.onMenu,
     required this.onLongPress,
@@ -5907,8 +5733,18 @@ class _FolderRow extends StatelessWidget {
   final LzFolder folder;
   final FolderColorPreset? colorPreset;
   final bool selected;
+
+  /// 单条预览目标：只叠一层轻量色层，保持普通行形，不切换成多选样式。
   final bool previewed;
+
+  /// 多选期间隐藏行内 ⋯ 菜单（和收藏 / 传输页一致），避免误触。
   final bool selecting;
+
+  /// 删除前置 true：交给 [Md3ListItem] 淡出并收起高度。
+  final bool removing;
+
+  /// 修改后由 0 变 1：交给 [Md3ListItem] 播放一次高亮闪烁。
+  final int pulse;
   final VoidCallback onTap;
 
   /// ⋯（或鼠标右键）触发；鼠标右键时额外带上全局坐标。
@@ -5918,21 +5754,63 @@ class _FolderRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _DriveRow(
-      icon: Icons.folder,
-      iconColor: folderColorValue(context, colorPreset),
-      iconFill: colorPreset == null ? 0 : 1,
-      selected: selected,
-      previewed: previewed,
-      selecting: selecting,
-      title: folder.name,
-      subtitle: folder.desc,
-      semanticsType: folderSemanticsLabel(context.l10n, colorPreset),
-      locked: folder.hasPwd,
-      menuTooltip: context.l10n.folderActions,
-      onTap: onTap,
-      onMenu: onMenu,
-      onLongPress: onLongPress,
+    final scheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
+    final previewColor = Color.alphaBlend(
+      scheme.onSurfaceVariant.withValues(alpha: 0.08),
+      scheme.surfaceContainerLow,
+    );
+    return ColoredBox(
+      // 选中态由 Md3ListItem 自己使用整行主色容器；预览态只在未选中时
+      // 叠一层与网格卡片一致的轻量底色。
+      color: previewed && !selected ? previewColor : Colors.transparent,
+      child: Builder(
+        builder: (BuildContext rowContext) => Md3ListItem(
+          icon: Icons.folder,
+          iconColor: folderColorValue(context, colorPreset),
+          iconFill: colorPreset == null ? 0 : 1,
+          title: folder.name,
+          subtitle: folder.desc,
+          semanticsType: folderSemanticsLabel(l10n, colorPreset),
+          selected: selected,
+          removing: removing,
+          pulse: pulse,
+          onTap: onTap,
+          onLongPress: onLongPress,
+          onIconTap: iconTapFor(
+            selected: selected,
+            onTap: onTap,
+            onLongPress: onLongPress,
+          ),
+          // 桌面端右键 = 点 ⋯ 菜单（同一套操作；多选时和 ⋯ 一起失效）
+          onSecondaryTap: selecting
+              ? null
+              : (Offset position) =>
+                    onMenu(rowContext, pointerPosition: position),
+          badge: folder.hasPwd
+              ? Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: Icon(
+                    Icons.lock_outline,
+                    size: 16,
+                    color: scheme.onSurfaceVariant,
+                    semanticLabel: l10n.accessPasswordSet,
+                  ),
+                )
+              : null,
+          // 多选时隐藏 ⋯，但保留占位：条目高度不会跳
+          trailing: HideKeepingSpace(
+            hidden: selecting,
+            child: Builder(
+              builder: (BuildContext buttonContext) => M3eIconButton(
+                tooltip: l10n.folderActions,
+                icon: Icons.more_vert,
+                onPressed: () => onMenu(buttonContext),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -5944,6 +5822,8 @@ class _FileRow extends StatelessWidget {
     required this.selected,
     required this.previewed,
     required this.selecting,
+    required this.removing,
+    required this.pulse,
     required this.onTap,
     required this.onMenu,
     required this.onLongPress,
@@ -5955,8 +5835,18 @@ class _FileRow extends StatelessWidget {
   final String downloadKey;
 
   final bool selected;
+
+  /// 单条预览目标：只叠一层轻量色层，保持普通行形，不切换成多选样式。
   final bool previewed;
+
+  /// 多选期间隐藏行内 ⋯ 菜单（和收藏 / 传输页一致），避免误触。
   final bool selecting;
+
+  /// 删除前置 true：交给 [Md3ListItem] 淡出并收起高度。
+  final bool removing;
+
+  /// 修改后由 0 变 1：交给 [Md3ListItem] 播放一次高亮闪烁。
+  final int pulse;
   final VoidCallback onTap;
 
   /// ⋯（或鼠标右键）触发；鼠标右键时额外带上全局坐标。
@@ -5966,24 +5856,68 @@ class _FileRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _DriveRow(
-      icon: iconForFile(file.name),
-      downloadKey: downloadKey,
-      iconColor: fileIconColor(
-        file.name,
-        brightness: Theme.of(context).colorScheme.brightness,
+    final scheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
+    final previewColor = Color.alphaBlend(
+      scheme.onSurfaceVariant.withValues(alpha: 0.08),
+      scheme.surfaceContainerLow,
+    );
+    return ColoredBox(
+      color: previewed && !selected ? previewColor : Colors.transparent,
+      child: Builder(
+        builder: (BuildContext rowContext) => Md3ListItem(
+          icon: iconForFile(file.name),
+          iconColor: fileIconColor(file.name, brightness: scheme.brightness),
+          title: file.name,
+          subtitle: lzFileListSubtitle(context, file),
+          semanticsType: fileKindLabel(fileKindFor(file.name), l10n),
+          selected: selected,
+          removing: removing,
+          pulse: pulse,
+          onTap: onTap,
+          onLongPress: onLongPress,
+          onIconTap: iconTapFor(
+            selected: selected,
+            onTap: onTap,
+            onLongPress: onLongPress,
+          ),
+          // 桌面端右键 = 点 ⋯ 菜单（同一套操作；多选时和 ⋯ 一起失效）
+          onSecondaryTap: selecting
+              ? null
+              : (Offset position) =>
+                    onMenu(rowContext, pointerPosition: position),
+          // 已加入下载标记与访问密码锁并排放在尾部操作前：
+          // 文件夹没有下载任务，只有锁。
+          badge: file.hasPwd
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DownloadMarkIcon(markKey: downloadKey, size: 16),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 4),
+                      child: Icon(
+                        Icons.lock_outline,
+                        size: 16,
+                        color: scheme.onSurfaceVariant,
+                        semanticLabel: l10n.accessPasswordSet,
+                      ),
+                    ),
+                  ],
+                )
+              : DownloadMarkIcon(markKey: downloadKey, size: 16),
+          // 多选时隐藏 ⋯，但保留占位：条目高度不会跳
+          trailing: HideKeepingSpace(
+            hidden: selecting,
+            child: Builder(
+              builder: (BuildContext buttonContext) => M3eIconButton(
+                tooltip: l10n.fileActions,
+                icon: Icons.more_vert,
+                onPressed: () => onMenu(buttonContext),
+              ),
+            ),
+          ),
+        ),
       ),
-      selected: selected,
-      previewed: previewed,
-      selecting: selecting,
-      title: file.name,
-      subtitle: lzFileListSubtitle(context, file),
-      semanticsType: fileKindLabel(fileKindFor(file.name), context.l10n),
-      locked: file.hasPwd,
-      menuTooltip: context.l10n.fileActions,
-      onTap: onTap,
-      onMenu: onMenu,
-      onLongPress: onLongPress,
     );
   }
 }

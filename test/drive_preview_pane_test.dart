@@ -660,12 +660,20 @@ void main() {
               )
               .color;
         }
-        return tester
-            .widgetList<Material>(
-              find.descendant(of: item, matching: find.byType(Material)),
+        // 列表项由 Md3ListItem 自己负责选中底色；未选中时 Material 透明，
+        // 预览态是叠在列表项下的轻量色层（见 _FileRow / _FolderRow）。
+        final material = tester
+            .widget<Material>(
+              find.descendant(of: item, matching: find.byType(Material)).first,
             )
-            .firstWhere((material) => material.color != null)
             .color;
+        if (material != null && material != Colors.transparent) return material;
+        final previewLayer = tester.widgetList<ColoredBox>(
+          find.descendant(of: item, matching: find.byType(ColoredBox)),
+        );
+        return previewLayer.isEmpty
+            ? Colors.transparent
+            : previewLayer.first.color;
       }
 
       expect(fill(), isNot(scheme.primaryContainer));
