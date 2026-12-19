@@ -73,7 +73,7 @@ enum SettingsCategory {
     SettingsCategory.appearanceLayout => Icons.palette_outlined,
     SettingsCategory.behaviorPermissions => Icons.view_cozy,
     SettingsCategory.notificationsReminders => Icons.notifications_outlined,
-    SettingsCategory.transferConnection => Icons.swap_vertical_circle,
+    SettingsCategory.transferConnection => Icons.router,
     SettingsCategory.privacyData => Icons.text_snippet,
   };
 }

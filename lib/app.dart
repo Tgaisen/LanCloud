@@ -662,7 +662,7 @@ class _RootShellState extends ConsumerState<RootShell>
   IconData _iconFor(int id, {required bool selected}) => switch (id) {
     _viewHome => Icons.browse_outlined,
     _viewDrive => selected ? Icons.folder : Icons.folder_outlined,
-    _viewTransfers => selected ? Icons.swap_vert : Icons.swap_vert_outlined,
+    _viewTransfers => Icons.swap_vertical_circle,
     _viewFavorites => selected ? Icons.star_outline : Icons.star_border,
     _ => selected ? Icons.person : Icons.person_outline,
   };

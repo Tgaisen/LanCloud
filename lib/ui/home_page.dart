@@ -640,7 +640,7 @@ class _HomePageState extends ConsumerState<HomePage>
                             ),
                             const SizedBox(width: 20),
                             ExpressiveIconButton(
-                              icon: Icons.swap_vert,
+                              icon: Icons.swap_vertical_circle,
                               label: l10n.transferCenter,
                               badge: running > 0 ? '$running' : null,
                               onPressed: () => navigation.switchTab(2),

@@ -61,7 +61,7 @@ Future<NavBarItemsSelection?> showNavBarItemsPicker(
             children: [
               M3ePickTile(
                 label: l10n.tabTransfers,
-                leading: const Icon(Icons.swap_vert),
+                leading: const Icon(Icons.swap_vertical_circle),
                 selected: draftTransfers,
                 onTap: () =>
                     setDialogState(() => draftTransfers = !draftTransfers),

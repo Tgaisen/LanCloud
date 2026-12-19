@@ -135,6 +135,7 @@ class Icons {
   static const IconData refresh = Symbols.refresh;
   static const IconData restore_from_trash_outlined =
       Symbols.restore_from_trash;
+  static const IconData router = Symbols.router;
   static const IconData search = Symbols.search;
   static const IconData save = Symbols.save;
   static const IconData security = Symbols.security;
