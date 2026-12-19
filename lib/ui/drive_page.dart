@@ -4907,9 +4907,8 @@ class _DrivePageState extends ConsumerState<DrivePage>
         ),
       if (!grid && listItemCount > 0)
         SliverPadding(
-          // 与首页 / 收藏 / 传输一致：外层 12 + SegmentedSliverList 自带 4；
-          // 顶部再留 4，首行图标顶线与网格卡片对齐。
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          // 外层 12 + SegmentedSliverList 自带 4：顶部与左右留白一致（16dp）。
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
           // 列表视图始终单列：多栏浏览由显式网格模式承担，避免用户选了
           // 列表却在大窗口里被自动改成多列按钮卡片；其他页面仍按各自的
           // SegmentedSliverList(adaptive: true) 自适应多列。
