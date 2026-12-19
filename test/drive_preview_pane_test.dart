@@ -207,6 +207,45 @@ void main() {
     );
     expect(header.backgroundColor, scheme.surfaceContainerLow);
     expect(group.color, scheme.surfaceContainerLow);
+    final headerPadding = tester.widget<Padding>(
+      find
+          .descendant(
+            of: find.byType(PropertyHeaderCard),
+            matching: find.byType(Padding),
+          )
+          .first,
+    );
+    expect(headerPadding.padding, SheetListGroup.endMargin);
+    // 信息卡顶部看起来的留白（窗格顶部到卡片上沿）与左右留白一致。
+    final paneRect = tester.getRect(
+      find.byKey(const ValueKey('drive-preview-pane-card')),
+    );
+    final cardRect = tester.getRect(
+      find
+          .descendant(
+            of: find.byType(PropertyHeaderCard),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    expect(cardRect.left - paneRect.left, closeTo(16, 0.01));
+    expect(cardRect.top - paneRect.top, closeTo(16, 0.01));
+    // 信息卡、快捷按钮组、属性列表上下之间的间距均为 16dp。
+    final buttonRect = tester.getRect(
+      find
+          .descendant(of: _previewPane, matching: find.byType(M3EToggleButton))
+          .first,
+    );
+    final listRect = tester.getRect(
+      find
+          .descendant(
+            of: find.byType(SheetListGroup),
+            matching: find.byType(AnimatedContainer),
+          )
+          .first,
+    );
+    expect(buttonRect.top - cardRect.bottom, closeTo(16, 0.01));
+    expect(listRect.top - buttonRect.bottom, closeTo(16, 0.01));
     expect(SheetListGroup.endMargin.left, 16);
     expect(SheetListGroup.endMargin.right, 16);
     expect(SheetListGroup.endMargin.bottom, 16);

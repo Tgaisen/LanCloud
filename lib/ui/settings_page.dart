@@ -716,6 +716,18 @@ class _SettingsCategoryPageState extends ConsumerState<SettingsCategoryPage>
         ),
       ),
       _Entry(
+        id: 'clear_data',
+        title: l10n.clearData,
+        subtitle: '',
+        keywords: l10n.clearDataKeywords.split(' '),
+        section: SettingsSection.data,
+        build: (context) => ListTile(
+          leading: const Icon(Icons.ink_eraser),
+          title: Text(context.l10n.clearData),
+          onTap: () => _clearData(context),
+        ),
+      ),
+      _Entry(
         id: 'show_cookie',
         title: l10n.showCookie,
         subtitle: l10n.showCookieSubtitle,
@@ -734,18 +746,6 @@ class _SettingsCategoryPageState extends ConsumerState<SettingsCategoryPage>
           title: Text(context.l10n.exportLogs),
           subtitle: Text(context.l10n.exportLogsSubtitle),
           onTap: () => _exportLogs(context),
-        ),
-      ),
-      _Entry(
-        id: 'clear_data',
-        title: l10n.clearData,
-        subtitle: '',
-        keywords: l10n.clearDataKeywords.split(' '),
-        section: SettingsSection.privacy,
-        build: (context) => ListTile(
-          leading: const Icon(Icons.ink_eraser),
-          title: Text(context.l10n.clearData),
-          onTap: () => _clearData(context),
         ),
       ),
       _Entry(

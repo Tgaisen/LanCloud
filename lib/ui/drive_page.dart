@@ -4739,9 +4739,12 @@ class _DrivePageState extends ConsumerState<DrivePage>
     };
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
+        // 预览窗格内容从顶栏下沿开始：空态保留 8dp；信息卡自身顶边距 4dp，
+        // 这里再留 12dp，使卡片顶部到窗格上沿的可见留白同为 16dp，与左右一致。
+        final topGap = target == null ? 8.0 : 12.0;
         final viewportRest = math.max(
           0.0,
-          constraints.maxHeight - headerHeight - 8,
+          constraints.maxHeight - headerHeight - topGap,
         );
         final content = target == null
             ? SizedBox(
@@ -4766,7 +4769,9 @@ class _DrivePageState extends ConsumerState<DrivePage>
             controller: _previewScroll,
             slivers: [
               // 与左侧列表一致：内容从顶栏下沿开始，滚动后可以进入顶栏区域。
-              SliverToBoxAdapter(child: SizedBox(height: headerHeight + 8)),
+              SliverToBoxAdapter(
+                child: SizedBox(height: headerHeight + topGap),
+              ),
               SliverToBoxAdapter(
                 child: PageTransitionSwitcher(
                   key: ValueKey('drive-preview-switcher-$_previewPaneSession'),
@@ -6455,7 +6460,9 @@ class _FileInfoSheetState extends ConsumerState<_FileInfoSheet> {
         // 常用操作：一行纯图标的标准按钮组（间距 6dp、md 尺寸、
         // 宽度自适应弹窗，最多 80dp）
         Padding(
-          padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
+          // 信息卡底边距 16dp；按钮组 bottom 12dp + 属性列表 top 4dp，
+          // 配合本行顶部 0dp，两段垂直间距均为 16dp。
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
           // 菜单（showM3eMenu）要贴在被点的那一段下面，所以这里得量按钮组的
           // 真实位置：挂个 GlobalKey 给它。
           child: KeyedSubtree(
@@ -6893,7 +6900,9 @@ class _FolderInfoSheetState extends ConsumerState<_FolderInfoSheet> {
         // 常用操作：一行纯图标的标准按钮组（间距 6dp、md 尺寸、
         // 宽度自适应弹窗，最多 80dp）
         Padding(
-          padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
+          // 信息卡底边距 16dp；按钮组 bottom 12dp + 属性列表 top 4dp，
+          // 配合本行顶部 0dp，两段垂直间距均为 16dp。
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
           child: KeyedSubtree(
             key: _quickActionGroupKey,
             child: M3EIconButtonGroup<_FolderQuickAction>(

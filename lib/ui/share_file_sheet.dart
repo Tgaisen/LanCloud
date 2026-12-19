@@ -425,7 +425,8 @@ class _ShareFileInfoSheetState extends ConsumerState<ShareFileInfoSheet> {
             ),
           // 下载 / 复制链接 / 二维码 / 收藏：与网盘文件属性页使用同一套按钮组。
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
+            // 与网盘属性弹窗一致：信息卡、按钮组、属性列表之间均为 16dp。
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
             child: KeyedSubtree(
               key: _quickActionGroupKey,
               child: ListenableBuilder(

@@ -3928,7 +3928,8 @@ class PropertyHeaderCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+      // 与属性弹窗 / 预览窗格下方的列表组使用同一外边距（左右和底边 16dp）。
+      padding: SheetListGroup.endMargin,
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
