@@ -182,7 +182,7 @@ void main() {
       'text': [
         {'fol_id': 'old-id', 'name': '同名目录', 'folder_des': ''},
       ],
-      'info': [],
+      'info': <Object?>[],
     });
     final reuseSetup = _clientWith([existing]);
 
@@ -197,7 +197,7 @@ void main() {
           {'fol_id': 'old-id', 'name': '同名目录', 'folder_des': ''},
           {'fol_id': 'new-id', 'name': '同名目录', 'folder_des': ''},
         ],
-        'info': [],
+        'info': <Object?>[],
       }),
     ]);
 

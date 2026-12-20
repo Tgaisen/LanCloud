@@ -12,6 +12,7 @@ final class _StubLanzouClient extends LanzouClient {
   _StubLanzouClient() : super(uid: 'stub');
 
   String level = '';
+  @override
   LanzouUploadPolicy uploadPolicy = LanzouUploadPolicy.fallback;
   FolderShareDetail? folder;
   Object? folderError;

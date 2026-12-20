@@ -3127,7 +3127,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get firstRunWelcome => '欢迎使用蓝云';
 
   @override
-  String get firstRunMessage => '使用前请先阅读并同意《用户协议》与《隐私政策》。';
+  String get firstRunMessage => '使用前请先阅读并同意《用户协议》与《隐私政策》';
 
   @override
   String get agreeAndContinue => '下一步';
@@ -3191,8 +3191,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get emailCopied => '已复制电子邮箱地址';
 
   @override
-  String get mcpServiceHint =>
-      '服务仅在蓝云运行期间开放，并要求访问令牌。默认仅供本机访问；读取操作可直接执行，写入规则由下方访问权限控制。';
+  String get mcpServiceHint => '服务仅在应用运行期间可用。基础读取操作可直接执行，高级操作由下方访问权限控制';
 
   @override
   String get mcpEnable => '启用 MCP 服务';
@@ -3216,10 +3215,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpStatusError => '启动失败';
 
   @override
-  String get mcpErrorStorage => '无法读写本地设置或安全存储。';
+  String get mcpErrorStorage => '无法读写本地设置或安全存储';
 
   @override
-  String get mcpErrorStartFailed => '无法启动本地服务，端口可能已被占用。';
+  String get mcpErrorStartFailed => '无法启动本地服务，端口可能已被占用';
 
   @override
   String get mcpEndpoint => '连接地址';
@@ -3249,7 +3248,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpRotateToken => '更换访问令牌';
 
   @override
-  String get mcpRotateBody => '更换后，使用旧令牌的客户端会立即断开；如果服务正在运行，会使用新令牌重新启动。';
+  String get mcpRotateBody => '更换后，使用旧令牌的客户端会立即断开；如果服务正在运行，会使用新令牌重新启动';
 
   @override
   String get mcpPort => '监听端口';
@@ -3273,14 +3272,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpWriteAccess => '网盘写入操作';
 
   @override
-  String get mcpWriteAccessSupportingText =>
-      '允许创建网盘整理计划，包括创建文件夹、重命名、移动文件及修改简介。';
+  String get mcpWriteAccessSupportingText => '允许创建网盘整理计划，包括创建文件夹、重命名、移动文件及修改简介';
 
   @override
   String get mcpShareLinkAccess => '读取网盘分享链接';
 
   @override
-  String get mcpDownloadLinkAccess => '获取网盘文件直链';
+  String get mcpDownloadLinkAccess => '获取文件下载直链';
 
   @override
   String get mcpAccessForbidden => '禁止';
@@ -3292,15 +3290,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpAccessAllowed => '允许';
 
   @override
-  String get mcpWriteAccessAllowedWarning => 'MCP 客户端将能不受限制地修改网盘内容，无需再次确认。';
+  String get mcpWriteAccessAllowedWarning => 'MCP 客户端将能不受限制地修改网盘内容，无需再次确认';
 
   @override
   String get mcpShareLinkAccessAllowedWarning =>
-      'MCP 客户端将能不受限制地读取账号内项目的分享链接与提取码，无需再次确认。';
+      'MCP 客户端将能不受限制地读取账号内项目的分享链接与提取码，无需再次确认';
 
   @override
   String get mcpDownloadLinkAccessAllowedWarning =>
-      'MCP 客户端将能不受限制地解析文件临时直链，无需再次确认。';
+      'MCP 客户端将能不受限制地解析文件临时直链，无需再次确认';
 
   @override
   String get mcpToolListPartialHint => '当前显示 MCP 客户端允许进行的操作';
@@ -3309,14 +3307,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpToolAccounts => '列出账号';
 
   @override
-  String get mcpToolAccountsSubtitle => '返回本地别名和临时账号标识，不返回 Cookie 或原始账号 ID';
+  String get mcpToolAccountsSubtitle => '返回本地别名和临时账号标识';
 
   @override
   String get mcpToolAccountInfo => '查看账号能力';
 
   @override
-  String get mcpToolAccountInfoSubtitle =>
-      '读取会员等级、单文件上限和允许上传的扩展名，不返回凭据或原始账号 ID';
+  String get mcpToolAccountInfoSubtitle => '读取会员等级、单文件上限和允许上传的扩展名';
 
   @override
   String get mcpToolDrive => '浏览目录';
@@ -3340,7 +3337,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpToolShareLink => '解析公开分享链接';
 
   @override
-  String get mcpToolShareLinkSubtitle => '解析蓝奏云公开分享的文件或文件夹元信息，不返回临时下载直链';
+  String get mcpToolShareLinkSubtitle => '解析分享链接中的文件或文件夹元信息';
 
   @override
   String get mcpToolAccountShareLink => '读取账号分享链接';
@@ -3367,7 +3364,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpToolPreparePlan => '准备整理计划';
 
   @override
-  String get mcpToolPreparePlanSubtitle => '校验变更并弹出蓝云内确认；此时不会修改网盘';
+  String get mcpToolPreparePlanSubtitle => '校验变更并弹窗等待确认；此时不会修改网盘';
 
   @override
   String get mcpToolPreparePlanNoConfirmationSubtitle =>
@@ -3430,7 +3427,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String mcpPlanNotificationBody(String account, int count) {
-    return '账号：$account · $count 项写入操作等待确认，请在 10 分钟内打开蓝云处理。';
+    return '账号：$account · $count 项写入操作等待确认，请在 10 分钟内打开应用处理';
   }
 
   @override
@@ -3438,12 +3435,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String mcpShareLinkNotificationBody(String account) {
-    return '账号：$account · 请求读取分享链接，请在 10 分钟内打开蓝云确认。';
+    return '账号：$account · 请求读取分享链接，请在 10 分钟内打开应用处理';
   }
 
   @override
   String mcpDownloadLinkNotificationBody(String account) {
-    return '账号：$account · 请求解析临时下载直链，请在 10 分钟内打开蓝云确认。';
+    return '账号：$account · 请求解析临时下载直链，请在 10 分钟内打开应用处理';
   }
 
   @override
@@ -3472,7 +3469,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get mcpPlanApprovalWarning => '确认后蓝云会依次执行以下变更。请核对账号、项目名称和目标位置。';
+  String get mcpPlanApprovalWarning => '确认后会依次执行以下变更。请核对账号、项目名称和目标位置';
 
   @override
   String get mcpPlanApprove => '确认执行';
@@ -3802,5 +3799,5 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get privacyBody =>
-      '1. 本应用不收集、不上传任何个人信息，没有账号系统，也没有统计、广告或崩溃上报 SDK。\n\n2. 你的蓝奏云账号（Cookie）、昵称、账号名、收藏、最近使用、传输记录与设置只保存在本机。Cookie 与 MCP 访问令牌保存在系统加密存储中；查看 Cookie 需要先通过生物识别或锁屏验证。应用还会在本机保存运行日志（含错误信息与版本信息），只有你主动点击「导出运行日志」时才会通过系统「保存文件」对话框写入你选择的位置。\n\n3. 应用运行时直接与蓝奏云官方接口通信（pc.woozooo.com、up.woozooo.com 等），请求内容仅用于完成你发起的登录、列表、上传、下载等操作。只有你明确启用「MCP 服务」后，应用才会开放本地接口：默认仅监听本机回环地址；你也可以主动开启「允许局域网访问」，此时应用会接受同一局域网内使用访问令牌的连接。外部 AI agent 使用令牌调用时，应用会把其请求的账号别名、文件名和元信息交给该 agent，agent 对数据的后续处理受其自身隐私规则约束。网盘写入、账号分享链接和临时下载直链默认全部禁止；你可以将每项设为「每次使用询问」或「允许」：选择「每次使用询问」时，模型每次使用都必须由你在蓝云界面确认，agent 不能代为确认；选择「允许」时，MCP 客户端可以不再逐次确认而直接修改网盘、读取分享链接与提取码或解析临时直链；应用不会保存临时直链。该服务不会删除、覆盖、上传或下载文件。\n\n4. 分享由系统分享面板完成：只有你主动点击分享时，选中的内容或文件才会交给你选择的应用；剪贴板仅在你主动点击「复制」时写入，复制 MCP 连接配置会把访问令牌交给剪贴板；「识别剪贴板链接」默认关闭，开启后（设置-通知）回到应用前台时会读取剪贴板里是否有蓝奏云分享链接，仅用于提示打开，不会上传。\n\n5. 如果你在「备份与恢复」中配置了 WebDAV，备份文件会上传到你自己填写的服务器。包含 Cookie 或 WebDAV 密码的备份必须使用独立备份密码整包加密；普通备份也可以选择加密。是否开启与上传到哪台服务器完全由你决定。\n\n6. 相机权限仅用于扫码，安装应用权限仅用于打开你下载的 APK，忽略电池优化仅用于让后台传输更稳定；这些权限都可以随时在系统设置中撤销。\n\n7. 卸载应用会一并删除本机保存的账号与数据，删除前请自行备份。';
+      '1. 本应用不收集、不上传任何个人信息，没有账号系统，也没有统计、广告或崩溃上报 SDK。\n\n2. 你的蓝奏云账号（Cookie）、昵称、账号名、收藏、最近使用、传输记录与设置只保存在本机。Cookie 与 MCP 访问令牌保存在系统加密存储中；查看 Cookie 需要先通过生物识别或锁屏验证。应用还会在本机保存运行日志（含错误信息与版本信息），只有你主动点击「导出运行日志」时才会通过系统「保存文件」对话框写入你选择的位置。\n\n3. 应用运行时直接与蓝奏云官方接口通信（pc.woozooo.com、up.woozooo.com 等），请求内容仅用于完成你发起的登录、列表、上传、下载等操作。只有你明确启用「MCP 服务」后，应用才会开放本地接口：默认仅监听本机回环地址；你也可以主动开启「允许局域网访问」，此时应用会接受同一局域网内使用访问令牌的连接。外部 AI agent 使用令牌调用时，应用会把其请求的账号别名、文件名和元信息交给该 agent，agent 对数据的后续处理受其自身隐私规则约束。网盘写入、账号分享链接和临时下载直链默认全部禁止；你可以将每项设为「每次使用询问」或「允许」：选择「每次使用询问」时，模型每次使用都必须由你在应用界面确认，agent 不能代为确认；选择「允许」时，MCP 客户端可以不再逐次确认而直接修改网盘、读取分享链接与提取码或解析临时直链；应用不会保存临时直链。该服务不会删除、覆盖、上传或下载文件。\n\n4. 分享由系统分享面板完成：只有你主动点击分享时，选中的内容或文件才会交给你选择的应用；剪贴板仅在你主动点击「复制」时写入，复制 MCP 连接配置会把访问令牌交给剪贴板；「识别剪贴板链接」默认关闭，开启后（设置-通知）回到应用前台时会读取剪贴板里是否有蓝奏云分享链接，仅用于提示打开，不会上传。\n\n5. 如果你在「备份与恢复」中配置了 WebDAV，备份文件会上传到你自己填写的服务器。包含 Cookie 或 WebDAV 密码的备份必须使用独立备份密码整包加密；普通备份也可以选择加密。是否开启与上传到哪台服务器完全由你决定。\n\n6. 相机权限仅用于扫码，安装应用权限仅用于打开你下载的 APK，忽略电池优化仅用于让后台传输更稳定；这些权限都可以随时在系统设置中撤销。\n\n7. 卸载应用会一并删除本机保存的账号与数据，删除前请自行备份。';
 }

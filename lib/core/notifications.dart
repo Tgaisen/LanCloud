@@ -449,7 +449,7 @@ class NotificationService
           plan.accountLabel,
           plan.actions.length,
         ) ??
-        '账号：${plan.accountLabel} · ${plan.actions.length} 项写入操作等待确认，请在 10 分钟内打开蓝云处理。';
+        '账号：${plan.accountLabel} · ${plan.actions.length} 项写入操作等待确认，请在 10 分钟内打开应用处理';
     await _showMcpConfirmationNotification(title: title, body: body);
   }
 
@@ -460,10 +460,10 @@ class NotificationService
     final body = switch (request.kind) {
       McpSensitiveRequestKind.shareLink =>
         strings?.mcpShareLinkNotificationBody(request.accountLabel) ??
-            '账号：${request.accountLabel} · 请求读取分享链接，请在 10 分钟内打开蓝云确认。',
+            '账号：${request.accountLabel} · 请求读取分享链接，请在 10 分钟内打开应用处理',
       McpSensitiveRequestKind.downloadLink =>
         strings?.mcpDownloadLinkNotificationBody(request.accountLabel) ??
-            '账号：${request.accountLabel} · 请求解析临时下载直链，请在 10 分钟内打开蓝云确认。',
+            '账号：${request.accountLabel} · 请求解析临时下载直链，请在 10 分钟内打开应用处理',
     };
     await _showMcpConfirmationNotification(title: title, body: body);
   }

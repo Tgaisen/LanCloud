@@ -7,11 +7,11 @@
 
 | 命令 | 范围 | 结果 | 耗时 |
 | --- | --- | --- | --- |
-| `tools\agent.cmd format` | 全部 Dart 文件 | 460 files，2 changed | 2.88 s |
-| `tools\agent.cmd analyze` | 增量 8 个改动文件 | No issues found | 7.8 s |
-| `tools\agent.cmd test` | 全量（含 Windows golden） | 1238 tests，全部通过 | 3 min 51 s |
+| `tools\agent.cmd format` | 全部 Dart 文件 | 460 files，0 changed | 2.60 s |
+| `tools\agent.cmd analyze` | 全量 | No issues found | 9.2 s |
+| `tools\agent.cmd test` | 全量（含 Windows golden） | 1238 tests，全部通过 | 3 min 11 s |
 
-全量分析 0 issue 是硬基线（上次全量实测为 2026-12-17）。增量通过不能替代全量
+全量分析 0 issue 是硬基线（2026-12-20 全量实测）。增量通过不能替代全量
 结论；若测试红灯只在本次改动后出现，先修本次问题，再判断是否需要更新基线。
 `integration_test` 需要设备或桌面环境，单独运行，不计入上表的 1238 项。
 

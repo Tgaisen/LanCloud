@@ -1,7 +1,6 @@
 import 'package:lancloud/core/api/models.dart';
 import 'package:lancloud/core/mcp/mcp_access_mode.dart';
 import 'package:lancloud/core/mcp/mcp_drive_service.dart';
-import 'package:lancloud/core/mcp/mcp_drive_write_service.dart';
 import 'package:lancloud/core/mcp/mcp_local_host.dart';
 import 'package:lancloud/core/mcp/mcp_server_controller.dart';
 import 'package:lancloud/core/upload_policy.dart';
@@ -234,76 +233,59 @@ final class FakeMcpDriveGateway implements McpDriveGateway {
 
 final class MemoryMcpPreferencesStore implements McpServerPreferencesStore {
   MemoryMcpPreferencesStore({
-    bool enabled = false,
-    int port = defaultMcpServerPort,
-    bool allowLanAccess = false,
-    McpAccessMode writeMode = McpAccessMode.forbidden,
-    McpAccessMode shareLinkMode = McpAccessMode.forbidden,
-    McpAccessMode downloadLinkMode = McpAccessMode.forbidden,
-  }) : _enabled = enabled,
-       _port = port,
-       _allowLanAccess = allowLanAccess,
-       _writeMode = writeMode,
-       _shareLinkMode = shareLinkMode,
-       _downloadLinkMode = downloadLinkMode;
+    this.enabled = false,
+    this.port = defaultMcpServerPort,
+    this.allowLanAccess = false,
+    this.writeMode = McpAccessMode.forbidden,
+    this.shareLinkMode = McpAccessMode.forbidden,
+    this.downloadLinkMode = McpAccessMode.forbidden,
+  });
 
-  bool _enabled;
-  int _port;
-  bool _allowLanAccess;
-  McpAccessMode _writeMode;
-  McpAccessMode _shareLinkMode;
-  McpAccessMode _downloadLinkMode;
-
-  bool get enabled => _enabled;
-
-  int get port => _port;
-
-  bool get allowLanAccess => _allowLanAccess;
-
-  McpAccessMode get writeMode => _writeMode;
-
-  McpAccessMode get shareLinkMode => _shareLinkMode;
-
-  McpAccessMode get downloadLinkMode => _downloadLinkMode;
+  bool enabled;
+  int port;
+  bool allowLanAccess;
+  McpAccessMode writeMode;
+  McpAccessMode shareLinkMode;
+  McpAccessMode downloadLinkMode;
 
   @override
   Future<McpServerPreferences> load() async => McpServerPreferences(
-    enabled: _enabled,
-    port: _port,
-    allowLanAccess: _allowLanAccess,
-    writeMode: _writeMode,
-    shareLinkMode: _shareLinkMode,
-    downloadLinkMode: _downloadLinkMode,
+    enabled: enabled,
+    port: port,
+    allowLanAccess: allowLanAccess,
+    writeMode: writeMode,
+    shareLinkMode: shareLinkMode,
+    downloadLinkMode: downloadLinkMode,
   );
 
   @override
   Future<void> setEnabled(bool value) async {
-    _enabled = value;
+    enabled = value;
   }
 
   @override
   Future<void> setPort(int value) async {
-    _port = value;
+    port = value;
   }
 
   @override
   Future<void> setAllowLanAccess(bool value) async {
-    _allowLanAccess = value;
+    allowLanAccess = value;
   }
 
   @override
   Future<void> setWriteMode(McpAccessMode value) async {
-    _writeMode = value;
+    writeMode = value;
   }
 
   @override
   Future<void> setShareLinkMode(McpAccessMode value) async {
-    _shareLinkMode = value;
+    shareLinkMode = value;
   }
 
   @override
   Future<void> setDownloadLinkMode(McpAccessMode value) async {
-    _downloadLinkMode = value;
+    downloadLinkMode = value;
   }
 }
 

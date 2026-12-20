@@ -3266,7 +3266,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get firstRunMessage =>
-      'Please read and accept the Terms of Service and Privacy Policy before continuing.';
+      'Please read and accept the Terms of Service and Privacy Policy before continuing';
 
   @override
   String get agreeAndContinue => 'Next';
@@ -3333,7 +3333,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpServiceHint =>
-      'The service runs only while LanCloud is open and requires an access token. Local access only is the default; reads run directly, and write rules are controlled by Access permissions below.';
+      'The service is available only while the app is running. Basic read operations run directly, and advanced operations are controlled by Access permissions below';
 
   @override
   String get mcpEnable => 'Enable MCP server';
@@ -3358,11 +3358,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpErrorStorage =>
-      'Could not access local settings or secure storage.';
+      'Could not access local settings or secure storage';
 
   @override
   String get mcpErrorStartFailed =>
-      'The local service could not start. The port may already be in use.';
+      'The local service could not start; the port may already be in use';
 
   @override
   String get mcpEndpoint => 'Endpoint';
@@ -3393,7 +3393,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpRotateBody =>
-      'Clients using the old token will be disconnected immediately. If the service is running, it will restart with the new token.';
+      'Clients using the old token will be disconnected immediately. If the service is running, it will restart with the new token';
 
   @override
   String get mcpPort => 'Listening port';
@@ -3419,13 +3419,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpWriteAccessSupportingText =>
-      'Allows creating drive organization plans, including creating folders, renaming, moving files, and updating descriptions.';
+      'Allows creating drive organization plans, including creating folders, renaming, moving files, and updating descriptions';
 
   @override
   String get mcpShareLinkAccess => 'Read drive share links';
 
   @override
-  String get mcpDownloadLinkAccess => 'Get temporary file links';
+  String get mcpDownloadLinkAccess => 'Get direct download links';
 
   @override
   String get mcpAccessForbidden => 'Forbidden';
@@ -3438,15 +3438,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpWriteAccessAllowedWarning =>
-      'The MCP client will be able to modify drive contents without restrictions and without asking again.';
+      'The MCP client will be able to modify drive contents without restrictions and without asking again';
 
   @override
   String get mcpShareLinkAccessAllowedWarning =>
-      'The MCP client will be able to read share links and extraction codes for account items without restrictions and without asking again.';
+      'The MCP client will be able to read share links and extraction codes for account items without restrictions and without asking again';
 
   @override
   String get mcpDownloadLinkAccessAllowedWarning =>
-      'The MCP client will be able to resolve temporary file download links without restrictions and without asking again.';
+      'The MCP client will be able to resolve temporary file download links without restrictions and without asking again';
 
   @override
   String get mcpToolListPartialHint =>
@@ -3457,14 +3457,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpToolAccountsSubtitle =>
-      'Returns local labels and temporary account IDs, never cookies or the original account ID';
+      'Returns local labels and temporary account IDs';
 
   @override
   String get mcpToolAccountInfo => 'Get account capabilities';
 
   @override
   String get mcpToolAccountInfoSubtitle =>
-      'Reads membership level, per-file upload limit, and allowed extensions without credentials or the original account ID';
+      'Reads membership level, per-file upload limit, and allowed extensions';
 
   @override
   String get mcpToolDrive => 'Browse folders';
@@ -3492,7 +3492,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpToolShareLinkSubtitle =>
-      'Reads public metadata for a LanZou file or folder share without returning temporary download links';
+      'Reads file or folder metadata from a share link';
 
   @override
   String get mcpToolAccountShareLink => 'Read account share link';
@@ -3521,7 +3521,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpToolPreparePlanSubtitle =>
-      'Validates changes and raises an in-app confirmation without modifying the drive';
+      'Validates changes and opens a dialog awaiting confirmation; the drive is not modified';
 
   @override
   String get mcpToolPreparePlanNoConfirmationSubtitle =>
@@ -3589,7 +3589,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String mcpPlanNotificationBody(String account, int count) {
-    return 'Account: $account · Pending write operations: $count. Open LanCloud to review within 10 minutes.';
+    return 'Account: $account · Pending write operations: $count. Open the app to review within 10 minutes';
   }
 
   @override
@@ -3598,12 +3598,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String mcpShareLinkNotificationBody(String account) {
-    return 'Account: $account · Share-link read requested. Open LanCloud to review within 10 minutes.';
+    return 'Account: $account · Share-link read requested. Open the app to review within 10 minutes';
   }
 
   @override
   String mcpDownloadLinkNotificationBody(String account) {
-    return 'Account: $account · Temporary download-link resolution requested. Open LanCloud to review within 10 minutes.';
+    return 'Account: $account · Temporary download-link resolution requested. Open the app to review within 10 minutes';
   }
 
   @override
@@ -3634,7 +3634,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpPlanApprovalWarning =>
-      'LanCloud will apply these changes in order. Check the account, item names, and destinations.';
+      'The following changes will be applied in order. Check the account, item names, and destinations';
 
   @override
   String get mcpPlanApprove => 'Apply changes';
@@ -4008,5 +4008,5 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyBody =>
-      'Privacy Policy\n\n1. The app collects and uploads no personal data. There is no account system, analytics, ads, or crash-reporting SDK.\n\n2. Your LanZou account (cookie), nickname, account name, favorites, recents, transfer history and settings stay on this device. The cookie and MCP access token are kept in encrypted system storage; viewing it requires biometric or screen-lock verification. Runtime logs (errors plus version info) are also kept on this device, and are written to the location you choose via the system save dialog only when you tap Export runtime logs.\n\n3. The app talks directly to official LanZou endpoints (pc.woozooo.com, up.woozooo.com, etc.); requests only serve the actions you start, such as signing in, listing, uploading or downloading. Only after you explicitly enable the MCP server does the app open a local interface: by default it listens on the loopback address only; you may also explicitly enable LAN access, after which it accepts access-token connections from devices on the same local network. When an external AI agent calls it with the access token, the app returns the requested account aliases, file names, and metadata to that agent; the agent handles that data under its own privacy practices. Drive writes, account share links, and temporary download links are forbidden by default. You may set each one to Ask every time or Allow: with Ask every time, the model must obtain your confirmation in LanCloud for every use and cannot confirm on your behalf; with Allow, the MCP client may modify the drive, read share links and extraction codes, or resolve temporary direct links directly without asking again. Temporary direct links are never stored. The service cannot delete, overwrite, upload, or download files.\n\n4. Sharing goes through the system share sheet: content or files are handed to the app you pick, only when you tap share. The clipboard is written only when you tap Copy, and copying the MCP connection config places the access token on the clipboard; Detect clipboard links is off by default, and once you turn it on under Settings - Notifications the app reads the clipboard when returning to the foreground only to detect LanCloud share links and offer to open them, never uploading it.\n\n5. If you configure WebDAV under Backup & restore, backups are uploaded to the server you enter. Backups containing cookies or WebDAV passwords must use a separate backup passphrase and are encrypted as a whole; other backups can also be encrypted. Enabling WebDAV and choosing the server is entirely up to you.\n\n6. The camera permission is only for QR scanning, the install-apps permission is only for opening APKs downloaded, and ignoring battery optimization only keeps background transfers stable. All can be revoked in system settings.\n\n7. Uninstalling the app deletes the accounts and data stored on this device, so back up first.';
+      'Privacy Policy\n\n1. The app collects and uploads no personal data. There is no account system, analytics, ads, or crash-reporting SDK.\n\n2. Your LanZou account (cookie), nickname, account name, favorites, recents, transfer history and settings stay on this device. The cookie and MCP access token are kept in encrypted system storage; viewing it requires biometric or screen-lock verification. Runtime logs (errors plus version info) are also kept on this device, and are written to the location you choose via the system save dialog only when you tap Export runtime logs.\n\n3. The app talks directly to official LanZou endpoints (pc.woozooo.com, up.woozooo.com, etc.); requests only serve the actions you start, such as signing in, listing, uploading or downloading. Only after you explicitly enable the MCP server does the app open a local interface: by default it listens on the loopback address only; you may also explicitly enable LAN access, after which it accepts access-token connections from devices on the same local network. When an external AI agent calls it with the access token, the app returns the requested account aliases, file names, and metadata to that agent; the agent handles that data under its own privacy practices. Drive writes, account share links, and temporary download links are forbidden by default. You may set each one to Ask every time or Allow: with Ask every time, the model must obtain your confirmation in the app for every use and cannot confirm on your behalf; with Allow, the MCP client may modify the drive, read share links and extraction codes, or resolve temporary direct links directly without asking again. Temporary direct links are never stored. The service cannot delete, overwrite, upload, or download files.\n\n4. Sharing goes through the system share sheet: content or files are handed to the app you pick, only when you tap share. The clipboard is written only when you tap Copy, and copying the MCP connection config places the access token on the clipboard; Detect clipboard links is off by default, and once you turn it on under Settings - Notifications the app reads the clipboard when returning to the foreground only to detect LanCloud share links and offer to open them, never uploading it.\n\n5. If you configure WebDAV under Backup & restore, backups are uploaded to the server you enter. Backups containing cookies or WebDAV passwords must use a separate backup passphrase and are encrypted as a whole; other backups can also be encrypted. Enabling WebDAV and choosing the server is entirely up to you.\n\n6. The camera permission is only for QR scanning, the install-apps permission is only for opening APKs downloaded, and ignoring battery optimization only keeps background transfers stable. All can be revoked in system settings.\n\n7. Uninstalling the app deletes the accounts and data stored on this device, so back up first.';
 }

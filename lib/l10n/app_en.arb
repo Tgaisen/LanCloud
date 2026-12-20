@@ -1481,7 +1481,7 @@
     }
   },
   "firstRunWelcome": "Welcome to LanCloud",
-  "firstRunMessage": "Please read and accept the Terms of Service and Privacy Policy before continuing.",
+  "firstRunMessage": "Please read and accept the Terms of Service and Privacy Policy before continuing",
   "agreeAndContinue": "Next",
   "disagreeAndExit": "Decline and exit",
   "recentLimit": "Recent items limit",
@@ -1508,7 +1508,7 @@
   "a11yFeedbackDialogBody": "If you run into an accessibility issue but would rather not report it on GitHub, you can send feedback by email here.",
   "feedback": "Feedback",
   "emailCopied": "Email address copied",
-  "mcpServiceHint": "The service runs only while LanCloud is open and requires an access token. Local access only is the default; reads run directly, and write rules are controlled by Access permissions below.",
+  "mcpServiceHint": "The service is available only while the app is running. Basic read operations run directly, and advanced operations are controlled by Access permissions below",
   "mcpEnable": "Enable MCP server",
   "mcpStatusStopped": "Off",
   "mcpStatusStarting": "Starting",
@@ -1516,8 +1516,8 @@
   "mcpStatusRunningLan": "Running, LAN access enabled",
   "mcpStatusStopping": "Stopping",
   "mcpStatusError": "Failed to start",
-  "mcpErrorStorage": "Could not access local settings or secure storage.",
-  "mcpErrorStartFailed": "The local service could not start. The port may already be in use.",
+  "mcpErrorStorage": "Could not access local settings or secure storage",
+  "mcpErrorStartFailed": "The local service could not start; the port may already be in use",
   "mcpEndpoint": "Endpoint",
   "mcpEndpointUnavailable": "Shown after the service starts",
   "mcpCopyConfig": "Copy connection config",
@@ -1527,7 +1527,7 @@
   "mcpShowToken": "Show token",
   "mcpHideToken": "Hide token",
   "mcpRotateToken": "Rotate access token",
-  "mcpRotateBody": "Clients using the old token will be disconnected immediately. If the service is running, it will restart with the new token.",
+  "mcpRotateBody": "Clients using the old token will be disconnected immediately. If the service is running, it will restart with the new token",
   "mcpPort": "Listening port",
   "mcpPortDialogTitle": "Change MCP port",
   "mcpPortInvalid": "Enter a port from 1024 to 65535",
@@ -1535,20 +1535,20 @@
   "mcpAllowLan": "Allow LAN access",
   "mcpAllowLanSubtitle": "Allow devices on the same LAN to connect with the access token; only private and link-local addresses are accepted",
   "mcpWriteAccess": "Drive write operations",
-  "mcpWriteAccessSupportingText": "Allows creating drive organization plans, including creating folders, renaming, moving files, and updating descriptions.",
+  "mcpWriteAccessSupportingText": "Allows creating drive organization plans, including creating folders, renaming, moving files, and updating descriptions",
   "mcpShareLinkAccess": "Read drive share links",
-  "mcpDownloadLinkAccess": "Get temporary file links",
+  "mcpDownloadLinkAccess": "Get direct download links",
   "mcpAccessForbidden": "Forbidden",
   "mcpAccessAskEveryTime": "Ask every time",
   "mcpAccessAllowed": "Allow",
-  "mcpWriteAccessAllowedWarning": "The MCP client will be able to modify drive contents without restrictions and without asking again.",
-  "mcpShareLinkAccessAllowedWarning": "The MCP client will be able to read share links and extraction codes for account items without restrictions and without asking again.",
-  "mcpDownloadLinkAccessAllowedWarning": "The MCP client will be able to resolve temporary file download links without restrictions and without asking again.",
+  "mcpWriteAccessAllowedWarning": "The MCP client will be able to modify drive contents without restrictions and without asking again",
+  "mcpShareLinkAccessAllowedWarning": "The MCP client will be able to read share links and extraction codes for account items without restrictions and without asking again",
+  "mcpDownloadLinkAccessAllowedWarning": "The MCP client will be able to resolve temporary file download links without restrictions and without asking again",
   "mcpToolListPartialHint": "Showing the operations currently allowed for the MCP client.",
   "mcpToolAccounts": "List accounts",
-  "mcpToolAccountsSubtitle": "Returns local labels and temporary account IDs, never cookies or the original account ID",
+  "mcpToolAccountsSubtitle": "Returns local labels and temporary account IDs",
   "mcpToolAccountInfo": "Get account capabilities",
-  "mcpToolAccountInfoSubtitle": "Reads membership level, per-file upload limit, and allowed extensions without credentials or the original account ID",
+  "mcpToolAccountInfoSubtitle": "Reads membership level, per-file upload limit, and allowed extensions",
   "mcpToolDrive": "Browse folders",
   "mcpToolDriveSubtitle": "Reads folders, file metadata, and pagination cursors",
   "mcpToolItem": "Get item details",
@@ -1556,7 +1556,7 @@
   "mcpToolSearch": "Search drive items",
   "mcpToolSearchSubtitle": "Search files and folders by name under a folder with bounded traversal",
   "mcpToolShareLink": "Resolve public share link",
-  "mcpToolShareLinkSubtitle": "Reads public metadata for a LanZou file or folder share without returning temporary download links",
+  "mcpToolShareLinkSubtitle": "Reads file or folder metadata from a share link",
   "mcpToolAccountShareLink": "Read account share link",
   "mcpToolAccountShareLinkSubtitle": "Reads the public share link and extraction code for an account file or folder; every request requires confirmation",
   "mcpToolAccountShareLinkAllowedSubtitle": "Reads the public share link and extraction code for an account file or folder; direct access is currently allowed",
@@ -1564,7 +1564,7 @@
   "mcpToolDownloadLinkSubtitle": "Resolves a temporary file download link; every request requires confirmation and the link is short-lived and never stored",
   "mcpToolDownloadLinkAllowedSubtitle": "Resolves a temporary file download link; direct access is currently allowed, and the link is short-lived and never stored",
   "mcpToolPreparePlan": "Prepare an organize plan",
-  "mcpToolPreparePlanSubtitle": "Validates changes and raises an in-app confirmation without modifying the drive",
+  "mcpToolPreparePlanSubtitle": "Validates changes and opens a dialog awaiting confirmation; the drive is not modified",
   "mcpToolPreparePlanNoConfirmationSubtitle": "Validates changes and immediately creates an approved one-use plan without modifying the drive",
   "mcpToolGetPlan": "Get plan status",
   "mcpToolGetPlanSubtitle": "Reads confirmation, execution, or failure state",
@@ -1583,7 +1583,7 @@
   "mcpHistoryHint": "Call history stays in memory for this run only. Arguments, file names, and file contents are not recorded.",
   "mcpRetry": "Retry startup",
   "mcpPlanNotificationTitle": "MCP write operation needs confirmation",
-  "mcpPlanNotificationBody": "Account: {account} · Pending write operations: {count}. Open LanCloud to review within 10 minutes.",
+  "mcpPlanNotificationBody": "Account: {account} · Pending write operations: {count}. Open the app to review within 10 minutes",
   "@mcpPlanNotificationBody": {
     "placeholders": {
       "account": {
@@ -1595,7 +1595,7 @@
     }
   },
   "mcpSensitiveNotificationTitle": "MCP sensitive operation needs confirmation",
-  "mcpShareLinkNotificationBody": "Account: {account} · Share-link read requested. Open LanCloud to review within 10 minutes.",
+  "mcpShareLinkNotificationBody": "Account: {account} · Share-link read requested. Open the app to review within 10 minutes",
   "@mcpShareLinkNotificationBody": {
     "placeholders": {
       "account": {
@@ -1603,7 +1603,7 @@
       }
     }
   },
-  "mcpDownloadLinkNotificationBody": "Account: {account} · Temporary download-link resolution requested. Open LanCloud to review within 10 minutes.",
+  "mcpDownloadLinkNotificationBody": "Account: {account} · Temporary download-link resolution requested. Open the app to review within 10 minutes",
   "@mcpDownloadLinkNotificationBody": {
     "placeholders": {
       "account": {
@@ -1618,7 +1618,7 @@
   "mcpSensitiveDownloadLinkAction": "Resolve temporary download link",
   "mcpPlanApprovalTitle": "Organize your drive?",
   "mcpPlanApprovalAccount": "Account: {account}",
-  "mcpPlanApprovalWarning": "LanCloud will apply these changes in order. Check the account, item names, and destinations.",
+  "mcpPlanApprovalWarning": "The following changes will be applied in order. Check the account, item names, and destinations",
   "mcpPlanApprove": "Apply changes",
   "mcpPlanReject": "Reject",
   "mcpRootFolder": "Root folder",
@@ -1742,5 +1742,5 @@
   "mcpErrorUpstreamFailed": "LanZou rejected the operation. Check the result in LanCloud later.",
   "mcpErrorOperationFailed": "The operation failed. Try again later.",
   "termsBody": "Terms of Service\n\n1. This is an unofficial third-party LanZou Cloud client for personal use. It is not affiliated with, authorized by, or endorsed by LanZou.\n\n2. You use your own LanZou account. Do not use this app to violate LanZou's terms, applicable laws, or the rights of others.\n\n3. The app is provided \"as is\", without warranty of any kind. Risks such as account restrictions, data loss, or failed uploads/downloads are yours to bear.\n\n4. The APIs used are collected from public and unofficial sources and may stop working at any time.\n\n5. The app is open source under the Apache License 2.0. You may modify and redistribute the code, keeping the original license and copyright notices.\n\n6. Continuing to use the app means you have read and accepted these terms; if not, please uninstall it.",
-  "privacyBody": "Privacy Policy\n\n1. The app collects and uploads no personal data. There is no account system, analytics, ads, or crash-reporting SDK.\n\n2. Your LanZou account (cookie), nickname, account name, favorites, recents, transfer history and settings stay on this device. The cookie and MCP access token are kept in encrypted system storage; viewing it requires biometric or screen-lock verification. Runtime logs (errors plus version info) are also kept on this device, and are written to the location you choose via the system save dialog only when you tap Export runtime logs.\n\n3. The app talks directly to official LanZou endpoints (pc.woozooo.com, up.woozooo.com, etc.); requests only serve the actions you start, such as signing in, listing, uploading or downloading. Only after you explicitly enable the MCP server does the app open a local interface: by default it listens on the loopback address only; you may also explicitly enable LAN access, after which it accepts access-token connections from devices on the same local network. When an external AI agent calls it with the access token, the app returns the requested account aliases, file names, and metadata to that agent; the agent handles that data under its own privacy practices. Drive writes, account share links, and temporary download links are forbidden by default. You may set each one to Ask every time or Allow: with Ask every time, the model must obtain your confirmation in LanCloud for every use and cannot confirm on your behalf; with Allow, the MCP client may modify the drive, read share links and extraction codes, or resolve temporary direct links directly without asking again. Temporary direct links are never stored. The service cannot delete, overwrite, upload, or download files.\n\n4. Sharing goes through the system share sheet: content or files are handed to the app you pick, only when you tap share. The clipboard is written only when you tap Copy, and copying the MCP connection config places the access token on the clipboard; Detect clipboard links is off by default, and once you turn it on under Settings - Notifications the app reads the clipboard when returning to the foreground only to detect LanCloud share links and offer to open them, never uploading it.\n\n5. If you configure WebDAV under Backup & restore, backups are uploaded to the server you enter. Backups containing cookies or WebDAV passwords must use a separate backup passphrase and are encrypted as a whole; other backups can also be encrypted. Enabling WebDAV and choosing the server is entirely up to you.\n\n6. The camera permission is only for QR scanning, the install-apps permission is only for opening APKs downloaded, and ignoring battery optimization only keeps background transfers stable. All can be revoked in system settings.\n\n7. Uninstalling the app deletes the accounts and data stored on this device, so back up first."
+  "privacyBody": "Privacy Policy\n\n1. The app collects and uploads no personal data. There is no account system, analytics, ads, or crash-reporting SDK.\n\n2. Your LanZou account (cookie), nickname, account name, favorites, recents, transfer history and settings stay on this device. The cookie and MCP access token are kept in encrypted system storage; viewing it requires biometric or screen-lock verification. Runtime logs (errors plus version info) are also kept on this device, and are written to the location you choose via the system save dialog only when you tap Export runtime logs.\n\n3. The app talks directly to official LanZou endpoints (pc.woozooo.com, up.woozooo.com, etc.); requests only serve the actions you start, such as signing in, listing, uploading or downloading. Only after you explicitly enable the MCP server does the app open a local interface: by default it listens on the loopback address only; you may also explicitly enable LAN access, after which it accepts access-token connections from devices on the same local network. When an external AI agent calls it with the access token, the app returns the requested account aliases, file names, and metadata to that agent; the agent handles that data under its own privacy practices. Drive writes, account share links, and temporary download links are forbidden by default. You may set each one to Ask every time or Allow: with Ask every time, the model must obtain your confirmation in the app for every use and cannot confirm on your behalf; with Allow, the MCP client may modify the drive, read share links and extraction codes, or resolve temporary direct links directly without asking again. Temporary direct links are never stored. The service cannot delete, overwrite, upload, or download files.\n\n4. Sharing goes through the system share sheet: content or files are handed to the app you pick, only when you tap share. The clipboard is written only when you tap Copy, and copying the MCP connection config places the access token on the clipboard; Detect clipboard links is off by default, and once you turn it on under Settings - Notifications the app reads the clipboard when returning to the foreground only to detect LanCloud share links and offer to open them, never uploading it.\n\n5. If you configure WebDAV under Backup & restore, backups are uploaded to the server you enter. Backups containing cookies or WebDAV passwords must use a separate backup passphrase and are encrypted as a whole; other backups can also be encrypted. Enabling WebDAV and choosing the server is entirely up to you.\n\n6. The camera permission is only for QR scanning, the install-apps permission is only for opening APKs downloaded, and ignoring battery optimization only keeps background transfers stable. All can be revoked in system settings.\n\n7. Uninstalling the app deletes the accounts and data stored on this device, so back up first."
 }
