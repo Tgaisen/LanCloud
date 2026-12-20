@@ -385,6 +385,11 @@ void main() {
         zh.mcpErrorDownloadLinkFailed,
         en.mcpErrorDownloadLinkFailed,
       ),
+      (
+        'file_description_cannot_be_empty',
+        zh.mcpErrorFileDescriptionCannotBeEmpty,
+        en.mcpErrorFileDescriptionCannotBeEmpty,
+      ),
       ('upstream_failed', zh.mcpErrorUpstreamFailed, en.mcpErrorUpstreamFailed),
       (
         'operation_failed',

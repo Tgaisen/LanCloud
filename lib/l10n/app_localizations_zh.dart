@@ -3270,13 +3270,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpAllowLanSubtitle => '允许同一局域网内的设备通过访问令牌连接；仅接受私有和链路本地地址';
 
   @override
-  String get mcpWriteAccess => '允许网盘写入操作';
+  String get mcpWriteAccess => '网盘写入操作';
 
   @override
-  String get mcpShareLinkAccess => '读取分享链接';
+  String get mcpWriteAccessSupportingText =>
+      '允许创建网盘整理计划，包括创建文件夹、重命名、移动文件及修改简介。';
 
   @override
-  String get mcpDownloadLinkAccess => '解析临时直链';
+  String get mcpShareLinkAccess => '读取网盘分享链接';
+
+  @override
+  String get mcpDownloadLinkAccess => '获取网盘文件直链';
 
   @override
   String get mcpAccessForbidden => '禁止';
@@ -3299,15 +3303,7 @@ class AppLocalizationsZh extends AppLocalizations {
       'MCP 客户端将能不受限制地解析文件临时直链，无需再次确认。';
 
   @override
-  String get mcpToolHintNoWrite => '当前已禁止网盘写入操作；分享链接和临时直链工具按各自访问权限可用。';
-
-  @override
-  String get mcpToolHintWriteAsk =>
-      '创建文件夹、重命名、移动文件或修改简介都需要先生成计划并在蓝云中确认。不会删除、覆盖、分享、上传或下载文件。';
-
-  @override
-  String get mcpToolHintWriteAllow =>
-      '创建、重命名、移动文件或修改简介已获直接使用授权，准备计划后可直接执行。不会删除、覆盖、分享、上传或下载文件。';
+  String get mcpToolListPartialHint => '当前显示 MCP 客户端允许进行的操作';
 
   @override
   String get mcpToolAccounts => '列出账号';
@@ -3789,6 +3785,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mcpErrorDownloadLinkFailed => '无法解析该文件的临时下载直链，请稍后重试。';
+
+  @override
+  String get mcpErrorFileDescriptionCannotBeEmpty =>
+      '蓝奏云不支持清空已设置的文件简介，请填写非空简介；文件夹简介可以置空。';
 
   @override
   String get mcpErrorUpstreamFailed => '蓝奏云拒绝了该操作，请稍后在蓝云中检查结果。';

@@ -439,4 +439,79 @@ void main() {
     expect(writes.getPlan(plan.id).status, McpDrivePlanStatus.failed);
     expect(gateway.mutations, isEmpty);
   });
+
+  test('文件简介不允许通过 MCP 清空，但文件夹简介可以置空', () async {
+    gateway.filesByFolder['-1'] = [
+      LzFile(id: 'file-1', name: '原文件.txt', time: '', size: '', hasDes: true),
+    ];
+    gateway.descriptions['file-1'] = '已有简介';
+
+    await expectLater(
+      writes.prepare(
+        actions: const [
+          McpDriveActionRequest(
+            kind: McpDriveChangeKind.updateFileDescription,
+            parentId: '-1',
+            itemId: 'file-1',
+            description: '',
+          ),
+        ],
+      ),
+      throwsA(
+        isA<McpDriveException>().having(
+          (error) => error.code,
+          'code',
+          'file_description_cannot_be_empty',
+        ),
+      ),
+    );
+    expect(gateway.mutations, isEmpty);
+
+    final folderPlan = await writes.prepare(
+      actions: const [
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.updateFolderDescription,
+          parentId: '-1',
+          itemId: 'folder-a',
+          description: '',
+        ),
+      ],
+    );
+    writes.approve(folderPlan.id);
+    final result = await writes.apply(folderPlan.id);
+    expect(result.plan.status, McpDrivePlanStatus.completed);
+    expect(gateway.foldersByFolder['-1']?.folders.first.desc, '');
+  });
+
+  test('原文件简介为空时后续失败无法自动清空回滚值', () async {
+    gateway.filesByFolder['-1'] = [
+      LzFile(id: 'file-1', name: '原文件.txt', time: '', size: ''),
+      LzFile(id: 'file-2', name: '待移动.txt', time: '', size: ''),
+    ];
+    final plan = await writes.prepare(
+      actions: const [
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.updateFileDescription,
+          parentId: '-1',
+          itemId: 'file-1',
+          description: '新建简介',
+        ),
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.updateFolderDescription,
+          parentId: '-1',
+          itemId: 'folder-a',
+          description: '会失败',
+        ),
+      ],
+    );
+    writes.approve(plan.id);
+    gateway.failMutation = 'setFolderDescription';
+
+    final result = await writes.apply(plan.id);
+
+    expect(result.plan.status, McpDrivePlanStatus.completedWithErrors);
+    expect(result.plan.results.first.succeeded, isTrue);
+    expect(result.plan.results.first.rolledBack, isFalse);
+    expect(result.plan.results.first.rollbackFailed, isTrue);
+  });
 }

@@ -66,6 +66,7 @@ class Icons {
   static const IconData drive_file_move_outline = Symbols.drive_file_move;
   static const IconData edit = Symbols.edit;
   static const IconData edit_note = Symbols.edit_note;
+  static const IconData electrical_services = Symbols.electrical_services;
   static const IconData error = Symbols.error;
   static const IconData error_outline = Symbols.error_outline;
   static const IconData file_copy = Symbols.file_copy;
@@ -94,6 +95,7 @@ class Icons {
   static const IconData install_mobile = Symbols.install_mobile;
   static const IconData keep = Symbols.keep;
   static const IconData keep_off = Symbols.keep_off;
+  static const IconData lan = Symbols.lan;
   static const IconData key_outlined = Symbols.key;
   static const IconData last_page = Symbols.last_page;
   static const IconData link = Symbols.link;

@@ -6104,19 +6104,25 @@ abstract class AppLocalizations {
   /// No description provided for @mcpWriteAccess.
   ///
   /// In zh, this message translates to:
-  /// **'允许网盘写入操作'**
+  /// **'网盘写入操作'**
   String get mcpWriteAccess;
+
+  /// No description provided for @mcpWriteAccessSupportingText.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许创建网盘整理计划，包括创建文件夹、重命名、移动文件及修改简介。'**
+  String get mcpWriteAccessSupportingText;
 
   /// No description provided for @mcpShareLinkAccess.
   ///
   /// In zh, this message translates to:
-  /// **'读取分享链接'**
+  /// **'读取网盘分享链接'**
   String get mcpShareLinkAccess;
 
   /// No description provided for @mcpDownloadLinkAccess.
   ///
   /// In zh, this message translates to:
-  /// **'解析临时直链'**
+  /// **'获取网盘文件直链'**
   String get mcpDownloadLinkAccess;
 
   /// No description provided for @mcpAccessForbidden.
@@ -6155,23 +6161,11 @@ abstract class AppLocalizations {
   /// **'MCP 客户端将能不受限制地解析文件临时直链，无需再次确认。'**
   String get mcpDownloadLinkAccessAllowedWarning;
 
-  /// No description provided for @mcpToolHintNoWrite.
+  /// No description provided for @mcpToolListPartialHint.
   ///
   /// In zh, this message translates to:
-  /// **'当前已禁止网盘写入操作；分享链接和临时直链工具按各自访问权限可用。'**
-  String get mcpToolHintNoWrite;
-
-  /// No description provided for @mcpToolHintWriteAsk.
-  ///
-  /// In zh, this message translates to:
-  /// **'创建文件夹、重命名、移动文件或修改简介都需要先生成计划并在蓝云中确认。不会删除、覆盖、分享、上传或下载文件。'**
-  String get mcpToolHintWriteAsk;
-
-  /// No description provided for @mcpToolHintWriteAllow.
-  ///
-  /// In zh, this message translates to:
-  /// **'创建、重命名、移动文件或修改简介已获直接使用授权，准备计划后可直接执行。不会删除、覆盖、分享、上传或下载文件。'**
-  String get mcpToolHintWriteAllow;
+  /// **'当前显示 MCP 客户端允许进行的操作'**
+  String get mcpToolListPartialHint;
 
   /// No description provided for @mcpToolAccounts.
   ///
@@ -7018,6 +7012,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'无法解析该文件的临时下载直链，请稍后重试。'**
   String get mcpErrorDownloadLinkFailed;
+
+  /// No description provided for @mcpErrorFileDescriptionCannotBeEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'蓝奏云不支持清空已设置的文件简介，请填写非空简介；文件夹简介可以置空。'**
+  String get mcpErrorFileDescriptionCannotBeEmpty;
 
   /// No description provided for @mcpErrorUpstreamFailed.
   ///

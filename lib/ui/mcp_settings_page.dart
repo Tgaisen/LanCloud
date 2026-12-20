@@ -26,6 +26,7 @@ Future<McpAccessMode?> _showMcpAccessModePicker(
   required String title,
   required McpAccessMode current,
   required String allowedWarning,
+  String? supportingText,
 }) {
   final l10n = context.l10n;
   return showDialog<McpAccessMode>(
@@ -36,24 +37,38 @@ Future<McpAccessMode?> _showMcpAccessModePicker(
         title: Text(title),
         contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
         content: SingleChildScrollView(
-          child: DialogListGroup(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final mode in McpAccessMode.values)
-                M3ePickTile(
-                  label: _accessModeLabel(l10n, mode),
-                  subtitle: mode == McpAccessMode.allowed
-                      ? allowedWarning
-                      : null,
-                  titleColor: mode == McpAccessMode.allowed
-                      ? scheme.error
-                      : null,
-                  subtitleColor: mode == McpAccessMode.allowed
-                      ? scheme.error
-                      : null,
-                  selected: current == mode,
-                  singleSelect: true,
-                  onTap: () => Navigator.of(dialogContext).pop(mode),
+              if (supportingText != null) ...[
+                Text(
+                  supportingText,
+                  style: Theme.of(dialogContext).textTheme.bodyMedium
+                      ?.copyWith(color: scheme.onSurfaceVariant),
                 ),
+                const SizedBox(height: 12),
+              ],
+              DialogListGroup(
+                children: [
+                  for (final mode in McpAccessMode.values)
+                    M3ePickTile(
+                      label: _accessModeLabel(l10n, mode),
+                      subtitle: mode == McpAccessMode.allowed
+                          ? allowedWarning
+                          : null,
+                      titleColor: mode == McpAccessMode.allowed
+                          ? scheme.error
+                          : null,
+                      subtitleColor: mode == McpAccessMode.allowed
+                          ? scheme.error
+                          : null,
+                      selected: current == mode,
+                      singleSelect: true,
+                      onTap: () => Navigator.of(dialogContext).pop(mode),
+                    ),
+                ],
+              ),
             ],
           ),
         ),
@@ -172,7 +187,7 @@ class McpServerSettingsEntry extends ConsumerWidget {
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) => ListTile(
-        leading: const Icon(Icons.plug_connect),
+        leading: const Icon(Icons.electrical_services),
         title: Text(context.l10n.mcpServer),
         subtitle: Text(mcpStatusLabel(context.l10n, controller)),
         trailing: const Icon(Icons.chevron_right),
@@ -215,7 +230,7 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
             SegmentedList(
               children: [
                 SwitchListTile(
-                  secondary: const Icon(Icons.plug_connect),
+                  secondary: const Icon(Icons.electrical_services),
                   title: Text(l10n.mcpEnable),
                   value: controller.enabled,
                   onChanged: controller.busy
@@ -323,7 +338,7 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
             SegmentedList(
               children: [
                 SwitchListTile(
-                  secondary: const Icon(Icons.router),
+                  secondary: const Icon(Icons.lan),
                   title: Text(l10n.mcpAllowLan),
                   subtitle: Text(l10n.mcpAllowLanSubtitle),
                   value: controller.allowLanAccess,
@@ -430,11 +445,16 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
       _AccessModeTarget.downloadLink =>
         l10n.mcpDownloadLinkAccessAllowedWarning,
     };
+    final supportingText = switch (target) {
+      _AccessModeTarget.write => l10n.mcpWriteAccessSupportingText,
+      _AccessModeTarget.shareLink || _AccessModeTarget.downloadLink => null,
+    };
     final selected = await _showMcpAccessModePicker(
       context,
       title: title,
       current: current,
       allowedWarning: allowedWarning,
+      supportingText: supportingText,
     );
     if (selected == null || selected == current) return;
     switch (target) {
@@ -574,11 +594,11 @@ class _McpToolListSheet extends ConsumerWidget {
       builder: (context, _) {
         final l10n = context.l10n;
         final writeMode = controller.writeMode;
-        final hint = switch (writeMode) {
-          McpAccessMode.forbidden => l10n.mcpToolHintNoWrite,
-          McpAccessMode.askEveryTime => l10n.mcpToolHintWriteAsk,
-          McpAccessMode.allowed => l10n.mcpToolHintWriteAllow,
-        };
+        final allAuthorized =
+            writeMode != McpAccessMode.forbidden &&
+            controller.shareLinkMode != McpAccessMode.forbidden &&
+            controller.downloadLinkMode != McpAccessMode.forbidden;
+        final hint = allAuthorized ? null : l10n.mcpToolListPartialHint;
         final writeNeedsConfirmation = writeMode == McpAccessMode.askEveryTime;
         final prepareSubtitle = writeNeedsConfirmation
             ? l10n.mcpToolPreparePlanSubtitle
@@ -606,87 +626,85 @@ class _McpToolListSheet extends ConsumerWidget {
             Expanded(
               child: SheetNestedScrollView(
                 slivers: [
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                    sliver: SliverToBoxAdapter(child: InfoHintCard(text: hint)),
-                  ),
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                    sliver: SliverToBoxAdapter(
-                      child: SheetListGroup(
-                        children: [
-                          ListTile(
-                            title: Text(l10n.mcpToolAccounts),
-                            subtitle: Text(
-                              'list_accounts\n${l10n.mcpToolAccountsSubtitle}',
-                            ),
-                          ),
-                          ListTile(
-                            title: Text(l10n.mcpToolAccountInfo),
-                            subtitle: Text(
-                              'get_account_info\n${l10n.mcpToolAccountInfoSubtitle}',
-                            ),
-                          ),
-                          ListTile(
-                            title: Text(l10n.mcpToolDrive),
-                            subtitle: Text(
-                              'list_drive_items\n${l10n.mcpToolDriveSubtitle}',
-                            ),
-                          ),
-                          ListTile(
-                            title: Text(l10n.mcpToolItem),
-                            subtitle: Text(
-                              'get_item\n${l10n.mcpToolItemSubtitle}',
-                            ),
-                          ),
-                          ListTile(
-                            title: Text(l10n.mcpToolSearch),
-                            subtitle: Text(
-                              'search_items\n${l10n.mcpToolSearchSubtitle}',
-                            ),
-                          ),
-                          ListTile(
-                            title: Text(l10n.mcpToolShareLink),
-                            subtitle: Text(
-                              'resolve_share_link\n${l10n.mcpToolShareLinkSubtitle}',
-                            ),
-                          ),
-                          if (controller.shareLinkMode !=
-                              McpAccessMode.forbidden)
-                            ListTile(
-                              title: Text(l10n.mcpToolAccountShareLink),
-                              subtitle: Text('get_share_link\n$shareSubtitle'),
-                            ),
-                          if (controller.downloadLinkMode !=
-                              McpAccessMode.forbidden)
-                            ListTile(
-                              title: Text(l10n.mcpToolDownloadLink),
-                              subtitle: Text(
-                                'resolve_download_link\n$downloadSubtitle',
-                              ),
-                            ),
-                          if (writeMode != McpAccessMode.forbidden) ...[
-                            ListTile(
-                              title: Text(l10n.mcpToolPreparePlan),
-                              subtitle: Text(
-                                'prepare_drive_plan\n$prepareSubtitle',
-                              ),
-                            ),
-                            ListTile(
-                              title: Text(l10n.mcpToolGetPlan),
-                              subtitle: Text(
-                                'get_drive_plan\n${l10n.mcpToolGetPlanSubtitle}',
-                              ),
-                            ),
-                            ListTile(
-                              title: Text(l10n.mcpToolApplyPlan),
-                              subtitle: Text(
-                                'apply_drive_plan\n$applySubtitle',
-                              ),
-                            ),
-                          ],
-                        ],
+                  if (hint != null)
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      sliver: SliverToBoxAdapter(
+                        child: InfoHintCard(text: hint),
                       ),
+                    ),
+                  SliverToBoxAdapter(
+                    child: SheetListGroup(
+                      margin: SheetListGroup.endMargin,
+                      children: [
+                        ListTile(
+                          title: Text(l10n.mcpToolAccounts),
+                          subtitle: Text(
+                            'list_accounts\n${l10n.mcpToolAccountsSubtitle}',
+                          ),
+                        ),
+                        ListTile(
+                          title: Text(l10n.mcpToolAccountInfo),
+                          subtitle: Text(
+                            'get_account_info\n${l10n.mcpToolAccountInfoSubtitle}',
+                          ),
+                        ),
+                        ListTile(
+                          title: Text(l10n.mcpToolDrive),
+                          subtitle: Text(
+                            'list_drive_items\n${l10n.mcpToolDriveSubtitle}',
+                          ),
+                        ),
+                        ListTile(
+                          title: Text(l10n.mcpToolItem),
+                          subtitle: Text(
+                            'get_item\n${l10n.mcpToolItemSubtitle}',
+                          ),
+                        ),
+                        ListTile(
+                          title: Text(l10n.mcpToolSearch),
+                          subtitle: Text(
+                            'search_items\n${l10n.mcpToolSearchSubtitle}',
+                          ),
+                        ),
+                        ListTile(
+                          title: Text(l10n.mcpToolShareLink),
+                          subtitle: Text(
+                            'resolve_share_link\n${l10n.mcpToolShareLinkSubtitle}',
+                          ),
+                        ),
+                        if (controller.shareLinkMode != McpAccessMode.forbidden)
+                          ListTile(
+                            title: Text(l10n.mcpToolAccountShareLink),
+                            subtitle: Text('get_share_link\n$shareSubtitle'),
+                          ),
+                        if (controller.downloadLinkMode !=
+                            McpAccessMode.forbidden)
+                          ListTile(
+                            title: Text(l10n.mcpToolDownloadLink),
+                            subtitle: Text(
+                              'resolve_download_link\n$downloadSubtitle',
+                            ),
+                          ),
+                        if (writeMode != McpAccessMode.forbidden) ...[
+                          ListTile(
+                            title: Text(l10n.mcpToolPreparePlan),
+                            subtitle: Text(
+                              'prepare_drive_plan\n$prepareSubtitle',
+                            ),
+                          ),
+                          ListTile(
+                            title: Text(l10n.mcpToolGetPlan),
+                            subtitle: Text(
+                              'get_drive_plan\n${l10n.mcpToolGetPlanSubtitle}',
+                            ),
+                          ),
+                          ListTile(
+                            title: Text(l10n.mcpToolApplyPlan),
+                            subtitle: Text('apply_drive_plan\n$applySubtitle'),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                 ],

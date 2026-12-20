@@ -431,13 +431,19 @@ final class McpDriveWriteService extends ChangeNotifier {
             if (request.description == null) {
               throw const McpDriveException(
                 'invalid_arguments',
-                'update_file_description 必须提供 description，可为空字符串。',
+                'update_file_description 必须提供非空 description。',
               );
             }
             final parentId = _requiredId(request.parentId, 'parent_id');
             final itemId = _requiredId(request.itemId, 'item_id');
             _ensureUniqueItem(itemId, touchedItems);
             final description = _validatedDescription(request.description);
+            if (description.isEmpty) {
+              throw const McpDriveException(
+                'file_description_cannot_be_empty',
+                '蓝奏云不支持清空已设置的文件简介。',
+              );
+            }
             final parent = await loadFolder(parentId);
             final file = _findFile(parent, itemId);
             final currentDescription = file.hasDes
@@ -914,6 +920,12 @@ final class McpDriveWriteService extends ChangeNotifier {
     final previous = action.currentDescription ?? '';
     switch (action.kind) {
       case McpDriveChangeKind.updateFileDescription:
+        if (previous.isEmpty) {
+          throw const McpDriveException(
+            'file_description_cannot_be_empty',
+            '蓝奏云不支持将已设置的文件简介恢复为空。',
+          );
+        }
         await _gateway.setFileDescription(uid, action.itemId!, previous);
       case McpDriveChangeKind.updateFolderDescription:
         await _gateway.setFolderDescription(uid, action.itemId!, previous);

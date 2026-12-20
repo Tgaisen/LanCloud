@@ -1062,6 +1062,8 @@ String mcpErrorMessage(AppLocalizations l10n, String code) => switch (code) {
   'request_finished' => l10n.mcpErrorRequestFinished,
   'share_info_failed' => l10n.mcpErrorShareInfoFailed,
   'download_link_failed' => l10n.mcpErrorDownloadLinkFailed,
+  'file_description_cannot_be_empty' =>
+    l10n.mcpErrorFileDescriptionCannotBeEmpty,
   'share_password_required' => l10n.mcpErrorSharePasswordRequired,
   'share_password_invalid' => l10n.mcpErrorSharePasswordInvalid,
   'share_unavailable' => l10n.mcpErrorShareUnavailable,

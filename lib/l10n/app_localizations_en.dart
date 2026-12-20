@@ -3415,13 +3415,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'Allow devices on the same LAN to connect with the access token; only private and link-local addresses are accepted';
 
   @override
-  String get mcpWriteAccess => 'Allow drive write operations';
+  String get mcpWriteAccess => 'Drive write operations';
 
   @override
-  String get mcpShareLinkAccess => 'Read share links';
+  String get mcpWriteAccessSupportingText =>
+      'Allows creating drive organization plans, including creating folders, renaming, moving files, and updating descriptions.';
 
   @override
-  String get mcpDownloadLinkAccess => 'Resolve temporary direct links';
+  String get mcpShareLinkAccess => 'Read drive share links';
+
+  @override
+  String get mcpDownloadLinkAccess => 'Get temporary file links';
 
   @override
   String get mcpAccessForbidden => 'Forbidden';
@@ -3445,16 +3449,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'The MCP client will be able to resolve temporary file download links without restrictions and without asking again.';
 
   @override
-  String get mcpToolHintNoWrite =>
-      'Drive write operations are forbidden. Share-link and temporary direct-link tools follow their own access permissions.';
-
-  @override
-  String get mcpToolHintWriteAsk =>
-      'Creating folders, renaming, moving files, or updating descriptions require a prepared plan confirmed inside LanCloud. Deletion, overwrite, sharing, uploads, and downloads are unavailable.';
-
-  @override
-  String get mcpToolHintWriteAllow =>
-      'Creating folders, renaming, moving files, or updating descriptions are allowed directly after preparing a plan. Deletion, overwrite, sharing, uploads, and downloads are unavailable.';
+  String get mcpToolListPartialHint =>
+      'Showing the operations currently allowed for the MCP client.';
 
   @override
   String get mcpToolAccounts => 'List accounts';
@@ -3993,6 +3989,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get mcpErrorDownloadLinkFailed =>
       'Could not resolve a temporary download link for this file. Try again later.';
+
+  @override
+  String get mcpErrorFileDescriptionCannotBeEmpty =>
+      'LanZou does not allow clearing a file description once set. Provide a non-empty description; folder descriptions can be cleared.';
 
   @override
   String get mcpErrorUpstreamFailed =>
