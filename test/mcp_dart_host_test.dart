@@ -3,10 +3,12 @@ import 'dart:io';
 import 'dart:ui' show Locale;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lancloud/core/api/models.dart';
 import 'package:lancloud/core/mcp/mcp_dart_host.dart';
 import 'package:lancloud/core/mcp/mcp_drive_service.dart';
 import 'package:lancloud/core/mcp/mcp_drive_write_service.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
+import 'package:lancloud/core/upload_policy.dart';
 
 import 'support/mcp_test_support.dart';
 
@@ -110,8 +112,11 @@ void main() {
         .toList();
     expect(tools, [
       'list_accounts',
+      'get_account_info',
       'list_drive_items',
       'get_item',
+      'search_items',
+      'resolve_share_link',
       'prepare_drive_plan',
       'get_drive_plan',
       'apply_drive_plan',
@@ -319,6 +324,26 @@ void main() {
         zh.mcpErrorMembershipRequired,
         en.mcpErrorMembershipRequired,
       ),
+      (
+        'share_password_required',
+        zh.mcpErrorSharePasswordRequired,
+        en.mcpErrorSharePasswordRequired,
+      ),
+      (
+        'share_password_invalid',
+        zh.mcpErrorSharePasswordInvalid,
+        en.mcpErrorSharePasswordInvalid,
+      ),
+      (
+        'share_unavailable',
+        zh.mcpErrorShareUnavailable,
+        en.mcpErrorShareUnavailable,
+      ),
+      (
+        'share_parse_failed',
+        zh.mcpErrorShareParseFailed,
+        en.mcpErrorShareParseFailed,
+      ),
       ('upstream_failed', zh.mcpErrorUpstreamFailed, en.mcpErrorUpstreamFailed),
       (
         'operation_failed',
@@ -364,7 +389,152 @@ void main() {
 
     expect(session.instructions, zh.mcpInstructionsReadOnly);
     final tools = await _toolNames(client, endpoint, token, session.sessionId);
-    expect(tools, ['list_accounts', 'list_drive_items', 'get_item']);
+    expect(tools, [
+      'list_accounts',
+      'get_account_info',
+      'list_drive_items',
+      'get_item',
+      'search_items',
+      'resolve_share_link',
+    ]);
+  });
+
+  test('新增只读工具返回账号能力、搜索结果与公开分享元信息', () async {
+    final gateway = FakeMcpDriveGateway(
+      accounts: const [
+        McpGatewayAccount(uid: 'uid-1', nickname: '测试账号', username: ''),
+      ],
+      activeUid: 'uid-1',
+    );
+    gateway.defaultAccountInfo = const McpGatewayAccountInfo(
+      level: 'VIP',
+      uploadPolicy: LanzouUploadPolicy(
+        maxFileBytes: 300 * 1024 * 1024,
+        allowedExtensions: {'zip', 'txt'},
+      ),
+    );
+    gateway.foldersByFolder = {
+      '-1': (
+        folders: [LzFolder(id: 'folder-1', name: '项目文件夹', desc: '')],
+        path: const [],
+      ),
+      'folder-1': (
+        folders: [LzFolder(id: 'folder-2', name: '项目子目录', desc: '')],
+        path: [PathNode(id: 'folder-1', name: '项目文件夹')],
+      ),
+    };
+    gateway.filesByFolder = {
+      '-1': [LzFile(id: 'file-1', name: '项目报告.pdf', time: '今天', size: '1 MB')],
+      'folder-1': [
+        LzFile(id: 'file-2', name: '项目清单.txt', time: '', size: '2 KB'),
+      ],
+    };
+    gateway.publicShare = const McpPublicShareInfo(
+      kind: McpPublicShareKind.folder,
+      name: '公开资料',
+      description: '共享说明',
+      sharer: '张三',
+      files: [
+        McpPublicShareFile(name: '示例.zip', size: '10 MB', modifiedTime: '昨天'),
+      ],
+      folders: [McpPublicShareFolder(name: '子目录', description: '说明')],
+      hasMore: true,
+    );
+    final reads = McpDriveService(gateway);
+    final writes = McpDriveWriteService(gateway: gateway, reads: reads);
+    addTearDown(writes.dispose);
+    const token = 'priority-token-0123456789abcdef0123456789';
+    final server = McpDartHost(
+      port: 0,
+      token: token,
+      drive: reads,
+      writes: writes,
+      onCall: (_) {},
+    );
+    await server.start();
+    addTearDown(server.stop);
+    final client = HttpClient();
+    addTearDown(() => client.close(force: true));
+    final endpoint = Uri.parse('http://127.0.0.1:${server.port}/mcp');
+    final session = await _openSession(client, endpoint, token);
+
+    final account = await _callTool(
+      client,
+      endpoint,
+      token,
+      session.sessionId,
+      'get_account_info',
+      const {},
+    );
+    final accountJson = (account['structuredContent'] as Map<dynamic, dynamic>)
+        .cast<String, dynamic>();
+    expect(accountJson['label'], '测试账号');
+    expect(accountJson['level'], 'VIP');
+    expect(accountJson['is_free_tier'], isFalse);
+    expect(accountJson['max_upload_bytes'], 300 * 1024 * 1024);
+    expect(accountJson['max_upload_size'], '300 MB');
+    expect(accountJson['allowed_upload_extensions'], ['txt', 'zip']);
+    expect(accountJson['account_id'], matches(RegExp(r'^acct_')));
+    expect(accountJson['account_id'], isNot(contains('uid-1')));
+
+    final search = await _callTool(
+      client,
+      endpoint,
+      token,
+      session.sessionId,
+      'search_items',
+      const {'query': '项目', 'max_depth': 1, 'max_folders': 5},
+    );
+    final searchJson = (search['structuredContent'] as Map<dynamic, dynamic>)
+        .cast<String, dynamic>();
+    expect(searchJson['scanned_folders'], 2);
+    expect(searchJson['truncated'], isFalse);
+    final hits = (searchJson['items'] as List<dynamic>)
+        .map((item) => (item as Map<dynamic, dynamic>).cast<String, dynamic>())
+        .toList();
+    expect(hits.map((item) => item['name']), [
+      '项目文件夹',
+      '项目报告.pdf',
+      '项目子目录',
+      '项目清单.txt',
+    ]);
+    final nested = hits.last;
+    final nestedPath = (nested['path'] as List<dynamic>)
+        .map((node) => (node as Map<dynamic, dynamic>)['name'])
+        .toList();
+    expect(nestedPath, ['项目文件夹', '项目清单.txt']);
+
+    final share = await _callTool(
+      client,
+      endpoint,
+      token,
+      session.sessionId,
+      'resolve_share_link',
+      const {'url': 'http://wwa.lanzoui.com/iabc123', 'password': ' abcd '},
+    );
+    expect(share['isError'], isNot(true));
+    final shareJson = (share['structuredContent'] as Map<dynamic, dynamic>)
+        .cast<String, dynamic>();
+    expect(shareJson['kind'], 'folder');
+    expect(shareJson['name'], '公开资料');
+    expect(shareJson['sharer'], '张三');
+    expect(shareJson['has_more_files'], isTrue);
+    expect(shareJson.containsKey('url'), isFalse);
+    expect(shareJson['files'], [
+      {
+        'name': '示例.zip',
+        'size': '10 MB',
+        'modified_time': '昨天',
+        'invalid': false,
+      },
+    ]);
+    expect(shareJson['folders'], [
+      {'name': '子目录', 'description': '说明'},
+    ]);
+    expect(gateway.publicShareRequests.single, (
+      url: 'https://wwa.lanzoui.com/iabc123',
+      password: 'abcd',
+    ));
   });
 
   test('关闭二次确认时准备计划直接批准并可执行', () async {

@@ -501,6 +501,12 @@ class _McpToolListSheet extends ConsumerWidget {
                             ),
                           ),
                           ListTile(
+                            title: Text(l10n.mcpToolAccountInfo),
+                            subtitle: Text(
+                              'get_account_info\n${l10n.mcpToolAccountInfoSubtitle}',
+                            ),
+                          ),
+                          ListTile(
                             title: Text(l10n.mcpToolDrive),
                             subtitle: Text(
                               'list_drive_items\n${l10n.mcpToolDriveSubtitle}',
@@ -510,6 +516,18 @@ class _McpToolListSheet extends ConsumerWidget {
                             title: Text(l10n.mcpToolItem),
                             subtitle: Text(
                               'get_item\n${l10n.mcpToolItemSubtitle}',
+                            ),
+                          ),
+                          ListTile(
+                            title: Text(l10n.mcpToolSearch),
+                            subtitle: Text(
+                              'search_items\n${l10n.mcpToolSearchSubtitle}',
+                            ),
+                          ),
+                          ListTile(
+                            title: Text(l10n.mcpToolShareLink),
+                            subtitle: Text(
+                              'resolve_share_link\n${l10n.mcpToolShareLinkSubtitle}',
                             ),
                           ),
                           if (!controller.readOnly) ...[

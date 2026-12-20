@@ -136,17 +136,19 @@ void main() {
     await tester.tap(find.text('只读模式'));
     await tester.pumpAndSettle();
     expect(controller.readOnly, isTrue);
-    expect(find.text('3 个工具'), findsOneWidget);
+    expect(find.text('6 个工具'), findsOneWidget);
     await tester.tap(find.text('工具列表'));
     await tester.pumpAndSettle();
     expect(find.textContaining('prepare_drive_plan'), findsNothing);
+    expect(find.text('搜索网盘项目'), findsOneWidget);
+    expect(find.text('解析公开分享链接'), findsOneWidget);
     expect(find.byType(SheetNestedScrollView), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.tap(find.text('只读模式'));
     await tester.pumpAndSettle();
     expect(controller.readOnly, isFalse);
-    expect(find.text('6 个工具'), findsOneWidget);
+    expect(find.text('9 个工具'), findsOneWidget);
 
     await tester.ensureVisible(
       find.widgetWithText(SwitchListTile, '启用 MCP 服务'),

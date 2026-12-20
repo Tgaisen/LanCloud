@@ -52,6 +52,86 @@ final class LanzouMcpDriveGateway implements McpDriveGateway {
       _client(uid).fileDesc(fileId);
 
   @override
+  Future<McpGatewayAccountInfo> accountInfo(String uid) async {
+    final account = accountStore.byUid(uid);
+    if (account == null) {
+      throw const McpDriveException('account_not_found', 'MCP 账号已不存在');
+    }
+    final details = await _client(uid).fetchAccountInfo();
+    final level = details.level.trim().isEmpty
+        ? account.level
+        : details.level.trim();
+    return McpGatewayAccountInfo(
+      level: level,
+      uploadPolicy: details.uploadPolicy,
+    );
+  }
+
+  @override
+  Future<McpPublicShareInfo> resolvePublicShare({
+    required String url,
+    required String password,
+  }) async {
+    final client = clientRegistry.publicClient;
+    try {
+      try {
+        final folder = await client.resolveFolderShare(url, pwd: password);
+        return McpPublicShareInfo(
+          kind: McpPublicShareKind.folder,
+          name: folder.name,
+          description: folder.desc,
+          sharer: folder.sharer,
+          files: [
+            for (final file in folder.files)
+              McpPublicShareFile(
+                name: file.name,
+                size: file.size,
+                modifiedTime: file.time,
+                invalid: file.invalid,
+              ),
+          ],
+          folders: [
+            for (final subFolder in folder.folders)
+              McpPublicShareFolder(
+                name: subFolder.name,
+                description: subFolder.desc,
+              ),
+          ],
+          hasMore: folder.hasMore,
+        );
+      } on NeedPasswordException {
+        rethrow;
+      } on WrongPasswordException {
+        rethrow;
+      } on LanzouException catch (error) {
+        if (error.code != LanzouErrorCode.sharePageParseFailed &&
+            error.code != LanzouErrorCode.folderShareUnavailable &&
+            error.code != LanzouErrorCode.resolveShareFailed) {
+          rethrow;
+        }
+      }
+
+      // 文件夹解析失败时回退到文件分享解析；最终只保留页面元信息，
+      // 丢弃 resolveFileShare 生成的临时直链，不能交给 MCP 客户端。
+      final file = await client.resolveFileShare(
+        url,
+        pwd: password,
+        withDescription: true,
+      );
+      return McpPublicShareInfo(
+        kind: McpPublicShareKind.file,
+        name: file.name,
+        description: file.desc,
+        sharer: file.sharer,
+        size: file.size,
+        modifiedTime: file.time,
+      );
+    } catch (error) {
+      throw _publicShareException(error);
+    }
+  }
+
+  @override
   Future<String> createFolder(
     String uid,
     String parentId,
@@ -80,4 +160,24 @@ final class LanzouMcpDriveGateway implements McpDriveGateway {
     }
     return clientRegistry.clientFor(uid, cookie: account.cookie);
   }
+}
+
+McpDriveException _publicShareException(Object error) {
+  if (error is NeedPasswordException) {
+    return const McpDriveException('share_password_required', '该分享需要提取码。');
+  }
+  if (error is WrongPasswordException) {
+    return const McpDriveException('share_password_invalid', '提取码错误。');
+  }
+  if (error is LanzouException) {
+    final code = switch (error.code) {
+      LanzouErrorCode.fileShareUnavailable ||
+      LanzouErrorCode.folderShareUnavailable => 'share_unavailable',
+      LanzouErrorCode.sharePageParseFailed ||
+      LanzouErrorCode.resolveShareFailed => 'share_parse_failed',
+      _ => 'upstream_failed',
+    };
+    return McpDriveException(code, error.message);
+  }
+  return McpDriveException('upstream_failed', '$error');
 }

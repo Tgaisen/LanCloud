@@ -98,11 +98,20 @@
   访问”后绑定 `0.0.0.0`，但认证入口仍只接受回环地址、RFC 1918 私有网段与
   `169.254.0.0/16` 链路本地地址，且继续要求 Bearer 令牌；连接地址会列出可用的局域网
   IPv4 地址。
-- 查询工具为 `list_accounts`、`list_drive_items`、`get_item`。账号只暴露本地别名
-  和截断哈希标识；不返回 Cookie、原始 uid 或下载直链。
+- 只读工具为 `list_accounts`、`get_account_info`、`list_drive_items`、`get_item`、
+  `search_items`、`resolve_share_link`。账号只暴露本地别名和截断哈希标识；
+  `get_account_info` 额外返回会员等级、单文件上传上限和允许扩展名，不返回 Cookie、
+  原始 uid、登录账号名或下载直链。
+- `search_items` 从指定文件夹按名称不区分大小写做广度优先搜索，默认 `max_depth=2`、
+  `max_folders=30`、`max_results=20`，硬上限分别为 5、100、50。结果返回命中项的完整
+  路径、扫描文件夹数和 `truncated` 标记；`kind=folder` 时不会额外读取文件列表。
+- `resolve_share_link` 只接受 `lanzou*.com/cn` 域名下的 http/https 链接，规范化后使用
+  不携带账号 Cookie 的公开客户端解析。文件分享只返回页面元信息并丢弃 `resolveFileShare`
+  生成的临时直链；文件夹分享只返回第一页文件与子文件夹名称，不返回文件、子文件夹链接
+  或提取码。密码缺失、错误、分享失效和页面解析失败分别返回稳定错误码。
 - 非只读模式开放整理工具 `prepare_drive_plan`、`get_drive_plan`、`apply_drive_plan`。可准备
   `create_folder`、`rename_folder`、`rename_file`、`move_file`，不开放删除、覆盖、
-  移动文件夹、分享或传输。文件重命名仍受蓝奏云会员限制。只读模式仅注册前三个查询工具，
+  移动文件夹、分享或传输。文件重命名仍受蓝奏云会员限制。只读模式仅注册上述六个只读工具，
   不向 `tools/list` 暴露整理工具。
 - 蓝奏云允许同目录存在同名文件或同名文件夹，文件和文件夹都按各自 ID 区分。
   因此计划不把名称当作唯一标识，也不再检查项目间同名冲突。界面手动新建文件夹

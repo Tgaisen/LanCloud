@@ -3,6 +3,7 @@ import 'package:lancloud/core/mcp/mcp_drive_service.dart';
 import 'package:lancloud/core/mcp/mcp_drive_write_service.dart';
 import 'package:lancloud/core/mcp/mcp_local_host.dart';
 import 'package:lancloud/core/mcp/mcp_server_controller.dart';
+import 'package:lancloud/core/upload_policy.dart';
 
 final class FakeMcpDriveGateway implements McpDriveGateway {
   FakeMcpDriveGateway({List<McpGatewayAccount>? accounts, this.activeUid})
@@ -20,8 +21,17 @@ final class FakeMcpDriveGateway implements McpDriveGateway {
   Map<String, List<LzFile>> filesByFolder = {};
   List<List<LzFile>> filePages = [];
   final Map<String, String> descriptions = {};
+  final Map<String, McpGatewayAccountInfo> accountInfoByUid = {};
+  McpGatewayAccountInfo defaultAccountInfo = const McpGatewayAccountInfo(
+    level: '普',
+    uploadPolicy: LanzouUploadPolicy.fallback,
+  );
+  final List<({String url, String password})> publicShareRequests = [];
+  McpPublicShareInfo? publicShare;
+  McpDriveException? publicShareError;
   final List<(String, String)> folderRequests = [];
   final List<(String, String, int)> filePageRequests = [];
+  final List<(String, String)> fileRequests = [];
   final List<String> mutations = [];
   String? failMutation;
   String createdFolderId = 'created-folder';
@@ -52,14 +62,36 @@ final class FakeMcpDriveGateway implements McpDriveGateway {
   }
 
   @override
-  Future<List<LzFile>> listFiles(String uid, String folderId) async =>
-      filesByFolder[folderId] ?? files;
+  Future<List<LzFile>> listFiles(String uid, String folderId) async {
+    fileRequests.add((uid, folderId));
+    return filesByFolder[folderId] ?? files;
+  }
 
   @override
   Future<String> fileDescription(String uid, String fileId) async {
     final value = descriptions[fileId];
     if (value == null) throw StateError('missing description');
     return value;
+  }
+
+  @override
+  Future<McpGatewayAccountInfo> accountInfo(String uid) async =>
+      accountInfoByUid[uid] ?? defaultAccountInfo;
+
+  @override
+  Future<McpPublicShareInfo> resolvePublicShare({
+    required String url,
+    required String password,
+  }) async {
+    publicShareRequests.add((url: url, password: password));
+    final error = publicShareError;
+    if (error != null) throw error;
+    return publicShare ??
+        const McpPublicShareInfo(
+          kind: McpPublicShareKind.file,
+          name: '示例文件.zip',
+          size: '1 MB',
+        );
   }
 
   @override

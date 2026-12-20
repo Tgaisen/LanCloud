@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 
 import 'package:cryptography/dart.dart';
 
 import '../api/models.dart';
+import '../upload_policy.dart';
 
 /// 账号列表所需的本地资料，不包含 Cookie 或原始 uid 的公开表示。
 final class McpGatewayAccount {
@@ -16,6 +18,63 @@ final class McpGatewayAccount {
   final String uid;
   final String nickname;
   final String username;
+}
+
+final class McpGatewayAccountInfo {
+  const McpGatewayAccountInfo({
+    required this.level,
+    required this.uploadPolicy,
+  });
+
+  final String level;
+  final LanzouUploadPolicy uploadPolicy;
+}
+
+enum McpPublicShareKind { file, folder }
+
+final class McpPublicShareFile {
+  const McpPublicShareFile({
+    required this.name,
+    this.size = '',
+    this.modifiedTime = '',
+    this.invalid = false,
+  });
+
+  final String name;
+  final String size;
+  final String modifiedTime;
+  final bool invalid;
+}
+
+final class McpPublicShareFolder {
+  const McpPublicShareFolder({required this.name, this.description = ''});
+
+  final String name;
+  final String description;
+}
+
+final class McpPublicShareInfo {
+  const McpPublicShareInfo({
+    required this.kind,
+    required this.name,
+    this.description = '',
+    this.sharer = '',
+    this.size = '',
+    this.modifiedTime = '',
+    this.files = const [],
+    this.folders = const [],
+    this.hasMore = false,
+  });
+
+  final McpPublicShareKind kind;
+  final String name;
+  final String description;
+  final String sharer;
+  final String size;
+  final String modifiedTime;
+  final List<McpPublicShareFile> files;
+  final List<McpPublicShareFolder> folders;
+  final bool hasMore;
 }
 
 typedef McpFolderSnapshot = ({List<LzFolder> folders, List<PathNode> path});
@@ -39,6 +98,13 @@ abstract interface class McpDriveGateway {
   Future<List<LzFile>> listFiles(String uid, String folderId);
 
   Future<String> fileDescription(String uid, String fileId);
+
+  Future<McpGatewayAccountInfo> accountInfo(String uid);
+
+  Future<McpPublicShareInfo> resolvePublicShare({
+    required String url,
+    required String password,
+  });
 
   Future<String> createFolder(
     String uid,
@@ -79,6 +145,28 @@ final class McpAccountSummary {
   final bool active;
 }
 
+final class McpAccountInfo {
+  const McpAccountInfo({
+    required this.id,
+    required this.label,
+    required this.active,
+    required this.level,
+    required this.isFreeTier,
+    required this.maxUploadBytes,
+    required this.maxUploadSize,
+    required this.allowedUploadExtensions,
+  });
+
+  final String id;
+  final String label;
+  final bool active;
+  final String level;
+  final bool isFreeTier;
+  final int maxUploadBytes;
+  final String maxUploadSize;
+  final List<String> allowedUploadExtensions;
+}
+
 final class McpPathEntry {
   const McpPathEntry({required this.id, required this.name});
 
@@ -87,6 +175,8 @@ final class McpPathEntry {
 }
 
 enum McpDriveItemKind { file, folder }
+
+enum McpSearchKind { all, file, folder }
 
 final class McpDriveItemSummary {
   const McpDriveItemSummary({
@@ -146,6 +236,42 @@ final class McpDriveItemDetails {
   final McpDriveItemSummary item;
 }
 
+final class McpSearchHit {
+  const McpSearchHit({
+    required this.parentId,
+    required this.parentPath,
+    required this.path,
+    required this.item,
+  });
+
+  final String parentId;
+  final List<McpPathEntry> parentPath;
+  final List<McpPathEntry> path;
+  final McpDriveItemSummary item;
+}
+
+final class McpSearchResult {
+  const McpSearchResult({
+    required this.accountId,
+    required this.folderId,
+    required this.path,
+    required this.query,
+    required this.kind,
+    required this.items,
+    required this.scannedFolders,
+    required this.truncated,
+  });
+
+  final String accountId;
+  final String folderId;
+  final List<McpPathEntry> path;
+  final String query;
+  final McpSearchKind kind;
+  final List<McpSearchHit> items;
+  final int scannedFolders;
+  final bool truncated;
+}
+
 /// 只读与写操作共用的串行执行器，同时限制排队数量。
 final class McpDriveExecutor {
   static const maxPendingCalls = 8;
@@ -186,6 +312,9 @@ final class McpDriveService {
   static const maxFolderPageSize = 200;
   static const maxFilePage = 60;
   static const maxFolderOffset = 1000000;
+  static const maxSearchDepth = 5;
+  static const maxSearchFolders = 100;
+  static const maxSearchResults = 50;
 
   final McpDriveGateway _gateway;
   final McpDriveExecutor _executor;
@@ -201,6 +330,33 @@ final class McpDriveService {
           active: accounts[i].uid == activeUid,
         ),
     ];
+  }
+
+  Future<McpAccountInfo> getAccountInfo({String? accountId}) {
+    return _serial(
+      {'accountId': accountId},
+      (input) => _validateOptionalAccountId(input['accountId']),
+      () async {
+        final account = resolveAccount(accountId);
+        final details = await _gateway.accountInfo(account.uid);
+        final accounts = _gateway.accounts;
+        final index = accounts.indexWhere((item) => item.uid == account.uid);
+        final level = details.level.trim().isEmpty ? '普' : details.level.trim();
+        final extensions = details.uploadPolicy.allowedExtensions.toList(
+          growable: false,
+        )..sort();
+        return McpAccountInfo(
+          id: publicAccountId(account.uid),
+          label: _accountLabel(account, index < 0 ? 0 : index),
+          active: account.uid == _gateway.activeUid,
+          level: level,
+          isFreeTier: level == '普',
+          maxUploadBytes: details.uploadPolicy.maxFileBytes,
+          maxUploadSize: formatUploadSize(details.uploadPolicy.maxFileBytes),
+          allowedUploadExtensions: List.unmodifiable(extensions),
+        );
+      },
+    );
   }
 
   Future<McpDriveListing> listItems({
@@ -316,6 +472,143 @@ final class McpDriveService {
     );
   }
 
+  Future<McpSearchResult> searchItems({
+    String? accountId,
+    String folderId = defaultFolderId,
+    required String query,
+    McpSearchKind kind = McpSearchKind.all,
+    int maxDepth = 2,
+    int maxFolders = 30,
+    int maxResults = 20,
+  }) {
+    final normalizedQuery = query.trim();
+    return _serial(
+      {
+        'accountId': accountId,
+        'folderId': folderId,
+        'query': normalizedQuery,
+        'kind': kind,
+        'maxDepth': maxDepth,
+        'maxFolders': maxFolders,
+        'maxResults': maxResults,
+      },
+      _validateSearchItems,
+      () async {
+        final account = resolveAccount(accountId);
+        final loweredQuery = normalizedQuery.toLowerCase();
+        final queue = Queue<({String id, int depth})>()
+          ..add((id: folderId, depth: 0));
+        final visited = <String>{folderId};
+        final hits = <McpSearchHit>[];
+        var scopePath = const <McpPathEntry>[];
+        var scannedFolders = 0;
+        var truncated = false;
+
+        searchLoop:
+        while (queue.isNotEmpty) {
+          if (scannedFolders >= maxFolders) {
+            truncated = true;
+            break;
+          }
+          final current = queue.removeFirst();
+          final folderSnapshot = await _gateway.listFolders(
+            account.uid,
+            current.id,
+          );
+          final files = kind == McpSearchKind.folder
+              ? const <LzFile>[]
+              : await _gateway.listFiles(account.uid, current.id);
+          scannedFolders += 1;
+          final currentPath = [
+            for (final node in folderSnapshot.path)
+              McpPathEntry(id: node.id, name: node.name),
+          ];
+          if (current.id == folderId) {
+            scopePath = List.unmodifiable(currentPath);
+          }
+
+          for (final folder in folderSnapshot.folders) {
+            if (kind != McpSearchKind.file &&
+                folder.name.toLowerCase().contains(loweredQuery)) {
+              if (hits.length >= maxResults) {
+                truncated = true;
+                break searchLoop;
+              }
+              hits.add(
+                McpSearchHit(
+                  parentId: current.id,
+                  parentPath: List.unmodifiable(currentPath),
+                  path: List.unmodifiable([
+                    ...currentPath,
+                    McpPathEntry(id: folder.id, name: folder.name),
+                  ]),
+                  item: _folderSummary(folder),
+                ),
+              );
+            }
+            if (current.depth < maxDepth && visited.add(folder.id)) {
+              if (scannedFolders + queue.length >= maxFolders) {
+                truncated = true;
+              } else {
+                queue.addLast((id: folder.id, depth: current.depth + 1));
+              }
+            }
+          }
+
+          for (final file in files) {
+            if (!file.name.toLowerCase().contains(loweredQuery)) continue;
+            if (hits.length >= maxResults) {
+              truncated = true;
+              break searchLoop;
+            }
+            hits.add(
+              McpSearchHit(
+                parentId: current.id,
+                parentPath: List.unmodifiable(currentPath),
+                path: List.unmodifiable([
+                  ...currentPath,
+                  McpPathEntry(id: file.id, name: file.name),
+                ]),
+                item: _fileSummary(file),
+              ),
+            );
+          }
+        }
+
+        return McpSearchResult(
+          accountId: publicAccountId(account.uid),
+          folderId: folderId,
+          path: scopePath,
+          query: normalizedQuery,
+          kind: kind,
+          items: List.unmodifiable(hits),
+          scannedFolders: scannedFolders,
+          truncated: truncated,
+        );
+      },
+    );
+  }
+
+  Future<McpPublicShareInfo> resolvePublicShare({
+    required String url,
+    String password = '',
+  }) async {
+    final normalizedUrl = normalizeMcpPublicShareUrl(url);
+    final normalizedPassword = password.trim();
+    if (normalizedPassword.length > 64 ||
+        RegExp(r'[\x00-\x1f\x7f]').hasMatch(normalizedPassword)) {
+      throw const McpDriveException('invalid_arguments', 'password 无效。');
+    }
+    return _serial(
+      {'url': normalizedUrl, 'password': normalizedPassword},
+      (_) {},
+      () => _gateway.resolvePublicShare(
+        url: normalizedUrl,
+        password: normalizedPassword,
+      ),
+    );
+  }
+
   McpGatewayAccount resolveAccount(String? publicId) {
     final accounts = _gateway.accounts;
     if (accounts.isEmpty) {
@@ -372,6 +665,37 @@ final class McpDriveService {
     _validateId(input['itemId'], 'item_id');
   }
 
+  void _validateSearchItems(Map<String, Object?> input) {
+    _validateOptionalAccountId(input['accountId']);
+    _validateId(input['folderId'], 'folder_id');
+    final query = input['query'];
+    if (query is! String ||
+        query.isEmpty ||
+        query.length > 100 ||
+        RegExp(r'[\x00-\x1f\x7f]').hasMatch(query)) {
+      throw const McpDriveException(
+        'invalid_arguments',
+        'query 去除首尾空白后必须为 1 到 100 个字符。',
+      );
+    }
+    final kind = input['kind'];
+    if (kind is! McpSearchKind) {
+      throw const McpDriveException('invalid_arguments', 'kind 无效。');
+    }
+    final maxDepth = input['maxDepth'];
+    if (maxDepth is! int || maxDepth < 0 || maxDepth > maxSearchDepth) {
+      throw const McpDriveException('invalid_arguments', 'max_depth 超出允许范围。');
+    }
+    final maxFolders = input['maxFolders'];
+    if (maxFolders is! int || maxFolders < 1 || maxFolders > maxSearchFolders) {
+      throw const McpDriveException('invalid_arguments', 'max_folders 超出允许范围。');
+    }
+    final maxResults = input['maxResults'];
+    if (maxResults is! int || maxResults < 1 || maxResults > maxSearchResults) {
+      throw const McpDriveException('invalid_arguments', 'max_results 超出允许范围。');
+    }
+  }
+
   void _validateOptionalAccountId(Object? value) {
     if (value == null) return;
     if (value is! String || !RegExp(r'^acct_[0-9a-f]{16}$').hasMatch(value)) {
@@ -398,6 +722,36 @@ final class McpDriveService {
       return action();
     });
   }
+}
+
+final RegExp _lanShareHostPattern = RegExp(
+  r'^(?:[a-z0-9-]+\.)*lanzou[a-z]*\.(?:com|cn)$',
+  caseSensitive: false,
+);
+
+/// 校验并规范化公开蓝奏云分享链接，禁止任意主机的服务端请求。
+String normalizeMcpPublicShareUrl(String value) {
+  final raw = value.trim();
+  if (raw.isEmpty ||
+      raw.length > 2048 ||
+      RegExp(r'[\x00-\x1f\x7f]').hasMatch(raw)) {
+    throw const McpDriveException('invalid_arguments', 'url 无效。');
+  }
+  final uri = Uri.tryParse(raw);
+  if (uri == null ||
+      (uri.scheme != 'http' && uri.scheme != 'https') ||
+      uri.host.isEmpty ||
+      uri.userInfo.isNotEmpty ||
+      uri.hasPort ||
+      !_lanShareHostPattern.hasMatch(uri.host) ||
+      uri.path.isEmpty ||
+      uri.path == '/') {
+    throw const McpDriveException('invalid_arguments', 'url 必须是蓝奏云分享链接。');
+  }
+  return uri
+      .replace(scheme: 'https', host: uri.host.toLowerCase())
+      .removeFragment()
+      .toString();
 }
 
 String _publicAccountId(String uid) {

@@ -197,6 +197,42 @@ final class McpDartHost implements McpLocalHost {
     );
 
     server.registerTool(
+      'get_account_info',
+      title: l10n.mcpToolTitleGetAccountInfo,
+      description: l10n.mcpToolDescGetAccountInfo,
+      inputSchema: JsonSchema.object(
+        properties: {
+          'account_id': JsonSchema.string(
+            pattern: _accountIdPattern,
+            description: l10n.mcpArgAccountId,
+          ),
+        },
+        additionalProperties: false,
+      ),
+      annotations: const ToolAnnotations(
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true,
+      ),
+      callback: (args, extra) => _safeCall('get_account_info', () async {
+        final info = await _drive.getAccountInfo(
+          accountId: _optionalString(args, 'account_id'),
+        );
+        return _structured({
+          'account_id': info.id,
+          'label': info.label,
+          'active': info.active,
+          'level': info.level,
+          'is_free_tier': info.isFreeTier,
+          'max_upload_bytes': info.maxUploadBytes,
+          'max_upload_size': info.maxUploadSize,
+          'allowed_upload_extensions': info.allowedUploadExtensions,
+        });
+      }),
+    );
+
+    server.registerTool(
       'list_drive_items',
       title: l10n.mcpToolTitleListDriveItems,
       description: l10n.mcpToolDescListDriveItems,
@@ -319,6 +355,156 @@ final class McpDartHost implements McpLocalHost {
               {'id': node.id, 'name': node.name},
           ],
           'item': _itemJson(details.item),
+        });
+      }),
+    );
+
+    server.registerTool(
+      'search_items',
+      title: l10n.mcpToolTitleSearchItems,
+      description: l10n.mcpToolDescSearchItems,
+      inputSchema: JsonSchema.object(
+        properties: {
+          'account_id': JsonSchema.string(
+            pattern: _accountIdPattern,
+            description: l10n.mcpArgAccountId,
+          ),
+          'folder_id': JsonSchema.string(
+            minLength: 1,
+            maxLength: 128,
+            defaultValue: McpDriveService.defaultFolderId,
+            description: l10n.mcpArgSearchFolderId,
+          ),
+          'query': JsonSchema.string(
+            minLength: 1,
+            maxLength: 100,
+            description: l10n.mcpArgQuery,
+          ),
+          'kind': JsonSchema.string(
+            enumValues: ['all', 'file', 'folder'],
+            defaultValue: 'all',
+            description: l10n.mcpArgSearchKind,
+          ),
+          'max_depth': JsonSchema.integer(
+            minimum: 0,
+            maximum: McpDriveService.maxSearchDepth,
+            defaultValue: 2,
+            description: l10n.mcpArgMaxDepth,
+          ),
+          'max_folders': JsonSchema.integer(
+            minimum: 1,
+            maximum: McpDriveService.maxSearchFolders,
+            defaultValue: 30,
+            description: l10n.mcpArgMaxFolders,
+          ),
+          'max_results': JsonSchema.integer(
+            minimum: 1,
+            maximum: McpDriveService.maxSearchResults,
+            defaultValue: 20,
+            description: l10n.mcpArgMaxResults,
+          ),
+        },
+        required: const ['query'],
+        additionalProperties: false,
+      ),
+      annotations: const ToolAnnotations(
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true,
+      ),
+      callback: (args, extra) => _safeCall('search_items', () async {
+        final result = await _drive.searchItems(
+          accountId: _optionalString(args, 'account_id'),
+          folderId:
+              _optionalString(args, 'folder_id') ??
+              McpDriveService.defaultFolderId,
+          query: _requiredString(args, 'query'),
+          kind: _parseSearchKind(_optionalString(args, 'kind') ?? 'all'),
+          maxDepth: _optionalInt(args, 'max_depth') ?? 2,
+          maxFolders: _optionalInt(args, 'max_folders') ?? 30,
+          maxResults: _optionalInt(args, 'max_results') ?? 20,
+        );
+        return _structured({
+          'account_id': result.accountId,
+          'folder_id': result.folderId,
+          'path': _pathJson(result.path),
+          'query': result.query,
+          'kind': result.kind.name,
+          'items': [
+            for (final hit in result.items)
+              {
+                ..._itemJson(hit.item),
+                'parent_id': hit.parentId,
+                'parent_path': _pathJson(hit.parentPath),
+                'path': _pathJson(hit.path),
+              },
+          ],
+          'scanned_folders': result.scannedFolders,
+          'truncated': result.truncated,
+        });
+      }),
+    );
+
+    server.registerTool(
+      'resolve_share_link',
+      title: l10n.mcpToolTitleResolveShareLink,
+      description: l10n.mcpToolDescResolveShareLink,
+      inputSchema: JsonSchema.object(
+        properties: {
+          'url': JsonSchema.string(
+            minLength: 1,
+            maxLength: 2048,
+            description: l10n.mcpArgShareUrl,
+          ),
+          'password': JsonSchema.string(
+            maxLength: 64,
+            description: l10n.mcpArgSharePassword,
+          ),
+        },
+        required: const ['url'],
+        additionalProperties: false,
+      ),
+      annotations: const ToolAnnotations(
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true,
+      ),
+      callback: (args, extra) => _safeCall('resolve_share_link', () async {
+        final result = await _drive.resolvePublicShare(
+          url: _requiredString(args, 'url'),
+          password: _optionalString(args, 'password') ?? '',
+        );
+        return _structured({
+          'kind': result.kind.name,
+          'name': result.name,
+          if (result.description.isNotEmpty) 'description': result.description,
+          if (result.sharer.isNotEmpty) 'sharer': result.sharer,
+          if (result.size.isNotEmpty) 'size': result.size,
+          if (result.modifiedTime.isNotEmpty)
+            'modified_time': result.modifiedTime,
+          if (result.kind == McpPublicShareKind.folder) ...{
+            'folders': [
+              for (final folder in result.folders)
+                {
+                  'name': folder.name,
+                  if (folder.description.isNotEmpty)
+                    'description': folder.description,
+                },
+            ],
+            'files': [
+              for (final file in result.files)
+                {
+                  'name': file.name,
+                  if (file.size.isNotEmpty) 'size': file.size,
+                  if (file.modifiedTime.isNotEmpty)
+                    'modified_time': file.modifiedTime,
+                  'invalid': file.invalid,
+                },
+            ],
+            'has_more_files': result.hasMore,
+          },
         });
       }),
     );
@@ -593,6 +779,10 @@ String mcpErrorMessage(AppLocalizations l10n, String code) => switch (code) {
   'preflight_failed' => l10n.mcpErrorPreflightFailed,
   'plan_stale' => l10n.mcpErrorPlanStale,
   'membership_required' => l10n.mcpErrorMembershipRequired,
+  'share_password_required' => l10n.mcpErrorSharePasswordRequired,
+  'share_password_invalid' => l10n.mcpErrorSharePasswordInvalid,
+  'share_unavailable' => l10n.mcpErrorShareUnavailable,
+  'share_parse_failed' => l10n.mcpErrorShareParseFailed,
   'upstream_failed' => l10n.mcpErrorUpstreamFailed,
   _ => l10n.mcpErrorOperationFailed,
 };
@@ -644,6 +834,13 @@ int? _optionalInt(Map<String, dynamic> args, String name) {
 McpDriveItemKind _parseKind(String value) => switch (value) {
   'file' => McpDriveItemKind.file,
   'folder' => McpDriveItemKind.folder,
+  _ => throw const McpDriveException('invalid_arguments', 'kind 无效。'),
+};
+
+McpSearchKind _parseSearchKind(String value) => switch (value) {
+  'all' => McpSearchKind.all,
+  'file' => McpSearchKind.file,
+  'folder' => McpSearchKind.folder,
   _ => throw const McpDriveException('invalid_arguments', 'kind 无效。'),
 };
 

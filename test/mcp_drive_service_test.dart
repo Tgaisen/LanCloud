@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/core/api/models.dart';
 import 'package:lancloud/core/mcp/mcp_drive_service.dart';
+import 'package:lancloud/core/upload_policy.dart';
 
 import 'support/mcp_test_support.dart';
 
@@ -35,6 +36,39 @@ void main() {
     expect(first[0].id, isNot(contains('private')));
     expect(first[1].label, '账号 2');
     expect(first[1].active, isFalse);
+  });
+
+  test('账号能力返回会员等级和上传策略且不泄漏原始 uid', () async {
+    gateway.accountInfoByUid['private-10001'] = const McpGatewayAccountInfo(
+      level: 'VIP',
+      uploadPolicy: LanzouUploadPolicy(
+        maxFileBytes: 300 * 1024 * 1024,
+        allowedExtensions: {'zip', 'pdf'},
+      ),
+    );
+
+    final vip = await service.getAccountInfo();
+
+    expect(vip.id, service.listAccounts().first.id);
+    expect(vip.id, isNot(contains('private')));
+    expect(vip.label, '主账号');
+    expect(vip.active, isTrue);
+    expect(vip.level, 'VIP');
+    expect(vip.isFreeTier, isFalse);
+    expect(vip.maxUploadBytes, 300 * 1024 * 1024);
+    expect(vip.maxUploadSize, '300 MB');
+    expect(vip.allowedUploadExtensions, ['pdf', 'zip']);
+
+    gateway.accountInfoByUid['private-10002'] = const McpGatewayAccountInfo(
+      level: '',
+      uploadPolicy: LanzouUploadPolicy.fallback,
+    );
+    final free = await service.getAccountInfo(
+      accountId: service.listAccounts()[1].id,
+    );
+    expect(free.level, '普');
+    expect(free.isFreeTier, isTrue);
+    expect(free.active, isFalse);
   });
 
   test('浏览目录分别返回文件夹分页和文件游标', () async {
@@ -110,6 +144,150 @@ void main() {
     expect(file.item.description, '文件说明');
   });
 
+  test('搜索按层级广度优先返回完整路径并支持类型与数量限制', () async {
+    gateway.foldersByFolder = {
+      '-1': (
+        folders: [LzFolder(id: 'folder-1', name: '项目文件夹', desc: '')],
+        path: const [],
+      ),
+      'folder-1': (
+        folders: [LzFolder(id: 'folder-2', name: '项目子目录', desc: '')],
+        path: [PathNode(id: 'folder-1', name: '项目文件夹')],
+      ),
+      'folder-2': (
+        folders: [LzFolder(id: 'folder-3', name: '更深目录', desc: '')],
+        path: [
+          PathNode(id: 'folder-1', name: '项目文件夹'),
+          PathNode(id: 'folder-2', name: '项目子目录'),
+        ],
+      ),
+    };
+    gateway.filesByFolder = {
+      '-1': [LzFile(id: 'file-1', name: '项目报告.pdf', time: '今天', size: '1 MB')],
+      'folder-1': [
+        LzFile(id: 'file-2', name: '项目清单.txt', time: '', size: '2 KB'),
+      ],
+      'folder-2': [
+        LzFile(id: 'file-3', name: '项目深层说明.txt', time: '', size: '3 KB'),
+      ],
+    };
+
+    final result = await service.searchItems(
+      query: ' 项目 ',
+      maxDepth: 1,
+      maxFolders: 10,
+      maxResults: 10,
+    );
+
+    expect(result.query, '项目');
+    expect(result.scannedFolders, 2);
+    expect(result.truncated, isFalse);
+    expect(result.items.map((hit) => hit.item.name), [
+      '项目文件夹',
+      '项目报告.pdf',
+      '项目子目录',
+      '项目清单.txt',
+    ]);
+    expect(result.items.first.path.single.name, '项目文件夹');
+    expect(result.items.last.parentId, 'folder-1');
+    expect(result.items.last.parentPath.single.name, '项目文件夹');
+    expect(result.items.last.path.map((node) => node.name), [
+      '项目文件夹',
+      '项目清单.txt',
+    ]);
+
+    gateway.fileRequests.clear();
+    final foldersOnly = await service.searchItems(
+      query: '项目',
+      kind: McpSearchKind.folder,
+      maxDepth: 0,
+      maxFolders: 1,
+      maxResults: 1,
+    );
+    expect(foldersOnly.items.single.item.kind, McpDriveItemKind.folder);
+    expect(foldersOnly.items.single.item.name, '项目文件夹');
+    expect(foldersOnly.truncated, isFalse);
+    expect(foldersOnly.scannedFolders, 1);
+    expect(gateway.fileRequests, isEmpty);
+
+    final limited = await service.searchItems(
+      query: '项目',
+      maxDepth: 1,
+      maxFolders: 1,
+      maxResults: 10,
+    );
+    expect(limited.items, hasLength(2));
+    expect(limited.truncated, isTrue);
+    expect(limited.scannedFolders, 1);
+
+    final capped = await service.searchItems(
+      query: '项目',
+      maxDepth: 1,
+      maxFolders: 10,
+      maxResults: 1,
+    );
+    expect(capped.items.single.item.name, '项目文件夹');
+    expect(capped.truncated, isTrue);
+  });
+
+  test('公开分享链接仅接受蓝奏云域名且规范化后不暴露直链', () async {
+    gateway.publicShare = const McpPublicShareInfo(
+      kind: McpPublicShareKind.file,
+      name: '示例.apk',
+      description: '公开说明',
+      sharer: '发布者',
+      size: '10 MB',
+      modifiedTime: '今天',
+    );
+
+    final result = await service.resolvePublicShare(
+      url: ' http://WWW.LANZOUI.COM/iabc ',
+      password: ' abcd ',
+    );
+
+    expect(result.kind, McpPublicShareKind.file);
+    expect(result.name, '示例.apk');
+    expect(result.description, '公开说明');
+    expect(gateway.publicShareRequests.single, (
+      url: 'https://www.lanzoui.com/iabc',
+      password: 'abcd',
+    ));
+    for (final invalid in [
+      'http://127.0.0.1/iabc',
+      'https://lanzoui.com.evil.example/iabc',
+      'https://user:pass@wwa.lanzoui.com/iabc',
+      'https://wwa.lanzoui.com:8443/iabc',
+      'https://wwa.lanzoui.com/',
+      'ftp://wwa.lanzoui.com/iabc',
+    ]) {
+      await expectLater(
+        service.resolvePublicShare(url: invalid),
+        throwsA(
+          isA<McpDriveException>().having(
+            (error) => error.code,
+            'code',
+            'invalid_arguments',
+          ),
+        ),
+        reason: invalid,
+      );
+    }
+    gateway.publicShareError = const McpDriveException(
+      'share_password_required',
+      '需要提取码',
+    );
+    await expectLater(
+      service.resolvePublicShare(url: 'https://wwa.lanzoui.com/iabc'),
+      throwsA(
+        isA<McpDriveException>().having(
+          (error) => error.code,
+          'code',
+          'share_password_required',
+        ),
+      ),
+    );
+  });
+
   test('未知账号、越界分页和不存在项目返回稳定错误码', () async {
     await expectLater(
       service.listItems(accountId: 'acct_0000000000000000'),
@@ -138,6 +316,26 @@ void main() {
           (error) => error.code,
           'code',
           'item_not_found',
+        ),
+      ),
+    );
+    await expectLater(
+      service.searchItems(query: '   '),
+      throwsA(
+        isA<McpDriveException>().having(
+          (error) => error.code,
+          'code',
+          'invalid_arguments',
+        ),
+      ),
+    );
+    await expectLater(
+      service.searchItems(query: '测试', maxFolders: 101),
+      throwsA(
+        isA<McpDriveException>().having(
+          (error) => error.code,
+          'code',
+          'invalid_arguments',
         ),
       ),
     );

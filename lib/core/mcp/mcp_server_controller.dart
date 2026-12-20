@@ -231,7 +231,7 @@ final class McpServerController extends ChangeNotifier {
 
   bool get requireWriteConfirmation => _requireWriteConfirmation;
 
-  int get readToolCount => 3;
+  int get readToolCount => 6;
 
   int get toolCount => _readOnly ? readToolCount : readToolCount + 3;
 

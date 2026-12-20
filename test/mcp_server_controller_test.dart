@@ -191,7 +191,7 @@ void main() {
       'http://192.168.1.20:19001/mcp',
       'http://127.0.0.1:19001/mcp',
     ]);
-    expect(controller.toolCount, 3);
+    expect(controller.toolCount, 6);
     expect(hosts.last.allowLanAccess, isTrue);
     expect(hosts.last.lanAddresses, ['192.168.1.20']);
     expect(hosts.last.readOnly, isTrue);
