@@ -176,4 +176,39 @@ void main() {
       ),
     );
   });
+
+  test('新建文件夹默认复用同名目录，MCP 可选择始终创建新 ID', () async {
+    final existing = jsonEncode({
+      'text': [
+        {'fol_id': 'old-id', 'name': '同名目录', 'folder_des': ''},
+      ],
+      'info': [],
+    });
+    final reuseSetup = _clientWith([existing]);
+
+    expect(await reuseSetup.client.mkdir('-1', '同名目录'), 'old-id');
+    expect(reuseSetup.adapter.requests, hasLength(1));
+
+    final createSetup = _clientWith([
+      existing,
+      jsonEncode({'zt': 1}),
+      jsonEncode({
+        'text': [
+          {'fol_id': 'old-id', 'name': '同名目录', 'folder_des': ''},
+          {'fol_id': 'new-id', 'name': '同名目录', 'folder_des': ''},
+        ],
+        'info': [],
+      }),
+    ]);
+
+    expect(
+      await createSetup.client.mkdir('-1', '同名目录', reuseExisting: false),
+      'new-id',
+    );
+    expect(createSetup.adapter.requests, hasLength(3));
+    expect(
+      createSetup.adapter.requests[1].data,
+      allOf(containsPair('task', 2), containsPair('folder_name', '同名目录')),
+    );
+  });
 }

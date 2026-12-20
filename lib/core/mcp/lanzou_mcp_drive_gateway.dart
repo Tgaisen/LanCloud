@@ -57,7 +57,9 @@ final class LanzouMcpDriveGateway implements McpDriveGateway {
     String parentId,
     String name, {
     required String description,
-  }) => _client(uid).mkdir(parentId, name, desc: description);
+  }) =>
+      _client(uid)
+          .mkdir(parentId, name, desc: description, reuseExisting: false);
 
   @override
   Future<void> renameFolder(String uid, String folderId, String name) =>

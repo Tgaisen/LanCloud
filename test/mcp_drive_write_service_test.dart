@@ -84,6 +84,9 @@ void main() {
     expect(plan.status, McpDrivePlanStatus.pendingConfirmation);
     expect(plan.actions, hasLength(4));
     expect(plan.actions[2].requiresMembership, isTrue);
+    expect(plan.actions[3].parentPath, isEmpty);
+    expect(plan.actions[3].targetFolderPath.single.id, 'folder-b');
+    expect(plan.actions[3].targetFolderPath.single.name, '目标文件夹');
     expect(writes.pendingConfirmation?.plan.id, plan.id);
     expect(gateway.mutations, isEmpty);
     await expectLater(
@@ -184,26 +187,7 @@ void main() {
     expect(gateway.mutations, isEmpty);
   });
 
-  test('同名冲突、进行中计划和过期计划会被拒绝', () async {
-    await expectLater(
-      writes.prepare(
-        actions: const [
-          McpDriveActionRequest(
-            kind: McpDriveChangeKind.createFolder,
-            parentId: '-1',
-            newName: '目标文件夹',
-          ),
-        ],
-      ),
-      throwsA(
-        isA<McpDriveException>().having(
-          (error) => error.code,
-          'code',
-          'name_conflict',
-        ),
-      ),
-    );
-
+  test('进行中计划和过期计划会被拒绝', () async {
     final first = await writes.prepare(
       actions: const [
         McpDriveActionRequest(
@@ -266,7 +250,7 @@ void main() {
     );
   });
 
-  test('允许同目录文件重名，以及文件与文件夹使用相同名称', () async {
+  test('允许同目录文件和文件夹重名，以及文件与文件夹使用相同名称', () async {
     gateway.filesByFolder['-1'] = [
       LzFile(id: 'file-1', name: '旧名称.txt', time: '', size: ''),
       LzFile(id: 'file-2', name: '待移动.txt', time: '', size: ''),
@@ -281,7 +265,18 @@ void main() {
         McpDriveActionRequest(
           kind: McpDriveChangeKind.createFolder,
           parentId: '-1',
+          newName: '目标文件夹',
+        ),
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.createFolder,
+          parentId: '-1',
           newName: '待移动.txt',
+        ),
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.renameFolder,
+          parentId: '-1',
+          itemId: 'folder-a',
+          newName: '目标文件夹',
         ),
         McpDriveActionRequest(
           kind: McpDriveChangeKind.renameFile,
@@ -303,6 +298,8 @@ void main() {
 
     expect(result.plan.status, McpDrivePlanStatus.completed);
     expect(result.plan.results.every((item) => item.succeeded), isTrue);
+    expect(gateway.mutations, contains('createFolder'));
+    expect(gateway.mutations, contains('renameFolder'));
     expect(gateway.mutations, contains('renameFile'));
     expect(gateway.mutations, contains('moveFile'));
   });

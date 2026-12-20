@@ -3368,6 +3368,26 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpPlanMembershipHint => '重命名文件需要蓝奏云会员；若账号不支持，该项会失败。';
 
   @override
+  String mcpPlanFolderId(String id) {
+    return '文件夹 ID：$id';
+  }
+
+  @override
+  String mcpPlanParentFolderId(String id) {
+    return '所在文件夹 ID：$id';
+  }
+
+  @override
+  String mcpPlanFileId(String id) {
+    return '文件 ID：$id';
+  }
+
+  @override
+  String mcpPlanTargetFolderId(String id) {
+    return '目标文件夹 ID：$id';
+  }
+
+  @override
   String get termsBody =>
       '1. 本应用是蓝奏云的非官方第三方客户端，仅供个人学习与自用，与蓝奏云官方无任何关联，也未获得官方授权或认可。\n\n2. 使用本应用需要你自己的蓝奏云账号。请勿利用本应用从事违反蓝奏云服务条款、相关法律法规或侵犯他人权益的行为。\n\n3. 本应用按「现状」提供，不提供任何形式的担保。因使用本应用造成的账号受限、数据丢失、上传或下载失败等风险，由使用者自行承担。\n\n4. 应用内使用的接口来自公开渠道与非官方整理，可能随时失效；开发者不保证功能持续可用。\n\n5. 本应用以 Apache License 2.0 开源，你可以自行修改与分发代码，但请保留原始许可与版权声明，并自行承担由此产生的责任。\n\n6. 继续使用即表示你已阅读并同意本协议；如不同意，请卸载本应用。';
 

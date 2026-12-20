@@ -429,11 +429,15 @@ class LanzouClient {
     return (folders: folders, path: path);
   }
 
-  /// 新建文件夹，返回新文件夹 id（同名文件夹已存在时直接复用其 id）。
+  /// 新建文件夹，返回新文件夹 id。
+  ///
+  /// [reuseExisting] 为 true 时沿用界面行为：同名文件夹已存在就直接复用其 id；
+  /// MCP 整理计划按 id 操作，传 false 保证每次都创建新的文件夹。
   Future<String> mkdir(
     String parentId,
     String name, {
     String desc = '',
+    bool reuseExisting = true,
     CancelToken? cancelToken,
   }) async {
     final safe = name
@@ -441,8 +445,10 @@ class LanzouClient {
         .replaceAll(RegExp(r'''[\$%^!*<>)(+=`'"/:;,?]'''), '');
     _throwIfCancelled(cancelToken);
     final existing = await listFolders(parentId, cancelToken: cancelToken);
-    for (final folder in existing.folders) {
-      if (folder.name == safe) return folder.id;
+    if (reuseExisting) {
+      for (final folder in existing.folders) {
+        if (folder.name == safe) return folder.id;
+      }
     }
     _throwIfCancelled(cancelToken);
     final resp = await dio.post<String>(

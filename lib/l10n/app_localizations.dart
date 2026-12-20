@@ -6275,6 +6275,30 @@ abstract class AppLocalizations {
   /// **'重命名文件需要蓝奏云会员；若账号不支持，该项会失败。'**
   String get mcpPlanMembershipHint;
 
+  /// No description provided for @mcpPlanFolderId.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件夹 ID：{id}'**
+  String mcpPlanFolderId(String id);
+
+  /// No description provided for @mcpPlanParentFolderId.
+  ///
+  /// In zh, this message translates to:
+  /// **'所在文件夹 ID：{id}'**
+  String mcpPlanParentFolderId(String id);
+
+  /// No description provided for @mcpPlanFileId.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件 ID：{id}'**
+  String mcpPlanFileId(String id);
+
+  /// No description provided for @mcpPlanTargetFolderId.
+  ///
+  /// In zh, this message translates to:
+  /// **'目标文件夹 ID：{id}'**
+  String mcpPlanTargetFolderId(String id);
+
   /// No description provided for @termsBody.
   ///
   /// In zh, this message translates to:

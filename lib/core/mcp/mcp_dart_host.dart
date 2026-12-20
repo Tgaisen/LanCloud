@@ -342,8 +342,7 @@ final class McpDartHost implements McpLocalHost {
     server.registerTool(
       'apply_drive_plan',
       title: '执行已确认的整理计划',
-      description:
-          '只执行用户已在蓝云界面中确认且尚未过期的计划。计划只能执行一次；执行前会重新检查项目位置和同名冲突，结果逐项返回，可能部分成功。',
+      description: '只执行用户已在蓝云界面中确认且尚未过期的计划。计划只能执行一次；执行前会重新检查项目位置、原名称和目标文件夹是否变化，结果逐项返回，可能部分成功。',
       inputSchema: JsonSchema.object(
         properties: {
           'plan_id': JsonSchema.string(minLength: 1, maxLength: 128),
@@ -477,12 +476,14 @@ Map<String, dynamic> _planJson(McpDrivePlan plan) => {
         'type': _changeKindName(action.kind),
         'parent_id': action.parentId,
         'parent_name': action.parentName,
+        'parent_path': _pathJson(action.parentPath),
         'item_id': action.itemId,
         'current_name': action.currentName,
         'new_name': action.newName,
         'description': action.description,
         'target_folder_id': action.targetFolderId,
         'target_folder_name': action.targetFolderName,
+        'target_folder_path': _pathJson(action.targetFolderPath),
         'requires_membership': action.requiresMembership,
       },
   ],
@@ -519,6 +520,10 @@ String _changeKindName(McpDriveChangeKind kind) => switch (kind) {
   McpDriveChangeKind.renameFile => 'rename_file',
   McpDriveChangeKind.moveFile => 'move_file',
 };
+
+List<Map<String, dynamic>> _pathJson(List<McpPathEntry> path) => [
+  for (final node in path) {'id': node.id, 'name': node.name},
+];
 
 String? _optionalString(Map<String, dynamic> args, String name) {
   final value = args[name];

@@ -50,26 +50,31 @@ final class McpDrivePlanAction {
   const McpDrivePlanAction({
     required this.kind,
     required this.parentId,
-    required this.parentName,
+    required this.parentPath,
     this.itemId,
     this.currentName,
     this.newName,
     this.description,
     this.targetFolderId,
-    this.targetFolderName,
+    this.targetFolderPath = const [],
     this.requiresMembership = false,
   });
 
   final McpDriveChangeKind kind;
   final String parentId;
-  final String? parentName;
+  final List<McpPathEntry> parentPath;
   final String? itemId;
   final String? currentName;
   final String? newName;
   final String? description;
   final String? targetFolderId;
-  final String? targetFolderName;
+  final List<McpPathEntry> targetFolderPath;
   final bool requiresMembership;
+
+  String? get parentName => parentPath.isEmpty ? null : parentPath.last.name;
+
+  String? get targetFolderName =>
+      targetFolderPath.isEmpty ? null : targetFolderPath.last.name;
 }
 
 final class McpDrivePlanActionResult {
@@ -264,7 +269,6 @@ final class McpDriveWriteService extends ChangeNotifier {
 
       final prepared = <McpDrivePlanAction>[];
       final touchedItems = <String>{};
-      final reservedFolderNames = <String>{};
       for (final request in actions) {
         switch (request.kind) {
           case McpDriveChangeKind.createFolder:
@@ -290,18 +294,11 @@ final class McpDriveWriteService extends ChangeNotifier {
               );
             }
             final parent = await loadFolder(parentId);
-            _ensureFolderNameAvailable(
-              parent,
-              parentId,
-              name,
-              reservedNames: reservedFolderNames,
-              ignoreId: null,
-            );
             prepared.add(
               McpDrivePlanAction(
                 kind: request.kind,
                 parentId: parentId,
-                parentName: _folderDisplayName(parent, parentId),
+                parentPath: _folderPath(parent, parentId),
                 newName: name,
                 description: description.isEmpty ? null : description,
               ),
@@ -326,18 +323,11 @@ final class McpDriveWriteService extends ChangeNotifier {
             if (current.name == name) {
               throw const McpDriveException('no_change', '新名称与当前名称相同。');
             }
-            _ensureFolderNameAvailable(
-              parent,
-              parentId,
-              name,
-              reservedNames: reservedFolderNames,
-              ignoreId: itemId,
-            );
             prepared.add(
               McpDrivePlanAction(
                 kind: request.kind,
                 parentId: parentId,
-                parentName: _folderDisplayName(parent, parentId),
+                parentPath: _folderPath(parent, parentId),
                 itemId: itemId,
                 currentName: current.name,
                 newName: name,
@@ -367,7 +357,7 @@ final class McpDriveWriteService extends ChangeNotifier {
               McpDrivePlanAction(
                 kind: request.kind,
                 parentId: parentId,
-                parentName: _folderDisplayName(parent, parentId),
+                parentPath: _folderPath(parent, parentId),
                 itemId: itemId,
                 currentName: current.name,
                 newName: name,
@@ -398,11 +388,11 @@ final class McpDriveWriteService extends ChangeNotifier {
               McpDrivePlanAction(
                 kind: request.kind,
                 parentId: parentId,
-                parentName: _folderDisplayName(source, parentId),
+                parentPath: _folderPath(source, parentId),
                 itemId: itemId,
                 currentName: file.name,
                 targetFolderId: targetId,
-                targetFolderName: _folderDisplayName(target, targetId),
+                targetFolderPath: _folderPath(target, targetId),
               ),
             );
         }
@@ -602,37 +592,27 @@ final class McpDriveWriteService extends ChangeNotifier {
       switch (action.kind) {
         case McpDriveChangeKind.createFolder:
           final parent = await load(action.parentId);
-          _ensureFolderUnchanged(parent, action.parentId, action.parentName);
-          _ensurePreflightFolderNameAvailable(
-            parent,
-            action.newName!,
-            ignoreId: null,
-          );
+          _ensureFolderUnchanged(parent, action.parentId, action.parentPath);
         case McpDriveChangeKind.renameFolder:
           final parent = await load(action.parentId);
-          _ensureFolderUnchanged(parent, action.parentId, action.parentName);
+          _ensureFolderUnchanged(parent, action.parentId, action.parentPath);
           final current = _findFolder(parent, action.itemId!);
           _ensureUnchanged(current.name, action.currentName!);
-          _ensurePreflightFolderNameAvailable(
-            parent,
-            action.newName!,
-            ignoreId: action.itemId!,
-          );
         case McpDriveChangeKind.renameFile:
           final parent = await load(action.parentId);
-          _ensureFolderUnchanged(parent, action.parentId, action.parentName);
+          _ensureFolderUnchanged(parent, action.parentId, action.parentPath);
           final current = _findFile(parent, action.itemId!);
           _ensureUnchanged(current.name, action.currentName!);
         case McpDriveChangeKind.moveFile:
           final source = await load(action.parentId);
-          _ensureFolderUnchanged(source, action.parentId, action.parentName);
+          _ensureFolderUnchanged(source, action.parentId, action.parentPath);
           final current = _findFile(source, action.itemId!);
           _ensureUnchanged(current.name, action.currentName!);
           final target = await load(action.targetFolderId!);
           _ensureFolderUnchanged(
             target,
             action.targetFolderId!,
-            action.targetFolderName,
+            action.targetFolderPath,
           );
       }
     }
@@ -671,38 +651,6 @@ final class McpDriveWriteService extends ChangeNotifier {
     }
   }
 
-  void _ensureFolderNameAvailable(
-    _FolderState state,
-    String folderId,
-    String name, {
-    required Set<String> reservedNames,
-    required String? ignoreId,
-  }) {
-    final lowered = name.toLowerCase();
-    final scope = 'folder:$folderId:$lowered';
-    if (!reservedNames.add(scope)) {
-      throw McpDriveException('name_conflict', '计划中多个文件夹会使用同一个名称“$name”。');
-    }
-    for (final folder in state.folders) {
-      if (folder.id != ignoreId && folder.name.toLowerCase() == lowered) {
-        throw McpDriveException('name_conflict', '目标位置已存在同名文件夹“$name”。');
-      }
-    }
-  }
-
-  void _ensurePreflightFolderNameAvailable(
-    _FolderState state,
-    String name, {
-    required String? ignoreId,
-  }) {
-    final lowered = name.toLowerCase();
-    for (final folder in state.folders) {
-      if (folder.id != ignoreId && folder.name.toLowerCase() == lowered) {
-        throw McpDriveException('plan_stale', '目标位置出现了同名文件夹“$name”，计划未执行。');
-      }
-    }
-  }
-
   LzFolder _findFolder(_FolderState state, String id) {
     for (final folder in state.folders) {
       if (folder.id == id) return folder;
@@ -729,21 +677,29 @@ final class McpDriveWriteService extends ChangeNotifier {
   void _ensureFolderUnchanged(
     _FolderState state,
     String folderId,
-    String? expected,
+    List<McpPathEntry> expected,
   ) {
-    final current = _folderDisplayName(state, folderId);
-    if (current != expected) {
+    final current = _folderPath(state, folderId);
+    final unchanged =
+        current.length == expected.length &&
+        List.generate(current.length, (index) => index).every(
+          (index) =>
+              current[index].id == expected[index].id &&
+              current[index].name == expected[index].name,
+        );
+    if (!unchanged) {
       throw const McpDriveException('plan_stale', '目标文件夹的名称或位置已变化，计划未执行。');
     }
   }
 
-  String? _folderDisplayName(_FolderState state, String folderId) {
-    if (folderId == McpDriveService.defaultFolderId) return null;
-    for (var i = state.path.length - 1; i >= 0; i--) {
-      final node = state.path[i];
-      if (node.name.isNotEmpty) return node.name;
+  List<McpPathEntry> _folderPath(_FolderState state, String folderId) {
+    if (folderId == McpDriveService.defaultFolderId) return const [];
+    if (state.path.isEmpty) {
+      return List.unmodifiable([McpPathEntry(id: folderId, name: folderId)]);
     }
-    return folderId;
+    return List.unmodifiable([
+      for (final node in state.path) McpPathEntry(id: node.id, name: node.name),
+    ]);
   }
 
   String _requiredId(Object? value, String name) {

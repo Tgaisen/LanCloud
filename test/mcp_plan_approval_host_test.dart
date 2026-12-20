@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lancloud/core/api/models.dart';
 import 'package:lancloud/core/mcp/mcp_drive_service.dart';
 import 'package:lancloud/core/mcp/mcp_drive_write_service.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
@@ -60,22 +61,38 @@ void main() {
     expect(writes.getPlan(rejected.id).status, McpDrivePlanStatus.rejected);
     expect(gateway.mutations, isEmpty);
 
+    gateway.foldersByFolder['3677350'] = (
+      folders: const [],
+      path: [
+        PathNode(id: '3677349', name: '示例'),
+        PathNode(id: '3677350', name: '新目录'),
+      ],
+    );
+    gateway.filesByFolder['-1'] = [
+      LzFile(id: '330094342', name: 'SHA256SUMS.txt', time: '', size: ''),
+    ];
     final approved = await writes.prepare(
       actions: const [
         McpDriveActionRequest(
-          kind: McpDriveChangeKind.createFolder,
+          kind: McpDriveChangeKind.moveFile,
           parentId: '-1',
-          newName: '确认后的文件夹',
+          itemId: '330094342',
+          targetFolderId: '3677350',
         ),
       ],
     );
     await tester.pumpAndSettle();
+    expect(
+      find.text('将文件“SHA256SUMS.txt”从“根目录”移动到“根目录/示例/新目录”'),
+      findsOneWidget,
+    );
+    expect(find.text('文件 ID：…094342 · 目标文件夹 ID：3677350'), findsOneWidget);
     await tester.tap(find.text('确认执行'));
     await tester.pumpAndSettle();
 
     expect(writes.getPlan(approved.id).status, McpDrivePlanStatus.approved);
     final result = await writes.apply(approved.id);
     expect(result.plan.status, McpDrivePlanStatus.completed);
-    expect(gateway.mutations, ['createFolder', '-1:确认后的文件夹:']);
+    expect(gateway.mutations, ['moveFile', '330094342:3677350']);
   });
 }

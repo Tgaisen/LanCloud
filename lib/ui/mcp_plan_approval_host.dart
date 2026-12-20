@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
+import '../core/mcp/mcp_drive_service.dart';
 import '../core/mcp/mcp_drive_write_service.dart';
 import '../l10n/l10n.dart';
 import 'app_icons.dart';
@@ -114,9 +115,20 @@ Future<bool> showMcpPlanApprovalDialog(
                   DialogListGroup(
                     children: [
                       for (final action in plan.actions)
-                        ListTile(
-                          leading: Icon(_actionIcon(action.kind)),
-                          title: Text(_actionLabel(l10n, action)),
+                        Builder(
+                          builder: (context) {
+                            final description = _actionDescription(
+                              l10n,
+                              action,
+                            );
+                            return ListTile(
+                              leading: Icon(_actionIcon(action.kind)),
+                              title: Text(description.title),
+                              subtitle: description.details.isEmpty
+                                  ? null
+                                  : Text(description.details),
+                            );
+                          },
                         ),
                     ],
                   ),
@@ -155,25 +167,60 @@ IconData _actionIcon(McpDriveChangeKind kind) => switch (kind) {
   McpDriveChangeKind.moveFile => Icons.drive_file_move_outline,
 };
 
-String _actionLabel(AppLocalizations l10n, McpDrivePlanAction action) {
-  String folder(String? name) => name ?? l10n.mcpRootFolder;
-  return switch (action.kind) {
+({String title, String details}) _actionDescription(
+  AppLocalizations l10n,
+  McpDrivePlanAction action,
+) {
+  final parentPath = _folderPathLabel(l10n, action.parentPath);
+  final details = switch (action.kind) {
+    McpDriveChangeKind.createFolder =>
+      action.parentId == McpDriveService.defaultFolderId
+          ? ''
+          : l10n.mcpPlanParentFolderId(_shortId(action.parentId)),
+    McpDriveChangeKind.renameFolder => l10n.mcpPlanFolderId(
+      _shortId(action.itemId!),
+    ),
+    McpDriveChangeKind.renameFile => l10n.mcpPlanFileId(
+      _shortId(action.itemId!),
+    ),
+    McpDriveChangeKind.moveFile => [
+      l10n.mcpPlanFileId(_shortId(action.itemId!)),
+      if (action.targetFolderId != McpDriveService.defaultFolderId)
+        l10n.mcpPlanTargetFolderId(_shortId(action.targetFolderId!)),
+    ].join(' · '),
+  };
+  final title = switch (action.kind) {
     McpDriveChangeKind.createFolder => l10n.mcpPlanCreateFolder(
-      folder(action.parentName),
+      parentPath,
       action.newName!,
     ),
     McpDriveChangeKind.renameFolder => l10n.mcpPlanRenameFolder(
-      action.currentName!,
-      action.newName!,
+      _itemPathLabel(l10n, action.parentPath, action.currentName!),
+      _itemPathLabel(l10n, action.parentPath, action.newName!),
     ),
     McpDriveChangeKind.renameFile => l10n.mcpPlanRenameFile(
-      action.currentName!,
-      action.newName!,
+      _itemPathLabel(l10n, action.parentPath, action.currentName!),
+      _itemPathLabel(l10n, action.parentPath, action.newName!),
     ),
     McpDriveChangeKind.moveFile => l10n.mcpPlanMoveFile(
       action.currentName!,
-      folder(action.parentName),
-      folder(action.targetFolderName),
+      parentPath,
+      _folderPathLabel(l10n, action.targetFolderPath),
     ),
   };
+  return (title: title, details: details);
 }
+
+String _folderPathLabel(AppLocalizations l10n, List<McpPathEntry> path) =>
+    path.isEmpty
+    ? l10n.mcpRootFolder
+    : '${l10n.mcpRootFolder}/${path.map((node) => node.name).join('/')}';
+
+String _itemPathLabel(
+  AppLocalizations l10n,
+  List<McpPathEntry> parentPath,
+  String name,
+) => '${_folderPathLabel(l10n, parentPath)}/$name';
+
+String _shortId(String id) =>
+    id.length <= 8 ? id : '…${id.substring(id.length - 6)}';

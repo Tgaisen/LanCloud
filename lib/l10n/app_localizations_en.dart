@@ -3521,6 +3521,26 @@ class AppLocalizationsEn extends AppLocalizations {
       'Renaming files requires a LanZou membership; unsupported accounts will fail this item.';
 
   @override
+  String mcpPlanFolderId(String id) {
+    return 'Folder ID: $id';
+  }
+
+  @override
+  String mcpPlanParentFolderId(String id) {
+    return 'Parent folder ID: $id';
+  }
+
+  @override
+  String mcpPlanFileId(String id) {
+    return 'File ID: $id';
+  }
+
+  @override
+  String mcpPlanTargetFolderId(String id) {
+    return 'Destination folder ID: $id';
+  }
+
+  @override
   String get termsBody =>
       'Terms of Service\n\n1. This is an unofficial third-party LanZou Cloud client for personal use. It is not affiliated with, authorized by, or endorsed by LanZou.\n\n2. You use your own LanZou account. Do not use this app to violate LanZou\'s terms, applicable laws, or the rights of others.\n\n3. The app is provided \"as is\", without warranty of any kind. Risks such as account restrictions, data loss, or failed uploads/downloads are yours to bear.\n\n4. The APIs used are collected from public and unofficial sources and may stop working at any time.\n\n5. The app is open source under the Apache License 2.0. You may modify and redistribute the code, keeping the original license and copyright notices.\n\n6. Continuing to use the app means you have read and accepted these terms; if not, please uninstall it.';
 
