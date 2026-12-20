@@ -106,9 +106,13 @@
   `max_folders=30`、`max_results=20`，硬上限分别为 5、100、50。结果返回命中项的完整
   路径、扫描文件夹数和 `truncated` 标记；`kind=folder` 时不会额外读取文件列表。
 - `resolve_share_link` 只接受 `lanzou*.com/cn` 域名下的 http/https 链接，规范化后使用
-  不携带账号 Cookie 的公开客户端解析。文件分享只返回页面元信息并丢弃 `resolveFileShare`
-  生成的临时直链；文件夹分享只返回第一页文件与子文件夹名称，不返回文件、子文件夹链接
-  或提取码。密码缺失、错误、分享失效和页面解析失败分别返回稳定错误码。
+  不携带账号 Cookie 的公开客户端解析，并与界面的“打开链接”共用
+  `resolveLanzouShareLink`：URL 形似 `lanzou*.com/(s/)?b...` 文件夹链接时直接解析
+  文件夹；其余先解析文件，只有遇到非密码类 `LanzouException` 才回退到文件夹解析。
+  常规文件和文件夹分享因此只进入对应解析流程，避免额外的类型探测请求。文件分享只返回
+  页面元信息并丢弃 `resolveFileShare` 生成的临时直链；文件夹分享只返回第一页文件与
+  子文件夹名称，不返回文件、子文件夹链接或提取码。密码缺失、错误、分享失效和页面解析
+  失败分别返回稳定错误码。
 - 非只读模式开放整理工具 `prepare_drive_plan`、`get_drive_plan`、`apply_drive_plan`。可准备
   `create_folder`、`rename_folder`、`rename_file`、`move_file`，不开放删除、覆盖、
   移动文件夹、分享或传输。文件重命名仍受蓝奏云会员限制。只读模式仅注册上述六个只读工具，

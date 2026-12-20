@@ -128,7 +128,7 @@ void main() {
     );
 
     final result = await gateway.resolvePublicShare(
-      url: 'https://wwa.lanzoui.com/b0abc',
+      url: 'https://wwa.lanzoui.com/b0abcdefghij',
       password: '1234',
     );
 
@@ -142,11 +142,11 @@ void main() {
     expect(result.folders.single.description, '目录说明');
     expect(result.hasMore, isTrue);
     expect(publicClient.shareCalls, [
-      'folder:https://wwa.lanzoui.com/b0abc:1234',
+      'folder:https://wwa.lanzoui.com/b0abcdefghij:1234',
     ]);
   });
 
-  test('文件分享回退解析成功时丢弃临时直链', () async {
+  test('文件分享直接解析成功时只请求文件解析并丢弃临时直链', () async {
     final publicClient = _StubLanzouClient()
       ..folderError = const LanzouException(
         '分享页结构解析失败',
@@ -178,7 +178,6 @@ void main() {
     expect(result.sharer, '发布者');
     expect(result.files, isEmpty);
     expect(publicClient.shareCalls, [
-      'folder:https://wwa.lanzoui.com/iabc:1234',
       'file:https://wwa.lanzoui.com/iabc:1234:true',
     ]);
   });
@@ -187,34 +186,34 @@ void main() {
     final cases =
         <({Object folderError, Object? fileError, String expectedCode})>[
           (
-            folderError: const NeedPasswordException(),
-            fileError: null,
+            folderError: const LanzouException('不应回退'),
+            fileError: const NeedPasswordException(),
             expectedCode: 'share_password_required',
           ),
           (
-            folderError: const WrongPasswordException(),
-            fileError: null,
+            folderError: const LanzouException('不应回退'),
+            fileError: const WrongPasswordException(),
             expectedCode: 'share_password_invalid',
           ),
           (
-            folderError: const LanzouException(
-              '文件夹不存在',
-              code: LanzouErrorCode.folderShareUnavailable,
-            ),
             fileError: const LanzouException(
               '文件不存在',
               code: LanzouErrorCode.fileShareUnavailable,
             ),
+            folderError: const LanzouException(
+              '文件夹不存在',
+              code: LanzouErrorCode.folderShareUnavailable,
+            ),
             expectedCode: 'share_unavailable',
           ),
           (
-            folderError: const LanzouException(
-              '分享页结构解析失败',
-              code: LanzouErrorCode.sharePageParseFailed,
-            ),
             fileError: const LanzouException(
               '解析分享详情失败',
               code: LanzouErrorCode.resolveShareFailed,
+            ),
+            folderError: const LanzouException(
+              '分享页结构解析失败',
+              code: LanzouErrorCode.sharePageParseFailed,
             ),
             expectedCode: 'share_parse_failed',
           ),

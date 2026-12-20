@@ -2,6 +2,7 @@ import '../api/lanzou_client.dart';
 import '../api/lanzou_client_registry.dart';
 import '../api/models.dart';
 import '../data/account_store.dart';
+import '../share_link_resolver.dart';
 import 'mcp_drive_service.dart';
 
 /// 把只读 MCP 能力接到蓝云现有账号与客户端实例。
@@ -74,9 +75,14 @@ final class LanzouMcpDriveGateway implements McpDriveGateway {
   }) async {
     final client = clientRegistry.publicClient;
     try {
-      try {
-        final folder = await client.resolveFolderShare(url, pwd: password);
-        return McpPublicShareInfo(
+      final resolved = await resolveLanzouShareLink(
+        client,
+        url,
+        pwd: password,
+        withDescription: true,
+      );
+      return switch (resolved) {
+        ResolvedLanzouFolderShare(:final folder) => McpPublicShareInfo(
           kind: McpPublicShareKind.folder,
           name: folder.name,
           description: folder.desc,
@@ -98,34 +104,18 @@ final class LanzouMcpDriveGateway implements McpDriveGateway {
               ),
           ],
           hasMore: folder.hasMore,
-        );
-      } on NeedPasswordException {
-        rethrow;
-      } on WrongPasswordException {
-        rethrow;
-      } on LanzouException catch (error) {
-        if (error.code != LanzouErrorCode.sharePageParseFailed &&
-            error.code != LanzouErrorCode.folderShareUnavailable &&
-            error.code != LanzouErrorCode.resolveShareFailed) {
-          rethrow;
-        }
-      }
-
-      // 文件夹解析失败时回退到文件分享解析；最终只保留页面元信息，
-      // 丢弃 resolveFileShare 生成的临时直链，不能交给 MCP 客户端。
-      final file = await client.resolveFileShare(
-        url,
-        pwd: password,
-        withDescription: true,
-      );
-      return McpPublicShareInfo(
-        kind: McpPublicShareKind.file,
-        name: file.name,
-        description: file.desc,
-        sharer: file.sharer,
-        size: file.size,
-        modifiedTime: file.time,
-      );
+        ),
+        // 文件解析仍会生成临时直链来完成元信息校验，但模型只接收
+        // 公开元信息，直链不能离开这一层。
+        ResolvedLanzouFileShare(:final file) => McpPublicShareInfo(
+          kind: McpPublicShareKind.file,
+          name: file.name,
+          description: file.desc,
+          sharer: file.sharer,
+          size: file.size,
+          modifiedTime: file.time,
+        ),
+      };
     } catch (error) {
       throw _publicShareException(error);
     }

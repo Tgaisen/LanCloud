@@ -27,6 +27,7 @@ class _FakeClient extends LanzouClient {
 
   /// 真正发出去的解析请求次数：用来验「格式不对根本不用请求」。
   int resolveCalls = 0;
+  final List<String> methods = [];
   CancelToken? activeCancelToken;
 
   @override
@@ -37,6 +38,7 @@ class _FakeClient extends LanzouClient {
     CancelToken? cancelToken,
   }) async {
     resolveCalls += 1;
+    methods.add('file');
     activeCancelToken = cancelToken;
     final pending = gate;
     if (pending != null) await pending.future;
@@ -51,6 +53,7 @@ class _FakeClient extends LanzouClient {
     CancelToken? cancelToken,
   }) async {
     resolveCalls += 1;
+    methods.add('folder');
     activeCancelToken = cancelToken;
     final pending = gate;
     if (pending != null) await pending.future;
@@ -223,5 +226,18 @@ void main() {
 
     final pwdField = tester.widget<TextField>(find.byType(TextField).last);
     expect(pwdField.controller!.text, 'abcd');
+  });
+
+  testWidgets('打开链接：常见文件夹链接直接走文件夹解析，不先请求文件', (tester) async {
+    final client = await _pumpDialog(tester, const LanzouException('解析失败'));
+    await tester.enterText(
+      find.byType(TextField).first,
+      'https://wwa.lanzoua.com/b0abcdefghij',
+    );
+    await tester.tap(find.text('解析'));
+    await tester.pumpAndSettle();
+
+    expect(client.methods, ['folder']);
+    expect(client.resolveCalls, 1);
   });
 }
