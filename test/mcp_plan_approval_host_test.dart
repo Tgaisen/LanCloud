@@ -3,12 +3,28 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/core/api/models.dart';
 import 'package:lancloud/core/mcp/mcp_drive_service.dart';
 import 'package:lancloud/core/mcp/mcp_drive_write_service.dart';
+import 'package:lancloud/core/mcp/mcp_plan_attention.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/l10n/delegates.dart';
 import 'package:lancloud/ui/mcp_plan_approval_host.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/mcp_test_support.dart';
+
+final class _FakeMcpPlanAttentionSink implements McpPlanAttentionSink {
+  final List<McpDrivePlan> pendingPlans = [];
+  int clearCalls = 0;
+
+  @override
+  Future<void> showMcpPlanPending(McpDrivePlan plan) async {
+    pendingPlans.add(plan);
+  }
+
+  @override
+  Future<void> clearMcpPlanPending() async {
+    clearCalls += 1;
+  }
+}
 
 void main() {
   testWidgets('MCP 计划在应用内确认，拒绝和执行分别生效', (tester) async {
@@ -26,6 +42,7 @@ void main() {
       planIdGenerator: () => 'plan_ui_${++sequence}',
     );
     addTearDown(writes.dispose);
+    final attention = _FakeMcpPlanAttentionSink();
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 800);
     addTearDown(tester.view.reset);
@@ -36,8 +53,9 @@ void main() {
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('zh'),
-          home: const McpPlanApprovalHost(
-            child: Scaffold(body: SizedBox.expand()),
+          home: McpPlanApprovalHost(
+            attentionSink: attention,
+            child: const Scaffold(body: SizedBox.expand()),
           ),
         ),
       ),
@@ -54,6 +72,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(attention.pendingPlans.single.id, rejected.id);
     expect(find.text('确认整理网盘？'), findsOneWidget);
     final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
     expect(dialog.icon, isNull);
@@ -71,6 +90,7 @@ void main() {
     expect(find.text('在“根目录”中新建文件夹“新文件夹”'), findsOneWidget);
     await tester.tap(find.text('拒绝'));
     await tester.pumpAndSettle();
+    expect(attention.clearCalls, 1);
     expect(writes.getPlan(rejected.id).status, McpDrivePlanStatus.rejected);
     expect(gateway.mutations, isEmpty);
 
@@ -95,6 +115,10 @@ void main() {
       ],
     );
     await tester.pumpAndSettle();
+    expect(attention.pendingPlans.map((plan) => plan.id), [
+      rejected.id,
+      approved.id,
+    ]);
     expect(
       find.text('将文件“SHA256SUMS.txt”从“根目录”移动到“根目录/示例/新目录”'),
       findsOneWidget,
@@ -102,6 +126,7 @@ void main() {
     expect(find.text('文件 ID：…094342 · 目标文件夹 ID：3677350'), findsOneWidget);
     await tester.tap(find.text('确认执行'));
     await tester.pumpAndSettle();
+    expect(attention.clearCalls, 2);
 
     expect(writes.getPlan(approved.id).status, McpDrivePlanStatus.approved);
     final result = await writes.apply(approved.id);

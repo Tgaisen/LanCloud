@@ -23,12 +23,14 @@ void main() {
       preferences: preferences,
       tokens: tokens,
       tokenGenerator: () => 'token-${++tokenSequence}'.padRight(40, 'x'),
+      lanAddressResolver: () async => const ['192.168.1.20'],
       hostFactory:
           ({
             required port,
             required token,
             required drive,
             required writes,
+            required access,
             required language,
             required onCall,
           }) {
@@ -36,6 +38,10 @@ void main() {
               requestedPort: port,
               token: token,
               onCall: onCall,
+              allowLanAccess: access.allowLanAccess,
+              lanAddresses: access.lanAddresses,
+              readOnly: access.readOnly,
+              requireWriteConfirmation: access.requireWriteConfirmation,
               failStart: failNextStart,
             );
             hosts.add(host);
@@ -73,6 +79,10 @@ void main() {
     expect(hosts, hasLength(1));
     expect(hosts.single.token, controller.token);
     expect(hosts.single.startCalls, 1);
+    expect(hosts.single.allowLanAccess, isFalse);
+    expect(hosts.single.lanAddresses, isEmpty);
+    expect(hosts.single.readOnly, isFalse);
+    expect(hosts.single.requireWriteConfirmation, isTrue);
 
     hosts.single.onCall(
       const McpToolInvocation(toolName: 'list_accounts', succeeded: true),
@@ -149,5 +159,80 @@ void main() {
     expect(controller.status, McpServerStatus.running);
     expect(controller.token, tokens.value);
     expect(hosts.single.started, isTrue);
+  });
+
+  test('访问权限默认保守，运行中不可修改，关闭后保存并在下次启动生效', () async {
+    await controller.restore();
+    expect(controller.allowLanAccess, isFalse);
+    expect(controller.readOnly, isFalse);
+    expect(controller.requireWriteConfirmation, isTrue);
+
+    await controller.setEnabled(true);
+    expect(await controller.setAllowLanAccess(true), isFalse);
+    expect(await controller.setReadOnly(true), isFalse);
+    expect(await controller.setRequireWriteConfirmation(false), isFalse);
+    expect(controller.allowLanAccess, isFalse);
+    expect(controller.readOnly, isFalse);
+    expect(controller.requireWriteConfirmation, isTrue);
+    expect(controller.canEditStoppedSettings, isFalse);
+
+    await controller.setEnabled(false);
+    expect(controller.canEditStoppedSettings, isTrue);
+    expect(await controller.setAllowLanAccess(true), isTrue);
+    expect(await controller.setReadOnly(true), isTrue);
+    expect(await controller.setRequireWriteConfirmation(false), isTrue);
+    expect(preferences.allowLanAccess, isTrue);
+    expect(preferences.readOnly, isTrue);
+    expect(preferences.requireWriteConfirmation, isFalse);
+
+    await controller.setEnabled(true);
+    expect(controller.endpoint, 'http://192.168.1.20:19001/mcp');
+    expect(controller.endpoints, [
+      'http://192.168.1.20:19001/mcp',
+      'http://127.0.0.1:19001/mcp',
+    ]);
+    expect(controller.toolCount, 3);
+    expect(hosts.last.allowLanAccess, isTrue);
+    expect(hosts.last.lanAddresses, ['192.168.1.20']);
+    expect(hosts.last.readOnly, isTrue);
+    expect(hosts.last.requireWriteConfirmation, isFalse);
+  });
+
+  test('开启只读模式会使待确认计划失效', () async {
+    final gateway = FakeMcpDriveGateway(
+      accounts: const [
+        McpGatewayAccount(uid: 'uid-1', nickname: '测试账号', username: ''),
+      ],
+      activeUid: 'uid-1',
+    );
+    final localReads = McpDriveService(gateway);
+    final localWrites = McpDriveWriteService(
+      gateway: gateway,
+      reads: localReads,
+    );
+    addTearDown(localWrites.dispose);
+    final localController = McpServerController(
+      drive: localReads,
+      writes: localWrites,
+      preferences: MemoryMcpPreferencesStore(port: 19003),
+      tokens: MemoryMcpTokenStore(),
+    );
+    addTearDown(localController.dispose);
+    await localController.restore();
+    final plan = await localWrites.prepare(
+      actions: const [
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.createFolder,
+          parentId: '-1',
+          newName: '待确认文件夹',
+        ),
+      ],
+    );
+    expect(localWrites.pendingConfirmation, isNotNull);
+
+    expect(await localController.setReadOnly(true), isTrue);
+
+    expect(localWrites.pendingConfirmation, isNull);
+    expect(localWrites.getPlan(plan.id).status, McpDrivePlanStatus.rejected);
   });
 }

@@ -332,6 +332,144 @@ void main() {
       expect(mcpErrorMessage(en, code), english, reason: code);
     }
   });
+
+  test('只读模式只暴露查询工具并使用只读说明', () async {
+    final gateway = FakeMcpDriveGateway(
+      accounts: const [
+        McpGatewayAccount(uid: 'uid-1', nickname: '测试账号', username: ''),
+      ],
+      activeUid: 'uid-1',
+    );
+    final reads = McpDriveService(gateway);
+    final writes = McpDriveWriteService(gateway: gateway, reads: reads);
+    addTearDown(writes.dispose);
+    final server = McpDartHost(
+      port: 0,
+      token: 'readonly-token-0123456789abcdef0123456789',
+      drive: reads,
+      writes: writes,
+      readOnly: true,
+      language: () => 'zh',
+      onCall: (_) {},
+    );
+    await server.start();
+    addTearDown(server.stop);
+    final client = HttpClient();
+    addTearDown(() => client.close(force: true));
+    final endpoint = Uri.parse('http://127.0.0.1:${server.port}/mcp');
+    const token = 'readonly-token-0123456789abcdef0123456789';
+
+    final session = await _openSession(client, endpoint, token);
+    final zh = lookupAppLocalizations(const Locale('zh'));
+
+    expect(session.instructions, zh.mcpInstructionsReadOnly);
+    final tools = await _toolNames(client, endpoint, token, session.sessionId);
+    expect(tools, ['list_accounts', 'list_drive_items', 'get_item']);
+  });
+
+  test('关闭二次确认时准备计划直接批准并可执行', () async {
+    final gateway = FakeMcpDriveGateway(
+      accounts: const [
+        McpGatewayAccount(uid: 'uid-1', nickname: '测试账号', username: ''),
+      ],
+      activeUid: 'uid-1',
+    );
+    final reads = McpDriveService(gateway);
+    final writes = McpDriveWriteService(gateway: gateway, reads: reads);
+    addTearDown(writes.dispose);
+    const token = 'no-confirm-token-0123456789abcdef0123456789';
+    final server = McpDartHost(
+      port: 0,
+      token: token,
+      drive: reads,
+      writes: writes,
+      requireWriteConfirmation: false,
+      language: () => 'zh',
+      onCall: (_) {},
+    );
+    await server.start();
+    addTearDown(server.stop);
+    final client = HttpClient();
+    addTearDown(() => client.close(force: true));
+    final endpoint = Uri.parse('http://127.0.0.1:${server.port}/mcp');
+    final session = await _openSession(client, endpoint, token);
+    final zh = lookupAppLocalizations(const Locale('zh'));
+    final toolDescriptions = await _tools(
+      client,
+      endpoint,
+      token,
+      session.sessionId,
+    );
+    expect(
+      toolDescriptions['prepare_drive_plan'],
+      zh.mcpToolDescPrepareDrivePlanNoConfirmation,
+    );
+
+    final prepared = await _callTool(
+      client,
+      endpoint,
+      token,
+      session.sessionId,
+      'prepare_drive_plan',
+      const {
+        'actions': [
+          {'type': 'create_folder', 'parent_id': '-1', 'new_name': '免确认文件夹'},
+        ],
+      },
+    );
+    final plan = (prepared['structuredContent'] as Map<dynamic, dynamic>)
+        .cast<String, dynamic>();
+    expect(plan['status'], 'approved');
+    expect(plan['execution_expires_at'], isNotNull);
+    expect(writes.pendingConfirmation, isNull);
+
+    final planId = plan['plan_id'] as String;
+    final applied = await _callTool(
+      client,
+      endpoint,
+      token,
+      session.sessionId,
+      'apply_drive_plan',
+      {'plan_id': planId},
+    );
+    expect(applied['isError'], isNot(true));
+    final result = (applied['structuredContent'] as Map<dynamic, dynamic>)
+        .cast<String, dynamic>();
+    expect(result['status'], 'completed');
+    expect(gateway.mutations, ['createFolder', '-1:免确认文件夹:']);
+  });
+
+  test('允许局域网访问时仍要求令牌并从回环地址正常初始化', () async {
+    final gateway = FakeMcpDriveGateway();
+    final reads = McpDriveService(gateway);
+    final writes = McpDriveWriteService(gateway: gateway, reads: reads);
+    addTearDown(writes.dispose);
+    const token = 'lan-token-0123456789abcdef0123456789abcdef';
+    final server = McpDartHost(
+      port: 0,
+      token: token,
+      drive: reads,
+      writes: writes,
+      allowLanAccess: true,
+      lanAddresses: const ['192.168.1.20'],
+      onCall: (_) {},
+    );
+    await server.start();
+    addTearDown(server.stop);
+    final client = HttpClient();
+    addTearDown(() => client.close(force: true));
+    final endpoint = Uri.parse('http://127.0.0.1:${server.port}/mcp');
+
+    final unauthorized = await _post(
+      client,
+      endpoint,
+      _initialize,
+      token: null,
+    );
+    expect(unauthorized.status, anyOf(401, 403));
+    final session = await _openSession(client, endpoint, token);
+    expect(session.sessionId, isNotEmpty);
+  });
 }
 
 const Map<String, Object?> _initialize = {
@@ -376,4 +514,84 @@ Map<String, dynamic> _jsonObject(String body) {
   final decoded = jsonDecode(body);
   expect(decoded, isA<Map<String, dynamic>>());
   return decoded as Map<String, dynamic>;
+}
+
+Future<({String sessionId, Object? instructions})> _openSession(
+  HttpClient client,
+  Uri endpoint,
+  String token,
+) async {
+  final initialized = await _post(client, endpoint, _initialize, token: token);
+  expect(
+    initialized.status,
+    200,
+    reason: '${initialized.status}: ${initialized.body}',
+  );
+  final sessionId = initialized.headers.value('mcp-session-id');
+  expect(sessionId, isNotNull);
+  final initializeJson = _jsonObject(initialized.body);
+  final result = (initializeJson['result'] as Map<dynamic, dynamic>)
+      .cast<String, dynamic>();
+  final notification = await _post(
+    client,
+    endpoint,
+    const {'jsonrpc': '2.0', 'method': 'notifications/initialized'},
+    token: token,
+    sessionId: sessionId,
+  );
+  expect(notification.status, anyOf(200, 202));
+  return (sessionId: sessionId!, instructions: result['instructions']);
+}
+
+Future<Map<String, String>> _tools(
+  HttpClient client,
+  Uri endpoint,
+  String token,
+  String sessionId,
+) async {
+  final listed = await _post(
+    client,
+    endpoint,
+    const {'jsonrpc': '2.0', 'id': 2, 'method': 'tools/list'},
+    token: token,
+    sessionId: sessionId,
+  );
+  final result = (_jsonObject(listed.body)['result'] as Map<dynamic, dynamic>)
+      .cast<String, dynamic>();
+  final tools = result['tools'] as List<dynamic>;
+  return {
+    for (final raw in tools)
+      if (raw is Map) '${raw['name']}': '${raw['description'] ?? ''}',
+  };
+}
+
+Future<List<String>> _toolNames(
+  HttpClient client,
+  Uri endpoint,
+  String token,
+  String sessionId,
+) async => (await _tools(client, endpoint, token, sessionId)).keys.toList();
+
+Future<Map<String, dynamic>> _callTool(
+  HttpClient client,
+  Uri endpoint,
+  String token,
+  String sessionId,
+  String name,
+  Map<String, Object?> arguments,
+) async {
+  final response = await _post(
+    client,
+    endpoint,
+    {
+      'jsonrpc': '2.0',
+      'id': 9,
+      'method': 'tools/call',
+      'params': {'name': name, 'arguments': arguments},
+    },
+    token: token,
+    sessionId: sessionId,
+  );
+  return (_jsonObject(response.body)['result'] as Map<dynamic, dynamic>)
+      .cast<String, dynamic>();
 }

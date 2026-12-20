@@ -106,19 +106,39 @@ final class MemoryMcpPreferencesStore implements McpServerPreferencesStore {
   MemoryMcpPreferencesStore({
     bool enabled = false,
     int port = defaultMcpServerPort,
+    bool allowLanAccess = false,
+    bool readOnly = false,
+    bool requireWriteConfirmation = true,
   }) : _enabled = enabled,
-       _port = port;
+       _port = port,
+       _allowLanAccess = allowLanAccess,
+       _readOnly = readOnly,
+       _requireWriteConfirmation = requireWriteConfirmation;
 
   bool _enabled;
   int _port;
+  bool _allowLanAccess;
+  bool _readOnly;
+  bool _requireWriteConfirmation;
 
   bool get enabled => _enabled;
 
   int get port => _port;
 
+  bool get allowLanAccess => _allowLanAccess;
+
+  bool get readOnly => _readOnly;
+
+  bool get requireWriteConfirmation => _requireWriteConfirmation;
+
   @override
-  Future<McpServerPreferences> load() async =>
-      McpServerPreferences(enabled: _enabled, port: _port);
+  Future<McpServerPreferences> load() async => McpServerPreferences(
+    enabled: _enabled,
+    port: _port,
+    allowLanAccess: _allowLanAccess,
+    readOnly: _readOnly,
+    requireWriteConfirmation: _requireWriteConfirmation,
+  );
 
   @override
   Future<void> setEnabled(bool value) async {
@@ -128,6 +148,21 @@ final class MemoryMcpPreferencesStore implements McpServerPreferencesStore {
   @override
   Future<void> setPort(int value) async {
     _port = value;
+  }
+
+  @override
+  Future<void> setAllowLanAccess(bool value) async {
+    _allowLanAccess = value;
+  }
+
+  @override
+  Future<void> setReadOnly(bool value) async {
+    _readOnly = value;
+  }
+
+  @override
+  Future<void> setRequireWriteConfirmation(bool value) async {
+    _requireWriteConfirmation = value;
   }
 }
 
@@ -152,12 +187,20 @@ final class FakeMcpHost implements McpLocalHost {
     required this.requestedPort,
     required this.token,
     required this.onCall,
+    this.allowLanAccess = false,
+    this.lanAddresses = const [],
+    this.readOnly = false,
+    this.requireWriteConfirmation = true,
     this.failStart = false,
   });
 
   final int requestedPort;
   final String token;
   final void Function(McpToolInvocation invocation) onCall;
+  final bool allowLanAccess;
+  final List<String> lanAddresses;
+  final bool readOnly;
+  final bool requireWriteConfirmation;
   bool failStart;
   int startCalls = 0;
   int stopCalls = 0;

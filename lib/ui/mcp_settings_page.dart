@@ -100,7 +100,10 @@ String mcpStatusLabel(AppLocalizations l10n, McpServerController controller) {
   return switch (controller.status) {
     McpServerStatus.stopped => l10n.mcpStatusStopped,
     McpServerStatus.starting => l10n.mcpStatusStarting,
-    McpServerStatus.running => l10n.mcpStatusRunning,
+    McpServerStatus.running =>
+      controller.allowLanAccess
+          ? l10n.mcpStatusRunningLan
+          : l10n.mcpStatusRunning,
     McpServerStatus.stopping => l10n.mcpStatusStopping,
     McpServerStatus.error => l10n.mcpStatusError,
   };
@@ -145,10 +148,11 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
       listenable: controller,
       builder: (context, _) {
         final l10n = context.l10n;
+        final endpoints = controller.endpoints;
         final endpoint = controller.endpoint;
         final token = controller.token;
         final isError = controller.status == McpServerStatus.error;
-        final canEditPort = !controller.enabled && !controller.busy;
+        final canEditStopped = controller.canEditStoppedSettings;
         final historyCount = controller.history.length;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -171,8 +175,10 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
                   leading: const Icon(Icons.link),
                   title: Text(l10n.mcpEndpoint),
                   subtitle: Text(
-                    endpoint ?? l10n.mcpEndpointUnavailable,
-                    maxLines: 2,
+                    endpoints.isEmpty
+                        ? l10n.mcpEndpointUnavailable
+                        : endpoints.join('\n'),
+                    maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                   ),
                   trailing: endpoint == null
@@ -231,8 +237,8 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
                   leading: const Icon(Icons.tune),
                   title: Text(l10n.mcpPort),
                   subtitle: Text('${controller.port}'),
-                  enabled: canEditPort,
-                  onTap: canEditPort
+                  enabled: canEditStopped,
+                  onTap: canEditStopped
                       ? () => unawaited(_editPort(controller))
                       : null,
                 ),
@@ -262,14 +268,48 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
                   ),
               ],
             ),
+            M3eSectionHeader(l10n.mcpAccessSection),
+            SegmentedList(
+              children: [
+                SwitchListTile(
+                  secondary: const Icon(Icons.router),
+                  title: Text(l10n.mcpAllowLan),
+                  subtitle: Text(l10n.mcpAllowLanSubtitle),
+                  value: controller.allowLanAccess,
+                  onChanged: canEditStopped
+                      ? (value) =>
+                            unawaited(controller.setAllowLanAccess(value))
+                      : null,
+                ),
+                SwitchListTile(
+                  secondary: const Icon(Icons.lock_outline),
+                  title: Text(l10n.mcpReadOnlyMode),
+                  subtitle: Text(l10n.mcpReadOnlyModeSubtitle),
+                  value: controller.readOnly,
+                  onChanged: canEditStopped
+                      ? (value) => unawaited(controller.setReadOnly(value))
+                      : null,
+                ),
+                SwitchListTile(
+                  secondary: const Icon(Icons.shield),
+                  title: Text(l10n.mcpWriteConfirmation),
+                  subtitle: Text(l10n.mcpWriteConfirmationSubtitle),
+                  value: controller.requireWriteConfirmation,
+                  onChanged: canEditStopped
+                      ? (value) => unawaited(
+                          controller.setRequireWriteConfirmation(value),
+                        )
+                      : null,
+                ),
+              ],
+            ),
             M3eSectionHeader(l10n.mcpCallHistorySection),
             SegmentedList(
               children: [
                 ListTile(
                   leading: const Icon(Icons.checklist),
                   title: Text(l10n.mcpToolList),
-                  subtitle: Text(l10n.mcpToolListCount(6)),
-                  trailing: const Icon(Icons.chevron_right),
+                  subtitle: Text(l10n.mcpToolListCount(controller.toolCount)),
                   onTap: () => unawaited(showMcpToolListSheet(context)),
                 ),
                 ListTile(
@@ -411,72 +451,97 @@ Future<void> showMcpToolListSheet(BuildContext context) => showAppSheet<void>(
   child: const _McpToolListSheet(),
 );
 
-class _McpToolListSheet extends StatelessWidget {
+class _McpToolListSheet extends ConsumerWidget {
   const _McpToolListSheet();
 
   @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-          child: Text(
-            l10n.mcpToolList,
-            style: context.m3eEmphasizedTheme.titleLarge,
-          ),
-        ),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.only(bottom: 16),
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: InfoHintCard(text: l10n.mcpReadOnlyHint),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.watch(mcpServerControllerProvider);
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final l10n = context.l10n;
+        final hint = controller.readOnly
+            ? l10n.mcpReadOnlyModeHint
+            : controller.requireWriteConfirmation
+            ? l10n.mcpReadOnlyHint
+            : l10n.mcpWriteNoConfirmationHint;
+        final prepareSubtitle = controller.requireWriteConfirmation
+            ? l10n.mcpToolPreparePlanSubtitle
+            : l10n.mcpToolPreparePlanNoConfirmationSubtitle;
+        final applySubtitle = controller.requireWriteConfirmation
+            ? l10n.mcpToolApplyPlanSubtitle
+            : l10n.mcpToolApplyPlanNoConfirmationSubtitle;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                l10n.mcpToolList,
+                style: context.m3eEmphasizedTheme.titleLarge,
               ),
-              SheetListGroup(
-                children: [
-                  ListTile(
-                    title: Text(l10n.mcpToolAccounts),
-                    subtitle: Text(
-                      'list_accounts\n${l10n.mcpToolAccountsSubtitle}',
-                    ),
+            ),
+            Expanded(
+              child: SheetNestedScrollView(
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    sliver: SliverToBoxAdapter(child: InfoHintCard(text: hint)),
                   ),
-                  ListTile(
-                    title: Text(l10n.mcpToolDrive),
-                    subtitle: Text(
-                      'list_drive_items\n${l10n.mcpToolDriveSubtitle}',
-                    ),
-                  ),
-                  ListTile(
-                    title: Text(l10n.mcpToolItem),
-                    subtitle: Text('get_item\n${l10n.mcpToolItemSubtitle}'),
-                  ),
-                  ListTile(
-                    title: Text(l10n.mcpToolPreparePlan),
-                    subtitle: Text(
-                      'prepare_drive_plan\n${l10n.mcpToolPreparePlanSubtitle}',
-                    ),
-                  ),
-                  ListTile(
-                    title: Text(l10n.mcpToolGetPlan),
-                    subtitle: Text(
-                      'get_drive_plan\n${l10n.mcpToolGetPlanSubtitle}',
-                    ),
-                  ),
-                  ListTile(
-                    title: Text(l10n.mcpToolApplyPlan),
-                    subtitle: Text(
-                      'apply_drive_plan\n${l10n.mcpToolApplyPlanSubtitle}',
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    sliver: SliverToBoxAdapter(
+                      child: SheetListGroup(
+                        children: [
+                          ListTile(
+                            title: Text(l10n.mcpToolAccounts),
+                            subtitle: Text(
+                              'list_accounts\n${l10n.mcpToolAccountsSubtitle}',
+                            ),
+                          ),
+                          ListTile(
+                            title: Text(l10n.mcpToolDrive),
+                            subtitle: Text(
+                              'list_drive_items\n${l10n.mcpToolDriveSubtitle}',
+                            ),
+                          ),
+                          ListTile(
+                            title: Text(l10n.mcpToolItem),
+                            subtitle: Text(
+                              'get_item\n${l10n.mcpToolItemSubtitle}',
+                            ),
+                          ),
+                          if (!controller.readOnly) ...[
+                            ListTile(
+                              title: Text(l10n.mcpToolPreparePlan),
+                              subtitle: Text(
+                                'prepare_drive_plan\n$prepareSubtitle',
+                              ),
+                            ),
+                            ListTile(
+                              title: Text(l10n.mcpToolGetPlan),
+                              subtitle: Text(
+                                'get_drive_plan\n${l10n.mcpToolGetPlanSubtitle}',
+                              ),
+                            ),
+                            ListTile(
+                              title: Text(l10n.mcpToolApplyPlan),
+                              subtitle: Text(
+                                'apply_drive_plan\n$applySubtitle',
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
                   ),
                 ],
               ),
-            ],
-          ),
-        ),
-      ],
+            ),
+          ],
+        );
+      },
     );
   }
 }

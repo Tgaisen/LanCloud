@@ -12,6 +12,7 @@ import 'mcp_dart_host.dart';
 import 'mcp_drive_service.dart';
 import 'mcp_drive_write_service.dart';
 import 'mcp_local_host.dart';
+import 'mcp_network.dart';
 
 const int defaultMcpServerPort = 17888;
 const String mcpTokenStorageKey = 'lancloud_mcp_access_token';
@@ -21,10 +22,19 @@ enum McpServerStatus { stopped, starting, running, stopping, error }
 enum McpServerError { storage, startFailed }
 
 final class McpServerPreferences {
-  const McpServerPreferences({required this.enabled, required this.port});
+  const McpServerPreferences({
+    required this.enabled,
+    required this.port,
+    this.allowLanAccess = false,
+    this.readOnly = false,
+    this.requireWriteConfirmation = true,
+  });
 
   final bool enabled;
   final int port;
+  final bool allowLanAccess;
+  final bool readOnly;
+  final bool requireWriteConfirmation;
 }
 
 abstract interface class McpServerPreferencesStore {
@@ -33,13 +43,23 @@ abstract interface class McpServerPreferencesStore {
   Future<void> setEnabled(bool value);
 
   Future<void> setPort(int value);
+
+  Future<void> setAllowLanAccess(bool value);
+
+  Future<void> setReadOnly(bool value);
+
+  Future<void> setRequireWriteConfirmation(bool value);
 }
 
-/// 开关和端口是本地运行偏好，不随设置备份恢复，避免恢复后自动开放端口。
+/// 开关、端口与访问权限都是本地运行偏好，不随设置备份恢复。
 final class SharedPreferencesMcpServerStore
     implements McpServerPreferencesStore {
   static const _enabledKey = 'mcp_server_enabled';
   static const _portKey = 'mcp_server_port';
+  static const _allowLanAccessKey = 'mcp_server_allow_lan_access';
+  static const _readOnlyKey = 'mcp_server_read_only';
+  static const _requireWriteConfirmationKey =
+      'mcp_server_require_write_confirmation';
 
   @override
   Future<McpServerPreferences> load() async {
@@ -50,6 +70,10 @@ final class SharedPreferencesMcpServerStore
       port: isValidMcpServerPort(storedPort)
           ? storedPort
           : defaultMcpServerPort,
+      allowLanAccess: prefs.getBool(_allowLanAccessKey) ?? false,
+      readOnly: prefs.getBool(_readOnlyKey) ?? false,
+      requireWriteConfirmation:
+          prefs.getBool(_requireWriteConfirmationKey) ?? true,
     );
   }
 
@@ -63,6 +87,24 @@ final class SharedPreferencesMcpServerStore
   Future<void> setPort(int value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_portKey, value);
+  }
+
+  @override
+  Future<void> setAllowLanAccess(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_allowLanAccessKey, value);
+  }
+
+  @override
+  Future<void> setReadOnly(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_readOnlyKey, value);
+  }
+
+  @override
+  Future<void> setRequireWriteConfirmation(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_requireWriteConfirmationKey, value);
   }
 }
 
@@ -97,6 +139,7 @@ McpLocalHost _createMcpHost({
   required String token,
   required McpDriveService drive,
   required McpDriveWriteService writes,
+  required McpAccessPolicy access,
   required String Function() language,
   required void Function(McpToolInvocation invocation) onCall,
 }) => McpDartHost(
@@ -104,11 +147,15 @@ McpLocalHost _createMcpHost({
   token: token,
   drive: drive,
   writes: writes,
+  allowLanAccess: access.allowLanAccess,
+  lanAddresses: access.lanAddresses,
+  readOnly: access.readOnly,
+  requireWriteConfirmation: access.requireWriteConfirmation,
   language: language,
   onCall: onCall,
 );
 
-/// 本地只读 MCP 服务的唯一生命周期所有者。
+/// 本地 MCP 服务的唯一生命周期所有者。
 final class McpServerController extends ChangeNotifier {
   factory McpServerController({
     required McpDriveService drive,
@@ -119,6 +166,7 @@ final class McpServerController extends ChangeNotifier {
     String Function()? language,
     String Function()? tokenGenerator,
     McpHostFactory? hostFactory,
+    Future<List<String>> Function()? lanAddressResolver,
   }) => McpServerController._(
     drive,
     writes,
@@ -128,6 +176,7 @@ final class McpServerController extends ChangeNotifier {
     language ?? () => 'zh',
     tokenGenerator ?? generateMcpAccessToken,
     hostFactory ?? _createMcpHost,
+    lanAddressResolver ?? resolveMcpLanIpv4Addresses,
   );
 
   McpServerController._(
@@ -139,6 +188,7 @@ final class McpServerController extends ChangeNotifier {
     this._language,
     this._tokenGenerator,
     this._hostFactory,
+    this._lanAddressResolver,
   );
 
   final McpDriveService _drive;
@@ -149,6 +199,7 @@ final class McpServerController extends ChangeNotifier {
   final String Function() _language;
   final String Function() _tokenGenerator;
   final McpHostFactory _hostFactory;
+  final Future<List<String>> Function() _lanAddressResolver;
 
   Future<void>? _restoreFuture;
   McpLocalHost? _host;
@@ -158,6 +209,10 @@ final class McpServerController extends ChangeNotifier {
   bool _busy = false;
   bool _disposed = false;
   int _port = defaultMcpServerPort;
+  bool _allowLanAccess = false;
+  bool _readOnly = false;
+  bool _requireWriteConfirmation = true;
+  List<String> _lanAddresses = const [];
   McpServerStatus _status = McpServerStatus.stopped;
   McpServerError? _error;
   final List<({DateTime time, McpToolInvocation call})> _history = [];
@@ -170,6 +225,25 @@ final class McpServerController extends ChangeNotifier {
 
   bool get supported => _supported;
 
+  bool get allowLanAccess => _allowLanAccess;
+
+  bool get readOnly => _readOnly;
+
+  bool get requireWriteConfirmation => _requireWriteConfirmation;
+
+  int get readToolCount => 3;
+
+  int get toolCount => _readOnly ? readToolCount : readToolCount + 3;
+
+  bool get canEditStoppedSettings =>
+      _initialized &&
+      !_enabled &&
+      !_busy &&
+      _host == null &&
+      _status != McpServerStatus.running &&
+      _status != McpServerStatus.starting &&
+      _status != McpServerStatus.stopping;
+
   int get port => _host?.port ?? _port;
 
   int get configuredPort => _port;
@@ -180,9 +254,21 @@ final class McpServerController extends ChangeNotifier {
 
   String get token => _token ?? '';
 
-  String? get endpoint => _status == McpServerStatus.running
-      ? 'http://127.0.0.1:${_host?.port ?? _port}/mcp'
-      : null;
+  List<String> get endpoints {
+    if (_status != McpServerStatus.running) return const [];
+    final port = _host?.port ?? _port;
+    final local = 'http://$mcpLoopbackBindAddress:$port/mcp';
+    if (!_allowLanAccess || _lanAddresses.isEmpty) return [local];
+    return [
+      for (final address in _lanAddresses) 'http://$address:$port/mcp',
+      local,
+    ];
+  }
+
+  String? get endpoint {
+    final values = endpoints;
+    return values.isEmpty ? null : values.first;
+  }
 
   List<({DateTime time, McpToolInvocation call})> get history =>
       List.unmodifiable(_history);
@@ -199,6 +285,9 @@ final class McpServerController extends ChangeNotifier {
       final preferences = await _preferences.load();
       _enabled = preferences.enabled;
       _port = preferences.port;
+      _allowLanAccess = preferences.allowLanAccess;
+      _readOnly = preferences.readOnly;
+      _requireWriteConfirmation = preferences.requireWriteConfirmation;
       final storedToken = await _tokens.read();
       _token = storedToken != null && storedToken.length >= 32
           ? storedToken
@@ -291,21 +380,32 @@ final class McpServerController extends ChangeNotifier {
       _notify();
       return;
     }
-    final host = _hostFactory(
-      port: _port,
-      token: _token!,
-      drive: _drive,
-      writes: _writes,
-      language: _language,
-      onCall: _recordCall,
-    );
-    _host = host;
     try {
+      final lanAddresses = _allowLanAccess
+          ? normalizeMcpLanIpv4Addresses(await _lanAddressResolver())
+          : const <String>[];
+      if (_disposed) return;
+      final host = _hostFactory(
+        port: _port,
+        token: _token!,
+        drive: _drive,
+        writes: _writes,
+        access: McpAccessPolicy(
+          allowLanAccess: _allowLanAccess,
+          lanAddresses: List.unmodifiable(lanAddresses),
+          readOnly: _readOnly,
+          requireWriteConfirmation: _requireWriteConfirmation,
+        ),
+        language: _language,
+        onCall: _recordCall,
+      );
+      _host = host;
       await host.start();
       if (_disposed) {
         await host.stop();
         return;
       }
+      _lanAddresses = List.unmodifiable(lanAddresses);
       _status = McpServerStatus.running;
       _error = null;
     } catch (error, stack) {
@@ -329,6 +429,7 @@ final class McpServerController extends ChangeNotifier {
   Future<void> _stopHost() async {
     final host = _host;
     _host = null;
+    _lanAddresses = const [];
     if (host == null) return;
     try {
       await host.stop();
@@ -340,12 +441,7 @@ final class McpServerController extends ChangeNotifier {
   /// 端口只能在监听器关闭时修改；返回 false 表示校验失败或当前正在运行。
   Future<bool> setPort(int value) async {
     await restore();
-    if (!isValidMcpServerPort(value) ||
-        _busy ||
-        _host != null ||
-        _status == McpServerStatus.running ||
-        _status == McpServerStatus.starting ||
-        _status == McpServerStatus.stopping) {
+    if (!isValidMcpServerPort(value) || !canEditStoppedSettings) {
       return false;
     }
     try {
@@ -358,11 +454,50 @@ final class McpServerController extends ChangeNotifier {
       return false;
     }
     _port = value;
-    if (_enabled) {
-      _notify();
-      await _startHost();
-      return true;
+    if (_status == McpServerStatus.error) {
+      _status = McpServerStatus.stopped;
+      _error = null;
     }
+    _notify();
+    return true;
+  }
+
+  Future<bool> setAllowLanAccess(bool value) => _setStoppedAccessPreference(
+    persist: () => _preferences.setAllowLanAccess(value),
+    apply: () => _allowLanAccess = value,
+  );
+
+  Future<bool> setReadOnly(bool value) => _setStoppedAccessPreference(
+    persist: () => _preferences.setReadOnly(value),
+    apply: () => _readOnly = value,
+    rejectPending: true,
+  );
+
+  Future<bool> setRequireWriteConfirmation(bool value) =>
+      _setStoppedAccessPreference(
+        persist: () => _preferences.setRequireWriteConfirmation(value),
+        apply: () => _requireWriteConfirmation = value,
+        rejectPending: true,
+      );
+
+  Future<bool> _setStoppedAccessPreference({
+    required Future<void> Function() persist,
+    required void Function() apply,
+    bool rejectPending = false,
+  }) async {
+    await restore();
+    if (!_supported || !canEditStoppedSettings) return false;
+    try {
+      await persist();
+    } catch (error, stack) {
+      AppLog.instance.error('mcp', error, stack);
+      _status = McpServerStatus.error;
+      _error = McpServerError.storage;
+      _notify();
+      return false;
+    }
+    apply();
+    if (rejectPending) _writes.rejectPending();
     if (_status == McpServerStatus.error) {
       _status = McpServerStatus.stopped;
       _error = null;

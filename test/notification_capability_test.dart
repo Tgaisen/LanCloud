@@ -1,6 +1,19 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lancloud/core/mcp/mcp_drive_write_service.dart';
 import 'package:lancloud/core/notifications.dart';
 import 'package:lancloud/core/platform_capabilities.dart';
+import 'package:lancloud/core/window_attention.dart';
+
+final class _FakeWindowAttention implements WindowAttentionSink {
+  int requests = 0;
+  int stops = 0;
+
+  @override
+  void request() => requests += 1;
+
+  @override
+  void stop() => stops += 1;
+}
 
 void main() {
   group('NotificationService', () {
@@ -115,6 +128,36 @@ void main() {
         time: '刚刚',
       );
       await service.showWebdavBackupProgress();
+    });
+
+    test('MCP 待确认提醒会请求并停止窗口注意', () async {
+      final attention = _FakeWindowAttention();
+      final service = NotificationService(
+        capabilities: PlatformCapabilities.windows,
+        windowAttention: attention,
+      );
+      final plan = McpDrivePlan(
+        id: 'plan_attention',
+        accountId: 'acct_0123456789abcdef',
+        accountLabel: '测试账号',
+        status: McpDrivePlanStatus.pendingConfirmation,
+        actions: const [
+          McpDrivePlanAction(
+            kind: McpDriveChangeKind.createFolder,
+            parentId: '-1',
+            parentPath: [],
+            newName: '新文件夹',
+          ),
+        ],
+        createdAt: DateTime.utc(2026, 12, 20, 12),
+        expiresAt: DateTime.utc(2026, 12, 20, 12, 10),
+      );
+
+      await service.showMcpPlanPending(plan);
+      await service.clearMcpPlanPending();
+
+      expect(attention.requests, 1);
+      expect(attention.stops, 1);
     });
   });
 }

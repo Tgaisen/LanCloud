@@ -11,9 +11,10 @@ import '../../l10n/app_localizations.dart';
 import 'mcp_drive_service.dart';
 import 'mcp_drive_write_service.dart';
 import 'mcp_local_host.dart';
+import 'mcp_network.dart';
 
 const String _accountIdPattern = r'^acct_[0-9a-f]{16}$';
-const Set<String> _allowedHosts = {'127.0.0.1', 'localhost'};
+const Set<String> _loopbackHosts = {'127.0.0.1', 'localhost'};
 
 /// 使用 mcp_dart 承载协议；网盘权限与业务语义仍全部留在 [McpDriveService]。
 final class McpDartHost implements McpLocalHost {
@@ -22,26 +23,52 @@ final class McpDartHost implements McpLocalHost {
     required String token,
     required McpDriveService drive,
     required McpDriveWriteService writes,
+    bool allowLanAccess = false,
+    List<String> lanAddresses = const [],
+    bool readOnly = false,
+    bool requireWriteConfirmation = true,
     String Function()? language,
     required void Function(McpToolInvocation invocation) onCall,
-  }) =>
-      McpDartHost._(port, token, drive, writes, language ?? () => 'zh', onCall);
+  }) => McpDartHost._(
+    port,
+    token,
+    drive,
+    writes,
+    allowLanAccess,
+    lanAddresses,
+    readOnly,
+    requireWriteConfirmation,
+    language ?? () => 'zh',
+    onCall,
+  );
 
   McpDartHost._(
     int port,
     this._token,
     this._drive,
     this._writes,
+    this._allowLanAccess,
+    List<String> lanAddresses,
+    this._readOnly,
+    this._requireWriteConfirmation,
     this._language,
     this._onCall,
   ) {
+    final allowedLanHosts = _allowLanAccess
+        ? normalizeMcpLanIpv4Addresses(lanAddresses)
+        : const <String>[];
+    final allowedHosts = <String>{
+      ..._loopbackHosts,
+      if (_allowLanAccess) ...allowedLanHosts,
+      if (_allowLanAccess) Platform.localHostname.toLowerCase(),
+    };
     _server = StreamableMcpServer(
       serverFactory: (_) => _createServer(),
-      host: '127.0.0.1',
+      host: _allowLanAccess ? mcpAnyIpv4BindAddress : mcpLoopbackBindAddress,
       port: port,
       path: '/mcp',
       authenticationHandler: _authenticate,
-      allowedHosts: _allowedHosts,
+      allowedHosts: allowedHosts,
       // 浏览器 Origin 在鉴权入口一律拒绝；此占位值关闭 SDK 对任意回环网页的
       // 默认 CORS 放行。
       allowedOrigins: const {'https://browser-access-disabled.invalid'},
@@ -55,6 +82,9 @@ final class McpDartHost implements McpLocalHost {
   final String _token;
   final McpDriveService _drive;
   final McpDriveWriteService _writes;
+  final bool _allowLanAccess;
+  final bool _readOnly;
+  final bool _requireWriteConfirmation;
   final String Function() _language;
   final void Function(McpToolInvocation invocation) _onCall;
   late final StreamableMcpServer _server;
@@ -89,6 +119,14 @@ final class McpDartHost implements McpLocalHost {
         errorDescription: l10n.mcpErrorBrowserOriginNotAllowed,
       );
     }
+    final remoteAddress = request.connectionInfo?.remoteAddress;
+    if (remoteAddress == null ||
+        !isMcpAllowedClientAddress(
+          remoteAddress,
+          allowLanAccess: _allowLanAccess,
+        )) {
+      return const StreamableMcpAuthenticationResult.unauthorized();
+    }
     final values = request.headers[HttpHeaders.authorizationHeader];
     if (values == null || values.length != 1) {
       return const StreamableMcpAuthenticationResult.unauthorized();
@@ -110,13 +148,18 @@ final class McpDartHost implements McpLocalHost {
 
   McpServer _createServer() {
     final l10n = _localizations();
+    final instructions = _readOnly
+        ? l10n.mcpInstructionsReadOnly
+        : _requireWriteConfirmation
+        ? l10n.mcpInstructions
+        : l10n.mcpInstructionsNoConfirmation;
     final server = McpServer(
       const Implementation(name: 'lancloud', version: appVersion),
       options: McpServerOptions(
         capabilities: const ServerCapabilities(
           tools: ServerCapabilitiesTools(),
         ),
-        instructions: l10n.mcpInstructions,
+        instructions: instructions,
       ),
     );
     _registerTools(server, l10n);
@@ -280,114 +323,121 @@ final class McpDartHost implements McpLocalHost {
       }),
     );
 
-    server.registerTool(
-      'prepare_drive_plan',
-      title: l10n.mcpToolTitlePrepareDrivePlan,
-      description: l10n.mcpToolDescPrepareDrivePlan,
-      inputSchema: JsonSchema.object(
-        properties: {
-          'account_id': JsonSchema.string(
-            pattern: _accountIdPattern,
-            description: l10n.mcpArgAccountId,
-          ),
-          'actions': JsonSchema.array(
-            minItems: 1,
-            maxItems: 20,
-            items: JsonSchema.object(
-              properties: {
-                'type': JsonSchema.string(
-                  enumValues: [
-                    'create_folder',
-                    'rename_folder',
-                    'rename_file',
-                    'move_file',
-                  ],
-                ),
-                'parent_id': JsonSchema.string(minLength: 1, maxLength: 128),
-                'item_id': JsonSchema.string(minLength: 1, maxLength: 128),
-                'target_folder_id': JsonSchema.string(
-                  minLength: 1,
-                  maxLength: 128,
-                ),
-                'new_name': JsonSchema.string(minLength: 1, maxLength: 100),
-                'description': JsonSchema.string(maxLength: 1000),
-              },
-              required: const ['type'],
-              additionalProperties: false,
+    if (!_readOnly) {
+      server.registerTool(
+        'prepare_drive_plan',
+        title: l10n.mcpToolTitlePrepareDrivePlan,
+        description: _requireWriteConfirmation
+            ? l10n.mcpToolDescPrepareDrivePlan
+            : l10n.mcpToolDescPrepareDrivePlanNoConfirmation,
+        inputSchema: JsonSchema.object(
+          properties: {
+            'account_id': JsonSchema.string(
+              pattern: _accountIdPattern,
+              description: l10n.mcpArgAccountId,
             ),
-          ),
-        },
-        required: const ['actions'],
-        additionalProperties: false,
-      ),
-      annotations: const ToolAnnotations(
-        readOnlyHint: false,
-        destructiveHint: false,
-        idempotentHint: false,
-        openWorldHint: true,
-      ),
-      callback: (args, extra) => _safeCall('prepare_drive_plan', () async {
-        final plan = await _writes.prepare(
-          accountId: _optionalString(args, 'account_id'),
-          actions: _parseActionRequests(args['actions']),
-        );
-        return _structured(_planJson(_localizations(), plan));
-      }),
-    );
-
-    server.registerTool(
-      'get_drive_plan',
-      title: l10n.mcpToolTitleGetDrivePlan,
-      description: l10n.mcpToolDescGetDrivePlan,
-      inputSchema: JsonSchema.object(
-        properties: {
-          'plan_id': JsonSchema.string(minLength: 1, maxLength: 128),
-        },
-        required: const ['plan_id'],
-        additionalProperties: false,
-      ),
-      annotations: const ToolAnnotations(
-        readOnlyHint: true,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: false,
-      ),
-      callback: (args, extra) => _safeCall('get_drive_plan', () {
-        final plan = _writes.getPlan(_requiredString(args, 'plan_id'));
-        return _structured(_planJson(_localizations(), plan));
-      }),
-    );
-
-    server.registerTool(
-      'apply_drive_plan',
-      title: l10n.mcpToolTitleApplyDrivePlan,
-      description: l10n.mcpToolDescApplyDrivePlan,
-      inputSchema: JsonSchema.object(
-        properties: {
-          'plan_id': JsonSchema.string(minLength: 1, maxLength: 128),
-        },
-        required: const ['plan_id'],
-        additionalProperties: false,
-      ),
-      annotations: const ToolAnnotations(
-        readOnlyHint: false,
-        destructiveHint: false,
-        idempotentHint: false,
-        openWorldHint: true,
-      ),
-      callback: (args, extra) => _safeCall('apply_drive_plan', () async {
-        final result = await _writes.apply(_requiredString(args, 'plan_id'));
-        final payload = _planJson(_localizations(), result.plan);
-        if (result.plan.status == McpDrivePlanStatus.completedWithErrors) {
-          return CallToolResult(
-            content: [TextContent(text: jsonEncode(payload))],
-            structuredContent: payload,
-            isError: true,
+            'actions': JsonSchema.array(
+              minItems: 1,
+              maxItems: 20,
+              items: JsonSchema.object(
+                properties: {
+                  'type': JsonSchema.string(
+                    enumValues: [
+                      'create_folder',
+                      'rename_folder',
+                      'rename_file',
+                      'move_file',
+                    ],
+                  ),
+                  'parent_id': JsonSchema.string(minLength: 1, maxLength: 128),
+                  'item_id': JsonSchema.string(minLength: 1, maxLength: 128),
+                  'target_folder_id': JsonSchema.string(
+                    minLength: 1,
+                    maxLength: 128,
+                  ),
+                  'new_name': JsonSchema.string(minLength: 1, maxLength: 100),
+                  'description': JsonSchema.string(maxLength: 1000),
+                },
+                required: const ['type'],
+                additionalProperties: false,
+              ),
+            ),
+          },
+          required: const ['actions'],
+          additionalProperties: false,
+        ),
+        annotations: const ToolAnnotations(
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: false,
+          openWorldHint: true,
+        ),
+        callback: (args, extra) => _safeCall('prepare_drive_plan', () async {
+          final plan = await _writes.prepare(
+            accountId: _optionalString(args, 'account_id'),
+            actions: _parseActionRequests(args['actions']),
+            requireConfirmation: _requireWriteConfirmation,
           );
-        }
-        return _structured(payload);
-      }),
-    );
+          return _structured(_planJson(_localizations(), plan));
+        }),
+      );
+
+      server.registerTool(
+        'get_drive_plan',
+        title: l10n.mcpToolTitleGetDrivePlan,
+        description: l10n.mcpToolDescGetDrivePlan,
+        inputSchema: JsonSchema.object(
+          properties: {
+            'plan_id': JsonSchema.string(minLength: 1, maxLength: 128),
+          },
+          required: const ['plan_id'],
+          additionalProperties: false,
+        ),
+        annotations: const ToolAnnotations(
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+        ),
+        callback: (args, extra) => _safeCall('get_drive_plan', () {
+          final plan = _writes.getPlan(_requiredString(args, 'plan_id'));
+          return _structured(_planJson(_localizations(), plan));
+        }),
+      );
+
+      server.registerTool(
+        'apply_drive_plan',
+        title: l10n.mcpToolTitleApplyDrivePlan,
+        description: _requireWriteConfirmation
+            ? l10n.mcpToolDescApplyDrivePlan
+            : l10n.mcpToolDescApplyDrivePlanNoConfirmation,
+        inputSchema: JsonSchema.object(
+          properties: {
+            'plan_id': JsonSchema.string(minLength: 1, maxLength: 128),
+          },
+          required: const ['plan_id'],
+          additionalProperties: false,
+        ),
+        annotations: const ToolAnnotations(
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: false,
+          openWorldHint: true,
+        ),
+        callback: (args, extra) => _safeCall('apply_drive_plan', () async {
+          final result = await _writes.apply(_requiredString(args, 'plan_id'));
+          final payload = _planJson(_localizations(), result.plan);
+          if (result.plan.status == McpDrivePlanStatus.completedWithErrors) {
+            return CallToolResult(
+              content: [TextContent(text: jsonEncode(payload))],
+              structuredContent: payload,
+              isError: true,
+            );
+          }
+          return _structured(payload);
+        }),
+      );
+    }
   }
 
   Future<CallToolResult> _safeCall(

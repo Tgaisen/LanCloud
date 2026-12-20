@@ -12,8 +12,11 @@ import 'package:path_provider/path_provider.dart';
 
 import '../l10n/l10n.dart';
 import 'app_info.dart';
+import 'mcp/mcp_drive_write_service.dart';
+import 'mcp/mcp_plan_attention.dart';
 import 'platform_capabilities.dart';
 import 'platform_support.dart';
+import 'window_attention.dart';
 
 enum NotificationActionKind { transfers, openFile, favoriteFolder }
 
@@ -152,13 +155,20 @@ class NotificationAction {
 /// 通知文案通过 [i18n] 跟随界面语言，由 RootShell 在每次构建时刷新；
 /// 初始化时也会按当前设置的语言加载一次。
 class NotificationService
-    implements TransferNotificationSink, WebdavBackupNotificationSink {
-  NotificationService({PlatformCapabilities? capabilities})
-    : _capabilities = capabilities ?? PlatformCapabilities.current;
+    implements
+        TransferNotificationSink,
+        WebdavBackupNotificationSink,
+        McpPlanAttentionSink {
+  NotificationService({
+    PlatformCapabilities? capabilities,
+    WindowAttentionSink? windowAttention,
+  }) : _capabilities = capabilities ?? PlatformCapabilities.current,
+       _windowAttention = windowAttention ?? const SystemWindowAttention();
 
   static final NotificationService instance = NotificationService();
 
   final PlatformCapabilities _capabilities;
+  final WindowAttentionSink _windowAttention;
 
   /// 当前平台是否有完整接线的本地通知实现。
   bool get supported => _capabilities.supportsLocalNotifications;
@@ -205,6 +215,8 @@ class NotificationService
   static const favoriteCheckProgressChannelId = 'favorites_check_progress';
   static const favoriteUpdateChannelId = 'favorites_updates';
   static const webdavBackupProgressChannelId = 'webdav_backup_progress';
+  static const mcpConfirmationChannelId = 'mcp_plan_confirmation';
+  static const int mcpPlanConfirmationNotificationId = 1170000000;
 
   /// Windows 通知在 HKCU\Software\Classes\AppUserModelId 下注册的标识，
   /// 决定通知里显示的应用名。
@@ -369,6 +381,17 @@ class NotificationService
           showBadge: false,
         ),
       );
+      await androidImpl?.createNotificationChannel(
+        AndroidNotificationChannel(
+          mcpConfirmationChannelId,
+          i18n?.mcpPlanNotificationTitle ?? 'MCP 写入操作待确认',
+          description: i18n?.mcpPlanNotificationTitle ?? 'MCP 写入操作待确认',
+          importance: Importance.defaultImportance,
+          playSound: true,
+          enableVibration: true,
+          showBadge: true,
+        ),
+      );
       _ready = true;
     } catch (_) {
       _ready = false;
@@ -413,6 +436,51 @@ class NotificationService
       return granted ?? true;
     } catch (_) {
       return false;
+    }
+  }
+
+  @override
+  Future<void> showMcpPlanPending(McpDrivePlan plan) async {
+    _windowAttention.request();
+    if (!_ready) return;
+    final strings = i18n;
+    final title = strings?.mcpPlanNotificationTitle ?? 'MCP 写入操作待确认';
+    final body =
+        strings?.mcpPlanNotificationBody(
+          plan.accountLabel,
+          plan.actions.length,
+        ) ??
+        '账号：${plan.accountLabel} · ${plan.actions.length} 项写入操作等待确认，请在 10 分钟内打开蓝云处理。';
+    try {
+      await _plugin.show(
+        id: mcpPlanConfirmationNotificationId,
+        title: title,
+        body: body,
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            mcpConfirmationChannelId,
+            title,
+            importance: Importance.defaultImportance,
+            priority: Priority.high,
+            playSound: true,
+            enableVibration: true,
+            autoCancel: true,
+          ),
+        ),
+      );
+    } catch (_) {
+      // 系统通知不可用时仍保留任务栏闪烁与应用内确认。
+    }
+  }
+
+  @override
+  Future<void> clearMcpPlanPending() async {
+    _windowAttention.stop();
+    if (!_ready) return;
+    try {
+      await _plugin.cancel(id: mcpPlanConfirmationNotificationId);
+    } catch (_) {
+      // 清理提醒失败不影响计划状态流转。
     }
   }
 

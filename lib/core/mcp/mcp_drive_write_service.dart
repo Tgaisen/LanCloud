@@ -224,6 +224,7 @@ final class McpDriveWriteService extends ChangeNotifier {
   Future<McpDrivePlan> prepare({
     String? accountId,
     required List<McpDriveActionRequest> actions,
+    bool requireConfirmation = true,
   }) {
     return _executor.run(() async {
       _expireIfNeeded();
@@ -402,10 +403,13 @@ final class McpDriveWriteService extends ChangeNotifier {
         id: _planIdGenerator(),
         accountId: publicAccountId,
         accountLabel: summary?.label ?? '当前账号',
-        status: McpDrivePlanStatus.pendingConfirmation,
+        status: requireConfirmation
+            ? McpDrivePlanStatus.pendingConfirmation
+            : McpDrivePlanStatus.approved,
         actions: List.unmodifiable(prepared),
         createdAt: now,
-        expiresAt: now.add(pendingTtl),
+        expiresAt: now.add(requireConfirmation ? pendingTtl : approvedTtl),
+        executionExpiresAt: requireConfirmation ? null : now.add(approvedTtl),
       );
       _current = _StoredPlan(accountUid: account.uid, plan: plan);
       _scheduleExpiry();
@@ -451,6 +455,16 @@ final class McpDriveWriteService extends ChangeNotifier {
     _expiryTimer?.cancel();
     _notify();
     return true;
+  }
+
+  /// 访问策略变化时使仍在等待确认的计划立即失效。
+  bool rejectPending() {
+    _expireIfNeeded();
+    final pending = _current?.plan;
+    if (pending?.status != McpDrivePlanStatus.pendingConfirmation) {
+      return false;
+    }
+    return reject(pending!.id);
   }
 
   Future<McpDrivePlanApplyResult> apply(String planId) async {

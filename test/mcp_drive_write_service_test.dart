@@ -156,6 +156,30 @@ void main() {
     expect(gateway.mutations, isEmpty);
   });
 
+  test('关闭二次确认时计划直接批准但仍须单独执行并遵守有效期', () async {
+    final plan = await writes.prepare(
+      requireConfirmation: false,
+      actions: const [
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.createFolder,
+          parentId: '-1',
+          newName: '免确认文件夹',
+        ),
+      ],
+    );
+
+    expect(plan.status, McpDrivePlanStatus.approved);
+    expect(plan.executionExpiresAt, now.add(const Duration(minutes: 5)));
+    expect(writes.pendingConfirmation, isNull);
+    expect(writes.reject(plan.id), isFalse);
+    expect(gateway.mutations, isEmpty);
+
+    final result = await writes.apply(plan.id);
+
+    expect(result.plan.status, McpDrivePlanStatus.completed);
+    expect(gateway.mutations, ['createFolder', '-1:免确认文件夹:']);
+  });
+
   test('确认后项目被外部修改时在执行前终止计划', () async {
     final plan = await writes.prepare(
       actions: const [

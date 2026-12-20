@@ -5,15 +5,22 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../core/mcp/mcp_drive_service.dart';
 import '../core/mcp/mcp_drive_write_service.dart';
+import '../core/mcp/mcp_plan_attention.dart';
+import '../core/notifications_provider.dart';
 import '../l10n/l10n.dart';
 import 'app_icons.dart';
 import 'common.dart';
 
 /// 在应用内承载 MCP 写计划确认，模型无法绕过或代替用户作答。
 class McpPlanApprovalHost extends ConsumerStatefulWidget {
-  const McpPlanApprovalHost({super.key, required this.child});
+  const McpPlanApprovalHost({
+    super.key,
+    required this.child,
+    this.attentionSink,
+  });
 
   final Widget child;
+  final McpPlanAttentionSink? attentionSink;
 
   @override
   ConsumerState<McpPlanApprovalHost> createState() =>
@@ -22,13 +29,17 @@ class McpPlanApprovalHost extends ConsumerStatefulWidget {
 
 class _McpPlanApprovalHostState extends ConsumerState<McpPlanApprovalHost> {
   McpDriveWriteService? _service;
+  McpPlanAttentionSink? _attentionSink;
   String? _dialogPlanId;
   bool _presenting = false;
   bool _dialogOpen = false;
+  bool _attentionActive = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _attentionSink =
+        widget.attentionSink ?? ref.read(notificationServiceProvider);
     final service = ref.read(mcpDriveWriteServiceProvider);
     if (identical(service, _service)) return;
     _service?.removeListener(_onServiceChanged);
@@ -40,6 +51,11 @@ class _McpPlanApprovalHostState extends ConsumerState<McpPlanApprovalHost> {
     if (!mounted) return;
     final pending = _service?.pendingConfirmation;
     if (pending == null) {
+      if (_attentionActive) {
+        _attentionActive = false;
+        final attention = _attentionSink;
+        if (attention != null) unawaited(attention.clearMcpPlanPending());
+      }
       _dialogPlanId = null;
       if (_dialogOpen) {
         setState(() => _dialogOpen = false);
@@ -51,6 +67,11 @@ class _McpPlanApprovalHostState extends ConsumerState<McpPlanApprovalHost> {
     if (_dialogPlanId == planId || _presenting) return;
     _dialogPlanId = planId;
     _presenting = true;
+    _attentionActive = true;
+    final attention = _attentionSink;
+    if (attention != null) {
+      unawaited(attention.showMcpPlanPending(pending.plan));
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_presentConfirmation(pending.plan));
     });
@@ -82,6 +103,11 @@ class _McpPlanApprovalHostState extends ConsumerState<McpPlanApprovalHost> {
   @override
   void dispose() {
     _service?.removeListener(_onServiceChanged);
+    if (_attentionActive) {
+      _attentionActive = false;
+      final attention = _attentionSink;
+      if (attention != null) unawaited(attention.clearMcpPlanPending());
+    }
     super.dispose();
   }
 

@@ -11,6 +11,22 @@ final class McpToolInvocation {
   final bool succeeded;
 }
 
+/// 启动 MCP 监听器时固化的访问策略；运行期间只能在关闭服务后修改。
+@immutable
+final class McpAccessPolicy {
+  const McpAccessPolicy({
+    this.allowLanAccess = false,
+    this.lanAddresses = const [],
+    this.readOnly = false,
+    this.requireWriteConfirmation = true,
+  });
+
+  final bool allowLanAccess;
+  final List<String> lanAddresses;
+  final bool readOnly;
+  final bool requireWriteConfirmation;
+}
+
 /// 本地 MCP 监听器的窄生命周期接口，便于测试控制器而不启动真实端口。
 abstract interface class McpLocalHost {
   /// 实际绑定的端口；配置为自动端口时可能与请求端口不同。
@@ -26,6 +42,7 @@ typedef McpHostFactory = McpLocalHost Function({
   required String token,
   required McpDriveService drive,
   required McpDriveWriteService writes,
+  required McpAccessPolicy access,
   required String Function() language,
   required void Function(McpToolInvocation invocation) onCall,
 });
