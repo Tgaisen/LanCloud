@@ -5957,12 +5957,6 @@ abstract class AppLocalizations {
   /// **'启用 MCP 服务'**
   String get mcpEnable;
 
-  /// No description provided for @mcpEnableSubtitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'关闭时不会监听任何端口'**
-  String get mcpEnableSubtitle;
-
   /// No description provided for @mcpStatusStopped.
   ///
   /// In zh, this message translates to:
@@ -6083,12 +6077,6 @@ abstract class AppLocalizations {
   /// **'请输入 1024 到 65535 之间的端口'**
   String get mcpPortInvalid;
 
-  /// No description provided for @mcpReadOnlyTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'查询与整理权限'**
-  String get mcpReadOnlyTitle;
-
   /// No description provided for @mcpReadOnlyHint.
   ///
   /// In zh, this message translates to:
@@ -6170,14 +6158,26 @@ abstract class AppLocalizations {
   /// No description provided for @mcpRecentCalls.
   ///
   /// In zh, this message translates to:
-  /// **'本次调用记录'**
+  /// **'工具调用记录'**
   String get mcpRecentCalls;
 
   /// No description provided for @mcpCallHistorySection.
   ///
   /// In zh, this message translates to:
-  /// **'调用记录'**
+  /// **'工具'**
   String get mcpCallHistorySection;
+
+  /// No description provided for @mcpToolList.
+  ///
+  /// In zh, this message translates to:
+  /// **'工具列表'**
+  String get mcpToolList;
+
+  /// No description provided for @mcpToolListCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 个工具'**
+  String mcpToolListCount(int count);
 
   /// No description provided for @mcpCallHistoryEmpty.
   ///

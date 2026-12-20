@@ -98,8 +98,10 @@ Future<bool> showMcpPlanApprovalDialog(
         context: context,
         barrierDismissible: false,
         builder: (dialogContext) => AlertDialog(
-          icon: const Icon(Icons.edit_note),
-          title: Text(l10n.mcpPlanApprovalTitle),
+          title: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(l10n.mcpPlanApprovalTitle),
+          ),
           content: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
             child: SingleChildScrollView(

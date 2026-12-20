@@ -3198,9 +3198,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpEnable => '启用 MCP 服务';
 
   @override
-  String get mcpEnableSubtitle => '关闭时不会监听任何端口';
-
-  @override
   String get mcpStatusStopped => '已关闭';
 
   @override
@@ -3261,9 +3258,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpPortInvalid => '请输入 1024 到 65535 之间的端口';
 
   @override
-  String get mcpReadOnlyTitle => '查询与整理权限';
-
-  @override
   String get mcpReadOnlyHint =>
       '创建文件夹、重命名和移动文件都需要先生成计划并在蓝云中确认。不会删除、覆盖、分享、上传或下载文件。';
 
@@ -3304,10 +3298,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpToolApplyPlanSubtitle => '仅执行用户已确认且未过期的一次性计划';
 
   @override
-  String get mcpRecentCalls => '本次调用记录';
+  String get mcpRecentCalls => '工具调用记录';
 
   @override
-  String get mcpCallHistorySection => '调用记录';
+  String get mcpCallHistorySection => '工具';
+
+  @override
+  String get mcpToolList => '工具列表';
+
+  @override
+  String mcpToolListCount(int count) {
+    return '$count 个工具';
+  }
 
   @override
   String get mcpCallHistoryEmpty => '暂无记录';

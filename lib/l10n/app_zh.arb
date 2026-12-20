@@ -1910,7 +1910,6 @@
   "emailCopied": "已复制电子邮箱地址",
   "mcpServiceHint": "服务仅在蓝云运行期间开放，只监听本机回环地址，并要求访问令牌。读取操作可直接执行；创建、重命名和移动必须先由你在蓝云中确认。",
   "mcpEnable": "启用 MCP 服务",
-  "mcpEnableSubtitle": "关闭时不会监听任何端口",
   "mcpStatusStopped": "已关闭",
   "mcpStatusStarting": "正在启动",
   "mcpStatusRunning": "运行中，仅限本机访问",
@@ -1931,7 +1930,6 @@
   "mcpPort": "监听端口",
   "mcpPortDialogTitle": "修改 MCP 监听端口",
   "mcpPortInvalid": "请输入 1024 到 65535 之间的端口",
-  "mcpReadOnlyTitle": "查询与整理权限",
   "mcpReadOnlyHint": "创建文件夹、重命名和移动文件都需要先生成计划并在蓝云中确认。不会删除、覆盖、分享、上传或下载文件。",
   "mcpToolAccounts": "列出账号",
   "mcpToolAccountsSubtitle": "返回本地别名和临时账号标识，不返回 Cookie 或原始账号 ID",
@@ -1945,8 +1943,17 @@
   "mcpToolGetPlanSubtitle": "读取确认、执行或失败状态",
   "mcpToolApplyPlan": "执行已确认计划",
   "mcpToolApplyPlanSubtitle": "仅执行用户已确认且未过期的一次性计划",
-  "mcpRecentCalls": "本次调用记录",
-  "mcpCallHistorySection": "调用记录",
+  "mcpRecentCalls": "工具调用记录",
+  "mcpCallHistorySection": "工具",
+  "mcpToolList": "工具列表",
+  "mcpToolListCount": "{count} 个工具",
+  "@mcpToolListCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "mcpCallHistoryEmpty": "暂无记录",
   "mcpCallHistoryCount": "{count} 条记录",
   "@mcpCallHistoryCount": {

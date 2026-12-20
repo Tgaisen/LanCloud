@@ -145,7 +145,6 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
       listenable: controller,
       builder: (context, _) {
         final l10n = context.l10n;
-        final theme = Theme.of(context);
         final endpoint = controller.endpoint;
         final token = controller.token;
         final isError = controller.status == McpServerStatus.error;
@@ -163,14 +162,6 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
                 SwitchListTile(
                   secondary: const Icon(Icons.plug_connect),
                   title: Text(l10n.mcpEnable),
-                  subtitle: Text(
-                    controller.enabled
-                        ? mcpStatusLabel(l10n, controller)
-                        : '${l10n.mcpEnableSubtitle} · ${mcpStatusLabel(l10n, controller)}',
-                    style: isError
-                        ? TextStyle(color: theme.colorScheme.error)
-                        : null,
-                  ),
                   value: controller.enabled,
                   onChanged: controller.busy
                       ? null
@@ -232,6 +223,9 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
                             ),
                           ],
                         ),
+                  onTap: token.isEmpty || controller.busy
+                      ? null
+                      : () => unawaited(_rotateToken(controller)),
                 ),
                 ListTile(
                   leading: const Icon(Icons.tune),
@@ -257,14 +251,6 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
                           ),
                         ),
                 ),
-                ListTile(
-                  leading: const Icon(Icons.security),
-                  title: Text(l10n.mcpRotateToken),
-                  enabled: token.isNotEmpty && !controller.busy,
-                  onTap: token.isEmpty || controller.busy
-                      ? null
-                      : () => unawaited(_rotateToken(controller)),
-                ),
                 if (isError && controller.enabled)
                   ListTile(
                     leading: const Icon(Icons.refresh),
@@ -276,58 +262,16 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
                   ),
               ],
             ),
-            M3eSectionHeader(l10n.mcpReadOnlyTitle),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-              child: InfoHintCard(text: l10n.mcpReadOnlyHint),
-            ),
-            SegmentedList(
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.badge_outlined),
-                  title: Text(l10n.mcpToolAccounts),
-                  subtitle: Text(
-                    'list_accounts\n${l10n.mcpToolAccountsSubtitle}',
-                  ),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.folder_outlined),
-                  title: Text(l10n.mcpToolDrive),
-                  subtitle: Text(
-                    'list_drive_items\n${l10n.mcpToolDriveSubtitle}',
-                  ),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.description_outlined),
-                  title: Text(l10n.mcpToolItem),
-                  subtitle: Text('get_item\n${l10n.mcpToolItemSubtitle}'),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.edit_note),
-                  title: Text(l10n.mcpToolPreparePlan),
-                  subtitle: Text(
-                    'prepare_drive_plan\n${l10n.mcpToolPreparePlanSubtitle}',
-                  ),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.history),
-                  title: Text(l10n.mcpToolGetPlan),
-                  subtitle: Text(
-                    'get_drive_plan\n${l10n.mcpToolGetPlanSubtitle}',
-                  ),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.checklist),
-                  title: Text(l10n.mcpToolApplyPlan),
-                  subtitle: Text(
-                    'apply_drive_plan\n${l10n.mcpToolApplyPlanSubtitle}',
-                  ),
-                ),
-              ],
-            ),
             M3eSectionHeader(l10n.mcpCallHistorySection),
             SegmentedList(
               children: [
+                ListTile(
+                  leading: const Icon(Icons.checklist),
+                  title: Text(l10n.mcpToolList),
+                  subtitle: Text(l10n.mcpToolListCount(6)),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => unawaited(showMcpToolListSheet(context)),
+                ),
                 ListTile(
                   leading: const Icon(Icons.history),
                   title: Text(l10n.mcpRecentCalls),
@@ -336,7 +280,6 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
                         ? l10n.mcpCallHistoryEmpty
                         : l10n.mcpCallHistoryCount(historyCount),
                   ),
-                  trailing: const Icon(Icons.chevron_right),
                   onTap: () => unawaited(
                     showMcpCallHistorySheet(
                       context,
@@ -410,10 +353,7 @@ class _McpCallHistorySheet extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               header,
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                child: InfoHintCard(text: l10n.mcpNoCalls),
-              ),
+              EmptyHint(icon: Icons.history, text: l10n.mcpNoCalls),
             ],
           );
         }
@@ -460,6 +400,83 @@ class _McpCallHistorySheet extends ConsumerWidget {
           ],
         );
       },
+    );
+  }
+}
+
+Future<void> showMcpToolListSheet(BuildContext context) => showAppSheet<void>(
+  context,
+  fitContent: false,
+  maxHeightRatio: 0.82,
+  child: const _McpToolListSheet(),
+);
+
+class _McpToolListSheet extends StatelessWidget {
+  const _McpToolListSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Text(
+            l10n.mcpToolList,
+            style: context.m3eEmphasizedTheme.titleLarge,
+          ),
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.only(bottom: 16),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: InfoHintCard(text: l10n.mcpReadOnlyHint),
+              ),
+              SheetListGroup(
+                children: [
+                  ListTile(
+                    title: Text(l10n.mcpToolAccounts),
+                    subtitle: Text(
+                      'list_accounts\n${l10n.mcpToolAccountsSubtitle}',
+                    ),
+                  ),
+                  ListTile(
+                    title: Text(l10n.mcpToolDrive),
+                    subtitle: Text(
+                      'list_drive_items\n${l10n.mcpToolDriveSubtitle}',
+                    ),
+                  ),
+                  ListTile(
+                    title: Text(l10n.mcpToolItem),
+                    subtitle: Text('get_item\n${l10n.mcpToolItemSubtitle}'),
+                  ),
+                  ListTile(
+                    title: Text(l10n.mcpToolPreparePlan),
+                    subtitle: Text(
+                      'prepare_drive_plan\n${l10n.mcpToolPreparePlanSubtitle}',
+                    ),
+                  ),
+                  ListTile(
+                    title: Text(l10n.mcpToolGetPlan),
+                    subtitle: Text(
+                      'get_drive_plan\n${l10n.mcpToolGetPlanSubtitle}',
+                    ),
+                  ),
+                  ListTile(
+                    title: Text(l10n.mcpToolApplyPlan),
+                    subtitle: Text(
+                      'apply_drive_plan\n${l10n.mcpToolApplyPlanSubtitle}',
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

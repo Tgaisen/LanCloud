@@ -55,6 +55,19 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('确认整理网盘？'), findsOneWidget);
+    final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
+    expect(dialog.icon, isNull);
+    expect(
+      (dialog.title! as Align).alignment,
+      AlignmentDirectional.centerStart,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byIcon(Icons.edit_note),
+      ),
+      findsNothing,
+    );
     expect(find.text('在“根目录”中新建文件夹“新文件夹”'), findsOneWidget);
     await tester.tap(find.text('拒绝'));
     await tester.pumpAndSettle();

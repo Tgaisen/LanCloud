@@ -3339,9 +3339,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mcpEnable => 'Enable MCP server';
 
   @override
-  String get mcpEnableSubtitle => 'No port is opened while this is off';
-
-  @override
   String get mcpStatusStopped => 'Off';
 
   @override
@@ -3405,9 +3402,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mcpPortInvalid => 'Enter a port from 1024 to 65535';
 
   @override
-  String get mcpReadOnlyTitle => 'Read and organize permissions';
-
-  @override
   String get mcpReadOnlyHint =>
       'Creating folders, renaming, and moving files require a prepared plan confirmed inside LanCloud. Deletion, overwrite, sharing, uploads, and downloads are unavailable.';
 
@@ -3454,10 +3448,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Runs only a one-time plan approved by the user before it expires';
 
   @override
-  String get mcpRecentCalls => 'This run\'s calls';
+  String get mcpRecentCalls => 'Tool call history';
 
   @override
-  String get mcpCallHistorySection => 'Call history';
+  String get mcpCallHistorySection => 'Tools';
+
+  @override
+  String get mcpToolList => 'Tool list';
+
+  @override
+  String mcpToolListCount(int count) {
+    return '$count tools';
+  }
 
   @override
   String get mcpCallHistoryEmpty => 'No records';
