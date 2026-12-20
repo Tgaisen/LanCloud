@@ -26,5 +26,6 @@ typedef McpHostFactory = McpLocalHost Function({
   required String token,
   required McpDriveService drive,
   required McpDriveWriteService writes,
+  required String Function() language,
   required void Function(McpToolInvocation invocation) onCall,
 });

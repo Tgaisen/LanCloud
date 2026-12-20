@@ -108,6 +108,7 @@ final class AppEnvironment {
     preferences: SharedPreferencesMcpServerStore(),
     tokens: const SecureMcpTokenStore(),
     supported: PlatformCapabilities.current.supportsMcpServer,
+    language: () => languageClipboardSettings.language,
   );
 
   late final AccountLogin accountLogin = AccountLogin(

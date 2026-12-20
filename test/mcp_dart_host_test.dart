@@ -1,10 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show Locale;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/core/mcp/mcp_dart_host.dart';
 import 'package:lancloud/core/mcp/mcp_drive_service.dart';
 import 'package:lancloud/core/mcp/mcp_drive_write_service.dart';
+import 'package:lancloud/l10n/app_localizations.dart';
 
 import 'support/mcp_test_support.dart';
 
@@ -17,6 +19,9 @@ void main() {
       activeUid: 'uid-1',
     );
     final calls = <String>[];
+    var languageSetting = 'en';
+    final en = lookupAppLocalizations(const Locale('en'));
+    final zh = lookupAppLocalizations(const Locale('zh'));
     final reads = McpDriveService(gateway);
     final writes = McpDriveWriteService(gateway: gateway, reads: reads);
     addTearDown(writes.dispose);
@@ -26,6 +31,7 @@ void main() {
       token: token,
       drive: reads,
       writes: writes,
+      language: () => languageSetting,
       onCall: (call) => calls.add(call.toolName),
     );
     await server.start();
@@ -78,6 +84,7 @@ void main() {
       (initializeResult['serverInfo'] as Map<dynamic, dynamic>)['name'],
       'lancloud',
     );
+    expect(initializeResult['instructions'], en.mcpInstructions);
 
     final notification = await _post(
       client,
@@ -109,6 +116,11 @@ void main() {
       'get_drive_plan',
       'apply_drive_plan',
     ]);
+    final firstTool =
+        ((listResult['tools'] as List<dynamic>).first as Map<dynamic, dynamic>)
+            .cast<String, dynamic>();
+    expect(firstTool['title'], en.mcpToolTitleListAccounts);
+    expect(firstTool['description'], en.mcpToolDescListAccounts);
 
     final called = await _post(
       client,
@@ -167,6 +179,7 @@ void main() {
     final planId = planJson['plan_id'] as String;
     expect(planJson['status'], 'pending_confirmation');
 
+    languageSetting = 'zh';
     final unconfirmed = await _post(
       client,
       endpoint,
@@ -189,7 +202,10 @@ void main() {
     expect(
       (unconfirmedResult['structuredContent']
           as Map<dynamic, dynamic>)['error'],
-      containsPair('code', 'confirmation_required'),
+      allOf(
+        containsPair('code', 'confirmation_required'),
+        containsPair('message', zh.mcpErrorConfirmationRequired),
+      ),
     );
     expect(gateway.mutations, isEmpty);
 
@@ -218,12 +234,103 @@ void main() {
             .cast<String, dynamic>();
     expect(appliedJson['status'], 'completed');
     expect(gateway.mutations, ['createFolder', '-1:协议测试文件夹:']);
+
+    languageSetting = 'en';
+    final finished = await _post(
+      client,
+      endpoint,
+      {
+        'jsonrpc': '2.0',
+        'id': 7,
+        'method': 'tools/call',
+        'params': {
+          'name': 'apply_drive_plan',
+          'arguments': {'plan_id': planId},
+        },
+      },
+      token: token,
+      sessionId: sessionId,
+    );
+    final finishedResult =
+        (_jsonObject(finished.body)['result'] as Map<dynamic, dynamic>)
+            .cast<String, dynamic>();
+    expect(
+      (finishedResult['structuredContent'] as Map<dynamic, dynamic>)['error'],
+      allOf(
+        containsPair('code', 'plan_finished'),
+        containsPair('message', en.mcpErrorPlanFinished),
+      ),
+    );
     expect(calls, [
       'list_accounts',
       'prepare_drive_plan',
       'apply_drive_plan',
       'apply_drive_plan',
+      'apply_drive_plan',
     ]);
+  });
+
+  test('MCP 工具错误消息跟随当前界面语言且保留稳定错误码', () {
+    final zh = lookupAppLocalizations(const Locale('zh'));
+    final en = lookupAppLocalizations(const Locale('en'));
+    final messages = <(String, String, String)>[
+      ('busy', zh.mcpErrorBusy, en.mcpErrorBusy),
+      ('no_account', zh.mcpErrorNoAccount, en.mcpErrorNoAccount),
+      (
+        'no_active_account',
+        zh.mcpErrorNoActiveAccount,
+        en.mcpErrorNoActiveAccount,
+      ),
+      (
+        'account_not_found',
+        zh.mcpErrorAccountNotFound,
+        en.mcpErrorAccountNotFound,
+      ),
+      (
+        'invalid_arguments',
+        zh.mcpErrorInvalidArguments,
+        en.mcpErrorInvalidArguments,
+      ),
+      ('item_not_found', zh.mcpErrorItemNotFound, en.mcpErrorItemNotFound),
+      (
+        'plan_in_progress',
+        zh.mcpErrorPlanInProgress,
+        en.mcpErrorPlanInProgress,
+      ),
+      ('duplicate_item', zh.mcpErrorDuplicateItem, en.mcpErrorDuplicateItem),
+      ('no_change', zh.mcpErrorNoChange, en.mcpErrorNoChange),
+      ('plan_not_found', zh.mcpErrorPlanNotFound, en.mcpErrorPlanNotFound),
+      (
+        'confirmation_required',
+        zh.mcpErrorConfirmationRequired,
+        en.mcpErrorConfirmationRequired,
+      ),
+      ('plan_rejected', zh.mcpErrorPlanRejected, en.mcpErrorPlanRejected),
+      ('plan_expired', zh.mcpErrorPlanExpired, en.mcpErrorPlanExpired),
+      ('plan_finished', zh.mcpErrorPlanFinished, en.mcpErrorPlanFinished),
+      (
+        'preflight_failed',
+        zh.mcpErrorPreflightFailed,
+        en.mcpErrorPreflightFailed,
+      ),
+      ('plan_stale', zh.mcpErrorPlanStale, en.mcpErrorPlanStale),
+      (
+        'membership_required',
+        zh.mcpErrorMembershipRequired,
+        en.mcpErrorMembershipRequired,
+      ),
+      ('upstream_failed', zh.mcpErrorUpstreamFailed, en.mcpErrorUpstreamFailed),
+      (
+        'operation_failed',
+        zh.mcpErrorOperationFailed,
+        en.mcpErrorOperationFailed,
+      ),
+    ];
+
+    for (final (code, chinese, english) in messages) {
+      expect(mcpErrorMessage(zh, code), chinese, reason: code);
+      expect(mcpErrorMessage(en, code), english, reason: code);
+    }
   });
 }
 

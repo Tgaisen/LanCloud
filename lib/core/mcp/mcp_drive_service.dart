@@ -55,13 +55,16 @@ abstract interface class McpDriveGateway {
 }
 
 final class McpDriveException implements Exception {
-  const McpDriveException(this.code, this.message);
+  const McpDriveException(this.code, [this.diagnostic = '']);
 
+  /// 稳定的机器错误码；对外消息由 MCP 适配层按界面语言生成。
   final String code;
-  final String message;
+
+  /// 仅用于本地日志与调试，不直接返回给 MCP 客户端。
+  final String diagnostic;
 
   @override
-  String toString() => '$code: $message';
+  String toString() => diagnostic.isEmpty ? code : '$code: $diagnostic';
 }
 
 final class McpAccountSummary {

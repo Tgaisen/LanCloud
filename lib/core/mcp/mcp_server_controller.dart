@@ -97,12 +97,14 @@ McpLocalHost _createMcpHost({
   required String token,
   required McpDriveService drive,
   required McpDriveWriteService writes,
+  required String Function() language,
   required void Function(McpToolInvocation invocation) onCall,
 }) => McpDartHost(
   port: port,
   token: token,
   drive: drive,
   writes: writes,
+  language: language,
   onCall: onCall,
 );
 
@@ -114,6 +116,7 @@ final class McpServerController extends ChangeNotifier {
     required McpServerPreferencesStore preferences,
     required McpTokenStore tokens,
     bool supported = true,
+    String Function()? language,
     String Function()? tokenGenerator,
     McpHostFactory? hostFactory,
   }) => McpServerController._(
@@ -122,6 +125,7 @@ final class McpServerController extends ChangeNotifier {
     preferences,
     tokens,
     supported,
+    language ?? () => 'zh',
     tokenGenerator ?? generateMcpAccessToken,
     hostFactory ?? _createMcpHost,
   );
@@ -132,6 +136,7 @@ final class McpServerController extends ChangeNotifier {
     this._preferences,
     this._tokens,
     this._supported,
+    this._language,
     this._tokenGenerator,
     this._hostFactory,
   );
@@ -141,6 +146,7 @@ final class McpServerController extends ChangeNotifier {
   final McpServerPreferencesStore _preferences;
   final McpTokenStore _tokens;
   final bool _supported;
+  final String Function() _language;
   final String Function() _tokenGenerator;
   final McpHostFactory _hostFactory;
 
@@ -290,6 +296,7 @@ final class McpServerController extends ChangeNotifier {
       token: _token!,
       drive: _drive,
       writes: _writes,
+      language: _language,
       onCall: _recordCall,
     );
     _host = host;

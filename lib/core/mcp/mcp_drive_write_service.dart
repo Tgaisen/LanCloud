@@ -84,7 +84,6 @@ final class McpDrivePlanActionResult {
     required this.succeeded,
     this.resultId,
     this.errorCode,
-    this.message,
   });
 
   final int index;
@@ -92,7 +91,6 @@ final class McpDrivePlanActionResult {
   final bool succeeded;
   final String? resultId;
   final String? errorCode;
-  final String? message;
 }
 
 final class McpDrivePlan {
@@ -107,7 +105,6 @@ final class McpDrivePlan {
     this.executionExpiresAt,
     this.results = const [],
     this.failureCode,
-    this.failureMessage,
   });
 
   final String id;
@@ -120,7 +117,6 @@ final class McpDrivePlan {
   final DateTime? executionExpiresAt;
   final List<McpDrivePlanActionResult> results;
   final String? failureCode;
-  final String? failureMessage;
 
   McpDrivePlan copyWith({
     McpDrivePlanStatus? status,
@@ -128,7 +124,6 @@ final class McpDrivePlan {
     DateTime? executionExpiresAt,
     List<McpDrivePlanActionResult>? results,
     String? failureCode,
-    String? failureMessage,
   }) => McpDrivePlan(
     id: id,
     accountId: accountId,
@@ -140,7 +135,6 @@ final class McpDrivePlan {
     executionExpiresAt: executionExpiresAt ?? this.executionExpiresAt,
     results: results ?? this.results,
     failureCode: failureCode ?? this.failureCode,
-    failureMessage: failureMessage ?? this.failureMessage,
   );
 }
 
@@ -498,7 +492,6 @@ final class McpDriveWriteService extends ChangeNotifier {
           final failed = applying.copyWith(
             status: McpDrivePlanStatus.failed,
             failureCode: error.code,
-            failureMessage: error.message,
           );
           _current = _StoredPlan(accountUid: stored.accountUid, plan: failed);
           _notify();
@@ -512,7 +505,6 @@ final class McpDriveWriteService extends ChangeNotifier {
           final failed = applying.copyWith(
             status: McpDrivePlanStatus.failed,
             failureCode: failure.code,
-            failureMessage: failure.message,
           );
           _current = _StoredPlan(accountUid: stored.accountUid, plan: failed);
           _notify();
@@ -540,8 +532,7 @@ final class McpDriveWriteService extends ChangeNotifier {
                 index: i,
                 kind: action.kind,
                 succeeded: false,
-                errorCode: failure.$1,
-                message: failure.$2,
+                errorCode: failure,
               ),
             );
           }
@@ -744,12 +735,12 @@ final class McpDriveWriteService extends ChangeNotifier {
     return description;
   }
 
-  (String, String) _executionFailure(Object error) {
+  String _executionFailure(Object error) {
     if (error is LanzouException &&
         error.code == LanzouErrorCode.renameRequiresMembership) {
-      return ('membership_required', '重命名文件需要蓝奏云会员。');
+      return 'membership_required';
     }
-    return ('upstream_failed', '蓝奏云拒绝了该操作，请稍后在蓝云中检查结果。');
+    return 'upstream_failed';
   }
 
   void _expireIfNeeded() {
