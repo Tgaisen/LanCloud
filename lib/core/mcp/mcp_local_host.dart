@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'mcp_drive_service.dart';
+import 'mcp_drive_write_service.dart';
 
 @immutable
 final class McpToolInvocation {
@@ -24,5 +25,6 @@ typedef McpHostFactory = McpLocalHost Function({
   required int port,
   required String token,
   required McpDriveService drive,
+  required McpDriveWriteService writes,
   required void Function(McpToolInvocation invocation) onCall,
 });

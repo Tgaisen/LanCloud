@@ -82,4 +82,4 @@ String formatBuildTimeForDisplay(String raw) {
 }
 
 /// 用户协议 / 隐私政策版本：条款有实质修改时 +1，会重新请求用户同意。
-const int termsVersion = 2;
+const int termsVersion = 3;

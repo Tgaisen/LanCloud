@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/core/mcp/mcp_dart_host.dart';
 import 'package:lancloud/core/mcp/mcp_drive_service.dart';
+import 'package:lancloud/core/mcp/mcp_drive_write_service.dart';
 
 import 'support/mcp_test_support.dart';
 
@@ -16,11 +17,15 @@ void main() {
       activeUid: 'uid-1',
     );
     final calls = <String>[];
+    final reads = McpDriveService(gateway);
+    final writes = McpDriveWriteService(gateway: gateway, reads: reads);
+    addTearDown(writes.dispose);
     const token = 'test-mcp-access-token-0123456789abcdef';
     final server = McpDartHost(
       port: 0,
       token: token,
-      drive: McpDriveService(gateway),
+      drive: reads,
+      writes: writes,
       onCall: (call) => calls.add(call.toolName),
     );
     await server.start();
@@ -96,7 +101,14 @@ void main() {
     final tools = (listResult['tools'] as List<dynamic>)
         .map((item) => (item as Map<dynamic, dynamic>)['name'])
         .toList();
-    expect(tools, ['list_accounts', 'list_drive_items', 'get_item']);
+    expect(tools, [
+      'list_accounts',
+      'list_drive_items',
+      'get_item',
+      'prepare_drive_plan',
+      'get_drive_plan',
+      'apply_drive_plan',
+    ]);
 
     final called = await _post(
       client,
@@ -122,7 +134,96 @@ void main() {
         .cast<String, dynamic>();
     expect(account['label'], '测试账号');
     expect(account['id'], matches(RegExp(r'^acct_[0-9a-f]{16}$')));
-    expect(calls, ['list_accounts']);
+    final prepared = await _post(
+      client,
+      endpoint,
+      const {
+        'jsonrpc': '2.0',
+        'id': 4,
+        'method': 'tools/call',
+        'params': {
+          'name': 'prepare_drive_plan',
+          'arguments': {
+            'actions': [
+              {
+                'type': 'create_folder',
+                'parent_id': '-1',
+                'new_name': '协议测试文件夹',
+              },
+            ],
+          },
+        },
+      },
+      token: token,
+      sessionId: sessionId,
+    );
+    final preparedResult =
+        (_jsonObject(prepared.body)['result'] as Map<dynamic, dynamic>)
+            .cast<String, dynamic>();
+    expect(preparedResult['isError'], isNot(true));
+    final planJson =
+        (preparedResult['structuredContent'] as Map<dynamic, dynamic>)
+            .cast<String, dynamic>();
+    final planId = planJson['plan_id'] as String;
+    expect(planJson['status'], 'pending_confirmation');
+
+    final unconfirmed = await _post(
+      client,
+      endpoint,
+      {
+        'jsonrpc': '2.0',
+        'id': 5,
+        'method': 'tools/call',
+        'params': {
+          'name': 'apply_drive_plan',
+          'arguments': {'plan_id': planId},
+        },
+      },
+      token: token,
+      sessionId: sessionId,
+    );
+    final unconfirmedResult =
+        (_jsonObject(unconfirmed.body)['result'] as Map<dynamic, dynamic>)
+            .cast<String, dynamic>();
+    expect(unconfirmedResult['isError'], isTrue);
+    expect(
+      (unconfirmedResult['structuredContent']
+          as Map<dynamic, dynamic>)['error'],
+      containsPair('code', 'confirmation_required'),
+    );
+    expect(gateway.mutations, isEmpty);
+
+    writes.approve(planId);
+    final applied = await _post(
+      client,
+      endpoint,
+      {
+        'jsonrpc': '2.0',
+        'id': 6,
+        'method': 'tools/call',
+        'params': {
+          'name': 'apply_drive_plan',
+          'arguments': {'plan_id': planId},
+        },
+      },
+      token: token,
+      sessionId: sessionId,
+    );
+    final appliedResult =
+        (_jsonObject(applied.body)['result'] as Map<dynamic, dynamic>)
+            .cast<String, dynamic>();
+    expect(appliedResult['isError'], isNot(true));
+    final appliedJson =
+        (appliedResult['structuredContent'] as Map<dynamic, dynamic>)
+            .cast<String, dynamic>();
+    expect(appliedJson['status'], 'completed');
+    expect(gateway.mutations, ['createFolder', '-1:协议测试文件夹:']);
+    expect(calls, [
+      'list_accounts',
+      'prepare_drive_plan',
+      'apply_drive_plan',
+      'apply_drive_plan',
+    ]);
   });
 }
 

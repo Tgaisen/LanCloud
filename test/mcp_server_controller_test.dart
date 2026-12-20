@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/core/mcp/mcp_drive_service.dart';
+import 'package:lancloud/core/mcp/mcp_drive_write_service.dart';
 import 'package:lancloud/core/mcp/mcp_local_host.dart';
 import 'package:lancloud/core/mcp/mcp_server_controller.dart';
 
@@ -7,6 +8,7 @@ import 'support/mcp_test_support.dart';
 
 void main() {
   late McpDriveService drive;
+  late McpDriveWriteService writes;
   late MemoryMcpPreferencesStore preferences;
   late MemoryMcpTokenStore tokens;
   late List<FakeMcpHost> hosts;
@@ -17,11 +19,18 @@ void main() {
   McpServerController create() {
     return McpServerController(
       drive: drive,
+      writes: writes,
       preferences: preferences,
       tokens: tokens,
       tokenGenerator: () => 'token-${++tokenSequence}'.padRight(40, 'x'),
       hostFactory:
-          ({required port, required token, required drive, required onCall}) {
+          ({
+            required port,
+            required token,
+            required drive,
+            required writes,
+            required onCall,
+          }) {
             final host = FakeMcpHost(
               requestedPort: port,
               token: token,
@@ -35,7 +44,9 @@ void main() {
   }
 
   setUp(() {
-    drive = McpDriveService(FakeMcpDriveGateway());
+    final gateway = FakeMcpDriveGateway();
+    drive = McpDriveService(gateway);
+    writes = McpDriveWriteService(gateway: gateway, reads: drive);
     preferences = MemoryMcpPreferencesStore(port: 19001);
     tokens = MemoryMcpTokenStore();
     hosts = [];

@@ -3333,7 +3333,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpServiceHint =>
-      'The service runs only while LanCloud is open, listens only on the local loopback address, and requires an access token. When enabled, external AI agents can read drive information from signed-in accounts.';
+      'The service runs only while LanCloud is open, listens only on the local loopback address, and requires an access token. Reads run directly; creating, renaming, and moving require your confirmation inside LanCloud.';
 
   @override
   String get mcpEnable => 'Enable MCP server';
@@ -3408,11 +3408,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mcpPortInvalid => 'Enter a port from 1024 to 65535';
 
   @override
-  String get mcpReadOnlyTitle => 'Available capabilities';
+  String get mcpReadOnlyTitle => 'Read and organize permissions';
 
   @override
   String get mcpReadOnlyHint =>
-      'This first version is read-only. It cannot create, move, rename, delete, upload, or download files.';
+      'Creating folders, renaming, and moving files require a prepared plan confirmed inside LanCloud. Deletion, overwrite, sharing, uploads, and downloads are unavailable.';
 
   @override
   String get mcpToolAccounts => 'List accounts';
@@ -3436,6 +3436,27 @@ class AppLocalizationsEn extends AppLocalizations {
       'Reads details for a file or folder by parent and item ID';
 
   @override
+  String get mcpToolPreparePlan => 'Prepare an organize plan';
+
+  @override
+  String get mcpToolPreparePlanSubtitle =>
+      'Validates changes and raises an in-app confirmation without modifying the drive';
+
+  @override
+  String get mcpToolGetPlan => 'Get plan status';
+
+  @override
+  String get mcpToolGetPlanSubtitle =>
+      'Reads confirmation, execution, or failure state';
+
+  @override
+  String get mcpToolApplyPlan => 'Apply an approved plan';
+
+  @override
+  String get mcpToolApplyPlanSubtitle =>
+      'Runs only a one-time plan approved by the user before it expires';
+
+  @override
   String get mcpRecentCalls => 'Recent calls';
 
   @override
@@ -3455,10 +3476,55 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mcpRetry => 'Retry startup';
 
   @override
+  String get mcpPlanApprovalTitle => 'Organize your drive?';
+
+  @override
+  String mcpPlanApprovalAccount(String account) {
+    return 'Account: $account';
+  }
+
+  @override
+  String get mcpPlanApprovalWarning =>
+      'LanCloud will apply these changes in order. Check the account, item names, and destinations.';
+
+  @override
+  String get mcpPlanApprove => 'Apply changes';
+
+  @override
+  String get mcpPlanReject => 'Reject';
+
+  @override
+  String get mcpRootFolder => 'Root folder';
+
+  @override
+  String mcpPlanCreateFolder(String parent, String name) {
+    return 'Create folder “$name” in “$parent”';
+  }
+
+  @override
+  String mcpPlanRenameFolder(String oldName, String newName) {
+    return 'Rename folder “$oldName” to “$newName”';
+  }
+
+  @override
+  String mcpPlanRenameFile(String oldName, String newName) {
+    return 'Rename file “$oldName” to “$newName”';
+  }
+
+  @override
+  String mcpPlanMoveFile(String name, String source, String target) {
+    return 'Move file “$name” from “$source” to “$target”';
+  }
+
+  @override
+  String get mcpPlanMembershipHint =>
+      'Renaming files requires a LanZou membership; unsupported accounts will fail this item.';
+
+  @override
   String get termsBody =>
       'Terms of Service\n\n1. This is an unofficial third-party LanZou Cloud client for personal use. It is not affiliated with, authorized by, or endorsed by LanZou.\n\n2. You use your own LanZou account. Do not use this app to violate LanZou\'s terms, applicable laws, or the rights of others.\n\n3. The app is provided \"as is\", without warranty of any kind. Risks such as account restrictions, data loss, or failed uploads/downloads are yours to bear.\n\n4. The APIs used are collected from public and unofficial sources and may stop working at any time.\n\n5. The app is open source under the Apache License 2.0. You may modify and redistribute the code, keeping the original license and copyright notices.\n\n6. Continuing to use the app means you have read and accepted these terms; if not, please uninstall it.';
 
   @override
   String get privacyBody =>
-      'Privacy Policy\n\n1. The app collects and uploads no personal data. There is no account system, analytics, ads, or crash-reporting SDK.\n\n2. Your LanZou account (cookie), nickname, account name, favorites, recents, transfer history and settings stay on this device. The cookie and MCP access token are kept in encrypted system storage; viewing it requires biometric or screen-lock verification. Runtime logs (errors plus version info) are also kept on this device, and are written to the location you choose via the system save dialog only when you tap Export runtime logs.\n\n3. The app talks directly to official LanZou endpoints (pc.woozooo.com, up.woozooo.com, etc.); requests only serve the actions you start, such as signing in, listing, uploading or downloading. Only after you explicitly enable the MCP server does the app open a read-only loopback interface. When an external AI agent calls it with the access token, the app returns the requested account aliases, file names, and metadata to that agent; the agent handles that data under its own privacy practices. The service cannot create, modify, delete, upload, or download files.\n\n4. Sharing goes through the system share sheet: content or files are handed to the app you pick, only when you tap share. The clipboard is written only when you tap Copy, and copying the MCP connection config places the access token on the clipboard; Detect clipboard links is off by default, and once you turn it on under Settings - Notifications the app reads the clipboard when returning to the foreground only to detect LanCloud share links and offer to open them, never uploading it.\n\n5. If you configure WebDAV under Backup & restore, backups are uploaded to the server you enter. Backups containing cookies or WebDAV passwords must use a separate backup passphrase and are encrypted as a whole; other backups can also be encrypted. Enabling WebDAV and choosing the server is entirely up to you.\n\n6. The camera permission is only for QR scanning, the install-apps permission is only for opening APKs downloaded, and ignoring battery optimization only keeps background transfers stable. All can be revoked in system settings.\n\n7. Uninstalling the app deletes the accounts and data stored on this device, so back up first.';
+      'Privacy Policy\n\n1. The app collects and uploads no personal data. There is no account system, analytics, ads, or crash-reporting SDK.\n\n2. Your LanZou account (cookie), nickname, account name, favorites, recents, transfer history and settings stay on this device. The cookie and MCP access token are kept in encrypted system storage; viewing it requires biometric or screen-lock verification. Runtime logs (errors plus version info) are also kept on this device, and are written to the location you choose via the system save dialog only when you tap Export runtime logs.\n\n3. The app talks directly to official LanZou endpoints (pc.woozooo.com, up.woozooo.com, etc.); requests only serve the actions you start, such as signing in, listing, uploading or downloading. Only after you explicitly enable the MCP server does the app open a local loopback interface. When an external AI agent calls it with the access token, the app returns the requested account aliases, file names, and metadata to that agent; the agent handles that data under its own privacy practices. Creating folders, renaming, and moving files each require your confirmation in the LanCloud interface, and the agent cannot confirm on your behalf. The service cannot delete, overwrite, share, upload, or download files.\n\n4. Sharing goes through the system share sheet: content or files are handed to the app you pick, only when you tap share. The clipboard is written only when you tap Copy, and copying the MCP connection config places the access token on the clipboard; Detect clipboard links is off by default, and once you turn it on under Settings - Notifications the app reads the clipboard when returning to the foreground only to detect LanCloud share links and offer to open them, never uploading it.\n\n5. If you configure WebDAV under Backup & restore, backups are uploaded to the server you enter. Backups containing cookies or WebDAV passwords must use a separate backup passphrase and are encrypted as a whole; other backups can also be encrypted. Enabling WebDAV and choosing the server is entirely up to you.\n\n6. The camera permission is only for QR scanning, the install-apps permission is only for opening APKs downloaded, and ignoring battery optimization only keeps background transfers stable. All can be revoked in system settings.\n\n7. Uninstalling the app deletes the accounts and data stored on this device, so back up first.';
 }

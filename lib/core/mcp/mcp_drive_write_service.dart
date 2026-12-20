@@ -1,0 +1,863 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../api/lanzou_client.dart';
+import '../api/models.dart';
+import '../app_log.dart';
+import '../rename_rule.dart';
+import 'mcp_drive_service.dart';
+
+final RegExp _unsafeCreateFolderCharacters = RegExp(
+  r'''[\$%^!*<>)(+=`'"/:;,? ]''',
+);
+
+enum McpDriveChangeKind { createFolder, renameFolder, renameFile, moveFile }
+
+final class McpDriveActionRequest {
+  const McpDriveActionRequest({
+    required this.kind,
+    this.parentId,
+    this.itemId,
+    this.targetFolderId,
+    this.newName,
+    this.description,
+  });
+
+  final McpDriveChangeKind kind;
+  final String? parentId;
+  final String? itemId;
+  final String? targetFolderId;
+  final String? newName;
+  final String? description;
+}
+
+enum McpDrivePlanStatus {
+  pendingConfirmation,
+  approved,
+  applying,
+  completed,
+  completedWithErrors,
+  rejected,
+  expired,
+  failed,
+}
+
+final class McpDrivePlanAction {
+  const McpDrivePlanAction({
+    required this.kind,
+    required this.parentId,
+    required this.parentName,
+    this.itemId,
+    this.currentName,
+    this.newName,
+    this.description,
+    this.targetFolderId,
+    this.targetFolderName,
+    this.requiresMembership = false,
+  });
+
+  final McpDriveChangeKind kind;
+  final String parentId;
+  final String? parentName;
+  final String? itemId;
+  final String? currentName;
+  final String? newName;
+  final String? description;
+  final String? targetFolderId;
+  final String? targetFolderName;
+  final bool requiresMembership;
+}
+
+final class McpDrivePlanActionResult {
+  const McpDrivePlanActionResult({
+    required this.index,
+    required this.kind,
+    required this.succeeded,
+    this.resultId,
+    this.errorCode,
+    this.message,
+  });
+
+  final int index;
+  final McpDriveChangeKind kind;
+  final bool succeeded;
+  final String? resultId;
+  final String? errorCode;
+  final String? message;
+}
+
+final class McpDrivePlan {
+  const McpDrivePlan({
+    required this.id,
+    required this.accountId,
+    required this.accountLabel,
+    required this.status,
+    required this.actions,
+    required this.createdAt,
+    required this.expiresAt,
+    this.executionExpiresAt,
+    this.results = const [],
+    this.failureCode,
+    this.failureMessage,
+  });
+
+  final String id;
+  final String accountId;
+  final String accountLabel;
+  final McpDrivePlanStatus status;
+  final List<McpDrivePlanAction> actions;
+  final DateTime createdAt;
+  final DateTime expiresAt;
+  final DateTime? executionExpiresAt;
+  final List<McpDrivePlanActionResult> results;
+  final String? failureCode;
+  final String? failureMessage;
+
+  McpDrivePlan copyWith({
+    McpDrivePlanStatus? status,
+    DateTime? expiresAt,
+    DateTime? executionExpiresAt,
+    List<McpDrivePlanActionResult>? results,
+    String? failureCode,
+    String? failureMessage,
+  }) => McpDrivePlan(
+    id: id,
+    accountId: accountId,
+    accountLabel: accountLabel,
+    status: status ?? this.status,
+    actions: actions,
+    createdAt: createdAt,
+    expiresAt: expiresAt ?? this.expiresAt,
+    executionExpiresAt: executionExpiresAt ?? this.executionExpiresAt,
+    results: results ?? this.results,
+    failureCode: failureCode ?? this.failureCode,
+    failureMessage: failureMessage ?? this.failureMessage,
+  );
+}
+
+final class McpPlanConfirmation {
+  const McpPlanConfirmation(this.plan);
+
+  final McpDrivePlan plan;
+}
+
+final class _StoredPlan {
+  const _StoredPlan({required this.accountUid, required this.plan});
+
+  final String accountUid;
+  final McpDrivePlan plan;
+}
+
+final class _FolderState {
+  const _FolderState({
+    required this.folders,
+    required this.files,
+    required this.path,
+  });
+
+  final List<LzFolder> folders;
+  final List<LzFile> files;
+  final List<PathNode> path;
+}
+
+/// 生成、确认并执行可逆整理计划的内存协调器。
+///
+/// MCP 客户端只能创建和执行计划，不能代替用户确认。计划、冲突检查和结果都
+/// 不写入磁盘；应用重启后所有未应用计划自然失效。
+final class McpDriveWriteService extends ChangeNotifier {
+  factory McpDriveWriteService({
+    required McpDriveGateway gateway,
+    required McpDriveService reads,
+    McpDriveExecutor? executor,
+    DateTime Function()? now,
+    String Function()? planIdGenerator,
+    Duration pendingTtl = const Duration(minutes: 10),
+    Duration approvedTtl = const Duration(minutes: 5),
+    int maxActions = 20,
+  }) => McpDriveWriteService._(
+    gateway,
+    reads,
+    executor ?? McpDriveExecutor(),
+    now ?? DateTime.now,
+    planIdGenerator ?? _generatePlanId,
+    pendingTtl,
+    approvedTtl,
+    maxActions,
+  );
+
+  McpDriveWriteService._(
+    this._gateway,
+    this._reads,
+    this._executor,
+    this._now,
+    this._planIdGenerator,
+    this.pendingTtl,
+    this.approvedTtl,
+    this.maxActions,
+  );
+
+  final McpDriveGateway _gateway;
+  final McpDriveService _reads;
+  final McpDriveExecutor _executor;
+  final DateTime Function() _now;
+  final String Function() _planIdGenerator;
+  final Duration pendingTtl;
+  final Duration approvedTtl;
+  final int maxActions;
+
+  _StoredPlan? _current;
+  Timer? _expiryTimer;
+  bool _disposed = false;
+
+  McpDrivePlan? get currentPlan => _current?.plan;
+
+  McpPlanConfirmation? get pendingConfirmation {
+    final plan = _current?.plan;
+    return plan?.status == McpDrivePlanStatus.pendingConfirmation
+        ? McpPlanConfirmation(plan!)
+        : null;
+  }
+
+  Future<McpDrivePlan> prepare({
+    String? accountId,
+    required List<McpDriveActionRequest> actions,
+  }) {
+    return _executor.run(() async {
+      _expireIfNeeded();
+      final current = _current?.plan;
+      if (current != null &&
+          (current.status == McpDrivePlanStatus.pendingConfirmation ||
+              current.status == McpDrivePlanStatus.approved ||
+              current.status == McpDrivePlanStatus.applying)) {
+        throw McpDriveException(
+          'plan_in_progress',
+          current.status == McpDrivePlanStatus.pendingConfirmation
+              ? '已有计划正在等待用户在蓝云中确认。'
+              : '已有计划尚未执行完成，请先通过 get_drive_plan 查看状态。',
+        );
+      }
+      if (actions.isEmpty || actions.length > maxActions) {
+        throw McpDriveException(
+          'invalid_arguments',
+          '计划必须包含 1 到 $maxActions 项操作。',
+        );
+      }
+      final account = _reads.resolveAccount(accountId);
+      final cached = <String, _FolderState>{};
+      Future<_FolderState> loadFolder(String folderId) async {
+        final existing = cached[folderId];
+        if (existing != null) return existing;
+        final folders = await _gateway.listFolders(account.uid, folderId);
+        final files = await _gateway.listFiles(account.uid, folderId);
+        final state = _FolderState(
+          folders: folders.folders,
+          files: files,
+          path: folders.path,
+        );
+        cached[folderId] = state;
+        return state;
+      }
+
+      final prepared = <McpDrivePlanAction>[];
+      final touchedItems = <String>{};
+      final reservedFolderNames = <String>{};
+      for (final request in actions) {
+        switch (request.kind) {
+          case McpDriveChangeKind.createFolder:
+            if (request.itemId != null || request.targetFolderId != null) {
+              throw const McpDriveException(
+                'invalid_arguments',
+                'create_folder 不接受 item_id 或 target_folder_id。',
+              );
+            }
+            final parentId = _requiredId(request.parentId, 'parent_id');
+            final name = _validatedName(
+              request.newName,
+              'new_name',
+              RenameTargetKind.folder,
+            );
+            final description = _validatedDescription(
+              request.description ?? '',
+            );
+            if (_unsafeCreateFolderCharacters.hasMatch(name)) {
+              throw const McpDriveException(
+                'invalid_arguments',
+                'new_name 包含新建文件夹接口会改写的字符。',
+              );
+            }
+            final parent = await loadFolder(parentId);
+            _ensureFolderNameAvailable(
+              parent,
+              parentId,
+              name,
+              reservedNames: reservedFolderNames,
+              ignoreId: null,
+            );
+            prepared.add(
+              McpDrivePlanAction(
+                kind: request.kind,
+                parentId: parentId,
+                parentName: _folderDisplayName(parent, parentId),
+                newName: name,
+                description: description.isEmpty ? null : description,
+              ),
+            );
+          case McpDriveChangeKind.renameFolder:
+            if (request.targetFolderId != null || request.description != null) {
+              throw const McpDriveException(
+                'invalid_arguments',
+                'rename_folder 不接受 target_folder_id 或 description。',
+              );
+            }
+            final parentId = _requiredId(request.parentId, 'parent_id');
+            final itemId = _requiredId(request.itemId, 'item_id');
+            _ensureUniqueItem(itemId, touchedItems);
+            final name = _validatedName(
+              request.newName,
+              'new_name',
+              RenameTargetKind.folder,
+            );
+            final parent = await loadFolder(parentId);
+            final current = _findFolder(parent, itemId);
+            if (current.name == name) {
+              throw const McpDriveException('no_change', '新名称与当前名称相同。');
+            }
+            _ensureFolderNameAvailable(
+              parent,
+              parentId,
+              name,
+              reservedNames: reservedFolderNames,
+              ignoreId: itemId,
+            );
+            prepared.add(
+              McpDrivePlanAction(
+                kind: request.kind,
+                parentId: parentId,
+                parentName: _folderDisplayName(parent, parentId),
+                itemId: itemId,
+                currentName: current.name,
+                newName: name,
+              ),
+            );
+          case McpDriveChangeKind.renameFile:
+            if (request.targetFolderId != null || request.description != null) {
+              throw const McpDriveException(
+                'invalid_arguments',
+                'rename_file 不接受 target_folder_id 或 description。',
+              );
+            }
+            final parentId = _requiredId(request.parentId, 'parent_id');
+            final itemId = _requiredId(request.itemId, 'item_id');
+            _ensureUniqueItem(itemId, touchedItems);
+            final name = _validatedName(
+              request.newName,
+              'new_name',
+              RenameTargetKind.file,
+            );
+            final parent = await loadFolder(parentId);
+            final current = _findFile(parent, itemId);
+            if (current.name == name) {
+              throw const McpDriveException('no_change', '新名称与当前名称相同。');
+            }
+            prepared.add(
+              McpDrivePlanAction(
+                kind: request.kind,
+                parentId: parentId,
+                parentName: _folderDisplayName(parent, parentId),
+                itemId: itemId,
+                currentName: current.name,
+                newName: name,
+                requiresMembership: true,
+              ),
+            );
+          case McpDriveChangeKind.moveFile:
+            if (request.newName != null || request.description != null) {
+              throw const McpDriveException(
+                'invalid_arguments',
+                'move_file 不接受 new_name 或 description。',
+              );
+            }
+            final parentId = _requiredId(request.parentId, 'parent_id');
+            final itemId = _requiredId(request.itemId, 'item_id');
+            final targetId = _requiredId(
+              request.targetFolderId,
+              'target_folder_id',
+            );
+            _ensureUniqueItem(itemId, touchedItems);
+            if (parentId == targetId) {
+              throw const McpDriveException('no_change', '文件已经在目标文件夹中。');
+            }
+            final source = await loadFolder(parentId);
+            final file = _findFile(source, itemId);
+            final target = await loadFolder(targetId);
+            prepared.add(
+              McpDrivePlanAction(
+                kind: request.kind,
+                parentId: parentId,
+                parentName: _folderDisplayName(source, parentId),
+                itemId: itemId,
+                currentName: file.name,
+                targetFolderId: targetId,
+                targetFolderName: _folderDisplayName(target, targetId),
+              ),
+            );
+        }
+      }
+
+      final now = _now();
+      final publicAccountId = _reads.publicAccountId(account.uid);
+      final summary = _reads
+          .listAccounts()
+          .where((item) => item.id == publicAccountId)
+          .firstOrNull;
+      final plan = McpDrivePlan(
+        id: _planIdGenerator(),
+        accountId: publicAccountId,
+        accountLabel: summary?.label ?? '当前账号',
+        status: McpDrivePlanStatus.pendingConfirmation,
+        actions: List.unmodifiable(prepared),
+        createdAt: now,
+        expiresAt: now.add(pendingTtl),
+      );
+      _current = _StoredPlan(accountUid: account.uid, plan: plan);
+      _scheduleExpiry();
+      _notify();
+      return plan;
+    });
+  }
+
+  McpDrivePlan getPlan(String planId) {
+    _expireIfNeeded();
+    final stored = _current;
+    if (stored == null || stored.plan.id != planId) {
+      throw const McpDriveException('plan_not_found', '找不到该计划或已被新计划替换。');
+    }
+    return stored.plan;
+  }
+
+  bool approve(String planId) {
+    _expireIfNeeded();
+    final stored = _requirePending(planId);
+    if (stored == null) return false;
+    final now = _now();
+    _current = _StoredPlan(
+      accountUid: stored.accountUid,
+      plan: stored.plan.copyWith(
+        status: McpDrivePlanStatus.approved,
+        executionExpiresAt: now.add(approvedTtl),
+      ),
+    );
+    _scheduleExpiry();
+    _notify();
+    return true;
+  }
+
+  bool reject(String planId) {
+    _expireIfNeeded();
+    final stored = _requirePending(planId);
+    if (stored == null) return false;
+    _current = _StoredPlan(
+      accountUid: stored.accountUid,
+      plan: stored.plan.copyWith(status: McpDrivePlanStatus.rejected),
+    );
+    _expiryTimer?.cancel();
+    _notify();
+    return true;
+  }
+
+  Future<McpDrivePlanApplyResult> apply(String planId) async {
+    _expireIfNeeded();
+    final stored = _current;
+    if (stored == null || stored.plan.id != planId) {
+      throw const McpDriveException('plan_not_found', '找不到该计划或已被新计划替换。');
+    }
+    switch (stored.plan.status) {
+      case McpDrivePlanStatus.pendingConfirmation:
+        throw const McpDriveException(
+          'confirmation_required',
+          '计划尚未得到用户在蓝云中的确认。',
+        );
+      case McpDrivePlanStatus.rejected:
+        throw const McpDriveException('plan_rejected', '用户已拒绝该计划。');
+      case McpDrivePlanStatus.expired:
+        throw const McpDriveException('plan_expired', '计划已过期，请重新生成。');
+      case McpDrivePlanStatus.applying:
+        throw const McpDriveException('plan_in_progress', '该计划正在执行。');
+      case McpDrivePlanStatus.completed:
+      case McpDrivePlanStatus.completedWithErrors:
+      case McpDrivePlanStatus.failed:
+        throw const McpDriveException('plan_finished', '该计划已经结束，不能重复执行。');
+      case McpDrivePlanStatus.approved:
+        break;
+    }
+
+    final applying = stored.plan.copyWith(status: McpDrivePlanStatus.applying);
+    _current = _StoredPlan(accountUid: stored.accountUid, plan: applying);
+    _expiryTimer?.cancel();
+    _notify();
+
+    try {
+      final result = await _executor.run(() async {
+        try {
+          await _preflight(stored.accountUid, applying.actions);
+        } on McpDriveException catch (error) {
+          final failed = applying.copyWith(
+            status: McpDrivePlanStatus.failed,
+            failureCode: error.code,
+            failureMessage: error.message,
+          );
+          _current = _StoredPlan(accountUid: stored.accountUid, plan: failed);
+          _notify();
+          rethrow;
+        } catch (error, stack) {
+          AppLog.instance.error('mcp_write_preflight', error, stack);
+          const failure = McpDriveException(
+            'preflight_failed',
+            '无法重新检查网盘状态，计划未执行。',
+          );
+          final failed = applying.copyWith(
+            status: McpDrivePlanStatus.failed,
+            failureCode: failure.code,
+            failureMessage: failure.message,
+          );
+          _current = _StoredPlan(accountUid: stored.accountUid, plan: failed);
+          _notify();
+          throw failure;
+        }
+
+        final results = <McpDrivePlanActionResult>[];
+        for (var i = 0; i < applying.actions.length; i++) {
+          final action = applying.actions[i];
+          try {
+            final resultId = await _executeAction(stored.accountUid, action);
+            results.add(
+              McpDrivePlanActionResult(
+                index: i,
+                kind: action.kind,
+                succeeded: true,
+                resultId: resultId,
+              ),
+            );
+          } catch (error, stack) {
+            AppLog.instance.error('mcp_write', error, stack);
+            final failure = _executionFailure(error);
+            results.add(
+              McpDrivePlanActionResult(
+                index: i,
+                kind: action.kind,
+                succeeded: false,
+                errorCode: failure.$1,
+                message: failure.$2,
+              ),
+            );
+          }
+        }
+        final allSucceeded = results.every((item) => item.succeeded);
+        final finished = applying.copyWith(
+          status: allSucceeded
+              ? McpDrivePlanStatus.completed
+              : McpDrivePlanStatus.completedWithErrors,
+          results: List.unmodifiable(results),
+        );
+        _current = _StoredPlan(accountUid: stored.accountUid, plan: finished);
+        _notify();
+        return McpDrivePlanApplyResult(plan: finished);
+      });
+      return result;
+    } on McpDriveException catch (error) {
+      if (error.code == 'busy' &&
+          _current?.plan.status == McpDrivePlanStatus.applying) {
+        _current = _StoredPlan(
+          accountUid: stored.accountUid,
+          plan: applying.copyWith(status: McpDrivePlanStatus.approved),
+        );
+        _scheduleExpiry();
+        _notify();
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> _preflight(String uid, List<McpDrivePlanAction> actions) async {
+    final cached = <String, _FolderState>{};
+    Future<_FolderState> load(String folderId) async {
+      final existing = cached[folderId];
+      if (existing != null) return existing;
+      final folders = await _gateway.listFolders(uid, folderId);
+      final files = await _gateway.listFiles(uid, folderId);
+      final state = _FolderState(
+        folders: folders.folders,
+        files: files,
+        path: folders.path,
+      );
+      cached[folderId] = state;
+      return state;
+    }
+
+    for (final action in actions) {
+      switch (action.kind) {
+        case McpDriveChangeKind.createFolder:
+          final parent = await load(action.parentId);
+          _ensureFolderUnchanged(parent, action.parentId, action.parentName);
+          _ensurePreflightFolderNameAvailable(
+            parent,
+            action.newName!,
+            ignoreId: null,
+          );
+        case McpDriveChangeKind.renameFolder:
+          final parent = await load(action.parentId);
+          _ensureFolderUnchanged(parent, action.parentId, action.parentName);
+          final current = _findFolder(parent, action.itemId!);
+          _ensureUnchanged(current.name, action.currentName!);
+          _ensurePreflightFolderNameAvailable(
+            parent,
+            action.newName!,
+            ignoreId: action.itemId!,
+          );
+        case McpDriveChangeKind.renameFile:
+          final parent = await load(action.parentId);
+          _ensureFolderUnchanged(parent, action.parentId, action.parentName);
+          final current = _findFile(parent, action.itemId!);
+          _ensureUnchanged(current.name, action.currentName!);
+        case McpDriveChangeKind.moveFile:
+          final source = await load(action.parentId);
+          _ensureFolderUnchanged(source, action.parentId, action.parentName);
+          final current = _findFile(source, action.itemId!);
+          _ensureUnchanged(current.name, action.currentName!);
+          final target = await load(action.targetFolderId!);
+          _ensureFolderUnchanged(
+            target,
+            action.targetFolderId!,
+            action.targetFolderName,
+          );
+      }
+    }
+  }
+
+  Future<String?> _executeAction(String uid, McpDrivePlanAction action) async {
+    switch (action.kind) {
+      case McpDriveChangeKind.createFolder:
+        return _gateway.createFolder(
+          uid,
+          action.parentId,
+          action.newName!,
+          description: action.description ?? '',
+        );
+      case McpDriveChangeKind.renameFolder:
+        await _gateway.renameFolder(uid, action.itemId!, action.newName!);
+      case McpDriveChangeKind.renameFile:
+        await _gateway.renameFile(uid, action.itemId!, action.newName!);
+      case McpDriveChangeKind.moveFile:
+        await _gateway.moveFile(uid, action.itemId!, action.targetFolderId!);
+    }
+    return null;
+  }
+
+  _StoredPlan? _requirePending(String planId) {
+    final stored = _current;
+    if (stored == null || stored.plan.id != planId) return null;
+    return stored.plan.status == McpDrivePlanStatus.pendingConfirmation
+        ? stored
+        : null;
+  }
+
+  void _ensureUniqueItem(String itemId, Set<String> touched) {
+    if (!touched.add(itemId)) {
+      throw const McpDriveException('duplicate_item', '同一项目在一个计划中只能出现一次。');
+    }
+  }
+
+  void _ensureFolderNameAvailable(
+    _FolderState state,
+    String folderId,
+    String name, {
+    required Set<String> reservedNames,
+    required String? ignoreId,
+  }) {
+    final lowered = name.toLowerCase();
+    final scope = 'folder:$folderId:$lowered';
+    if (!reservedNames.add(scope)) {
+      throw McpDriveException('name_conflict', '计划中多个文件夹会使用同一个名称“$name”。');
+    }
+    for (final folder in state.folders) {
+      if (folder.id != ignoreId && folder.name.toLowerCase() == lowered) {
+        throw McpDriveException('name_conflict', '目标位置已存在同名文件夹“$name”。');
+      }
+    }
+  }
+
+  void _ensurePreflightFolderNameAvailable(
+    _FolderState state,
+    String name, {
+    required String? ignoreId,
+  }) {
+    final lowered = name.toLowerCase();
+    for (final folder in state.folders) {
+      if (folder.id != ignoreId && folder.name.toLowerCase() == lowered) {
+        throw McpDriveException('plan_stale', '目标位置出现了同名文件夹“$name”，计划未执行。');
+      }
+    }
+  }
+
+  LzFolder _findFolder(_FolderState state, String id) {
+    for (final folder in state.folders) {
+      if (folder.id == id) return folder;
+    }
+    throw McpDriveException('plan_stale', '文件夹“$id”已不在原位置，计划未执行。');
+  }
+
+  LzFile _findFile(_FolderState state, String id) {
+    for (final file in state.files) {
+      if (file.id == id) return file;
+    }
+    throw McpDriveException('plan_stale', '文件“$id”已不在原位置，计划未执行。');
+  }
+
+  void _ensureUnchanged(String current, String expected) {
+    if (current != expected) {
+      throw McpDriveException(
+        'plan_stale',
+        '项目名称已从“$expected”变为“$current”，计划未执行。',
+      );
+    }
+  }
+
+  void _ensureFolderUnchanged(
+    _FolderState state,
+    String folderId,
+    String? expected,
+  ) {
+    final current = _folderDisplayName(state, folderId);
+    if (current != expected) {
+      throw const McpDriveException('plan_stale', '目标文件夹的名称或位置已变化，计划未执行。');
+    }
+  }
+
+  String? _folderDisplayName(_FolderState state, String folderId) {
+    if (folderId == McpDriveService.defaultFolderId) return null;
+    for (var i = state.path.length - 1; i >= 0; i--) {
+      final node = state.path[i];
+      if (node.name.isNotEmpty) return node.name;
+    }
+    return folderId;
+  }
+
+  String _requiredId(Object? value, String name) {
+    if (value is! String ||
+        value.isEmpty ||
+        value.length > 128 ||
+        RegExp(r'[\x00-\x1f\x7f]').hasMatch(value)) {
+      throw McpDriveException('invalid_arguments', '$name 无效。');
+    }
+    return value;
+  }
+
+  String _validatedName(Object? value, String field, RenameTargetKind kind) {
+    if (value is! String) {
+      throw McpDriveException('invalid_arguments', '$field 必须是字符串。');
+    }
+    final name = value.trim();
+    if (name.isEmpty || name.length > 100 || name != value) {
+      throw McpDriveException(
+        'invalid_arguments',
+        '$field 去除首尾空白后必须为 1 到 100 个字符。',
+      );
+    }
+    if (RegExp(r'[\x00-\x1f\x7f]').hasMatch(name) ||
+        containsInvalidRenameCharacters(name, kind)) {
+      throw McpDriveException('invalid_arguments', '$field 包含不允许的字符。');
+    }
+    return name;
+  }
+
+  String _validatedDescription(Object? value) {
+    if (value is! String) {
+      throw const McpDriveException('invalid_arguments', 'description 必须是字符串。');
+    }
+    final description = value.trim();
+    if (description.length > 1000 || description.contains('\u0000')) {
+      throw const McpDriveException(
+        'invalid_arguments',
+        'description 最多 1000 个字符且不能包含空字符。',
+      );
+    }
+    return description;
+  }
+
+  (String, String) _executionFailure(Object error) {
+    if (error is LanzouException &&
+        error.code == LanzouErrorCode.renameRequiresMembership) {
+      return ('membership_required', '重命名文件需要蓝奏云会员。');
+    }
+    return ('upstream_failed', '蓝奏云拒绝了该操作，请稍后在蓝云中检查结果。');
+  }
+
+  void _expireIfNeeded() {
+    final stored = _current;
+    if (stored == null) return;
+    final plan = stored.plan;
+    final now = _now();
+    if ((plan.status == McpDrivePlanStatus.pendingConfirmation &&
+            !now.isBefore(plan.expiresAt)) ||
+        (plan.status == McpDrivePlanStatus.approved &&
+            plan.executionExpiresAt != null &&
+            !now.isBefore(plan.executionExpiresAt!))) {
+      _current = _StoredPlan(
+        accountUid: stored.accountUid,
+        plan: plan.copyWith(status: McpDrivePlanStatus.expired),
+      );
+      _expiryTimer?.cancel();
+      _notify();
+    }
+  }
+
+  void _scheduleExpiry() {
+    _expiryTimer?.cancel();
+    final plan = _current?.plan;
+    if (plan == null) return;
+    final expiry = switch (plan.status) {
+      McpDrivePlanStatus.pendingConfirmation => plan.expiresAt,
+      McpDrivePlanStatus.approved => plan.executionExpiresAt,
+      _ => null,
+    };
+    if (expiry == null) return;
+    final delay = expiry.difference(_now());
+    _expiryTimer = Timer(delay.isNegative ? Duration.zero : delay, () {
+      _expireIfNeeded();
+      _scheduleExpiry();
+    });
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _expiryTimer?.cancel();
+    super.dispose();
+  }
+}
+
+final class McpDrivePlanApplyResult {
+  const McpDrivePlanApplyResult({required this.plan});
+
+  final McpDrivePlan plan;
+}
+
+String _generatePlanId() {
+  final random = Random.secure();
+  final value = base64Url
+      .encode(List<int>.generate(18, (_) => random.nextInt(256)))
+      .replaceAll('=', '');
+  return 'plan_$value';
+}
+
+final mcpDriveWriteServiceProvider = Provider<McpDriveWriteService>((ref) {
+  throw StateError('mcpDriveWriteServiceProvider 必须由应用入口覆盖');
+});

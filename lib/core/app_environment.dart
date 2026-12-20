@@ -12,6 +12,7 @@ import 'language_clipboard_settings_state.dart';
 import 'list_home_settings_state.dart';
 import 'mcp/lanzou_mcp_drive_gateway.dart';
 import 'mcp/mcp_drive_service.dart';
+import 'mcp/mcp_drive_write_service.dart';
 import 'mcp/mcp_server_controller.dart';
 import 'navigation_appearance_settings_state.dart';
 import 'navigation_state.dart';
@@ -91,8 +92,19 @@ final class AppEnvironment {
     accountStore: accountState.store,
     clientRegistry: clientRegistry,
   );
+  late final McpDriveExecutor _mcpExecutor = McpDriveExecutor();
+  late final McpDriveService mcpDriveReads = McpDriveService(
+    _mcpGateway,
+    executor: _mcpExecutor,
+  );
+  late final McpDriveWriteService mcpDriveWrites = McpDriveWriteService(
+    gateway: _mcpGateway,
+    reads: mcpDriveReads,
+    executor: _mcpExecutor,
+  );
   late final McpServerController mcpServer = McpServerController(
-    drive: McpDriveService(_mcpGateway),
+    drive: mcpDriveReads,
+    writes: mcpDriveWrites,
     preferences: SharedPreferencesMcpServerStore(),
     tokens: const SecureMcpTokenStore(),
     supported: PlatformCapabilities.current.supportsMcpServer,
@@ -125,6 +137,7 @@ final class AppEnvironment {
 
   void dispose() {
     mcpServer.dispose();
+    mcpDriveWrites.dispose();
     accountState.dispose();
     navigation.dispose();
     drive.dispose();

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/core/mcp/mcp_drive_service.dart';
+import 'package:lancloud/core/mcp/mcp_drive_write_service.dart';
 import 'package:lancloud/core/mcp/mcp_local_host.dart';
 import 'package:lancloud/core/mcp/mcp_server_controller.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
@@ -13,13 +14,22 @@ import 'support/mcp_test_support.dart';
 void main() {
   testWidgets('MCP 设置页可启停本地服务并展示工具和审计入口', (tester) async {
     final hosts = <FakeMcpHost>[];
+    final gateway = FakeMcpDriveGateway();
+    final reads = McpDriveService(gateway);
     final controller = McpServerController(
-      drive: McpDriveService(FakeMcpDriveGateway()),
+      drive: reads,
+      writes: McpDriveWriteService(gateway: gateway, reads: reads),
       preferences: MemoryMcpPreferencesStore(port: 19001),
       tokens: MemoryMcpTokenStore(),
       tokenGenerator: () => 'ui-test-token-012345678901234567890123456789',
       hostFactory:
-          ({required port, required token, required drive, required onCall}) {
+          ({
+            required port,
+            required token,
+            required drive,
+            required writes,
+            required onCall,
+          }) {
             final host = FakeMcpHost(
               requestedPort: port,
               token: token,

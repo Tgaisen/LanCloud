@@ -51,6 +51,26 @@ final class LanzouMcpDriveGateway implements McpDriveGateway {
   Future<String> fileDescription(String uid, String fileId) =>
       _client(uid).fileDesc(fileId);
 
+  @override
+  Future<String> createFolder(
+    String uid,
+    String parentId,
+    String name, {
+    required String description,
+  }) => _client(uid).mkdir(parentId, name, desc: description);
+
+  @override
+  Future<void> renameFolder(String uid, String folderId, String name) =>
+      _client(uid).renameFolder(folderId, name);
+
+  @override
+  Future<void> renameFile(String uid, String fileId, String name) =>
+      _client(uid).setFileName(fileId, name);
+
+  @override
+  Future<void> moveFile(String uid, String fileId, String targetFolderId) =>
+      _client(uid).moveFile(fileId, targetFolderId);
+
   LanzouClient _client(String uid) {
     final account = accountStore.byUid(uid);
     if (account == null) {

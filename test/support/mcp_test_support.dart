@@ -1,5 +1,6 @@
 import 'package:lancloud/core/api/models.dart';
 import 'package:lancloud/core/mcp/mcp_drive_service.dart';
+import 'package:lancloud/core/mcp/mcp_drive_write_service.dart';
 import 'package:lancloud/core/mcp/mcp_local_host.dart';
 import 'package:lancloud/core/mcp/mcp_server_controller.dart';
 
@@ -15,15 +16,20 @@ final class FakeMcpDriveGateway implements McpDriveGateway {
 
   McpFolderSnapshot folders = (folders: const [], path: const []);
   List<LzFile> files = [];
+  Map<String, McpFolderSnapshot> foldersByFolder = {};
+  Map<String, List<LzFile>> filesByFolder = {};
   List<List<LzFile>> filePages = [];
   final Map<String, String> descriptions = {};
   final List<(String, String)> folderRequests = [];
   final List<(String, String, int)> filePageRequests = [];
+  final List<String> mutations = [];
+  String? failMutation;
+  String createdFolderId = 'created-folder';
 
   @override
   Future<McpFolderSnapshot> listFolders(String uid, String folderId) async {
     folderRequests.add((uid, folderId));
-    return folders;
+    return foldersByFolder[folderId] ?? folders;
   }
 
   @override
@@ -46,13 +52,53 @@ final class FakeMcpDriveGateway implements McpDriveGateway {
   }
 
   @override
-  Future<List<LzFile>> listFiles(String uid, String folderId) async => files;
+  Future<List<LzFile>> listFiles(String uid, String folderId) async =>
+      filesByFolder[folderId] ?? files;
 
   @override
   Future<String> fileDescription(String uid, String fileId) async {
     final value = descriptions[fileId];
     if (value == null) throw StateError('missing description');
     return value;
+  }
+
+  @override
+  Future<String> createFolder(
+    String uid,
+    String parentId,
+    String name, {
+    required String description,
+  }) async {
+    _recordMutation('createFolder');
+    mutations.add('$parentId:$name:$description');
+    return createdFolderId;
+  }
+
+  @override
+  Future<void> renameFolder(String uid, String folderId, String name) async {
+    _recordMutation('renameFolder');
+    mutations.add('$folderId:$name');
+  }
+
+  @override
+  Future<void> renameFile(String uid, String fileId, String name) async {
+    _recordMutation('renameFile');
+    mutations.add('$fileId:$name');
+  }
+
+  @override
+  Future<void> moveFile(
+    String uid,
+    String fileId,
+    String targetFolderId,
+  ) async {
+    _recordMutation('moveFile');
+    mutations.add('$fileId:$targetFolderId');
+  }
+
+  void _recordMutation(String name) {
+    if (failMutation == name) throw StateError('mutation failed: $name');
+    mutations.add(name);
   }
 }
 

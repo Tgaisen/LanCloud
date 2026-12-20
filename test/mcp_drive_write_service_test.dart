@@ -1,0 +1,309 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lancloud/core/api/models.dart';
+import 'package:lancloud/core/mcp/mcp_drive_service.dart';
+import 'package:lancloud/core/mcp/mcp_drive_write_service.dart';
+
+import 'support/mcp_test_support.dart';
+
+void main() {
+  late FakeMcpDriveGateway gateway;
+  late McpDriveService reads;
+  late McpDriveWriteService writes;
+  late DateTime now;
+
+  setUp(() {
+    now = DateTime.utc(2026, 12, 20, 12);
+    gateway = FakeMcpDriveGateway(
+      accounts: const [
+        McpGatewayAccount(uid: 'uid-1', nickname: '测试账号', username: ''),
+      ],
+      activeUid: 'uid-1',
+    );
+    gateway.foldersByFolder = {
+      McpDriveService.defaultFolderId: (
+        folders: [
+          LzFolder(id: 'folder-a', name: '原文件夹', desc: '原简介'),
+          LzFolder(id: 'folder-b', name: '目标文件夹', desc: ''),
+        ],
+        path: const [],
+      ),
+      'folder-b': (
+        folders: const [],
+        path: [PathNode(id: 'folder-b', name: '目标文件夹')],
+      ),
+    };
+    gateway.filesByFolder = {
+      McpDriveService.defaultFolderId: [
+        LzFile(id: 'file-1', name: '原文件.txt', time: '', size: ''),
+        LzFile(id: 'file-2', name: '待移动.txt', time: '', size: ''),
+      ],
+      'folder-b': const [],
+    };
+    reads = McpDriveService(gateway);
+    writes = McpDriveWriteService(
+      gateway: gateway,
+      reads: reads,
+      now: () => now,
+      planIdGenerator: () => 'plan_test_1',
+      pendingTtl: const Duration(minutes: 10),
+      approvedTtl: const Duration(minutes: 5),
+    );
+    addTearDown(writes.dispose);
+  });
+
+  test('准备阶段不修改网盘，未确认不能执行，确认后逐项完成', () async {
+    final plan = await writes.prepare(
+      actions: const [
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.createFolder,
+          parentId: '-1',
+          newName: '新文件夹',
+          description: '新简介',
+        ),
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.renameFolder,
+          parentId: '-1',
+          itemId: 'folder-a',
+          newName: '相册',
+        ),
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.renameFile,
+          parentId: '-1',
+          itemId: 'file-1',
+          newName: '新名字.txt',
+        ),
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.moveFile,
+          parentId: '-1',
+          itemId: 'file-2',
+          targetFolderId: 'folder-b',
+        ),
+      ],
+    );
+
+    expect(plan.status, McpDrivePlanStatus.pendingConfirmation);
+    expect(plan.actions, hasLength(4));
+    expect(plan.actions[2].requiresMembership, isTrue);
+    expect(writes.pendingConfirmation?.plan.id, plan.id);
+    expect(gateway.mutations, isEmpty);
+    await expectLater(
+      writes.apply(plan.id),
+      throwsA(
+        isA<McpDriveException>().having(
+          (error) => error.code,
+          'code',
+          'confirmation_required',
+        ),
+      ),
+    );
+    expect(gateway.mutations, isEmpty);
+
+    expect(writes.approve(plan.id), isTrue);
+    final result = await writes.apply(plan.id);
+
+    expect(result.plan.status, McpDrivePlanStatus.completed);
+    expect(result.plan.results.every((item) => item.succeeded), isTrue);
+    expect(result.plan.results.first.resultId, 'created-folder');
+    expect(gateway.mutations, [
+      'createFolder',
+      '-1:新文件夹:新简介',
+      'renameFolder',
+      'folder-a:相册',
+      'renameFile',
+      'file-1:新名字.txt',
+      'moveFile',
+      'file-2:folder-b',
+    ]);
+    await expectLater(
+      writes.apply(plan.id),
+      throwsA(
+        isA<McpDriveException>().having(
+          (error) => error.code,
+          'code',
+          'plan_finished',
+        ),
+      ),
+    );
+  });
+
+  test('用户拒绝后计划结束且不会调用任何写接口', () async {
+    final plan = await writes.prepare(
+      actions: const [
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.createFolder,
+          parentId: '-1',
+          newName: '新文件夹',
+        ),
+      ],
+    );
+
+    expect(writes.reject(plan.id), isTrue);
+    expect(writes.getPlan(plan.id).status, McpDrivePlanStatus.rejected);
+    expect(writes.pendingConfirmation, isNull);
+    await expectLater(
+      writes.apply(plan.id),
+      throwsA(
+        isA<McpDriveException>().having(
+          (error) => error.code,
+          'code',
+          'plan_rejected',
+        ),
+      ),
+    );
+    expect(gateway.mutations, isEmpty);
+  });
+
+  test('确认后项目被外部修改时在执行前终止计划', () async {
+    final plan = await writes.prepare(
+      actions: const [
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.renameFile,
+          parentId: '-1',
+          itemId: 'file-1',
+          newName: '新名字.txt',
+        ),
+      ],
+    );
+    gateway.filesByFolder['-1'] = [
+      LzFile(id: 'file-1', name: '外部已改名.txt', time: '', size: ''),
+      LzFile(id: 'file-2', name: '待移动.txt', time: '', size: ''),
+    ];
+    writes.approve(plan.id);
+
+    await expectLater(
+      writes.apply(plan.id),
+      throwsA(
+        isA<McpDriveException>().having(
+          (error) => error.code,
+          'code',
+          'plan_stale',
+        ),
+      ),
+    );
+    expect(writes.getPlan(plan.id).status, McpDrivePlanStatus.failed);
+    expect(gateway.mutations, isEmpty);
+  });
+
+  test('同名冲突、进行中计划和过期计划会被拒绝', () async {
+    await expectLater(
+      writes.prepare(
+        actions: const [
+          McpDriveActionRequest(
+            kind: McpDriveChangeKind.createFolder,
+            parentId: '-1',
+            newName: '目标文件夹',
+          ),
+        ],
+      ),
+      throwsA(
+        isA<McpDriveException>().having(
+          (error) => error.code,
+          'code',
+          'name_conflict',
+        ),
+      ),
+    );
+
+    final first = await writes.prepare(
+      actions: const [
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.createFolder,
+          parentId: '-1',
+          newName: '合法名称',
+        ),
+      ],
+    );
+    await expectLater(
+      writes.prepare(
+        actions: const [
+          McpDriveActionRequest(
+            kind: McpDriveChangeKind.createFolder,
+            parentId: '-1',
+            newName: '另一个名称',
+          ),
+        ],
+      ),
+      throwsA(
+        isA<McpDriveException>().having(
+          (error) => error.code,
+          'code',
+          'plan_in_progress',
+        ),
+      ),
+    );
+    now = now.add(const Duration(minutes: 11));
+    expect(writes.getPlan(first.id).status, McpDrivePlanStatus.expired);
+    expect(writes.pendingConfirmation, isNull);
+  });
+
+  test('单个上游失败记录为部分完成且不重复执行', () async {
+    final plan = await writes.prepare(
+      actions: const [
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.createFolder,
+          parentId: '-1',
+          newName: '新文件夹',
+        ),
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.renameFile,
+          parentId: '-1',
+          itemId: 'file-1',
+          newName: '新名字.txt',
+        ),
+      ],
+    );
+    writes.approve(plan.id);
+    gateway.failMutation = 'renameFile';
+
+    final result = await writes.apply(plan.id);
+
+    expect(result.plan.status, McpDrivePlanStatus.completedWithErrors);
+    expect(result.plan.results.map((item) => item.succeeded), [true, false]);
+    expect(result.plan.results.last.errorCode, 'upstream_failed');
+    expect(
+      gateway.mutations.where((item) => item == 'createFolder'),
+      hasLength(1),
+    );
+  });
+
+  test('允许同目录文件重名，以及文件与文件夹使用相同名称', () async {
+    gateway.filesByFolder['-1'] = [
+      LzFile(id: 'file-1', name: '旧名称.txt', time: '', size: ''),
+      LzFile(id: 'file-2', name: '待移动.txt', time: '', size: ''),
+      LzFile(id: 'file-3', name: '目标名称.txt', time: '', size: ''),
+    ];
+    gateway.filesByFolder['folder-b'] = [
+      LzFile(id: 'existing-file', name: '待移动.txt', time: '', size: ''),
+    ];
+
+    final plan = await writes.prepare(
+      actions: const [
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.createFolder,
+          parentId: '-1',
+          newName: '待移动.txt',
+        ),
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.renameFile,
+          parentId: '-1',
+          itemId: 'file-1',
+          newName: '目标名称.txt',
+        ),
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.moveFile,
+          parentId: '-1',
+          itemId: 'file-2',
+          targetFolderId: 'folder-b',
+        ),
+      ],
+    );
+    writes.approve(plan.id);
+
+    final result = await writes.apply(plan.id);
+
+    expect(result.plan.status, McpDrivePlanStatus.completed);
+    expect(result.plan.results.every((item) => item.succeeded), isTrue);
+    expect(gateway.mutations, contains('renameFile'));
+    expect(gateway.mutations, contains('moveFile'));
+  });
+}

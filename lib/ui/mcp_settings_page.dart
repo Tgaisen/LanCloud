@@ -316,6 +316,27 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
                   title: Text(l10n.mcpToolItem),
                   subtitle: Text('get_item\n${l10n.mcpToolItemSubtitle}'),
                 ),
+                ListTile(
+                  leading: const Icon(Icons.edit_note),
+                  title: Text(l10n.mcpToolPreparePlan),
+                  subtitle: Text(
+                    'prepare_drive_plan\n${l10n.mcpToolPreparePlanSubtitle}',
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.history),
+                  title: Text(l10n.mcpToolGetPlan),
+                  subtitle: Text(
+                    'get_drive_plan\n${l10n.mcpToolGetPlanSubtitle}',
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.checklist),
+                  title: Text(l10n.mcpToolApplyPlan),
+                  subtitle: Text(
+                    'apply_drive_plan\n${l10n.mcpToolApplyPlanSubtitle}',
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 24),

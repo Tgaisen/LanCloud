@@ -10,6 +10,7 @@ import '../app_log.dart';
 import '../data/secure_storage.dart';
 import 'mcp_dart_host.dart';
 import 'mcp_drive_service.dart';
+import 'mcp_drive_write_service.dart';
 import 'mcp_local_host.dart';
 
 const int defaultMcpServerPort = 17888;
@@ -95,13 +96,21 @@ McpLocalHost _createMcpHost({
   required int port,
   required String token,
   required McpDriveService drive,
+  required McpDriveWriteService writes,
   required void Function(McpToolInvocation invocation) onCall,
-}) => McpDartHost(port: port, token: token, drive: drive, onCall: onCall);
+}) => McpDartHost(
+  port: port,
+  token: token,
+  drive: drive,
+  writes: writes,
+  onCall: onCall,
+);
 
 /// 本地只读 MCP 服务的唯一生命周期所有者。
 final class McpServerController extends ChangeNotifier {
   factory McpServerController({
     required McpDriveService drive,
+    required McpDriveWriteService writes,
     required McpServerPreferencesStore preferences,
     required McpTokenStore tokens,
     bool supported = true,
@@ -109,6 +118,7 @@ final class McpServerController extends ChangeNotifier {
     McpHostFactory? hostFactory,
   }) => McpServerController._(
     drive,
+    writes,
     preferences,
     tokens,
     supported,
@@ -118,6 +128,7 @@ final class McpServerController extends ChangeNotifier {
 
   McpServerController._(
     this._drive,
+    this._writes,
     this._preferences,
     this._tokens,
     this._supported,
@@ -126,6 +137,7 @@ final class McpServerController extends ChangeNotifier {
   );
 
   final McpDriveService _drive;
+  final McpDriveWriteService _writes;
   final McpServerPreferencesStore _preferences;
   final McpTokenStore _tokens;
   final bool _supported;
@@ -277,6 +289,7 @@ final class McpServerController extends ChangeNotifier {
       port: _port,
       token: _token!,
       drive: _drive,
+      writes: _writes,
       onCall: _recordCall,
     );
     _host = host;

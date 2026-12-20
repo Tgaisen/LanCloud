@@ -39,6 +39,19 @@ abstract interface class McpDriveGateway {
   Future<List<LzFile>> listFiles(String uid, String folderId);
 
   Future<String> fileDescription(String uid, String fileId);
+
+  Future<String> createFolder(
+    String uid,
+    String parentId,
+    String name, {
+    required String description,
+  });
+
+  Future<void> renameFolder(String uid, String folderId, String name);
+
+  Future<void> renameFile(String uid, String fileId, String name);
+
+  Future<void> moveFile(String uid, String fileId, String targetFolderId);
 }
 
 final class McpDriveException implements Exception {
@@ -130,21 +143,49 @@ final class McpDriveItemDetails {
   final McpDriveItemSummary item;
 }
 
+/// 只读与写操作共用的串行执行器，同时限制排队数量。
+final class McpDriveExecutor {
+  static const maxPendingCalls = 8;
+
+  Future<void> _tail = Future<void>.value();
+  int _pendingCalls = 0;
+
+  Future<T> run<T>(Future<T> Function() action) {
+    if (_pendingCalls >= maxPendingCalls) {
+      return Future<T>.error(
+        const McpDriveException('busy', '网盘请求较多，请等待当前调用完成后再试。'),
+      );
+    }
+    _pendingCalls += 1;
+    final previous = _tail;
+    final gate = Completer<void>();
+    _tail = gate.future;
+    return () async {
+      await previous;
+      try {
+        return await action();
+      } finally {
+        _pendingCalls -= 1;
+        gate.complete();
+      }
+    }();
+  }
+}
+
 /// 外部 agent 可调用的只读网盘能力。
 ///
 /// 此层不依赖 MCP。所有调用按顺序执行，避免并发遍历触发上游限流。
 final class McpDriveService {
-  McpDriveService(this._gateway);
+  McpDriveService(this._gateway, {McpDriveExecutor? executor})
+    : _executor = executor ?? McpDriveExecutor();
 
   static const defaultFolderId = '-1';
   static const maxFolderPageSize = 200;
   static const maxFilePage = 60;
   static const maxFolderOffset = 1000000;
-  static const _maxPendingCalls = 8;
 
   final McpDriveGateway _gateway;
-  Future<void> _tail = Future<void>.value();
-  int _pendingCalls = 0;
+  final McpDriveExecutor _executor;
 
   List<McpAccountSummary> listAccounts() {
     final activeUid = _gateway.activeUid;
@@ -152,7 +193,7 @@ final class McpDriveService {
     return [
       for (var i = 0; i < accounts.length; i++)
         McpAccountSummary(
-          id: _publicAccountId(accounts[i].uid),
+          id: publicAccountId(accounts[i].uid),
           label: _accountLabel(accounts[i], i),
           active: accounts[i].uid == activeUid,
         ),
@@ -176,7 +217,7 @@ final class McpDriveService {
       },
       _validateListItems,
       () async {
-        final account = _resolveAccount(accountId);
+        final account = resolveAccount(accountId);
         final folders = await _gateway.listFolders(account.uid, folderId);
         final files = await _gateway.listFilesPage(
           account.uid,
@@ -193,7 +234,7 @@ final class McpDriveService {
             .map(_folderSummary)
             .toList(growable: false);
         return McpDriveListing(
-          accountId: _publicAccountId(account.uid),
+          accountId: publicAccountId(account.uid),
           folderId: folderId,
           path: [
             for (final node in folders.path)
@@ -223,7 +264,7 @@ final class McpDriveService {
       },
       _validateGetItem,
       () async {
-        final account = _resolveAccount(accountId);
+        final account = resolveAccount(accountId);
         final folders = await _gateway.listFolders(account.uid, parentId);
         final path = [
           for (final node in folders.path)
@@ -233,7 +274,7 @@ final class McpDriveService {
           for (final folder in folders.folders) {
             if (folder.id == itemId) {
               return McpDriveItemDetails(
-                accountId: _publicAccountId(account.uid),
+                accountId: publicAccountId(account.uid),
                 parentId: parentId,
                 parentPath: path,
                 item: _folderSummary(folder),
@@ -257,7 +298,7 @@ final class McpDriveService {
               }
             }
             return McpDriveItemDetails(
-              accountId: _publicAccountId(account.uid),
+              accountId: publicAccountId(account.uid),
               parentId: parentId,
               parentPath: path,
               item: _fileSummary(file, description: description),
@@ -272,7 +313,7 @@ final class McpDriveService {
     );
   }
 
-  McpGatewayAccount _resolveAccount(String? publicId) {
+  McpGatewayAccount resolveAccount(String? publicId) {
     final accounts = _gateway.accounts;
     if (accounts.isEmpty) {
       throw const McpDriveException('no_account', '蓝云中还没有已登录账号。');
@@ -288,10 +329,12 @@ final class McpDriveService {
       );
     }
     for (final account in accounts) {
-      if (_publicAccountId(account.uid) == publicId) return account;
+      if (publicAccountId(account.uid) == publicId) return account;
     }
     throw const McpDriveException('account_not_found', '找不到指定账号，请重新列出账号。');
   }
+
+  String publicAccountId(String uid) => _publicAccountId(uid);
 
   void _validateListItems(Map<String, Object?> input) {
     _validateOptionalAccountId(input['accountId']);
@@ -347,25 +390,10 @@ final class McpDriveService {
     void Function(Map<String, Object?> input) validate,
     Future<T> Function() action,
   ) {
-    if (_pendingCalls >= _maxPendingCalls) {
-      return Future<T>.error(
-        const McpDriveException('busy', '网盘请求较多，请等待当前调用完成后再试。'),
-      );
-    }
-    _pendingCalls += 1;
-    final previous = _tail;
-    final gate = Completer<void>();
-    _tail = gate.future;
-    return () async {
-      await previous;
-      try {
-        validate(input);
-        return await action();
-      } finally {
-        _pendingCalls -= 1;
-        gate.complete();
-      }
-    }();
+    return _executor.run(() async {
+      validate(input);
+      return action();
+    });
   }
 }
 

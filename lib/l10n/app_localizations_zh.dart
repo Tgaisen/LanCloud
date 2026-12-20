@@ -3192,7 +3192,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mcpServiceHint =>
-      '服务仅在蓝云运行期间开放，只监听本机回环地址，并要求访问令牌。启用后，外部 AI agent 可以读取已登录账号的网盘信息。';
+      '服务仅在蓝云运行期间开放，只监听本机回环地址，并要求访问令牌。读取操作可直接执行；创建、重命名和移动必须先由你在蓝云中确认。';
 
   @override
   String get mcpEnable => '启用 MCP 服务';
@@ -3264,10 +3264,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpPortInvalid => '请输入 1024 到 65535 之间的端口';
 
   @override
-  String get mcpReadOnlyTitle => '当前能力';
+  String get mcpReadOnlyTitle => '查询与整理权限';
 
   @override
-  String get mcpReadOnlyHint => '第一版只提供只读查询，不会创建、移动、重命名、删除、上传或下载文件。';
+  String get mcpReadOnlyHint =>
+      '创建文件夹、重命名和移动文件都需要先生成计划并在蓝云中确认。不会删除、覆盖、分享、上传或下载文件。';
 
   @override
   String get mcpToolAccounts => '列出账号';
@@ -3288,6 +3289,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpToolItemSubtitle => '按父文件夹和项目 ID 读取文件或文件夹详情';
 
   @override
+  String get mcpToolPreparePlan => '准备整理计划';
+
+  @override
+  String get mcpToolPreparePlanSubtitle => '校验变更并弹出蓝云内确认；此时不会修改网盘';
+
+  @override
+  String get mcpToolGetPlan => '查看计划状态';
+
+  @override
+  String get mcpToolGetPlanSubtitle => '读取确认、执行或失败状态';
+
+  @override
+  String get mcpToolApplyPlan => '执行已确认计划';
+
+  @override
+  String get mcpToolApplyPlanSubtitle => '仅执行用户已确认且未过期的一次性计划';
+
+  @override
   String get mcpRecentCalls => '最近调用';
 
   @override
@@ -3306,10 +3325,53 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpRetry => '重试启动';
 
   @override
+  String get mcpPlanApprovalTitle => '确认整理网盘？';
+
+  @override
+  String mcpPlanApprovalAccount(String account) {
+    return '账号：$account';
+  }
+
+  @override
+  String get mcpPlanApprovalWarning => '确认后蓝云会依次执行以下变更。请核对账号、项目名称和目标位置。';
+
+  @override
+  String get mcpPlanApprove => '确认执行';
+
+  @override
+  String get mcpPlanReject => '拒绝';
+
+  @override
+  String get mcpRootFolder => '根目录';
+
+  @override
+  String mcpPlanCreateFolder(String parent, String name) {
+    return '在“$parent”中新建文件夹“$name”';
+  }
+
+  @override
+  String mcpPlanRenameFolder(String oldName, String newName) {
+    return '将文件夹“$oldName”重命名为“$newName”';
+  }
+
+  @override
+  String mcpPlanRenameFile(String oldName, String newName) {
+    return '将文件“$oldName”重命名为“$newName”';
+  }
+
+  @override
+  String mcpPlanMoveFile(String name, String source, String target) {
+    return '将文件“$name”从“$source”移动到“$target”';
+  }
+
+  @override
+  String get mcpPlanMembershipHint => '重命名文件需要蓝奏云会员；若账号不支持，该项会失败。';
+
+  @override
   String get termsBody =>
       '1. 本应用是蓝奏云的非官方第三方客户端，仅供个人学习与自用，与蓝奏云官方无任何关联，也未获得官方授权或认可。\n\n2. 使用本应用需要你自己的蓝奏云账号。请勿利用本应用从事违反蓝奏云服务条款、相关法律法规或侵犯他人权益的行为。\n\n3. 本应用按「现状」提供，不提供任何形式的担保。因使用本应用造成的账号受限、数据丢失、上传或下载失败等风险，由使用者自行承担。\n\n4. 应用内使用的接口来自公开渠道与非官方整理，可能随时失效；开发者不保证功能持续可用。\n\n5. 本应用以 Apache License 2.0 开源，你可以自行修改与分发代码，但请保留原始许可与版权声明，并自行承担由此产生的责任。\n\n6. 继续使用即表示你已阅读并同意本协议；如不同意，请卸载本应用。';
 
   @override
   String get privacyBody =>
-      '1. 本应用不收集、不上传任何个人信息，没有账号系统，也没有统计、广告或崩溃上报 SDK。\n\n2. 你的蓝奏云账号（Cookie）、昵称、账号名、收藏、最近使用、传输记录与设置只保存在本机。Cookie 与 MCP 访问令牌保存在系统加密存储中；查看 Cookie 需要先通过生物识别或锁屏验证。应用还会在本机保存运行日志（含错误信息与版本信息），只有你主动点击「导出运行日志」时才会通过系统「保存文件」对话框写入你选择的位置。\n\n3. 应用运行时直接与蓝奏云官方接口通信（pc.woozooo.com、up.woozooo.com 等），请求内容仅用于完成你发起的登录、列表、上传、下载等操作。只有你明确启用「MCP 服务」后，应用才会在本机回环地址开放只读接口；外部 AI agent 使用令牌调用时，应用会把其请求的账号别名、文件名和元信息交给该 agent，agent 对数据的后续处理受其自身隐私规则约束。该服务不会创建、修改、删除或传输文件。\n\n4. 分享由系统分享面板完成：只有你主动点击分享时，选中的内容或文件才会交给你选择的应用；剪贴板仅在你主动点击「复制」时写入，复制 MCP 连接配置会把访问令牌交给剪贴板；「识别剪贴板链接」默认关闭，开启后（设置-通知）回到应用前台时会读取剪贴板里是否有蓝奏云分享链接，仅用于提示打开，不会上传。\n\n5. 如果你在「备份与恢复」中配置了 WebDAV，备份文件会上传到你自己填写的服务器。包含 Cookie 或 WebDAV 密码的备份必须使用独立备份密码整包加密；普通备份也可以选择加密。是否开启与上传到哪台服务器完全由你决定。\n\n6. 相机权限仅用于扫码，安装应用权限仅用于打开你下载的 APK，忽略电池优化仅用于让后台传输更稳定；这些权限都可以随时在系统设置中撤销。\n\n7. 卸载应用会一并删除本机保存的账号与数据，删除前请自行备份。';
+      '1. 本应用不收集、不上传任何个人信息，没有账号系统，也没有统计、广告或崩溃上报 SDK。\n\n2. 你的蓝奏云账号（Cookie）、昵称、账号名、收藏、最近使用、传输记录与设置只保存在本机。Cookie 与 MCP 访问令牌保存在系统加密存储中；查看 Cookie 需要先通过生物识别或锁屏验证。应用还会在本机保存运行日志（含错误信息与版本信息），只有你主动点击「导出运行日志」时才会通过系统「保存文件」对话框写入你选择的位置。\n\n3. 应用运行时直接与蓝奏云官方接口通信（pc.woozooo.com、up.woozooo.com 等），请求内容仅用于完成你发起的登录、列表、上传、下载等操作。只有你明确启用「MCP 服务」后，应用才会在本机回环地址开放本地接口；外部 AI agent 使用令牌调用时，应用会把其请求的账号别名、文件名和元信息交给该 agent，agent 对数据的后续处理受其自身隐私规则约束。创建文件夹、重命名和移动文件必须由你在蓝云界面中逐项确认，agent 不能代为确认。该服务不会删除、覆盖、分享、上传或下载文件。\n\n4. 分享由系统分享面板完成：只有你主动点击分享时，选中的内容或文件才会交给你选择的应用；剪贴板仅在你主动点击「复制」时写入，复制 MCP 连接配置会把访问令牌交给剪贴板；「识别剪贴板链接」默认关闭，开启后（设置-通知）回到应用前台时会读取剪贴板里是否有蓝奏云分享链接，仅用于提示打开，不会上传。\n\n5. 如果你在「备份与恢复」中配置了 WebDAV，备份文件会上传到你自己填写的服务器。包含 Cookie 或 WebDAV 密码的备份必须使用独立备份密码整包加密；普通备份也可以选择加密。是否开启与上传到哪台服务器完全由你决定。\n\n6. 相机权限仅用于扫码，安装应用权限仅用于打开你下载的 APK，忽略电池优化仅用于让后台传输更稳定；这些权限都可以随时在系统设置中撤销。\n\n7. 卸载应用会一并删除本机保存的账号与数据，删除前请自行备份。';
 }
