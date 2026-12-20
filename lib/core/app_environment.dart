@@ -13,6 +13,7 @@ import 'list_home_settings_state.dart';
 import 'mcp/lanzou_mcp_drive_gateway.dart';
 import 'mcp/mcp_drive_service.dart';
 import 'mcp/mcp_drive_write_service.dart';
+import 'mcp/mcp_sensitive_access_service.dart';
 import 'mcp/mcp_server_controller.dart';
 import 'navigation_appearance_settings_state.dart';
 import 'navigation_state.dart';
@@ -102,9 +103,16 @@ final class AppEnvironment {
     reads: mcpDriveReads,
     executor: _mcpExecutor,
   );
+  late final McpSensitiveAccessService mcpSensitiveAccess =
+      McpSensitiveAccessService(
+        gateway: _mcpGateway,
+        reads: mcpDriveReads,
+        executor: _mcpExecutor,
+      );
   late final McpServerController mcpServer = McpServerController(
     drive: mcpDriveReads,
     writes: mcpDriveWrites,
+    sensitive: mcpSensitiveAccess,
     preferences: SharedPreferencesMcpServerStore(),
     tokens: const SecureMcpTokenStore(),
     supported: PlatformCapabilities.current.supportsMcpServer,
@@ -139,6 +147,7 @@ final class AppEnvironment {
   void dispose() {
     mcpServer.dispose();
     mcpDriveWrites.dispose();
+    mcpSensitiveAccess.dispose();
     accountState.dispose();
     navigation.dispose();
     drive.dispose();

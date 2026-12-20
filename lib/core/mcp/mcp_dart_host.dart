@@ -12,6 +12,7 @@ import 'mcp_drive_service.dart';
 import 'mcp_drive_write_service.dart';
 import 'mcp_local_host.dart';
 import 'mcp_network.dart';
+import 'mcp_sensitive_access_service.dart';
 
 const String _accountIdPattern = r'^acct_[0-9a-f]{16}$';
 const Set<String> _loopbackHosts = {'127.0.0.1', 'localhost'};
@@ -23,10 +24,13 @@ final class McpDartHost implements McpLocalHost {
     required String token,
     required McpDriveService drive,
     required McpDriveWriteService writes,
+    required McpSensitiveAccessService sensitive,
     bool allowLanAccess = false,
     List<String> lanAddresses = const [],
     bool readOnly = false,
     bool requireWriteConfirmation = true,
+    bool allowShareLinkAccess = false,
+    bool allowDownloadLinkAccess = false,
     String Function()? language,
     required void Function(McpToolInvocation invocation) onCall,
   }) => McpDartHost._(
@@ -34,10 +38,13 @@ final class McpDartHost implements McpLocalHost {
     token,
     drive,
     writes,
+    sensitive,
     allowLanAccess,
     lanAddresses,
     readOnly,
     requireWriteConfirmation,
+    allowShareLinkAccess,
+    allowDownloadLinkAccess,
     language ?? () => 'zh',
     onCall,
   );
@@ -47,10 +54,13 @@ final class McpDartHost implements McpLocalHost {
     this._token,
     this._drive,
     this._writes,
+    this._sensitive,
     this._allowLanAccess,
     List<String> lanAddresses,
     this._readOnly,
     this._requireWriteConfirmation,
+    this._allowShareLinkAccess,
+    this._allowDownloadLinkAccess,
     this._language,
     this._onCall,
   ) {
@@ -82,9 +92,12 @@ final class McpDartHost implements McpLocalHost {
   final String _token;
   final McpDriveService _drive;
   final McpDriveWriteService _writes;
+  final McpSensitiveAccessService _sensitive;
   final bool _allowLanAccess;
   final bool _readOnly;
   final bool _requireWriteConfirmation;
+  final bool _allowShareLinkAccess;
+  final bool _allowDownloadLinkAccess;
   final String Function() _language;
   final void Function(McpToolInvocation invocation) _onCall;
   late final StreamableMcpServer _server;
@@ -509,6 +522,105 @@ final class McpDartHost implements McpLocalHost {
       }),
     );
 
+    if (_allowShareLinkAccess) {
+      server.registerTool(
+        'get_share_link',
+        title: l10n.mcpToolTitleGetShareLink,
+        description: l10n.mcpToolDescGetShareLink,
+        inputSchema: JsonSchema.object(
+          properties: {
+            'account_id': JsonSchema.string(
+              pattern: _accountIdPattern,
+              description: l10n.mcpArgAccountId,
+            ),
+            'parent_id': JsonSchema.string(
+              minLength: 1,
+              maxLength: 128,
+              defaultValue: McpDriveService.defaultFolderId,
+              description: l10n.mcpArgParentId,
+            ),
+            'item_id': JsonSchema.string(
+              minLength: 1,
+              maxLength: 128,
+              description: l10n.mcpArgItemId,
+            ),
+            'kind': JsonSchema.string(
+              enumValues: ['file', 'folder'],
+              description: l10n.mcpArgKind,
+            ),
+            'request_id': JsonSchema.string(
+              minLength: 1,
+              maxLength: 128,
+              description: l10n.mcpArgApprovalRequestId,
+            ),
+          },
+          additionalProperties: false,
+        ),
+        annotations: const ToolAnnotations(
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: false,
+          openWorldHint: true,
+        ),
+        callback: (args, extra) => _safeCall('get_share_link', () async {
+          final resuming = _optionalString(args, 'request_id') != null;
+          return _handleSensitiveTool(
+            kind: McpSensitiveRequestKind.shareLink,
+            itemKind: resuming
+                ? McpDriveItemKind.file
+                : _parseKind(_requiredString(args, 'kind')),
+            args: args,
+          );
+        }),
+      );
+    }
+
+    if (_allowDownloadLinkAccess) {
+      server.registerTool(
+        'resolve_download_link',
+        title: l10n.mcpToolTitleResolveDownloadLink,
+        description: l10n.mcpToolDescResolveDownloadLink,
+        inputSchema: JsonSchema.object(
+          properties: {
+            'account_id': JsonSchema.string(
+              pattern: _accountIdPattern,
+              description: l10n.mcpArgAccountId,
+            ),
+            'parent_id': JsonSchema.string(
+              minLength: 1,
+              maxLength: 128,
+              defaultValue: McpDriveService.defaultFolderId,
+              description: l10n.mcpArgParentId,
+            ),
+            'item_id': JsonSchema.string(
+              minLength: 1,
+              maxLength: 128,
+              description: l10n.mcpArgItemId,
+            ),
+            'request_id': JsonSchema.string(
+              minLength: 1,
+              maxLength: 128,
+              description: l10n.mcpArgApprovalRequestId,
+            ),
+          },
+          additionalProperties: false,
+        ),
+        annotations: const ToolAnnotations(
+          readOnlyHint: true,
+          destructiveHint: false,
+          idempotentHint: false,
+          openWorldHint: true,
+        ),
+        callback: (args, extra) => _safeCall('resolve_download_link', () async {
+          return _handleSensitiveTool(
+            kind: McpSensitiveRequestKind.downloadLink,
+            itemKind: McpDriveItemKind.file,
+            args: args,
+          );
+        }),
+      );
+    }
+
     if (!_readOnly) {
       server.registerTool(
         'prepare_drive_plan',
@@ -533,6 +645,8 @@ final class McpDartHost implements McpLocalHost {
                       'rename_folder',
                       'rename_file',
                       'move_file',
+                      'update_file_description',
+                      'update_folder_description',
                     ],
                   ),
                   'parent_id': JsonSchema.string(minLength: 1, maxLength: 128),
@@ -626,6 +740,68 @@ final class McpDartHost implements McpLocalHost {
     }
   }
 
+  Future<CallToolResult> _handleSensitiveTool({
+    required McpSensitiveRequestKind kind,
+    required McpDriveItemKind itemKind,
+    required Map<String, dynamic> args,
+  }) async {
+    final requestId = _optionalString(args, 'request_id');
+    if (requestId == null) {
+      final request = await _sensitive.prepare(
+        kind: kind,
+        accountId: _optionalString(args, 'account_id'),
+        parentId:
+            _optionalString(args, 'parent_id') ??
+            McpDriveService.defaultFolderId,
+        itemId: _requiredString(args, 'item_id'),
+        itemKind: itemKind,
+      );
+      return _structured(_sensitiveRequestJson(request));
+    }
+    final request = _sensitive.getRequest(requestId);
+    switch (request.status) {
+      case McpSensitiveRequestStatus.pendingConfirmation:
+        return _structured(_sensitiveRequestJson(request));
+      case McpSensitiveRequestStatus.rejected:
+        throw const McpDriveException('approval_rejected', '用户已拒绝该敏感操作。');
+      case McpSensitiveRequestStatus.expired:
+        throw const McpDriveException('approval_expired', '该敏感操作已过期。');
+      case McpSensitiveRequestStatus.applying:
+        throw const McpDriveException('request_in_progress', '该敏感请求正在执行。');
+      case McpSensitiveRequestStatus.completed:
+      case McpSensitiveRequestStatus.failed:
+        throw const McpDriveException('request_finished', '该敏感请求已经结束，不能重复使用。');
+      case McpSensitiveRequestStatus.approved:
+        break;
+    }
+    final payload = await _sensitive.resolve(requestId);
+    final share = payload.shareInfo;
+    if (share != null) {
+      return _structured({
+        'status': 'completed',
+        'request_id': requestId,
+        'kind': 'share_link',
+        'item_kind': request.itemKind.name,
+        'name': share.name,
+        'url': share.url,
+        'password': share.pwd,
+        if (share.desc.isNotEmpty) 'description': share.desc,
+      });
+    }
+    final direct = payload.directFile!;
+    return _structured({
+      'status': 'completed',
+      'request_id': requestId,
+      'kind': 'download_link',
+      'item_kind': 'file',
+      'name': direct.name,
+      'url': direct.url,
+      if (direct.size.isNotEmpty) 'size': direct.size,
+      if (direct.time.isNotEmpty) 'modified_time': direct.time,
+      'ephemeral': true,
+    });
+  }
+
   Future<CallToolResult> _safeCall(
     String name,
     FutureOr<CallToolResult> Function() action,
@@ -672,6 +848,42 @@ Map<String, dynamic> _itemJson(McpDriveItemSummary item) => {
   'has_description': item.hasDescription,
 };
 
+Map<String, dynamic> _sensitiveRequestJson(McpSensitiveRequest request) => {
+  'status': _sensitiveStatusName(request.status),
+  'request_id': request.id,
+  'kind': request.kind == McpSensitiveRequestKind.shareLink
+      ? 'share_link'
+      : 'download_link',
+  'account_id': request.accountId,
+  'account_label': request.accountLabel,
+  'target': {
+    'kind': request.itemKind.name,
+    'id': request.itemId,
+    'name': request.itemName,
+    'parent_id': request.parentId,
+    'parent_path': _pathJson(request.parentPath),
+    'path': _pathJson(request.itemPath),
+  },
+  'created_at': request.createdAt.toUtc().toIso8601String(),
+  'expires_at': request.expiresAt.toUtc().toIso8601String(),
+  if (request.executionExpiresAt != null)
+    'execution_expires_at': request.executionExpiresAt!
+        .toUtc()
+        .toIso8601String(),
+  'next_step': 'wait_for_user_confirmation_then_retry_with_request_id',
+};
+
+String _sensitiveStatusName(McpSensitiveRequestStatus status) =>
+    switch (status) {
+      McpSensitiveRequestStatus.pendingConfirmation => 'pending_confirmation',
+      McpSensitiveRequestStatus.approved => 'approved',
+      McpSensitiveRequestStatus.applying => 'applying',
+      McpSensitiveRequestStatus.completed => 'completed',
+      McpSensitiveRequestStatus.rejected => 'rejected',
+      McpSensitiveRequestStatus.expired => 'expired',
+      McpSensitiveRequestStatus.failed => 'failed',
+    };
+
 List<McpDriveActionRequest> _parseActionRequests(Object? raw) {
   if (raw is! List<Object?> || raw.isEmpty) {
     throw const McpDriveException('invalid_arguments', 'actions 必须是非空数组。');
@@ -701,6 +913,8 @@ McpDriveActionRequest _parseActionRequest(Map<Object?, Object?> action) {
     'rename_folder' => McpDriveChangeKind.renameFolder,
     'rename_file' => McpDriveChangeKind.renameFile,
     'move_file' => McpDriveChangeKind.moveFile,
+    'update_file_description' => McpDriveChangeKind.updateFileDescription,
+    'update_folder_description' => McpDriveChangeKind.updateFolderDescription,
     _ => throw McpDriveException(
       'invalid_arguments',
       '不支持的 action.type：$type。',
@@ -734,6 +948,7 @@ Map<String, dynamic> _planJson(AppLocalizations l10n, McpDrivePlan plan) => {
         'parent_path': _pathJson(action.parentPath),
         'item_id': action.itemId,
         'current_name': action.currentName,
+        'current_description': action.currentDescription,
         'new_name': action.newName,
         'description': action.description,
         'target_folder_id': action.targetFolderId,
@@ -751,6 +966,8 @@ Map<String, dynamic> _planJson(AppLocalizations l10n, McpDrivePlan plan) => {
           'succeeded': result.succeeded,
           'result_id': result.resultId,
           'error_code': result.errorCode,
+          'rolled_back': result.rolledBack,
+          'rollback_failed': result.rollbackFailed,
           'message': result.errorCode == null
               ? null
               : mcpErrorMessage(l10n, result.errorCode!),
@@ -779,6 +996,13 @@ String mcpErrorMessage(AppLocalizations l10n, String code) => switch (code) {
   'preflight_failed' => l10n.mcpErrorPreflightFailed,
   'plan_stale' => l10n.mcpErrorPlanStale,
   'membership_required' => l10n.mcpErrorMembershipRequired,
+  'approval_rejected' => l10n.mcpErrorApprovalRejected,
+  'approval_expired' => l10n.mcpErrorApprovalExpired,
+  'request_in_progress' => l10n.mcpErrorRequestInProgress,
+  'request_not_found' => l10n.mcpErrorRequestNotFound,
+  'request_finished' => l10n.mcpErrorRequestFinished,
+  'share_info_failed' => l10n.mcpErrorShareInfoFailed,
+  'download_link_failed' => l10n.mcpErrorDownloadLinkFailed,
   'share_password_required' => l10n.mcpErrorSharePasswordRequired,
   'share_password_invalid' => l10n.mcpErrorSharePasswordInvalid,
   'share_unavailable' => l10n.mcpErrorShareUnavailable,
@@ -803,6 +1027,8 @@ String _changeKindName(McpDriveChangeKind kind) => switch (kind) {
   McpDriveChangeKind.renameFolder => 'rename_folder',
   McpDriveChangeKind.renameFile => 'rename_file',
   McpDriveChangeKind.moveFile => 'move_file',
+  McpDriveChangeKind.updateFileDescription => 'update_file_description',
+  McpDriveChangeKind.updateFolderDescription => 'update_folder_description',
 };
 
 List<Map<String, dynamic>> _pathJson(List<McpPathEntry> path) => [

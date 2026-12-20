@@ -23,6 +23,7 @@ import 'language_clipboard_settings_state.dart';
 import 'list_home_settings_state.dart';
 import 'mcp/mcp_server_controller.dart';
 import 'mcp/mcp_drive_write_service.dart';
+import 'mcp/mcp_sensitive_access_service.dart';
 import 'navigation_appearance_settings_state.dart';
 import 'navigation_state.dart';
 import 'notification_settings_state.dart';
@@ -126,6 +127,9 @@ final class AppCompositionRoot {
         mcpServerControllerProvider.overrideWithValue(environment.mcpServer),
         mcpDriveWriteServiceProvider.overrideWithValue(
           environment.mcpDriveWrites,
+        ),
+        mcpSensitiveAccessServiceProvider.overrideWithValue(
+          environment.mcpSensitiveAccess,
         ),
         listHomeSettingsStateProvider.overrideWithValue(
           environment.listHomeSettings,

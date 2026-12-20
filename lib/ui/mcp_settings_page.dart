@@ -301,6 +301,27 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
                         )
                       : null,
                 ),
+                SwitchListTile(
+                  secondary: const Icon(Icons.link_outlined),
+                  title: Text(l10n.mcpAllowShareLinkAccess),
+                  subtitle: Text(l10n.mcpAllowShareLinkAccessSubtitle),
+                  value: controller.allowShareLinkAccess,
+                  onChanged: canEditStopped
+                      ? (value) =>
+                            unawaited(controller.setAllowShareLinkAccess(value))
+                      : null,
+                ),
+                SwitchListTile(
+                  secondary: const Icon(Icons.download_outlined),
+                  title: Text(l10n.mcpAllowDownloadLinkAccess),
+                  subtitle: Text(l10n.mcpAllowDownloadLinkAccessSubtitle),
+                  value: controller.allowDownloadLinkAccess,
+                  onChanged: canEditStopped
+                      ? (value) => unawaited(
+                          controller.setAllowDownloadLinkAccess(value),
+                        )
+                      : null,
+                ),
               ],
             ),
             M3eSectionHeader(l10n.mcpCallHistorySection),
@@ -530,6 +551,20 @@ class _McpToolListSheet extends ConsumerWidget {
                               'resolve_share_link\n${l10n.mcpToolShareLinkSubtitle}',
                             ),
                           ),
+                          if (controller.allowShareLinkAccess)
+                            ListTile(
+                              title: Text(l10n.mcpToolAccountShareLink),
+                              subtitle: Text(
+                                'get_share_link\n${l10n.mcpToolAccountShareLinkSubtitle}',
+                              ),
+                            ),
+                          if (controller.allowDownloadLinkAccess)
+                            ListTile(
+                              title: Text(l10n.mcpToolDownloadLink),
+                              subtitle: Text(
+                                'resolve_download_link\n${l10n.mcpToolDownloadLinkSubtitle}',
+                              ),
+                            ),
                           if (!controller.readOnly) ...[
                             ListTile(
                               title: Text(l10n.mcpToolPreparePlan),

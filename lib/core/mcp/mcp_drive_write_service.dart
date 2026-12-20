@@ -15,7 +15,17 @@ final RegExp _unsafeCreateFolderCharacters = RegExp(
   r'''[\$%^!*<>)(+=`'"/:;,? ]''',
 );
 
-enum McpDriveChangeKind { createFolder, renameFolder, renameFile, moveFile }
+enum McpDriveChangeKind {
+  createFolder,
+  renameFolder,
+  renameFile,
+  moveFile,
+  updateFileDescription,
+  updateFolderDescription;
+
+  bool get updatesDescription =>
+      this == updateFileDescription || this == updateFolderDescription;
+}
 
 final class McpDriveActionRequest {
   const McpDriveActionRequest({
@@ -54,6 +64,7 @@ final class McpDrivePlanAction {
     this.itemId,
     this.currentName,
     this.newName,
+    this.currentDescription,
     this.description,
     this.targetFolderId,
     this.targetFolderPath = const [],
@@ -66,6 +77,7 @@ final class McpDrivePlanAction {
   final String? itemId;
   final String? currentName;
   final String? newName;
+  final String? currentDescription;
   final String? description;
   final String? targetFolderId;
   final List<McpPathEntry> targetFolderPath;
@@ -84,6 +96,8 @@ final class McpDrivePlanActionResult {
     required this.succeeded,
     this.resultId,
     this.errorCode,
+    this.rolledBack = false,
+    this.rollbackFailed = false,
   });
 
   final int index;
@@ -91,6 +105,23 @@ final class McpDrivePlanActionResult {
   final bool succeeded;
   final String? resultId;
   final String? errorCode;
+  final bool rolledBack;
+  final bool rollbackFailed;
+
+  McpDrivePlanActionResult copyWith({
+    String? resultId,
+    String? errorCode,
+    bool? rolledBack,
+    bool? rollbackFailed,
+  }) => McpDrivePlanActionResult(
+    index: index,
+    kind: kind,
+    succeeded: succeeded,
+    resultId: resultId ?? this.resultId,
+    errorCode: errorCode ?? this.errorCode,
+    rolledBack: rolledBack ?? this.rolledBack,
+    rollbackFailed: rollbackFailed ?? this.rollbackFailed,
+  );
 }
 
 final class McpDrivePlan {
@@ -390,6 +421,75 @@ final class McpDriveWriteService extends ChangeNotifier {
                 targetFolderPath: _folderPath(target, targetId),
               ),
             );
+          case McpDriveChangeKind.updateFileDescription:
+            if (request.newName != null || request.targetFolderId != null) {
+              throw const McpDriveException(
+                'invalid_arguments',
+                'update_file_description 不接受 new_name 或 target_folder_id。',
+              );
+            }
+            if (request.description == null) {
+              throw const McpDriveException(
+                'invalid_arguments',
+                'update_file_description 必须提供 description，可为空字符串。',
+              );
+            }
+            final parentId = _requiredId(request.parentId, 'parent_id');
+            final itemId = _requiredId(request.itemId, 'item_id');
+            _ensureUniqueItem(itemId, touchedItems);
+            final description = _validatedDescription(request.description);
+            final parent = await loadFolder(parentId);
+            final file = _findFile(parent, itemId);
+            final currentDescription = file.hasDes
+                ? await _readFileDescription(account.uid, itemId)
+                : '';
+            if (currentDescription == description) {
+              throw const McpDriveException('no_change', '新简介与当前简介相同。');
+            }
+            prepared.add(
+              McpDrivePlanAction(
+                kind: request.kind,
+                parentId: parentId,
+                parentPath: _folderPath(parent, parentId),
+                itemId: itemId,
+                currentName: file.name,
+                currentDescription: currentDescription,
+                description: description,
+              ),
+            );
+          case McpDriveChangeKind.updateFolderDescription:
+            if (request.newName != null || request.targetFolderId != null) {
+              throw const McpDriveException(
+                'invalid_arguments',
+                'update_folder_description 不接受 new_name 或 target_folder_id。',
+              );
+            }
+            if (request.description == null) {
+              throw const McpDriveException(
+                'invalid_arguments',
+                'update_folder_description 必须提供 description，可为空字符串。',
+              );
+            }
+            final parentId = _requiredId(request.parentId, 'parent_id');
+            final itemId = _requiredId(request.itemId, 'item_id');
+            _ensureUniqueItem(itemId, touchedItems);
+            final description = _validatedDescription(request.description);
+            final parent = await loadFolder(parentId);
+            final folder = _findFolder(parent, itemId);
+            if (folder.desc == description) {
+              throw const McpDriveException('no_change', '新简介与当前简介相同。');
+            }
+            prepared.add(
+              McpDrivePlanAction(
+                kind: request.kind,
+                parentId: parentId,
+                parentPath: _folderPath(parent, parentId),
+                itemId: itemId,
+                currentName: folder.name,
+                currentDescription: folder.desc,
+                description: description,
+              ),
+            );
         }
       }
 
@@ -552,6 +652,23 @@ final class McpDriveWriteService extends ChangeNotifier {
           }
         }
         final allSucceeded = results.every((item) => item.succeeded);
+        if (!allSucceeded) {
+          // 简介更新失败时尽量回滚本计划中已经成功的简介变更；其它类型
+          // 仍沿用既有的部分成功语义，不做不可靠的逆向猜测。
+          for (var i = results.length - 1; i >= 0; i--) {
+            final item = results[i];
+            if (!item.succeeded) continue;
+            final action = applying.actions[item.index];
+            if (!action.kind.updatesDescription) continue;
+            try {
+              await _restoreDescription(stored.accountUid, action);
+              results[i] = item.copyWith(rolledBack: true);
+            } catch (error, stack) {
+              AppLog.instance.error('mcp_write_rollback', error, stack);
+              results[i] = item.copyWith(rollbackFailed: true);
+            }
+          }
+        }
         final finished = applying.copyWith(
           status: allSucceeded
               ? McpDrivePlanStatus.completed
@@ -619,6 +736,27 @@ final class McpDriveWriteService extends ChangeNotifier {
             action.targetFolderId!,
             action.targetFolderPath,
           );
+        case McpDriveChangeKind.updateFileDescription:
+          final parent = await load(action.parentId);
+          _ensureFolderUnchanged(parent, action.parentId, action.parentPath);
+          final current = _findFile(parent, action.itemId!);
+          _ensureUnchanged(current.name, action.currentName!);
+          final currentDescription = current.hasDes
+              ? await _readFileDescription(uid, action.itemId!)
+              : '';
+          _ensureDescriptionUnchanged(
+            currentDescription,
+            action.currentDescription ?? '',
+          );
+        case McpDriveChangeKind.updateFolderDescription:
+          final parent = await load(action.parentId);
+          _ensureFolderUnchanged(parent, action.parentId, action.parentPath);
+          final current = _findFolder(parent, action.itemId!);
+          _ensureUnchanged(current.name, action.currentName!);
+          _ensureDescriptionUnchanged(
+            current.desc,
+            action.currentDescription ?? '',
+          );
       }
     }
   }
@@ -638,6 +776,18 @@ final class McpDriveWriteService extends ChangeNotifier {
         await _gateway.renameFile(uid, action.itemId!, action.newName!);
       case McpDriveChangeKind.moveFile:
         await _gateway.moveFile(uid, action.itemId!, action.targetFolderId!);
+      case McpDriveChangeKind.updateFileDescription:
+        await _gateway.setFileDescription(
+          uid,
+          action.itemId!,
+          action.description ?? '',
+        );
+      case McpDriveChangeKind.updateFolderDescription:
+        await _gateway.setFolderDescription(
+          uid,
+          action.itemId!,
+          action.description ?? '',
+        );
     }
     return null;
   }
@@ -747,6 +897,38 @@ final class McpDriveWriteService extends ChangeNotifier {
       );
     }
     return description;
+  }
+
+  Future<String> _readFileDescription(String uid, String fileId) async {
+    try {
+      return (await _gateway.fileDescription(uid, fileId)).trim();
+    } catch (error) {
+      throw McpDriveException('upstream_failed', '无法读取文件当前简介：$error');
+    }
+  }
+
+  Future<void> _restoreDescription(
+    String uid,
+    McpDrivePlanAction action,
+  ) async {
+    final previous = action.currentDescription ?? '';
+    switch (action.kind) {
+      case McpDriveChangeKind.updateFileDescription:
+        await _gateway.setFileDescription(uid, action.itemId!, previous);
+      case McpDriveChangeKind.updateFolderDescription:
+        await _gateway.setFolderDescription(uid, action.itemId!, previous);
+      case McpDriveChangeKind.createFolder ||
+          McpDriveChangeKind.renameFolder ||
+          McpDriveChangeKind.renameFile ||
+          McpDriveChangeKind.moveFile:
+        return;
+    }
+  }
+
+  void _ensureDescriptionUnchanged(String current, String expected) {
+    if (current != expected) {
+      throw const McpDriveException('plan_stale', '项目简介已发生变化，计划未执行。');
+    }
   }
 
   String _executionFailure(Object error) {

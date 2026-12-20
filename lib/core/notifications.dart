@@ -14,6 +14,7 @@ import '../l10n/l10n.dart';
 import 'app_info.dart';
 import 'mcp/mcp_drive_write_service.dart';
 import 'mcp/mcp_plan_attention.dart';
+import 'mcp/mcp_sensitive_access_service.dart';
 import 'platform_capabilities.dart';
 import 'platform_support.dart';
 import 'window_attention.dart';
@@ -441,8 +442,6 @@ class NotificationService
 
   @override
   Future<void> showMcpPlanPending(McpDrivePlan plan) async {
-    _windowAttention.request();
-    if (!_ready) return;
     final strings = i18n;
     final title = strings?.mcpPlanNotificationTitle ?? 'MCP 写入操作待确认';
     final body =
@@ -451,6 +450,30 @@ class NotificationService
           plan.actions.length,
         ) ??
         '账号：${plan.accountLabel} · ${plan.actions.length} 项写入操作等待确认，请在 10 分钟内打开蓝云处理。';
+    await _showMcpConfirmationNotification(title: title, body: body);
+  }
+
+  @override
+  Future<void> showMcpSensitivePending(McpSensitiveRequest request) async {
+    final strings = i18n;
+    final title = strings?.mcpSensitiveNotificationTitle ?? 'MCP 敏感操作待确认';
+    final body = switch (request.kind) {
+      McpSensitiveRequestKind.shareLink =>
+        strings?.mcpShareLinkNotificationBody(request.accountLabel) ??
+            '账号：${request.accountLabel} · 请求读取分享链接，请在 10 分钟内打开蓝云确认。',
+      McpSensitiveRequestKind.downloadLink =>
+        strings?.mcpDownloadLinkNotificationBody(request.accountLabel) ??
+            '账号：${request.accountLabel} · 请求解析临时下载直链，请在 10 分钟内打开蓝云确认。',
+    };
+    await _showMcpConfirmationNotification(title: title, body: body);
+  }
+
+  Future<void> _showMcpConfirmationNotification({
+    required String title,
+    required String body,
+  }) async {
+    _windowAttention.request();
+    if (!_ready) return;
     try {
       await _plugin.show(
         id: mcpPlanConfirmationNotificationId,

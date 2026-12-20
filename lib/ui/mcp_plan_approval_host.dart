@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import '../core/mcp/mcp_drive_service.dart';
 import '../core/mcp/mcp_drive_write_service.dart';
 import '../core/mcp/mcp_plan_attention.dart';
+import '../core/mcp/mcp_sensitive_access_service.dart';
 import '../core/notifications_provider.dart';
 import '../l10n/l10n.dart';
 import 'app_icons.dart';
@@ -29,8 +30,9 @@ class McpPlanApprovalHost extends ConsumerStatefulWidget {
 
 class _McpPlanApprovalHostState extends ConsumerState<McpPlanApprovalHost> {
   McpDriveWriteService? _service;
+  McpSensitiveAccessService? _sensitiveService;
   McpPlanAttentionSink? _attentionSink;
-  String? _dialogPlanId;
+  String? _activeKey;
   bool _presenting = false;
   bool _dialogOpen = false;
   bool _attentionActive = false;
@@ -41,68 +43,118 @@ class _McpPlanApprovalHostState extends ConsumerState<McpPlanApprovalHost> {
     _attentionSink =
         widget.attentionSink ?? ref.read(notificationServiceProvider);
     final service = ref.read(mcpDriveWriteServiceProvider);
-    if (identical(service, _service)) return;
-    _service?.removeListener(_onServiceChanged);
-    _service = service..addListener(_onServiceChanged);
+    final sensitive = ref.read(mcpSensitiveAccessServiceProvider);
+    if (!identical(service, _service)) {
+      _service?.removeListener(_onServiceChanged);
+      _service = service..addListener(_onServiceChanged);
+    }
+    if (!identical(sensitive, _sensitiveService)) {
+      _sensitiveService?.removeListener(_onServiceChanged);
+      _sensitiveService = sensitive..addListener(_onServiceChanged);
+    }
     _onServiceChanged();
   }
 
   void _onServiceChanged() {
     if (!mounted) return;
-    final pending = _service?.pendingConfirmation;
-    if (pending == null) {
+    final pendingPlan = _service?.pendingConfirmation;
+    final pendingSensitive = _sensitiveService?.pendingConfirmation;
+    final String? activeKey = pendingPlan != null
+        ? 'plan:${pendingPlan.plan.id}'
+        : pendingSensitive != null
+        ? 'sensitive:${pendingSensitive.request.id}'
+        : null;
+    if (activeKey == null) {
       if (_attentionActive) {
         _attentionActive = false;
         final attention = _attentionSink;
         if (attention != null) unawaited(attention.clearMcpPlanPending());
       }
-      _dialogPlanId = null;
+      _activeKey = null;
+      _presenting = false;
       if (_dialogOpen) {
         setState(() => _dialogOpen = false);
         Navigator.of(context, rootNavigator: true).pop();
       }
       return;
     }
-    final planId = pending.plan.id;
-    if (_dialogPlanId == planId || _presenting) return;
-    _dialogPlanId = planId;
+    if (_activeKey == activeKey || _presenting) return;
+    _activeKey = activeKey;
     _presenting = true;
     _attentionActive = true;
     final attention = _attentionSink;
     if (attention != null) {
-      unawaited(attention.showMcpPlanPending(pending.plan));
+      if (pendingPlan != null) {
+        unawaited(attention.showMcpPlanPending(pendingPlan.plan));
+      } else if (pendingSensitive != null) {
+        unawaited(attention.showMcpSensitivePending(pendingSensitive.request));
+      }
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(_presentConfirmation(pending.plan));
+      unawaited(
+        _presentConfirmation(
+          pendingPlan: pendingPlan,
+          pendingSensitive: pendingSensitive,
+        ),
+      );
     });
     WidgetsBinding.instance.scheduleFrame();
   }
 
-  Future<void> _presentConfirmation(McpDrivePlan plan) async {
-    if (!mounted ||
-        _dialogPlanId != plan.id ||
-        _service?.pendingConfirmation?.plan.id != plan.id) {
+  Future<void> _presentConfirmation({
+    required McpPlanConfirmation? pendingPlan,
+    required McpSensitiveConfirmation? pendingSensitive,
+  }) async {
+    final key = pendingPlan != null
+        ? 'plan:${pendingPlan.plan.id}'
+        : 'sensitive:${pendingSensitive!.request.id}';
+    if (!mounted || _activeKey != key) {
       _presenting = false;
       return;
     }
     _dialogOpen = true;
-    final approved = await showMcpPlanApprovalDialog(context, plan: plan);
+    final bool approved;
+    if (pendingPlan != null) {
+      approved = await showMcpPlanApprovalDialog(
+        context,
+        plan: pendingPlan.plan,
+      );
+    } else {
+      approved = await showMcpSensitiveApprovalDialog(
+        context,
+        request: pendingSensitive!.request,
+      );
+    }
     _dialogOpen = false;
     _presenting = false;
-    if (!mounted || _dialogPlanId != plan.id) return;
-    _dialogPlanId = null;
-    final service = _service;
-    if (service?.pendingConfirmation?.plan.id != plan.id) return;
-    if (approved) {
-      service!.approve(plan.id);
+    if (!mounted || _activeKey != key) return;
+    _activeKey = null;
+    if (pendingPlan != null) {
+      final service = _service;
+      if (service?.pendingConfirmation?.plan.id != pendingPlan.plan.id) return;
+      if (approved) {
+        service!.approve(pendingPlan.plan.id);
+      } else {
+        service!.reject(pendingPlan.plan.id);
+      }
     } else {
-      service!.reject(plan.id);
+      final service = _sensitiveService;
+      if (service?.pendingConfirmation?.request.id !=
+          pendingSensitive!.request.id) {
+        return;
+      }
+      if (approved) {
+        service!.approve(pendingSensitive.request.id);
+      } else {
+        service!.reject(pendingSensitive.request.id);
+      }
     }
   }
 
   @override
   void dispose() {
     _service?.removeListener(_onServiceChanged);
+    _sensitiveService?.removeListener(_onServiceChanged);
     if (_attentionActive) {
       _attentionActive = false;
       final attention = _attentionSink;
@@ -188,11 +240,82 @@ Future<bool> showMcpPlanApprovalDialog(
       false;
 }
 
+Future<bool> showMcpSensitiveApprovalDialog(
+  BuildContext context, {
+  required McpSensitiveRequest request,
+}) async {
+  final l10n = context.l10n;
+  final warning = switch (request.kind) {
+    McpSensitiveRequestKind.shareLink => l10n.mcpShareLinkApprovalWarning,
+    McpSensitiveRequestKind.downloadLink => l10n.mcpDownloadLinkApprovalWarning,
+  };
+  final actionTitle = switch (request.kind) {
+    McpSensitiveRequestKind.shareLink => l10n.mcpSensitiveShareLinkAction,
+    McpSensitiveRequestKind.downloadLink => l10n.mcpSensitiveDownloadLinkAction,
+  };
+  final idText = request.itemKind == McpDriveItemKind.folder
+      ? l10n.mcpPlanFolderId(_shortId(request.itemId))
+      : l10n.mcpPlanFileId(_shortId(request.itemId));
+  final path = _itemPathLabel(l10n, request.parentPath, request.itemName);
+  return await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          title: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(l10n.mcpSensitiveApprovalTitle),
+          ),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  InfoHintCard(
+                    text:
+                        '${l10n.mcpPlanApprovalAccount(request.accountLabel)}\n$warning',
+                  ),
+                  const SizedBox(height: 12),
+                  DialogListGroup(
+                    children: [
+                      ListTile(
+                        leading: Icon(
+                          request.kind == McpSensitiveRequestKind.shareLink
+                              ? Icons.link
+                              : Icons.download_outlined,
+                        ),
+                        title: Text(actionTitle),
+                        subtitle: Text('$path\n$idText'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(l10n.mcpPlanReject),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(l10n.mcpPlanApprove),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+}
+
 IconData _actionIcon(McpDriveChangeKind kind) => switch (kind) {
   McpDriveChangeKind.createFolder => Icons.create_new_folder_outlined,
   McpDriveChangeKind.renameFolder ||
   McpDriveChangeKind.renameFile => Icons.edit,
   McpDriveChangeKind.moveFile => Icons.drive_file_move_outline,
+  McpDriveChangeKind.updateFileDescription ||
+  McpDriveChangeKind.updateFolderDescription => Icons.description_outlined,
 };
 
 ({String title, String details}) _actionDescription(
@@ -216,6 +339,16 @@ IconData _actionIcon(McpDriveChangeKind kind) => switch (kind) {
       if (action.targetFolderId != McpDriveService.defaultFolderId)
         l10n.mcpPlanTargetFolderId(_shortId(action.targetFolderId!)),
     ].join(' · '),
+    McpDriveChangeKind.updateFileDescription ||
+    McpDriveChangeKind.updateFolderDescription => [
+      action.kind == McpDriveChangeKind.updateFileDescription
+          ? l10n.mcpPlanFileId(_shortId(action.itemId!))
+          : l10n.mcpPlanFolderId(_shortId(action.itemId!)),
+      l10n.mcpPlanOldDescription(
+        _descriptionLabel(l10n, action.currentDescription),
+      ),
+      l10n.mcpPlanNewDescription(_descriptionLabel(l10n, action.description)),
+    ].join('\n'),
   };
   final title = switch (action.kind) {
     McpDriveChangeKind.createFolder => l10n.mcpPlanCreateFolder(
@@ -235,8 +368,21 @@ IconData _actionIcon(McpDriveChangeKind kind) => switch (kind) {
       parentPath,
       _folderPathLabel(l10n, action.targetFolderPath),
     ),
+    McpDriveChangeKind.updateFileDescription =>
+      l10n.mcpPlanUpdateFileDescription(
+        _itemPathLabel(l10n, action.parentPath, action.currentName!),
+      ),
+    McpDriveChangeKind.updateFolderDescription =>
+      l10n.mcpPlanUpdateFolderDescription(
+        _itemPathLabel(l10n, action.parentPath, action.currentName!),
+      ),
   };
   return (title: title, details: details);
+}
+
+String _descriptionLabel(AppLocalizations l10n, String? value) {
+  final text = value?.trim() ?? '';
+  return text.isEmpty ? l10n.mcpPlanEmptyDescription : text;
 }
 
 String _folderPathLabel(AppLocalizations l10n, List<McpPathEntry> path) =>

@@ -143,6 +143,66 @@ final class LanzouMcpDriveGateway implements McpDriveGateway {
   Future<void> moveFile(String uid, String fileId, String targetFolderId) =>
       _client(uid).moveFile(fileId, targetFolderId);
 
+  @override
+  Future<void> setFileDescription(
+    String uid,
+    String fileId,
+    String description,
+  ) => _client(uid).setDesc(fileId, description);
+
+  @override
+  Future<void> setFolderDescription(
+    String uid,
+    String folderId,
+    String description,
+  ) => _client(uid).setFolderDesc(folderId, description);
+
+  @override
+  Future<ShareInfo> shareInfoOfItem(
+    String uid, {
+    required McpDriveItemKind kind,
+    required String itemId,
+  }) async {
+    try {
+      final client = _client(uid);
+      return kind == McpDriveItemKind.file
+          ? await client.shareInfoOfFile(itemId, withDetails: true)
+          : await client.shareInfoOfFolder(itemId);
+    } on LanzouException catch (error) {
+      throw McpDriveException('share_info_failed', error.message);
+    } catch (error) {
+      throw McpDriveException('share_info_failed', '$error');
+    }
+  }
+
+  @override
+  Future<DirectFile> resolveDownloadLink(
+    String uid, {
+    required String fileId,
+  }) async {
+    try {
+      final client = _client(uid);
+      final share = await client.shareInfoOfFile(fileId, withDetails: false);
+      if (share.url.trim().isEmpty) {
+        throw const LanzouException(
+          '无法获取该文件的分享信息',
+          code: LanzouErrorCode.fileShareInfoFailed,
+        );
+      }
+      return await client.resolveFileShare(share.url, pwd: share.pwd);
+    } on McpDriveException {
+      rethrow;
+    } on NeedPasswordException {
+      throw const McpDriveException('download_link_failed', '该文件需要提取码');
+    } on WrongPasswordException {
+      throw const McpDriveException('download_link_failed', '提取码无效');
+    } on LanzouException catch (error) {
+      throw McpDriveException('download_link_failed', error.message);
+    } catch (error) {
+      throw McpDriveException('download_link_failed', '$error');
+    }
+  }
+
   LanzouClient _client(String uid) {
     final account = accountStore.byUid(uid);
     if (account == null) {

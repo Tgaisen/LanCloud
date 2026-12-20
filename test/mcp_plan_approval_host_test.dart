@@ -4,6 +4,7 @@ import 'package:lancloud/core/api/models.dart';
 import 'package:lancloud/core/mcp/mcp_drive_service.dart';
 import 'package:lancloud/core/mcp/mcp_drive_write_service.dart';
 import 'package:lancloud/core/mcp/mcp_plan_attention.dart';
+import 'package:lancloud/core/mcp/mcp_sensitive_access_service.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/l10n/delegates.dart';
 import 'package:lancloud/ui/mcp_plan_approval_host.dart';
@@ -13,11 +14,17 @@ import 'support/mcp_test_support.dart';
 
 final class _FakeMcpPlanAttentionSink implements McpPlanAttentionSink {
   final List<McpDrivePlan> pendingPlans = [];
+  final List<McpSensitiveRequest> pendingSensitive = [];
   int clearCalls = 0;
 
   @override
   Future<void> showMcpPlanPending(McpDrivePlan plan) async {
     pendingPlans.add(plan);
+  }
+
+  @override
+  Future<void> showMcpSensitivePending(McpSensitiveRequest request) async {
+    pendingSensitive.add(request);
   }
 
   @override
@@ -41,14 +48,19 @@ void main() {
       reads: reads,
       planIdGenerator: () => 'plan_ui_${++sequence}',
     );
+    final sensitive = McpSensitiveAccessService(gateway: gateway, reads: reads);
     addTearDown(writes.dispose);
+    addTearDown(sensitive.dispose);
     final attention = _FakeMcpPlanAttentionSink();
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 800);
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [mcpDriveWriteServiceProvider.overrideWithValue(writes)],
+        overrides: [
+          mcpDriveWriteServiceProvider.overrideWithValue(writes),
+          mcpSensitiveAccessServiceProvider.overrideWithValue(sensitive),
+        ],
         child: MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -132,5 +144,81 @@ void main() {
     final result = await writes.apply(approved.id);
     expect(result.plan.status, McpDrivePlanStatus.completed);
     expect(gateway.mutations, ['moveFile', '330094342:3677350']);
+  });
+
+  testWidgets('MCP 敏感读取也在应用内确认并通知', (tester) async {
+    final gateway = FakeMcpDriveGateway(
+      accounts: const [
+        McpGatewayAccount(uid: 'uid-1', nickname: '测试账号', username: ''),
+      ],
+      activeUid: 'uid-1',
+    );
+    gateway.files = [
+      LzFile(id: 'file-1', name: '说明.txt', time: '', size: '1 KB'),
+    ];
+    final reads = McpDriveService(gateway);
+    final writes = McpDriveWriteService(gateway: gateway, reads: reads);
+    final sensitive = McpSensitiveAccessService(
+      gateway: gateway,
+      reads: reads,
+      requestIdGenerator: () => 'req_ui_1',
+    );
+    addTearDown(writes.dispose);
+    addTearDown(sensitive.dispose);
+    final attention = _FakeMcpPlanAttentionSink();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 800);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          mcpDriveWriteServiceProvider.overrideWithValue(writes),
+          mcpSensitiveAccessServiceProvider.overrideWithValue(sensitive),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('zh'),
+          home: McpPlanApprovalHost(
+            attentionSink: attention,
+            child: const Scaffold(body: SizedBox.expand()),
+          ),
+        ),
+      ),
+    );
+
+    final rejected = await sensitive.prepare(
+      kind: McpSensitiveRequestKind.downloadLink,
+      itemId: 'file-1',
+      itemKind: McpDriveItemKind.file,
+    );
+    await tester.pumpAndSettle();
+
+    expect(attention.pendingSensitive.single.id, rejected.id);
+    expect(find.text('确认敏感读取？'), findsOneWidget);
+    expect(find.text('解析临时下载直链'), findsOneWidget);
+    expect(find.textContaining('短时有效'), findsOneWidget);
+    await tester.tap(find.text('拒绝'));
+    await tester.pumpAndSettle();
+    expect(
+      sensitive.getRequest(rejected.id).status,
+      McpSensitiveRequestStatus.rejected,
+    );
+    expect(attention.clearCalls, 1);
+
+    final approved = await sensitive.prepare(
+      kind: McpSensitiveRequestKind.shareLink,
+      itemId: 'file-1',
+      itemKind: McpDriveItemKind.file,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('读取分享链接'), findsOneWidget);
+    await tester.tap(find.text('确认执行'));
+    await tester.pumpAndSettle();
+    expect(
+      sensitive.getRequest(approved.id).status,
+      McpSensitiveRequestStatus.approved,
+    );
+    expect(attention.clearCalls, 2);
   });
 }

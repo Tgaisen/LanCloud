@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'mcp_drive_service.dart';
 import 'mcp_drive_write_service.dart';
+import 'mcp_sensitive_access_service.dart';
 
 @immutable
 final class McpToolInvocation {
@@ -19,12 +20,16 @@ final class McpAccessPolicy {
     this.lanAddresses = const [],
     this.readOnly = false,
     this.requireWriteConfirmation = true,
+    this.allowShareLinkAccess = false,
+    this.allowDownloadLinkAccess = false,
   });
 
   final bool allowLanAccess;
   final List<String> lanAddresses;
   final bool readOnly;
   final bool requireWriteConfirmation;
+  final bool allowShareLinkAccess;
+  final bool allowDownloadLinkAccess;
 }
 
 /// 本地 MCP 监听器的窄生命周期接口，便于测试控制器而不启动真实端口。
@@ -42,6 +47,7 @@ typedef McpHostFactory = McpLocalHost Function({
   required String token,
   required McpDriveService drive,
   required McpDriveWriteService writes,
+  required McpSensitiveAccessService sensitive,
   required McpAccessPolicy access,
   required String Function() language,
   required void Function(McpToolInvocation invocation) onCall,

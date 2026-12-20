@@ -7,6 +7,7 @@ import 'package:lancloud/core/api/models.dart';
 import 'package:lancloud/core/mcp/mcp_dart_host.dart';
 import 'package:lancloud/core/mcp/mcp_drive_service.dart';
 import 'package:lancloud/core/mcp/mcp_drive_write_service.dart';
+import 'package:lancloud/core/mcp/mcp_sensitive_access_service.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/core/upload_policy.dart';
 
@@ -26,13 +27,16 @@ void main() {
     final zh = lookupAppLocalizations(const Locale('zh'));
     final reads = McpDriveService(gateway);
     final writes = McpDriveWriteService(gateway: gateway, reads: reads);
+    final sensitive = McpSensitiveAccessService(gateway: gateway, reads: reads);
     addTearDown(writes.dispose);
+    addTearDown(sensitive.dispose);
     const token = 'test-mcp-access-token-0123456789abcdef';
     final server = McpDartHost(
       port: 0,
       token: token,
       drive: reads,
       writes: writes,
+      sensitive: sensitive,
       language: () => languageSetting,
       onCall: (call) => calls.add(call.toolName),
     );
@@ -344,6 +348,41 @@ void main() {
         zh.mcpErrorShareParseFailed,
         en.mcpErrorShareParseFailed,
       ),
+      (
+        'approval_rejected',
+        zh.mcpErrorApprovalRejected,
+        en.mcpErrorApprovalRejected,
+      ),
+      (
+        'approval_expired',
+        zh.mcpErrorApprovalExpired,
+        en.mcpErrorApprovalExpired,
+      ),
+      (
+        'request_in_progress',
+        zh.mcpErrorRequestInProgress,
+        en.mcpErrorRequestInProgress,
+      ),
+      (
+        'request_not_found',
+        zh.mcpErrorRequestNotFound,
+        en.mcpErrorRequestNotFound,
+      ),
+      (
+        'request_finished',
+        zh.mcpErrorRequestFinished,
+        en.mcpErrorRequestFinished,
+      ),
+      (
+        'share_info_failed',
+        zh.mcpErrorShareInfoFailed,
+        en.mcpErrorShareInfoFailed,
+      ),
+      (
+        'download_link_failed',
+        zh.mcpErrorDownloadLinkFailed,
+        en.mcpErrorDownloadLinkFailed,
+      ),
       ('upstream_failed', zh.mcpErrorUpstreamFailed, en.mcpErrorUpstreamFailed),
       (
         'operation_failed',
@@ -367,12 +406,15 @@ void main() {
     );
     final reads = McpDriveService(gateway);
     final writes = McpDriveWriteService(gateway: gateway, reads: reads);
+    final sensitive = McpSensitiveAccessService(gateway: gateway, reads: reads);
     addTearDown(writes.dispose);
+    addTearDown(sensitive.dispose);
     final server = McpDartHost(
       port: 0,
       token: 'readonly-token-0123456789abcdef0123456789',
       drive: reads,
       writes: writes,
+      sensitive: sensitive,
       readOnly: true,
       language: () => 'zh',
       onCall: (_) {},
@@ -442,13 +484,16 @@ void main() {
     );
     final reads = McpDriveService(gateway);
     final writes = McpDriveWriteService(gateway: gateway, reads: reads);
+    final sensitive = McpSensitiveAccessService(gateway: gateway, reads: reads);
     addTearDown(writes.dispose);
+    addTearDown(sensitive.dispose);
     const token = 'priority-token-0123456789abcdef0123456789';
     final server = McpDartHost(
       port: 0,
       token: token,
       drive: reads,
       writes: writes,
+      sensitive: sensitive,
       onCall: (_) {},
     );
     await server.start();
@@ -537,6 +582,233 @@ void main() {
     ));
   });
 
+  test('敏感工具需要单独权限并经 request_id 二次调用返回一次性结果', () async {
+    final gateway = FakeMcpDriveGateway(
+      accounts: const [
+        McpGatewayAccount(uid: 'uid-1', nickname: '测试账号', username: ''),
+      ],
+      activeUid: 'uid-1',
+    );
+    gateway.files = [
+      LzFile(id: 'file-1', name: '应用.apk', time: '', size: '10 MB'),
+    ];
+    gateway.shareInfo = ShareInfo(
+      url: 'https://wwa.lanzoui.com/iaccount',
+      pwd: 'abcd',
+      isFile: true,
+      name: '应用.apk',
+    );
+    final reads = McpDriveService(gateway);
+    final writes = McpDriveWriteService(gateway: gateway, reads: reads);
+    var sequence = 0;
+    final sensitive = McpSensitiveAccessService(
+      gateway: gateway,
+      reads: reads,
+      requestIdGenerator: () => 'req_host_${++sequence}',
+    );
+    addTearDown(writes.dispose);
+    addTearDown(sensitive.dispose);
+    const token = 'sensitive-token-0123456789abcdef0123456789';
+    final server = McpDartHost(
+      port: 0,
+      token: token,
+      drive: reads,
+      writes: writes,
+      sensitive: sensitive,
+      allowShareLinkAccess: true,
+      allowDownloadLinkAccess: true,
+      onCall: (_) {},
+    );
+    await server.start();
+    addTearDown(server.stop);
+    final client = HttpClient();
+    addTearDown(() => client.close(force: true));
+    final endpoint = Uri.parse('http://127.0.0.1:${server.port}/mcp');
+    final session = await _openSession(client, endpoint, token);
+
+    final tools = await _toolNames(client, endpoint, token, session.sessionId);
+    expect(tools, containsAll(['get_share_link', 'resolve_download_link']));
+
+    final pendingShare = await _callTool(
+      client,
+      endpoint,
+      token,
+      session.sessionId,
+      'get_share_link',
+      const {'item_id': 'file-1', 'kind': 'file'},
+    );
+    final pendingShareJson =
+        (pendingShare['structuredContent'] as Map<dynamic, dynamic>)
+            .cast<String, dynamic>();
+    expect(pendingShareJson['status'], 'pending_confirmation');
+    expect(pendingShareJson['request_id'], 'req_host_1');
+    expect(gateway.shareInfoRequests, isEmpty);
+
+    final stillPending = await _callTool(
+      client,
+      endpoint,
+      token,
+      session.sessionId,
+      'get_share_link',
+      const {'request_id': 'req_host_1'},
+    );
+    expect(
+      (stillPending['structuredContent'] as Map<dynamic, dynamic>)['status'],
+      'pending_confirmation',
+    );
+    expect(sensitive.approve('req_host_1'), isTrue);
+
+    final completedShare = await _callTool(
+      client,
+      endpoint,
+      token,
+      session.sessionId,
+      'get_share_link',
+      const {'request_id': 'req_host_1'},
+    );
+    final completedShareJson =
+        (completedShare['structuredContent'] as Map<dynamic, dynamic>)
+            .cast<String, dynamic>();
+    expect(completedShareJson['status'], 'completed');
+    expect(completedShareJson['url'], 'https://wwa.lanzoui.com/iaccount');
+    expect(completedShareJson['password'], 'abcd');
+    expect(gateway.shareInfoRequests, [(McpDriveItemKind.file, 'file-1')]);
+
+    final replay = await _callTool(
+      client,
+      endpoint,
+      token,
+      session.sessionId,
+      'get_share_link',
+      const {'request_id': 'req_host_1'},
+    );
+    expect(replay['isError'], isTrue);
+    expect(
+      (replay['structuredContent'] as Map<dynamic, dynamic>)['error'],
+      containsPair('code', 'request_finished'),
+    );
+
+    final pendingDownload = await _callTool(
+      client,
+      endpoint,
+      token,
+      session.sessionId,
+      'resolve_download_link',
+      const {'item_id': 'file-1'},
+    );
+    final pendingDownloadJson =
+        (pendingDownload['structuredContent'] as Map<dynamic, dynamic>)
+            .cast<String, dynamic>();
+    final downloadRequestId = pendingDownloadJson['request_id'] as String;
+    expect(downloadRequestId, 'req_host_2');
+    expect(sensitive.approve(downloadRequestId), isTrue);
+    final completedDownload = await _callTool(
+      client,
+      endpoint,
+      token,
+      session.sessionId,
+      'resolve_download_link',
+      {'request_id': downloadRequestId},
+    );
+    final completedDownloadJson =
+        (completedDownload['structuredContent'] as Map<dynamic, dynamic>)
+            .cast<String, dynamic>();
+    expect(completedDownloadJson['status'], 'completed');
+    expect(
+      completedDownloadJson['url'],
+      'https://download-secret.invalid/file',
+    );
+    expect(completedDownloadJson['ephemeral'], isTrue);
+    expect(gateway.downloadLinkRequests, ['file-1']);
+  });
+
+  test('协议可准备并执行文件和文件夹简介更新计划', () async {
+    final gateway = FakeMcpDriveGateway(
+      accounts: const [
+        McpGatewayAccount(uid: 'uid-1', nickname: '测试账号', username: ''),
+      ],
+      activeUid: 'uid-1',
+    );
+    gateway.folders = (
+      folders: [LzFolder(id: 'folder-1', name: '资料', desc: '旧文件夹简介')],
+      path: const [],
+    );
+    gateway.files = [
+      LzFile(id: 'file-1', name: '文件.txt', time: '', size: '', hasDes: true),
+    ];
+    gateway.descriptions['file-1'] = '旧文件简介';
+    final reads = McpDriveService(gateway);
+    final writes = McpDriveWriteService(gateway: gateway, reads: reads);
+    final sensitive = McpSensitiveAccessService(gateway: gateway, reads: reads);
+    addTearDown(writes.dispose);
+    addTearDown(sensitive.dispose);
+    const token = 'description-token-0123456789abcdef01234567';
+    final server = McpDartHost(
+      port: 0,
+      token: token,
+      drive: reads,
+      writes: writes,
+      sensitive: sensitive,
+      onCall: (_) {},
+    );
+    await server.start();
+    addTearDown(server.stop);
+    final client = HttpClient();
+    addTearDown(() => client.close(force: true));
+    final endpoint = Uri.parse('http://127.0.0.1:${server.port}/mcp');
+    final session = await _openSession(client, endpoint, token);
+
+    final prepared = await _callTool(
+      client,
+      endpoint,
+      token,
+      session.sessionId,
+      'prepare_drive_plan',
+      const {
+        'actions': [
+          {
+            'type': 'update_file_description',
+            'parent_id': '-1',
+            'item_id': 'file-1',
+            'description': '新文件简介',
+          },
+          {
+            'type': 'update_folder_description',
+            'parent_id': '-1',
+            'item_id': 'folder-1',
+            'description': '新文件夹简介',
+          },
+        ],
+      },
+    );
+    final preparedJson =
+        (prepared['structuredContent'] as Map<dynamic, dynamic>)
+            .cast<String, dynamic>();
+    final planId = preparedJson['plan_id'] as String;
+    final actions = (preparedJson['actions'] as List<dynamic>)
+        .map((item) => (item as Map<dynamic, dynamic>).cast<String, dynamic>())
+        .toList();
+    expect(actions.first['type'], 'update_file_description');
+    expect(actions.first['current_description'], '旧文件简介');
+    expect(actions.first['description'], '新文件简介');
+    expect(actions.last['current_description'], '旧文件夹简介');
+    expect(writes.approve(planId), isTrue);
+
+    final applied = await _callTool(
+      client,
+      endpoint,
+      token,
+      session.sessionId,
+      'apply_drive_plan',
+      {'plan_id': planId},
+    );
+    final appliedJson = (applied['structuredContent'] as Map<dynamic, dynamic>)
+        .cast<String, dynamic>();
+    expect(appliedJson['status'], 'completed');
+    expect(gateway.descriptions['file-1'], '新文件简介');
+    expect(gateway.folders.folders.single.desc, '新文件夹简介');
+  });
+
   test('关闭二次确认时准备计划直接批准并可执行', () async {
     final gateway = FakeMcpDriveGateway(
       accounts: const [
@@ -546,13 +818,16 @@ void main() {
     );
     final reads = McpDriveService(gateway);
     final writes = McpDriveWriteService(gateway: gateway, reads: reads);
+    final sensitive = McpSensitiveAccessService(gateway: gateway, reads: reads);
     addTearDown(writes.dispose);
+    addTearDown(sensitive.dispose);
     const token = 'no-confirm-token-0123456789abcdef0123456789';
     final server = McpDartHost(
       port: 0,
       token: token,
       drive: reads,
       writes: writes,
+      sensitive: sensitive,
       requireWriteConfirmation: false,
       language: () => 'zh',
       onCall: (_) {},
@@ -613,13 +888,16 @@ void main() {
     final gateway = FakeMcpDriveGateway();
     final reads = McpDriveService(gateway);
     final writes = McpDriveWriteService(gateway: gateway, reads: reads);
+    final sensitive = McpSensitiveAccessService(gateway: gateway, reads: reads);
     addTearDown(writes.dispose);
+    addTearDown(sensitive.dispose);
     const token = 'lan-token-0123456789abcdef0123456789abcdef';
     final server = McpDartHost(
       port: 0,
       token: token,
       drive: reads,
       writes: writes,
+      sensitive: sensitive,
       allowLanAccess: true,
       lanAddresses: const ['192.168.1.20'],
       onCall: (_) {},

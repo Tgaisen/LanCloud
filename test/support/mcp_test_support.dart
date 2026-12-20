@@ -21,6 +21,17 @@ final class FakeMcpDriveGateway implements McpDriveGateway {
   Map<String, List<LzFile>> filesByFolder = {};
   List<List<LzFile>> filePages = [];
   final Map<String, String> descriptions = {};
+  ShareInfo? shareInfo;
+  McpDriveException? shareInfoError;
+  final List<(McpDriveItemKind, String)> shareInfoRequests = [];
+  DirectFile directFile = DirectFile(
+    name: '示例文件.zip',
+    url: 'https://download-secret.invalid/file',
+    size: '10 MB',
+    time: '今天',
+  );
+  McpDriveException? downloadLinkError;
+  final List<String> downloadLinkRequests = [];
   final Map<String, McpGatewayAccountInfo> accountInfoByUid = {};
   McpGatewayAccountInfo defaultAccountInfo = const McpGatewayAccountInfo(
     level: '普',
@@ -128,10 +139,96 @@ final class FakeMcpDriveGateway implements McpDriveGateway {
     mutations.add('$fileId:$targetFolderId');
   }
 
+  @override
+  Future<void> setFileDescription(
+    String uid,
+    String fileId,
+    String description,
+  ) async {
+    _recordMutation('setFileDescription');
+    mutations.add('$fileId:$description');
+    descriptions[fileId] = description;
+  }
+
+  @override
+  Future<void> setFolderDescription(
+    String uid,
+    String folderId,
+    String description,
+  ) async {
+    _recordMutation('setFolderDescription');
+    mutations.add('$folderId:$description');
+    folders = (
+      folders: _replaceFolderDescription(
+        folders.folders,
+        folderId,
+        description,
+      ),
+      path: folders.path,
+    );
+    foldersByFolder = {
+      for (final entry in foldersByFolder.entries)
+        entry.key: (
+          folders: _replaceFolderDescription(
+            entry.value.folders,
+            folderId,
+            description,
+          ),
+          path: entry.value.path,
+        ),
+    };
+  }
+
+  @override
+  Future<ShareInfo> shareInfoOfItem(
+    String uid, {
+    required McpDriveItemKind kind,
+    required String itemId,
+  }) async {
+    shareInfoRequests.add((kind, itemId));
+    final error = shareInfoError;
+    if (error != null) throw error;
+    return shareInfo ??
+        ShareInfo(
+          url: 'https://wwa.lanzoui.com/iaccountshare',
+          pwd: '',
+          isFile: kind == McpDriveItemKind.file,
+          name: '示例分享',
+        );
+  }
+
+  @override
+  Future<DirectFile> resolveDownloadLink(
+    String uid, {
+    required String fileId,
+  }) async {
+    downloadLinkRequests.add(fileId);
+    final error = downloadLinkError;
+    if (error != null) throw error;
+    return directFile;
+  }
+
   void _recordMutation(String name) {
     if (failMutation == name) throw StateError('mutation failed: $name');
     mutations.add(name);
   }
+
+  List<LzFolder> _replaceFolderDescription(
+    List<LzFolder> folders,
+    String folderId,
+    String description,
+  ) => [
+    for (final folder in folders)
+      if (folder.id == folderId)
+        LzFolder(
+          id: folder.id,
+          name: folder.name,
+          desc: description,
+          hasPwd: folder.hasPwd,
+        )
+      else
+        folder,
+  ];
 }
 
 final class MemoryMcpPreferencesStore implements McpServerPreferencesStore {
@@ -141,17 +238,23 @@ final class MemoryMcpPreferencesStore implements McpServerPreferencesStore {
     bool allowLanAccess = false,
     bool readOnly = false,
     bool requireWriteConfirmation = true,
+    bool allowShareLinkAccess = false,
+    bool allowDownloadLinkAccess = false,
   }) : _enabled = enabled,
        _port = port,
        _allowLanAccess = allowLanAccess,
        _readOnly = readOnly,
-       _requireWriteConfirmation = requireWriteConfirmation;
+       _requireWriteConfirmation = requireWriteConfirmation,
+       _allowShareLinkAccess = allowShareLinkAccess,
+       _allowDownloadLinkAccess = allowDownloadLinkAccess;
 
   bool _enabled;
   int _port;
   bool _allowLanAccess;
   bool _readOnly;
   bool _requireWriteConfirmation;
+  bool _allowShareLinkAccess;
+  bool _allowDownloadLinkAccess;
 
   bool get enabled => _enabled;
 
@@ -163,6 +266,10 @@ final class MemoryMcpPreferencesStore implements McpServerPreferencesStore {
 
   bool get requireWriteConfirmation => _requireWriteConfirmation;
 
+  bool get allowShareLinkAccess => _allowShareLinkAccess;
+
+  bool get allowDownloadLinkAccess => _allowDownloadLinkAccess;
+
   @override
   Future<McpServerPreferences> load() async => McpServerPreferences(
     enabled: _enabled,
@@ -170,6 +277,8 @@ final class MemoryMcpPreferencesStore implements McpServerPreferencesStore {
     allowLanAccess: _allowLanAccess,
     readOnly: _readOnly,
     requireWriteConfirmation: _requireWriteConfirmation,
+    allowShareLinkAccess: _allowShareLinkAccess,
+    allowDownloadLinkAccess: _allowDownloadLinkAccess,
   );
 
   @override
@@ -195,6 +304,16 @@ final class MemoryMcpPreferencesStore implements McpServerPreferencesStore {
   @override
   Future<void> setRequireWriteConfirmation(bool value) async {
     _requireWriteConfirmation = value;
+  }
+
+  @override
+  Future<void> setAllowShareLinkAccess(bool value) async {
+    _allowShareLinkAccess = value;
+  }
+
+  @override
+  Future<void> setAllowDownloadLinkAccess(bool value) async {
+    _allowDownloadLinkAccess = value;
   }
 }
 
@@ -223,6 +342,8 @@ final class FakeMcpHost implements McpLocalHost {
     this.lanAddresses = const [],
     this.readOnly = false,
     this.requireWriteConfirmation = true,
+    this.allowShareLinkAccess = false,
+    this.allowDownloadLinkAccess = false,
     this.failStart = false,
   });
 
@@ -233,6 +354,8 @@ final class FakeMcpHost implements McpLocalHost {
   final List<String> lanAddresses;
   final bool readOnly;
   final bool requireWriteConfirmation;
+  final bool allowShareLinkAccess;
+  final bool allowDownloadLinkAccess;
   bool failStart;
   int startCalls = 0;
   int stopCalls = 0;

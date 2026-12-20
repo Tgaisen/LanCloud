@@ -13,6 +13,7 @@ import 'mcp_drive_service.dart';
 import 'mcp_drive_write_service.dart';
 import 'mcp_local_host.dart';
 import 'mcp_network.dart';
+import 'mcp_sensitive_access_service.dart';
 
 const int defaultMcpServerPort = 17888;
 const String mcpTokenStorageKey = 'lancloud_mcp_access_token';
@@ -28,6 +29,8 @@ final class McpServerPreferences {
     this.allowLanAccess = false,
     this.readOnly = false,
     this.requireWriteConfirmation = true,
+    this.allowShareLinkAccess = false,
+    this.allowDownloadLinkAccess = false,
   });
 
   final bool enabled;
@@ -35,6 +38,8 @@ final class McpServerPreferences {
   final bool allowLanAccess;
   final bool readOnly;
   final bool requireWriteConfirmation;
+  final bool allowShareLinkAccess;
+  final bool allowDownloadLinkAccess;
 }
 
 abstract interface class McpServerPreferencesStore {
@@ -49,6 +54,10 @@ abstract interface class McpServerPreferencesStore {
   Future<void> setReadOnly(bool value);
 
   Future<void> setRequireWriteConfirmation(bool value);
+
+  Future<void> setAllowShareLinkAccess(bool value);
+
+  Future<void> setAllowDownloadLinkAccess(bool value);
 }
 
 /// 开关、端口与访问权限都是本地运行偏好，不随设置备份恢复。
@@ -60,6 +69,8 @@ final class SharedPreferencesMcpServerStore
   static const _readOnlyKey = 'mcp_server_read_only';
   static const _requireWriteConfirmationKey =
       'mcp_server_require_write_confirmation';
+  static const _allowShareLinkAccessKey = 'mcp_server_allow_share_link';
+  static const _allowDownloadLinkAccessKey = 'mcp_server_allow_download_link';
 
   @override
   Future<McpServerPreferences> load() async {
@@ -74,6 +85,9 @@ final class SharedPreferencesMcpServerStore
       readOnly: prefs.getBool(_readOnlyKey) ?? false,
       requireWriteConfirmation:
           prefs.getBool(_requireWriteConfirmationKey) ?? true,
+      allowShareLinkAccess: prefs.getBool(_allowShareLinkAccessKey) ?? false,
+      allowDownloadLinkAccess:
+          prefs.getBool(_allowDownloadLinkAccessKey) ?? false,
     );
   }
 
@@ -105,6 +119,18 @@ final class SharedPreferencesMcpServerStore
   Future<void> setRequireWriteConfirmation(bool value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_requireWriteConfirmationKey, value);
+  }
+
+  @override
+  Future<void> setAllowShareLinkAccess(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_allowShareLinkAccessKey, value);
+  }
+
+  @override
+  Future<void> setAllowDownloadLinkAccess(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_allowDownloadLinkAccessKey, value);
   }
 }
 
@@ -139,6 +165,7 @@ McpLocalHost _createMcpHost({
   required String token,
   required McpDriveService drive,
   required McpDriveWriteService writes,
+  required McpSensitiveAccessService sensitive,
   required McpAccessPolicy access,
   required String Function() language,
   required void Function(McpToolInvocation invocation) onCall,
@@ -147,10 +174,13 @@ McpLocalHost _createMcpHost({
   token: token,
   drive: drive,
   writes: writes,
+  sensitive: sensitive,
   allowLanAccess: access.allowLanAccess,
   lanAddresses: access.lanAddresses,
   readOnly: access.readOnly,
   requireWriteConfirmation: access.requireWriteConfirmation,
+  allowShareLinkAccess: access.allowShareLinkAccess,
+  allowDownloadLinkAccess: access.allowDownloadLinkAccess,
   language: language,
   onCall: onCall,
 );
@@ -160,6 +190,7 @@ final class McpServerController extends ChangeNotifier {
   factory McpServerController({
     required McpDriveService drive,
     required McpDriveWriteService writes,
+    required McpSensitiveAccessService sensitive,
     required McpServerPreferencesStore preferences,
     required McpTokenStore tokens,
     bool supported = true,
@@ -170,6 +201,7 @@ final class McpServerController extends ChangeNotifier {
   }) => McpServerController._(
     drive,
     writes,
+    sensitive,
     preferences,
     tokens,
     supported,
@@ -182,6 +214,7 @@ final class McpServerController extends ChangeNotifier {
   McpServerController._(
     this._drive,
     this._writes,
+    this._sensitive,
     this._preferences,
     this._tokens,
     this._supported,
@@ -193,6 +226,7 @@ final class McpServerController extends ChangeNotifier {
 
   final McpDriveService _drive;
   final McpDriveWriteService _writes;
+  final McpSensitiveAccessService _sensitive;
   final McpServerPreferencesStore _preferences;
   final McpTokenStore _tokens;
   final bool _supported;
@@ -212,6 +246,8 @@ final class McpServerController extends ChangeNotifier {
   bool _allowLanAccess = false;
   bool _readOnly = false;
   bool _requireWriteConfirmation = true;
+  bool _allowShareLinkAccess = false;
+  bool _allowDownloadLinkAccess = false;
   List<String> _lanAddresses = const [];
   McpServerStatus _status = McpServerStatus.stopped;
   McpServerError? _error;
@@ -231,9 +267,17 @@ final class McpServerController extends ChangeNotifier {
 
   bool get requireWriteConfirmation => _requireWriteConfirmation;
 
+  bool get allowShareLinkAccess => _allowShareLinkAccess;
+
+  bool get allowDownloadLinkAccess => _allowDownloadLinkAccess;
+
   int get readToolCount => 6;
 
-  int get toolCount => _readOnly ? readToolCount : readToolCount + 3;
+  int get toolCount =>
+      readToolCount +
+      (_allowShareLinkAccess ? 1 : 0) +
+      (_allowDownloadLinkAccess ? 1 : 0) +
+      (_readOnly ? 0 : 3);
 
   bool get canEditStoppedSettings =>
       _initialized &&
@@ -288,6 +332,8 @@ final class McpServerController extends ChangeNotifier {
       _allowLanAccess = preferences.allowLanAccess;
       _readOnly = preferences.readOnly;
       _requireWriteConfirmation = preferences.requireWriteConfirmation;
+      _allowShareLinkAccess = preferences.allowShareLinkAccess;
+      _allowDownloadLinkAccess = preferences.allowDownloadLinkAccess;
       final storedToken = await _tokens.read();
       _token = storedToken != null && storedToken.length >= 32
           ? storedToken
@@ -390,11 +436,14 @@ final class McpServerController extends ChangeNotifier {
         token: _token!,
         drive: _drive,
         writes: _writes,
+        sensitive: _sensitive,
         access: McpAccessPolicy(
           allowLanAccess: _allowLanAccess,
           lanAddresses: List.unmodifiable(lanAddresses),
           readOnly: _readOnly,
           requireWriteConfirmation: _requireWriteConfirmation,
+          allowShareLinkAccess: _allowShareLinkAccess,
+          allowDownloadLinkAccess: _allowDownloadLinkAccess,
         ),
         language: _language,
         onCall: _recordCall,
@@ -480,10 +529,25 @@ final class McpServerController extends ChangeNotifier {
         rejectPending: true,
       );
 
+  Future<bool> setAllowShareLinkAccess(bool value) =>
+      _setStoppedAccessPreference(
+        persist: () => _preferences.setAllowShareLinkAccess(value),
+        apply: () => _allowShareLinkAccess = value,
+        rejectSensitive: true,
+      );
+
+  Future<bool> setAllowDownloadLinkAccess(bool value) =>
+      _setStoppedAccessPreference(
+        persist: () => _preferences.setAllowDownloadLinkAccess(value),
+        apply: () => _allowDownloadLinkAccess = value,
+        rejectSensitive: true,
+      );
+
   Future<bool> _setStoppedAccessPreference({
     required Future<void> Function() persist,
     required void Function() apply,
     bool rejectPending = false,
+    bool rejectSensitive = false,
   }) async {
     await restore();
     if (!_supported || !canEditStoppedSettings) return false;
@@ -498,6 +562,7 @@ final class McpServerController extends ChangeNotifier {
     }
     apply();
     if (rejectPending) _writes.rejectPending();
+    if (rejectSensitive) _sensitive.invalidateActive();
     if (_status == McpServerStatus.error) {
       _status = McpServerStatus.stopped;
       _error = null;

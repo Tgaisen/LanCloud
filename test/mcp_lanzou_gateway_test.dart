@@ -17,6 +17,11 @@ final class _StubLanzouClient extends LanzouClient {
   Object? folderError;
   DirectFile? file;
   Object? fileError;
+  ShareInfo? accountShareInfo;
+  Object? shareInfoError;
+  final List<String> shareInfoCalls = [];
+  final List<String> fileDescriptions = [];
+  final List<String> folderDescriptions = [];
   final List<String> shareCalls = [];
 
   @override
@@ -34,6 +39,59 @@ final class _StubLanzouClient extends LanzouClient {
     level: level,
     uploadPolicy: uploadPolicy,
   );
+
+  @override
+  Future<void> setDesc(
+    String fileId,
+    String desc, {
+    CancelToken? cancelToken,
+  }) async {
+    fileDescriptions.add('$fileId:$desc');
+  }
+
+  @override
+  Future<void> setFolderDesc(
+    String folderId,
+    String desc, {
+    CancelToken? cancelToken,
+  }) async {
+    folderDescriptions.add('$folderId:$desc');
+  }
+
+  @override
+  Future<ShareInfo> shareInfoOfFile(
+    String fileId, {
+    bool withDetails = true,
+    CancelToken? cancelToken,
+  }) async {
+    shareInfoCalls.add('file:$fileId:$withDetails');
+    final error = shareInfoError;
+    if (error != null) throw error;
+    return accountShareInfo ??
+        ShareInfo(
+          url: 'https://wwa.lanzoui.com/iaccount',
+          pwd: '1234',
+          isFile: true,
+          name: '应用.apk',
+        );
+  }
+
+  @override
+  Future<ShareInfo> shareInfoOfFolder(
+    String folderId, {
+    CancelToken? cancelToken,
+  }) async {
+    shareInfoCalls.add('folder:$folderId');
+    final error = shareInfoError;
+    if (error != null) throw error;
+    return accountShareInfo ??
+        ShareInfo(
+          url: 'https://wwa.lanzoui.com/baccount',
+          pwd: '',
+          isFile: false,
+          name: '资料',
+        );
+  }
 
   @override
   Future<FolderShareDetail> resolveFolderShare(
@@ -242,5 +300,47 @@ void main() {
         reason: testCase.expectedCode,
       );
     }
+  });
+
+  test('账号分享信息、临时直链和简介修改走对应客户端接口', () async {
+    final accountClient = _StubLanzouClient()
+      ..accountShareInfo = ShareInfo(
+        url: 'https://wwa.lanzoui.com/iaccount',
+        pwd: '1234',
+        isFile: true,
+        name: '应用.apk',
+        desc: '公开说明',
+      )
+      ..file = DirectFile(
+        name: '应用.apk',
+        url: 'https://direct-secret.invalid/app.apk',
+        size: '10 MB',
+      );
+    final store = AccountStore()
+      ..accounts = [Account(uid: 'uid-1', cookie: 'secret')]
+      ..activeUid = 'uid-1';
+    final gateway = LanzouMcpDriveGateway(
+      accountStore: store,
+      clientRegistry: LanzouClientRegistry(factory: (_) => accountClient),
+    );
+
+    final share = await gateway.shareInfoOfItem(
+      'uid-1',
+      kind: McpDriveItemKind.file,
+      itemId: 'file-1',
+    );
+    final direct = await gateway.resolveDownloadLink('uid-1', fileId: 'file-1');
+    await gateway.setFileDescription('uid-1', 'file-1', '新简介');
+    await gateway.setFolderDescription('uid-1', 'folder-1', '文件夹简介');
+
+    expect(share.url, 'https://wwa.lanzoui.com/iaccount');
+    expect(share.pwd, '1234');
+    expect(direct.url, 'https://direct-secret.invalid/app.apk');
+    expect(accountClient.shareInfoCalls, [
+      'file:file-1:true',
+      'file:file-1:false',
+    ]);
+    expect(accountClient.fileDescriptions, ['file-1:新简介']);
+    expect(accountClient.folderDescriptions, ['folder-1:文件夹简介']);
   });
 }

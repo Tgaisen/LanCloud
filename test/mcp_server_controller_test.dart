@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lancloud/core/api/models.dart';
 import 'package:lancloud/core/mcp/mcp_drive_service.dart';
 import 'package:lancloud/core/mcp/mcp_drive_write_service.dart';
 import 'package:lancloud/core/mcp/mcp_local_host.dart';
+import 'package:lancloud/core/mcp/mcp_sensitive_access_service.dart';
 import 'package:lancloud/core/mcp/mcp_server_controller.dart';
 
 import 'support/mcp_test_support.dart';
@@ -9,6 +11,7 @@ import 'support/mcp_test_support.dart';
 void main() {
   late McpDriveService drive;
   late McpDriveWriteService writes;
+  late McpSensitiveAccessService sensitive;
   late MemoryMcpPreferencesStore preferences;
   late MemoryMcpTokenStore tokens;
   late List<FakeMcpHost> hosts;
@@ -20,6 +23,7 @@ void main() {
     return McpServerController(
       drive: drive,
       writes: writes,
+      sensitive: sensitive,
       preferences: preferences,
       tokens: tokens,
       tokenGenerator: () => 'token-${++tokenSequence}'.padRight(40, 'x'),
@@ -30,6 +34,7 @@ void main() {
             required token,
             required drive,
             required writes,
+            required sensitive,
             required access,
             required language,
             required onCall,
@@ -42,6 +47,8 @@ void main() {
               lanAddresses: access.lanAddresses,
               readOnly: access.readOnly,
               requireWriteConfirmation: access.requireWriteConfirmation,
+              allowShareLinkAccess: access.allowShareLinkAccess,
+              allowDownloadLinkAccess: access.allowDownloadLinkAccess,
               failStart: failNextStart,
             );
             hosts.add(host);
@@ -54,6 +61,7 @@ void main() {
     final gateway = FakeMcpDriveGateway();
     drive = McpDriveService(gateway);
     writes = McpDriveWriteService(gateway: gateway, reads: drive);
+    sensitive = McpSensitiveAccessService(gateway: gateway, reads: drive);
     preferences = MemoryMcpPreferencesStore(port: 19001);
     tokens = MemoryMcpTokenStore();
     hosts = [];
@@ -61,6 +69,7 @@ void main() {
     failNextStart = false;
     controller = create();
     addTearDown(() => controller.dispose());
+    addTearDown(sensitive.dispose);
   });
 
   test('启用时生成安全令牌、启动回环服务并记录工具调用', () async {
@@ -166,14 +175,20 @@ void main() {
     expect(controller.allowLanAccess, isFalse);
     expect(controller.readOnly, isFalse);
     expect(controller.requireWriteConfirmation, isTrue);
+    expect(controller.allowShareLinkAccess, isFalse);
+    expect(controller.allowDownloadLinkAccess, isFalse);
 
     await controller.setEnabled(true);
     expect(await controller.setAllowLanAccess(true), isFalse);
     expect(await controller.setReadOnly(true), isFalse);
     expect(await controller.setRequireWriteConfirmation(false), isFalse);
+    expect(await controller.setAllowShareLinkAccess(true), isFalse);
+    expect(await controller.setAllowDownloadLinkAccess(true), isFalse);
     expect(controller.allowLanAccess, isFalse);
     expect(controller.readOnly, isFalse);
     expect(controller.requireWriteConfirmation, isTrue);
+    expect(controller.allowShareLinkAccess, isFalse);
+    expect(controller.allowDownloadLinkAccess, isFalse);
     expect(controller.canEditStoppedSettings, isFalse);
 
     await controller.setEnabled(false);
@@ -181,9 +196,13 @@ void main() {
     expect(await controller.setAllowLanAccess(true), isTrue);
     expect(await controller.setReadOnly(true), isTrue);
     expect(await controller.setRequireWriteConfirmation(false), isTrue);
+    expect(await controller.setAllowShareLinkAccess(true), isTrue);
+    expect(await controller.setAllowDownloadLinkAccess(true), isTrue);
     expect(preferences.allowLanAccess, isTrue);
     expect(preferences.readOnly, isTrue);
     expect(preferences.requireWriteConfirmation, isFalse);
+    expect(preferences.allowShareLinkAccess, isTrue);
+    expect(preferences.allowDownloadLinkAccess, isTrue);
 
     await controller.setEnabled(true);
     expect(controller.endpoint, 'http://192.168.1.20:19001/mcp');
@@ -191,11 +210,13 @@ void main() {
       'http://192.168.1.20:19001/mcp',
       'http://127.0.0.1:19001/mcp',
     ]);
-    expect(controller.toolCount, 6);
+    expect(controller.toolCount, 8);
     expect(hosts.last.allowLanAccess, isTrue);
     expect(hosts.last.lanAddresses, ['192.168.1.20']);
     expect(hosts.last.readOnly, isTrue);
     expect(hosts.last.requireWriteConfirmation, isFalse);
+    expect(hosts.last.allowShareLinkAccess, isTrue);
+    expect(hosts.last.allowDownloadLinkAccess, isTrue);
   });
 
   test('开启只读模式会使待确认计划失效', () async {
@@ -210,10 +231,16 @@ void main() {
       gateway: gateway,
       reads: localReads,
     );
+    final localSensitive = McpSensitiveAccessService(
+      gateway: gateway,
+      reads: localReads,
+    );
     addTearDown(localWrites.dispose);
+    addTearDown(localSensitive.dispose);
     final localController = McpServerController(
       drive: localReads,
       writes: localWrites,
+      sensitive: localSensitive,
       preferences: MemoryMcpPreferencesStore(port: 19003),
       tokens: MemoryMcpTokenStore(),
     );
@@ -234,5 +261,53 @@ void main() {
 
     expect(localWrites.pendingConfirmation, isNull);
     expect(localWrites.getPlan(plan.id).status, McpDrivePlanStatus.rejected);
+  });
+
+  test('关闭分享链或直链权限会使待确认的敏感请求失效', () async {
+    final gateway = FakeMcpDriveGateway(
+      accounts: const [
+        McpGatewayAccount(uid: 'uid-1', nickname: '测试账号', username: ''),
+      ],
+      activeUid: 'uid-1',
+    );
+    gateway.files = [
+      LzFile(id: 'file-1', name: '说明.txt', time: '', size: '1 KB'),
+    ];
+    final localReads = McpDriveService(gateway);
+    final localWrites = McpDriveWriteService(
+      gateway: gateway,
+      reads: localReads,
+    );
+    final localSensitive = McpSensitiveAccessService(
+      gateway: gateway,
+      reads: localReads,
+    );
+    addTearDown(localWrites.dispose);
+    addTearDown(localSensitive.dispose);
+    final localController = McpServerController(
+      drive: localReads,
+      writes: localWrites,
+      sensitive: localSensitive,
+      preferences: MemoryMcpPreferencesStore(port: 19004),
+      tokens: MemoryMcpTokenStore(),
+    );
+    addTearDown(localController.dispose);
+    await localController.restore();
+    expect(await localController.setAllowShareLinkAccess(true), isTrue);
+
+    final request = await localSensitive.prepare(
+      kind: McpSensitiveRequestKind.shareLink,
+      itemId: 'file-1',
+      itemKind: McpDriveItemKind.file,
+    );
+    expect(localSensitive.pendingConfirmation, isNotNull);
+
+    expect(await localController.setAllowShareLinkAccess(false), isTrue);
+
+    expect(localSensitive.pendingConfirmation, isNull);
+    expect(
+      localSensitive.getRequest(request.id).status,
+      McpSensitiveRequestStatus.rejected,
+    );
   });
 }

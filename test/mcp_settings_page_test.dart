@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/core/mcp/mcp_drive_service.dart';
 import 'package:lancloud/core/mcp/mcp_drive_write_service.dart';
 import 'package:lancloud/core/mcp/mcp_local_host.dart';
+import 'package:lancloud/core/mcp/mcp_sensitive_access_service.dart';
 import 'package:lancloud/core/mcp/mcp_server_controller.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/l10n/delegates.dart';
@@ -18,9 +19,12 @@ void main() {
     final hosts = <FakeMcpHost>[];
     final gateway = FakeMcpDriveGateway();
     final reads = McpDriveService(gateway);
+    final writes = McpDriveWriteService(gateway: gateway, reads: reads);
+    final sensitive = McpSensitiveAccessService(gateway: gateway, reads: reads);
     final controller = McpServerController(
       drive: reads,
-      writes: McpDriveWriteService(gateway: gateway, reads: reads),
+      writes: writes,
+      sensitive: sensitive,
       preferences: MemoryMcpPreferencesStore(port: 19001),
       tokens: MemoryMcpTokenStore(),
       tokenGenerator: () => 'ui-test-token-012345678901234567890123456789',
@@ -30,6 +34,7 @@ void main() {
             required token,
             required drive,
             required writes,
+            required sensitive,
             required access,
             required language,
             required onCall,
@@ -42,12 +47,16 @@ void main() {
               lanAddresses: access.lanAddresses,
               readOnly: access.readOnly,
               requireWriteConfirmation: access.requireWriteConfirmation,
+              allowShareLinkAccess: access.allowShareLinkAccess,
+              allowDownloadLinkAccess: access.allowDownloadLinkAccess,
             );
             hosts.add(host);
             return host;
           },
     );
     addTearDown(controller.dispose);
+    addTearDown(writes.dispose);
+    addTearDown(sensitive.dispose);
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 800);
     addTearDown(tester.view.reset);
@@ -96,12 +105,22 @@ void main() {
     final confirmationTile = tester.widget<SwitchListTile>(
       find.widgetWithText(SwitchListTile, '写入操作需二次确认'),
     );
+    final shareLinkTile = tester.widget<SwitchListTile>(
+      find.widgetWithText(SwitchListTile, '允许读取分享链接'),
+    );
+    final downloadLinkTile = tester.widget<SwitchListTile>(
+      find.widgetWithText(SwitchListTile, '允许解析临时直链'),
+    );
     expect(allowLanTile.value, isFalse);
     expect(readOnlyTile.value, isFalse);
     expect(confirmationTile.value, isTrue);
+    expect(shareLinkTile.value, isFalse);
+    expect(downloadLinkTile.value, isFalse);
     expect(allowLanTile.onChanged, isNotNull);
     expect(readOnlyTile.onChanged, isNotNull);
     expect(confirmationTile.onChanged, isNotNull);
+    expect(shareLinkTile.onChanged, isNotNull);
+    expect(downloadLinkTile.onChanged, isNotNull);
     expect(
       tester.widget<ListTile>(find.widgetWithText(ListTile, '工具调用记录')).trailing,
       isNull,
@@ -164,7 +183,13 @@ void main() {
     expect(hosts.single.allowLanAccess, isFalse);
     expect(hosts.single.readOnly, isFalse);
     expect(hosts.single.requireWriteConfirmation, isTrue);
-    for (final title in ['允许局域网访问', '只读模式', '写入操作需二次确认']) {
+    for (final title in [
+      '允许局域网访问',
+      '只读模式',
+      '写入操作需二次确认',
+      '允许读取分享链接',
+      '允许解析临时直链',
+    ]) {
       expect(
         tester
             .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, title))
@@ -224,7 +249,13 @@ void main() {
     expect(controller.status, McpServerStatus.stopped);
     expect(find.text('启动服务后显示'), findsOneWidget);
     expect(hosts.single.stopCalls, 1);
-    for (final title in ['允许局域网访问', '只读模式', '写入操作需二次确认']) {
+    for (final title in [
+      '允许局域网访问',
+      '只读模式',
+      '写入操作需二次确认',
+      '允许读取分享链接',
+      '允许解析临时直链',
+    ]) {
       expect(
         tester
             .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, title))
@@ -239,14 +270,17 @@ void main() {
     final gateway = FakeMcpDriveGateway();
     final reads = McpDriveService(gateway);
     final writes = McpDriveWriteService(gateway: gateway, reads: reads);
+    final sensitive = McpSensitiveAccessService(gateway: gateway, reads: reads);
     final controller = McpServerController(
       drive: reads,
       writes: writes,
+      sensitive: sensitive,
       preferences: MemoryMcpPreferencesStore(port: 19001),
       tokens: MemoryMcpTokenStore(),
     );
     addTearDown(controller.dispose);
     addTearDown(writes.dispose);
+    addTearDown(sensitive.dispose);
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 800);
     addTearDown(tester.view.reset);

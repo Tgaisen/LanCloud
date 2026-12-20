@@ -118,6 +118,26 @@ abstract interface class McpDriveGateway {
   Future<void> renameFile(String uid, String fileId, String name);
 
   Future<void> moveFile(String uid, String fileId, String targetFolderId);
+
+  Future<void> setFileDescription(
+    String uid,
+    String fileId,
+    String description,
+  );
+
+  Future<void> setFolderDescription(
+    String uid,
+    String folderId,
+    String description,
+  );
+
+  Future<ShareInfo> shareInfoOfItem(
+    String uid, {
+    required McpDriveItemKind kind,
+    required String itemId,
+  });
+
+  Future<DirectFile> resolveDownloadLink(String uid, {required String fileId});
 }
 
 final class McpDriveException implements Exception {

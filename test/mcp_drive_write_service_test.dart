@@ -327,4 +327,116 @@ void main() {
     expect(gateway.mutations, contains('renameFile'));
     expect(gateway.mutations, contains('moveFile'));
   });
+
+  test('更新文件和文件夹简介会保存旧值并在确认后执行', () async {
+    gateway.filesByFolder['-1'] = [
+      LzFile(id: 'file-1', name: '原文件.txt', time: '', size: '', hasDes: true),
+      LzFile(id: 'file-2', name: '待移动.txt', time: '', size: ''),
+    ];
+    gateway.descriptions['file-1'] = '旧文件简介';
+
+    final plan = await writes.prepare(
+      actions: const [
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.updateFileDescription,
+          parentId: '-1',
+          itemId: 'file-1',
+          description: '新文件简介',
+        ),
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.updateFolderDescription,
+          parentId: '-1',
+          itemId: 'folder-a',
+          description: '新文件夹简介',
+        ),
+      ],
+    );
+
+    expect(plan.actions.first.currentDescription, '旧文件简介');
+    expect(plan.actions.first.description, '新文件简介');
+    expect(plan.actions.last.currentDescription, '原简介');
+    expect(plan.actions.last.description, '新文件夹简介');
+    expect(gateway.mutations, isEmpty);
+
+    writes.approve(plan.id);
+    final result = await writes.apply(plan.id);
+
+    expect(result.plan.status, McpDrivePlanStatus.completed);
+    expect(gateway.descriptions['file-1'], '新文件简介');
+    expect(gateway.foldersByFolder['-1']?.folders.first.desc, '新文件夹简介');
+    expect(gateway.mutations, [
+      'setFileDescription',
+      'file-1:新文件简介',
+      'setFolderDescription',
+      'folder-a:新文件夹简介',
+    ]);
+  });
+
+  test('简介更新部分失败时回滚已经成功的简介变更', () async {
+    gateway.filesByFolder['-1'] = [
+      LzFile(id: 'file-1', name: '原文件.txt', time: '', size: '', hasDes: true),
+      LzFile(id: 'file-2', name: '待移动.txt', time: '', size: ''),
+    ];
+    gateway.descriptions['file-1'] = '旧文件简介';
+    final plan = await writes.prepare(
+      actions: const [
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.updateFileDescription,
+          parentId: '-1',
+          itemId: 'file-1',
+          description: '新文件简介',
+        ),
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.updateFolderDescription,
+          parentId: '-1',
+          itemId: 'folder-a',
+          description: '新文件夹简介',
+        ),
+      ],
+    );
+    writes.approve(plan.id);
+    gateway.failMutation = 'setFolderDescription';
+
+    final result = await writes.apply(plan.id);
+
+    expect(result.plan.status, McpDrivePlanStatus.completedWithErrors);
+    expect(result.plan.results.first.succeeded, isTrue);
+    expect(result.plan.results.first.rolledBack, isTrue);
+    expect(result.plan.results.last.succeeded, isFalse);
+    expect(result.plan.results.last.errorCode, 'upstream_failed');
+    expect(gateway.descriptions['file-1'], '旧文件简介');
+    expect(gateway.foldersByFolder['-1']?.folders.first.desc, '原简介');
+  });
+
+  test('执行前发现简介被外部修改会终止计划', () async {
+    gateway.filesByFolder['-1'] = [
+      LzFile(id: 'file-1', name: '原文件.txt', time: '', size: '', hasDes: true),
+    ];
+    gateway.descriptions['file-1'] = '旧文件简介';
+    final plan = await writes.prepare(
+      actions: const [
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.updateFileDescription,
+          parentId: '-1',
+          itemId: 'file-1',
+          description: '新文件简介',
+        ),
+      ],
+    );
+    writes.approve(plan.id);
+    gateway.descriptions['file-1'] = '外部修改后的简介';
+
+    await expectLater(
+      writes.apply(plan.id),
+      throwsA(
+        isA<McpDriveException>().having(
+          (error) => error.code,
+          'code',
+          'plan_stale',
+        ),
+      ),
+    );
+    expect(writes.getPlan(plan.id).status, McpDrivePlanStatus.failed);
+    expect(gateway.mutations, isEmpty);
+  });
 }
