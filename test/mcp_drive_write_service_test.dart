@@ -123,13 +123,13 @@ void main() {
         isA<McpDriveException>().having(
           (error) => error.code,
           'code',
-          'plan_finished',
+          'request_finished',
         ),
       ),
     );
   });
 
-  test('用户拒绝后计划结束且不会调用任何写接口', () async {
+  test('用户拒绝后写入请求结束且不会调用任何写接口', () async {
     final plan = await writes.prepare(
       actions: const [
         McpDriveActionRequest(
@@ -149,14 +149,14 @@ void main() {
         isA<McpDriveException>().having(
           (error) => error.code,
           'code',
-          'plan_rejected',
+          'approval_rejected',
         ),
       ),
     );
     expect(gateway.mutations, isEmpty);
   });
 
-  test('关闭二次确认时计划直接批准但仍须单独执行并遵守有效期', () async {
+  test('关闭二次确认时写入请求直接批准但仍须单独执行并遵守有效期', () async {
     final plan = await writes.prepare(
       requireConfirmation: false,
       actions: const [
@@ -180,7 +180,7 @@ void main() {
     expect(gateway.mutations, ['createFolder', '-1:免确认文件夹:']);
   });
 
-  test('确认后项目被外部修改时在执行前终止计划', () async {
+  test('确认后项目被外部修改时在执行前终止写入请求', () async {
     final plan = await writes.prepare(
       actions: const [
         McpDriveActionRequest(
@@ -203,7 +203,7 @@ void main() {
         isA<McpDriveException>().having(
           (error) => error.code,
           'code',
-          'plan_stale',
+          'request_stale',
         ),
       ),
     );
@@ -211,7 +211,7 @@ void main() {
     expect(gateway.mutations, isEmpty);
   });
 
-  test('进行中计划和过期计划会被拒绝', () async {
+  test('进行中写入请求和过期写入请求会被拒绝', () async {
     final first = await writes.prepare(
       actions: const [
         McpDriveActionRequest(
@@ -235,7 +235,7 @@ void main() {
         isA<McpDriveException>().having(
           (error) => error.code,
           'code',
-          'plan_in_progress',
+          'request_in_progress',
         ),
       ),
     );
@@ -408,7 +408,7 @@ void main() {
     expect(gateway.foldersByFolder['-1']?.folders.first.desc, '原简介');
   });
 
-  test('执行前发现简介被外部修改会终止计划', () async {
+  test('执行前发现简介被外部修改会终止写入请求', () async {
     gateway.filesByFolder['-1'] = [
       LzFile(id: 'file-1', name: '原文件.txt', time: '', size: '', hasDes: true),
     ];
@@ -432,7 +432,7 @@ void main() {
         isA<McpDriveException>().having(
           (error) => error.code,
           'code',
-          'plan_stale',
+          'request_stale',
         ),
       ),
     );

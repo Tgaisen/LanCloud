@@ -165,7 +165,7 @@ void main() {
     await tester.tap(find.text('网盘写入操作'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
-    expect(find.text('允许创建网盘整理计划，包括创建文件夹、重命名、移动文件及修改简介'), findsOneWidget);
+    expect(find.text('允许创建网盘写入请求，包括创建文件夹、重命名、移动文件及修改简介'), findsOneWidget);
     expect(find.text('允许'), findsOneWidget);
     expect(find.text('每次使用询问'), findsOneWidget);
     final allowedPick = tester.widget<M3ePickTile>(
@@ -203,7 +203,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('工具列表'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('prepare_drive_plan'), findsOneWidget);
+    expect(find.textContaining('prepare_drive_request'), findsOneWidget);
     expect(find.textContaining('get_share_link'), findsOneWidget);
     expect(find.textContaining('resolve_download_link'), findsOneWidget);
     expect(find.text('当前显示 MCP 客户端允许进行的操作'), findsNothing);

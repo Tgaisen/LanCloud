@@ -123,9 +123,9 @@ void main() {
       'get_item',
       'search_items',
       'resolve_share_link',
-      'prepare_drive_plan',
-      'get_drive_plan',
-      'apply_drive_plan',
+      'prepare_drive_request',
+      'get_drive_request',
+      'apply_drive_request',
     ]);
     final firstTool =
         ((listResult['tools'] as List<dynamic>).first as Map<dynamic, dynamic>)
@@ -165,7 +165,7 @@ void main() {
         'id': 4,
         'method': 'tools/call',
         'params': {
-          'name': 'prepare_drive_plan',
+          'name': 'prepare_drive_request',
           'arguments': {
             'actions': [
               {
@@ -187,7 +187,7 @@ void main() {
     final planJson =
         (preparedResult['structuredContent'] as Map<dynamic, dynamic>)
             .cast<String, dynamic>();
-    final planId = planJson['plan_id'] as String;
+    final planId = planJson['request_id'] as String;
     expect(planJson['status'], 'pending_confirmation');
 
     languageSetting = 'zh';
@@ -199,8 +199,8 @@ void main() {
         'id': 5,
         'method': 'tools/call',
         'params': {
-          'name': 'apply_drive_plan',
-          'arguments': {'plan_id': planId},
+          'name': 'apply_drive_request',
+          'arguments': {'request_id': planId},
         },
       },
       token: token,
@@ -229,8 +229,8 @@ void main() {
         'id': 6,
         'method': 'tools/call',
         'params': {
-          'name': 'apply_drive_plan',
-          'arguments': {'plan_id': planId},
+          'name': 'apply_drive_request',
+          'arguments': {'request_id': planId},
         },
       },
       token: token,
@@ -255,8 +255,8 @@ void main() {
         'id': 7,
         'method': 'tools/call',
         'params': {
-          'name': 'apply_drive_plan',
-          'arguments': {'plan_id': planId},
+          'name': 'apply_drive_request',
+          'arguments': {'request_id': planId},
         },
       },
       token: token,
@@ -268,16 +268,16 @@ void main() {
     expect(
       (finishedResult['structuredContent'] as Map<dynamic, dynamic>)['error'],
       allOf(
-        containsPair('code', 'plan_finished'),
-        containsPair('message', en.mcpErrorPlanFinished),
+        containsPair('code', 'request_finished'),
+        containsPair('message', en.mcpErrorRequestFinished),
       ),
     );
     expect(calls, [
       'list_accounts',
-      'prepare_drive_plan',
-      'apply_drive_plan',
-      'apply_drive_plan',
-      'apply_drive_plan',
+      'prepare_drive_request',
+      'apply_drive_request',
+      'apply_drive_request',
+      'apply_drive_request',
     ]);
   });
 
@@ -304,27 +304,43 @@ void main() {
       ),
       ('item_not_found', zh.mcpErrorItemNotFound, en.mcpErrorItemNotFound),
       (
-        'plan_in_progress',
-        zh.mcpErrorPlanInProgress,
-        en.mcpErrorPlanInProgress,
+        'request_in_progress',
+        zh.mcpErrorRequestInProgress,
+        en.mcpErrorRequestInProgress,
       ),
       ('duplicate_item', zh.mcpErrorDuplicateItem, en.mcpErrorDuplicateItem),
       ('no_change', zh.mcpErrorNoChange, en.mcpErrorNoChange),
-      ('plan_not_found', zh.mcpErrorPlanNotFound, en.mcpErrorPlanNotFound),
+      (
+        'request_not_found',
+        zh.mcpErrorRequestNotFound,
+        en.mcpErrorRequestNotFound,
+      ),
       (
         'confirmation_required',
         zh.mcpErrorConfirmationRequired,
         en.mcpErrorConfirmationRequired,
       ),
-      ('plan_rejected', zh.mcpErrorPlanRejected, en.mcpErrorPlanRejected),
-      ('plan_expired', zh.mcpErrorPlanExpired, en.mcpErrorPlanExpired),
-      ('plan_finished', zh.mcpErrorPlanFinished, en.mcpErrorPlanFinished),
+      (
+        'approval_rejected',
+        zh.mcpErrorApprovalRejected,
+        en.mcpErrorApprovalRejected,
+      ),
+      (
+        'approval_expired',
+        zh.mcpErrorApprovalExpired,
+        en.mcpErrorApprovalExpired,
+      ),
+      (
+        'request_finished',
+        zh.mcpErrorRequestFinished,
+        en.mcpErrorRequestFinished,
+      ),
       (
         'preflight_failed',
         zh.mcpErrorPreflightFailed,
         en.mcpErrorPreflightFailed,
       ),
-      ('plan_stale', zh.mcpErrorPlanStale, en.mcpErrorPlanStale),
+      ('request_stale', zh.mcpErrorPlanStale, en.mcpErrorPlanStale),
       (
         'membership_required',
         zh.mcpErrorMembershipRequired,
@@ -349,31 +365,6 @@ void main() {
         'share_parse_failed',
         zh.mcpErrorShareParseFailed,
         en.mcpErrorShareParseFailed,
-      ),
-      (
-        'approval_rejected',
-        zh.mcpErrorApprovalRejected,
-        en.mcpErrorApprovalRejected,
-      ),
-      (
-        'approval_expired',
-        zh.mcpErrorApprovalExpired,
-        en.mcpErrorApprovalExpired,
-      ),
-      (
-        'request_in_progress',
-        zh.mcpErrorRequestInProgress,
-        en.mcpErrorRequestInProgress,
-      ),
-      (
-        'request_not_found',
-        zh.mcpErrorRequestNotFound,
-        en.mcpErrorRequestNotFound,
-      ),
-      (
-        'request_finished',
-        zh.mcpErrorRequestFinished,
-        en.mcpErrorRequestFinished,
       ),
       (
         'share_info_failed',
@@ -728,7 +719,7 @@ void main() {
     expect(gateway.downloadLinkRequests, ['file-1']);
   });
 
-  test('协议可准备并执行文件和文件夹简介更新计划', () async {
+  test('协议可准备并执行文件和文件夹简介更新写入请求', () async {
     final gateway = FakeMcpDriveGateway(
       accounts: const [
         McpGatewayAccount(uid: 'uid-1', nickname: '测试账号', username: ''),
@@ -770,7 +761,7 @@ void main() {
       endpoint,
       token,
       session.sessionId,
-      'prepare_drive_plan',
+      'prepare_drive_request',
       const {
         'actions': [
           {
@@ -791,7 +782,7 @@ void main() {
     final preparedJson =
         (prepared['structuredContent'] as Map<dynamic, dynamic>)
             .cast<String, dynamic>();
-    final planId = preparedJson['plan_id'] as String;
+    final planId = preparedJson['request_id'] as String;
     final actions = (preparedJson['actions'] as List<dynamic>)
         .map((item) => (item as Map<dynamic, dynamic>).cast<String, dynamic>())
         .toList();
@@ -806,8 +797,8 @@ void main() {
       endpoint,
       token,
       session.sessionId,
-      'apply_drive_plan',
-      {'plan_id': planId},
+      'apply_drive_request',
+      {'request_id': planId},
     );
     final appliedJson = (applied['structuredContent'] as Map<dynamic, dynamic>)
         .cast<String, dynamic>();
@@ -902,7 +893,7 @@ void main() {
     expect(sensitive.currentRequest, isNull);
   });
 
-  test('关闭二次确认时准备计划直接批准并可执行', () async {
+  test('关闭二次确认时写入请求直接批准并可执行', () async {
     final gateway = FakeMcpDriveGateway(
       accounts: const [
         McpGatewayAccount(uid: 'uid-1', nickname: '测试账号', username: ''),
@@ -939,7 +930,7 @@ void main() {
       session.sessionId,
     );
     expect(
-      toolDescriptions['prepare_drive_plan'],
+      toolDescriptions['prepare_drive_request'],
       zh.mcpToolDescPrepareDrivePlanNoConfirmation,
     );
 
@@ -948,7 +939,7 @@ void main() {
       endpoint,
       token,
       session.sessionId,
-      'prepare_drive_plan',
+      'prepare_drive_request',
       const {
         'actions': [
           {'type': 'create_folder', 'parent_id': '-1', 'new_name': '免确认文件夹'},
@@ -961,14 +952,14 @@ void main() {
     expect(plan['execution_expires_at'], isNotNull);
     expect(writes.pendingConfirmation, isNull);
 
-    final planId = plan['plan_id'] as String;
+    final planId = plan['request_id'] as String;
     final applied = await _callTool(
       client,
       endpoint,
       token,
       session.sessionId,
-      'apply_drive_plan',
-      {'plan_id': planId},
+      'apply_drive_request',
+      {'request_id': planId},
     );
     expect(applied['isError'], isNot(true));
     final result = (applied['structuredContent'] as Map<dynamic, dynamic>)

@@ -3272,7 +3272,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpWriteAccess => '网盘写入操作';
 
   @override
-  String get mcpWriteAccessSupportingText => '允许创建网盘整理计划，包括创建文件夹、重命名、移动文件及修改简介';
+  String get mcpWriteAccessSupportingText => '允许创建网盘写入请求，包括创建文件夹、重命名、移动文件及修改简介';
 
   @override
   String get mcpShareLinkAccess => '读取网盘分享链接';
@@ -3361,29 +3361,29 @@ class AppLocalizationsZh extends AppLocalizations {
       '解析文件临时下载直链；当前已允许直接解析，直链短时有效且不保存';
 
   @override
-  String get mcpToolPreparePlan => '准备整理计划';
+  String get mcpToolPreparePlan => '准备网盘写入请求';
 
   @override
-  String get mcpToolPreparePlanSubtitle => '校验变更并弹窗等待确认；此时不会修改网盘';
+  String get mcpToolPreparePlanSubtitle => '校验变更并创建网盘写入请求等待确认；此时不会修改网盘';
 
   @override
   String get mcpToolPreparePlanNoConfirmationSubtitle =>
-      '校验变更并立即生成已批准的一次性计划；此时不会修改网盘';
+      '校验变更并立即生成已批准的网盘写入请求；此时不会修改网盘';
 
   @override
-  String get mcpToolGetPlan => '查看计划状态';
+  String get mcpToolGetPlan => '查看网盘写入请求状态';
 
   @override
-  String get mcpToolGetPlanSubtitle => '读取确认、执行或失败状态';
+  String get mcpToolGetPlanSubtitle => '读取网盘写入请求的确认、执行或失败状态';
 
   @override
-  String get mcpToolApplyPlan => '执行已确认计划';
+  String get mcpToolApplyPlan => '执行已确认的网盘写入请求';
 
   @override
-  String get mcpToolApplyPlanSubtitle => '仅执行用户已确认且未过期的一次性计划';
+  String get mcpToolApplyPlanSubtitle => '仅执行用户已确认且未过期的网盘写入请求';
 
   @override
-  String get mcpToolApplyPlanNoConfirmationSubtitle => '执行尚未过期且通过预检的一次性计划';
+  String get mcpToolApplyPlanNoConfirmationSubtitle => '执行尚未过期且通过预检的网盘写入请求';
 
   @override
   String get mcpRecentCalls => '工具调用记录';
@@ -3423,7 +3423,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpRetry => '重试启动';
 
   @override
-  String get mcpPlanNotificationTitle => 'MCP 写入操作待确认';
+  String get mcpPlanNotificationTitle => 'MCP 写入请求待确认';
 
   @override
   String mcpPlanNotificationBody(String account, int count) {
@@ -3461,7 +3461,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpSensitiveDownloadLinkAction => '解析临时下载直链';
 
   @override
-  String get mcpPlanApprovalTitle => '确认整理网盘？';
+  String get mcpPlanApprovalTitle => '确认网盘写入请求？';
 
   @override
   String mcpPlanApprovalAccount(String account) {
@@ -3469,7 +3469,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get mcpPlanApprovalWarning => '确认后会依次执行以下变更。请核对账号、项目名称和目标位置';
+  String get mcpPlanApprovalWarning => '确认后会依次执行以下写入操作。请核对账号、项目名称和目标位置';
 
   @override
   String get mcpPlanApprove => '确认执行';
@@ -3615,32 +3615,33 @@ class AppLocalizationsZh extends AppLocalizations {
       '直接解析指定文件的短时有效临时下载直链。当前访问权限已设为“允许”，不会再弹出确认窗口；结果只返回给当次调用，不记录也不持久化。';
 
   @override
-  String get mcpToolTitlePrepareDrivePlan => '准备网盘整理计划';
+  String get mcpToolTitlePrepareDrivePlan => '准备网盘写入请求';
 
   @override
   String get mcpToolDescPrepareDrivePlan =>
-      '校验创建文件夹、重命名、移动文件或修改文件/文件夹简介的意图并生成一次性计划。此工具不修改网盘，但会立即在蓝云界面弹出确认请求；同一时间只能有一个未结束计划。';
+      '校验创建文件夹、重命名、移动文件或修改文件/文件夹简介的意图并生成一次性网盘写入请求。此工具不修改网盘，但会立即在蓝云界面弹出确认请求；同一时间只能有一个未结束的写入请求。';
 
   @override
   String get mcpToolDescPrepareDrivePlanNoConfirmation =>
-      '校验创建文件夹、重命名、移动文件或修改文件/文件夹简介的意图并生成一次性计划。此工具不修改网盘；当前未开启二次确认，计划会直接进入可执行状态，并需另行调用 apply_drive_plan。同一时间只能有一个未结束计划。';
+      '校验创建文件夹、重命名、移动文件或修改文件/文件夹简介的意图并生成一次性网盘写入请求。此工具不修改网盘；当前未开启二次确认，写入请求会直接进入可执行状态，并需另行调用 apply_drive_request。同一时间只能有一个未结束的写入请求。';
 
   @override
-  String get mcpToolTitleGetDrivePlan => '查看整理计划状态';
+  String get mcpToolTitleGetDrivePlan => '查看网盘写入请求状态';
 
   @override
-  String get mcpToolDescGetDrivePlan => '读取当前计划的确认状态、执行结果和失败信息；需要人工确认时可稍后再次查询。';
+  String get mcpToolDescGetDrivePlan =>
+      '读取当前网盘写入请求的确认状态、执行结果和失败信息；需要人工确认时可稍后再次查询。';
 
   @override
-  String get mcpToolTitleApplyDrivePlan => '执行已确认的整理计划';
+  String get mcpToolTitleApplyDrivePlan => '执行已确认的网盘写入请求';
 
   @override
   String get mcpToolDescApplyDrivePlan =>
-      '只执行用户已在蓝云界面中确认且尚未过期的计划。计划只能执行一次；执行前会重新检查项目位置、原名称和目标文件夹是否变化，结果逐项返回，可能部分成功。';
+      '只执行用户已在蓝云界面中确认且尚未过期的网盘写入请求。写入请求只能执行一次；执行前会重新检查项目位置、原名称和目标文件夹是否变化，结果逐项返回，可能部分成功。';
 
   @override
   String get mcpToolDescApplyDrivePlanNoConfirmation =>
-      '执行已批准且尚未过期的一次性计划。当前未开启应用内二次确认；执行前会重新检查项目位置、原名称和目标文件夹是否变化，结果逐项返回，可能部分成功。';
+      '执行已批准且尚未过期的网盘写入请求。当前未开启应用内二次确认；执行前会重新检查项目位置、原名称和目标文件夹是否变化，结果逐项返回，可能部分成功。';
 
   @override
   String get mcpArgAccountId => 'list_accounts 返回的账号标识；省略时使用当前账号';
@@ -3718,34 +3719,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpErrorItemNotFound => '在指定文件夹中找不到该项目；它可能已被移动或删除。';
 
   @override
-  String get mcpErrorPlanInProgress => '已有计划尚未结束，请先查看计划状态。';
-
-  @override
-  String get mcpErrorDuplicateItem => '同一项目在一个计划中只能出现一次。';
+  String get mcpErrorDuplicateItem => '同一项目在一个写入请求中只能出现一次。';
 
   @override
   String get mcpErrorNoChange => '请求的变更已经生效，无需重复操作。';
 
   @override
-  String get mcpErrorPlanNotFound => '找不到该计划或已被新计划替换。';
+  String get mcpErrorConfirmationRequired => '写入请求尚未得到用户在应用中的确认。';
 
   @override
-  String get mcpErrorConfirmationRequired => '计划尚未得到用户在蓝云中的确认。';
+  String get mcpErrorPreflightFailed => '无法重新检查网盘状态，写入请求未执行。';
 
   @override
-  String get mcpErrorPlanRejected => '用户已拒绝该计划。';
-
-  @override
-  String get mcpErrorPlanExpired => '计划已过期，请重新生成。';
-
-  @override
-  String get mcpErrorPlanFinished => '该计划已经结束，不能重复执行。';
-
-  @override
-  String get mcpErrorPreflightFailed => '无法重新检查网盘状态，计划未执行。';
-
-  @override
-  String get mcpErrorPlanStale => '项目或目标文件夹已发生变化，计划未执行，请重新生成。';
+  String get mcpErrorPlanStale => '项目或目标文件夹已发生变化，写入请求未执行，请重新生成。';
 
   @override
   String get mcpErrorMembershipRequired => '重命名文件需要蓝奏云会员。';
@@ -3763,19 +3749,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpErrorShareParseFailed => '无法解析该分享链接，请确认它是有效的蓝奏云分享链接。';
 
   @override
-  String get mcpErrorApprovalRejected => '用户已拒绝该敏感操作。';
+  String get mcpErrorApprovalRejected => '用户已拒绝该请求。';
 
   @override
-  String get mcpErrorApprovalExpired => '该敏感操作已过期，请重新申请。';
+  String get mcpErrorApprovalExpired => '该请求已过期，请重新申请。';
 
   @override
-  String get mcpErrorRequestInProgress => '已有敏感请求等待处理，请先完成或等待其过期。';
+  String get mcpErrorRequestInProgress => '已有请求等待处理，请先完成或等待其过期。';
 
   @override
-  String get mcpErrorRequestNotFound => '找不到该敏感请求或已被新请求替换。';
+  String get mcpErrorRequestNotFound => '找不到该请求或已被新请求替换。';
 
   @override
-  String get mcpErrorRequestFinished => '该敏感请求已经结束，不能重复使用。';
+  String get mcpErrorRequestFinished => '该请求已经结束，不能重复使用。';
 
   @override
   String get mcpErrorShareInfoFailed => '无法获取该项目的分享链接，请确认账号状态后重试。';

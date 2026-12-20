@@ -6110,7 +6110,7 @@ abstract class AppLocalizations {
   /// No description provided for @mcpWriteAccessSupportingText.
   ///
   /// In zh, this message translates to:
-  /// **'允许创建网盘整理计划，包括创建文件夹、重命名、移动文件及修改简介'**
+  /// **'允许创建网盘写入请求，包括创建文件夹、重命名、移动文件及修改简介'**
   String get mcpWriteAccessSupportingText;
 
   /// No description provided for @mcpShareLinkAccess.
@@ -6278,49 +6278,49 @@ abstract class AppLocalizations {
   /// No description provided for @mcpToolPreparePlan.
   ///
   /// In zh, this message translates to:
-  /// **'准备整理计划'**
+  /// **'准备网盘写入请求'**
   String get mcpToolPreparePlan;
 
   /// No description provided for @mcpToolPreparePlanSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'校验变更并弹窗等待确认；此时不会修改网盘'**
+  /// **'校验变更并创建网盘写入请求等待确认；此时不会修改网盘'**
   String get mcpToolPreparePlanSubtitle;
 
   /// No description provided for @mcpToolPreparePlanNoConfirmationSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'校验变更并立即生成已批准的一次性计划；此时不会修改网盘'**
+  /// **'校验变更并立即生成已批准的网盘写入请求；此时不会修改网盘'**
   String get mcpToolPreparePlanNoConfirmationSubtitle;
 
   /// No description provided for @mcpToolGetPlan.
   ///
   /// In zh, this message translates to:
-  /// **'查看计划状态'**
+  /// **'查看网盘写入请求状态'**
   String get mcpToolGetPlan;
 
   /// No description provided for @mcpToolGetPlanSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'读取确认、执行或失败状态'**
+  /// **'读取网盘写入请求的确认、执行或失败状态'**
   String get mcpToolGetPlanSubtitle;
 
   /// No description provided for @mcpToolApplyPlan.
   ///
   /// In zh, this message translates to:
-  /// **'执行已确认计划'**
+  /// **'执行已确认的网盘写入请求'**
   String get mcpToolApplyPlan;
 
   /// No description provided for @mcpToolApplyPlanSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'仅执行用户已确认且未过期的一次性计划'**
+  /// **'仅执行用户已确认且未过期的网盘写入请求'**
   String get mcpToolApplyPlanSubtitle;
 
   /// No description provided for @mcpToolApplyPlanNoConfirmationSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'执行尚未过期且通过预检的一次性计划'**
+  /// **'执行尚未过期且通过预检的网盘写入请求'**
   String get mcpToolApplyPlanNoConfirmationSubtitle;
 
   /// No description provided for @mcpRecentCalls.
@@ -6392,7 +6392,7 @@ abstract class AppLocalizations {
   /// No description provided for @mcpPlanNotificationTitle.
   ///
   /// In zh, this message translates to:
-  /// **'MCP 写入操作待确认'**
+  /// **'MCP 写入请求待确认'**
   String get mcpPlanNotificationTitle;
 
   /// No description provided for @mcpPlanNotificationBody.
@@ -6452,7 +6452,7 @@ abstract class AppLocalizations {
   /// No description provided for @mcpPlanApprovalTitle.
   ///
   /// In zh, this message translates to:
-  /// **'确认整理网盘？'**
+  /// **'确认网盘写入请求？'**
   String get mcpPlanApprovalTitle;
 
   /// No description provided for @mcpPlanApprovalAccount.
@@ -6464,7 +6464,7 @@ abstract class AppLocalizations {
   /// No description provided for @mcpPlanApprovalWarning.
   ///
   /// In zh, this message translates to:
-  /// **'确认后会依次执行以下变更。请核对账号、项目名称和目标位置'**
+  /// **'确认后会依次执行以下写入操作。请核对账号、项目名称和目标位置'**
   String get mcpPlanApprovalWarning;
 
   /// No description provided for @mcpPlanApprove.
@@ -6686,49 +6686,49 @@ abstract class AppLocalizations {
   /// No description provided for @mcpToolTitlePrepareDrivePlan.
   ///
   /// In zh, this message translates to:
-  /// **'准备网盘整理计划'**
+  /// **'准备网盘写入请求'**
   String get mcpToolTitlePrepareDrivePlan;
 
   /// No description provided for @mcpToolDescPrepareDrivePlan.
   ///
   /// In zh, this message translates to:
-  /// **'校验创建文件夹、重命名、移动文件或修改文件/文件夹简介的意图并生成一次性计划。此工具不修改网盘，但会立即在蓝云界面弹出确认请求；同一时间只能有一个未结束计划。'**
+  /// **'校验创建文件夹、重命名、移动文件或修改文件/文件夹简介的意图并生成一次性网盘写入请求。此工具不修改网盘，但会立即在蓝云界面弹出确认请求；同一时间只能有一个未结束的写入请求。'**
   String get mcpToolDescPrepareDrivePlan;
 
   /// No description provided for @mcpToolDescPrepareDrivePlanNoConfirmation.
   ///
   /// In zh, this message translates to:
-  /// **'校验创建文件夹、重命名、移动文件或修改文件/文件夹简介的意图并生成一次性计划。此工具不修改网盘；当前未开启二次确认，计划会直接进入可执行状态，并需另行调用 apply_drive_plan。同一时间只能有一个未结束计划。'**
+  /// **'校验创建文件夹、重命名、移动文件或修改文件/文件夹简介的意图并生成一次性网盘写入请求。此工具不修改网盘；当前未开启二次确认，写入请求会直接进入可执行状态，并需另行调用 apply_drive_request。同一时间只能有一个未结束的写入请求。'**
   String get mcpToolDescPrepareDrivePlanNoConfirmation;
 
   /// No description provided for @mcpToolTitleGetDrivePlan.
   ///
   /// In zh, this message translates to:
-  /// **'查看整理计划状态'**
+  /// **'查看网盘写入请求状态'**
   String get mcpToolTitleGetDrivePlan;
 
   /// No description provided for @mcpToolDescGetDrivePlan.
   ///
   /// In zh, this message translates to:
-  /// **'读取当前计划的确认状态、执行结果和失败信息；需要人工确认时可稍后再次查询。'**
+  /// **'读取当前网盘写入请求的确认状态、执行结果和失败信息；需要人工确认时可稍后再次查询。'**
   String get mcpToolDescGetDrivePlan;
 
   /// No description provided for @mcpToolTitleApplyDrivePlan.
   ///
   /// In zh, this message translates to:
-  /// **'执行已确认的整理计划'**
+  /// **'执行已确认的网盘写入请求'**
   String get mcpToolTitleApplyDrivePlan;
 
   /// No description provided for @mcpToolDescApplyDrivePlan.
   ///
   /// In zh, this message translates to:
-  /// **'只执行用户已在蓝云界面中确认且尚未过期的计划。计划只能执行一次；执行前会重新检查项目位置、原名称和目标文件夹是否变化，结果逐项返回，可能部分成功。'**
+  /// **'只执行用户已在蓝云界面中确认且尚未过期的网盘写入请求。写入请求只能执行一次；执行前会重新检查项目位置、原名称和目标文件夹是否变化，结果逐项返回，可能部分成功。'**
   String get mcpToolDescApplyDrivePlan;
 
   /// No description provided for @mcpToolDescApplyDrivePlanNoConfirmation.
   ///
   /// In zh, this message translates to:
-  /// **'执行已批准且尚未过期的一次性计划。当前未开启应用内二次确认；执行前会重新检查项目位置、原名称和目标文件夹是否变化，结果逐项返回，可能部分成功。'**
+  /// **'执行已批准且尚未过期的网盘写入请求。当前未开启应用内二次确认；执行前会重新检查项目位置、原名称和目标文件夹是否变化，结果逐项返回，可能部分成功。'**
   String get mcpToolDescApplyDrivePlanNoConfirmation;
 
   /// No description provided for @mcpArgAccountId.
@@ -6881,16 +6881,10 @@ abstract class AppLocalizations {
   /// **'在指定文件夹中找不到该项目；它可能已被移动或删除。'**
   String get mcpErrorItemNotFound;
 
-  /// No description provided for @mcpErrorPlanInProgress.
-  ///
-  /// In zh, this message translates to:
-  /// **'已有计划尚未结束，请先查看计划状态。'**
-  String get mcpErrorPlanInProgress;
-
   /// No description provided for @mcpErrorDuplicateItem.
   ///
   /// In zh, this message translates to:
-  /// **'同一项目在一个计划中只能出现一次。'**
+  /// **'同一项目在一个写入请求中只能出现一次。'**
   String get mcpErrorDuplicateItem;
 
   /// No description provided for @mcpErrorNoChange.
@@ -6899,46 +6893,22 @@ abstract class AppLocalizations {
   /// **'请求的变更已经生效，无需重复操作。'**
   String get mcpErrorNoChange;
 
-  /// No description provided for @mcpErrorPlanNotFound.
-  ///
-  /// In zh, this message translates to:
-  /// **'找不到该计划或已被新计划替换。'**
-  String get mcpErrorPlanNotFound;
-
   /// No description provided for @mcpErrorConfirmationRequired.
   ///
   /// In zh, this message translates to:
-  /// **'计划尚未得到用户在蓝云中的确认。'**
+  /// **'写入请求尚未得到用户在应用中的确认。'**
   String get mcpErrorConfirmationRequired;
-
-  /// No description provided for @mcpErrorPlanRejected.
-  ///
-  /// In zh, this message translates to:
-  /// **'用户已拒绝该计划。'**
-  String get mcpErrorPlanRejected;
-
-  /// No description provided for @mcpErrorPlanExpired.
-  ///
-  /// In zh, this message translates to:
-  /// **'计划已过期，请重新生成。'**
-  String get mcpErrorPlanExpired;
-
-  /// No description provided for @mcpErrorPlanFinished.
-  ///
-  /// In zh, this message translates to:
-  /// **'该计划已经结束，不能重复执行。'**
-  String get mcpErrorPlanFinished;
 
   /// No description provided for @mcpErrorPreflightFailed.
   ///
   /// In zh, this message translates to:
-  /// **'无法重新检查网盘状态，计划未执行。'**
+  /// **'无法重新检查网盘状态，写入请求未执行。'**
   String get mcpErrorPreflightFailed;
 
   /// No description provided for @mcpErrorPlanStale.
   ///
   /// In zh, this message translates to:
-  /// **'项目或目标文件夹已发生变化，计划未执行，请重新生成。'**
+  /// **'项目或目标文件夹已发生变化，写入请求未执行，请重新生成。'**
   String get mcpErrorPlanStale;
 
   /// No description provided for @mcpErrorMembershipRequired.
@@ -6974,31 +6944,31 @@ abstract class AppLocalizations {
   /// No description provided for @mcpErrorApprovalRejected.
   ///
   /// In zh, this message translates to:
-  /// **'用户已拒绝该敏感操作。'**
+  /// **'用户已拒绝该请求。'**
   String get mcpErrorApprovalRejected;
 
   /// No description provided for @mcpErrorApprovalExpired.
   ///
   /// In zh, this message translates to:
-  /// **'该敏感操作已过期，请重新申请。'**
+  /// **'该请求已过期，请重新申请。'**
   String get mcpErrorApprovalExpired;
 
   /// No description provided for @mcpErrorRequestInProgress.
   ///
   /// In zh, this message translates to:
-  /// **'已有敏感请求等待处理，请先完成或等待其过期。'**
+  /// **'已有请求等待处理，请先完成或等待其过期。'**
   String get mcpErrorRequestInProgress;
 
   /// No description provided for @mcpErrorRequestNotFound.
   ///
   /// In zh, this message translates to:
-  /// **'找不到该敏感请求或已被新请求替换。'**
+  /// **'找不到该请求或已被新请求替换。'**
   String get mcpErrorRequestNotFound;
 
   /// No description provided for @mcpErrorRequestFinished.
   ///
   /// In zh, this message translates to:
-  /// **'该敏感请求已经结束，不能重复使用。'**
+  /// **'该请求已经结束，不能重复使用。'**
   String get mcpErrorRequestFinished;
 
   /// No description provided for @mcpErrorShareInfoFailed.

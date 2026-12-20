@@ -12,7 +12,7 @@ import '../l10n/l10n.dart';
 import 'app_icons.dart';
 import 'common.dart';
 
-/// 在应用内承载 MCP 写计划确认，模型无法绕过或代替用户作答。
+/// 在应用内承载 MCP 网盘写入请求确认，模型无法绕过或代替用户作答。
 class McpPlanApprovalHost extends ConsumerStatefulWidget {
   const McpPlanApprovalHost({
     super.key,

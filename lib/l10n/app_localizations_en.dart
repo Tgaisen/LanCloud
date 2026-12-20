@@ -3419,7 +3419,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpWriteAccessSupportingText =>
-      'Allows creating drive organization plans, including creating folders, renaming, moving files, and updating descriptions';
+      'Allows creating drive write requests, including creating folders, renaming, moving files, and updating descriptions';
 
   @override
   String get mcpShareLinkAccess => 'Read drive share links';
@@ -3517,33 +3517,33 @@ class AppLocalizationsEn extends AppLocalizations {
       'Resolves a temporary file download link; direct access is currently allowed, and the link is short-lived and never stored';
 
   @override
-  String get mcpToolPreparePlan => 'Prepare an organize plan';
+  String get mcpToolPreparePlan => 'Prepare drive write request';
 
   @override
   String get mcpToolPreparePlanSubtitle =>
-      'Validates changes and opens a dialog awaiting confirmation; the drive is not modified';
+      'Validates changes and creates a drive write request awaiting confirmation; the drive is not modified';
 
   @override
   String get mcpToolPreparePlanNoConfirmationSubtitle =>
-      'Validates changes and immediately creates an approved one-use plan without modifying the drive';
+      'Validates changes and immediately creates an approved drive write request without modifying the drive';
 
   @override
-  String get mcpToolGetPlan => 'Get plan status';
+  String get mcpToolGetPlan => 'Get drive write request status';
 
   @override
   String get mcpToolGetPlanSubtitle =>
-      'Reads confirmation, execution, or failure state';
+      'Reads the drive write request\'s confirmation, execution, or failure state';
 
   @override
-  String get mcpToolApplyPlan => 'Apply an approved plan';
+  String get mcpToolApplyPlan => 'Apply approved drive write request';
 
   @override
   String get mcpToolApplyPlanSubtitle =>
-      'Runs only a one-time plan approved by the user before it expires';
+      'Runs only a one-time drive write request approved by the user before it expires';
 
   @override
   String get mcpToolApplyPlanNoConfirmationSubtitle =>
-      'Runs a one-time plan that has not expired and passes the preflight check';
+      'Runs a one-time drive write request that has not expired and passes the preflight check';
 
   @override
   String get mcpRecentCalls => 'Tool call history';
@@ -3584,8 +3584,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mcpRetry => 'Retry startup';
 
   @override
-  String get mcpPlanNotificationTitle =>
-      'MCP write operation needs confirmation';
+  String get mcpPlanNotificationTitle => 'MCP write request needs confirmation';
 
   @override
   String mcpPlanNotificationBody(String account, int count) {
@@ -3625,7 +3624,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Resolve temporary download link';
 
   @override
-  String get mcpPlanApprovalTitle => 'Organize your drive?';
+  String get mcpPlanApprovalTitle => 'Confirm drive write request?';
 
   @override
   String mcpPlanApprovalAccount(String account) {
@@ -3634,7 +3633,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpPlanApprovalWarning =>
-      'The following changes will be applied in order. Check the account, item names, and destinations';
+      'The following write operations will be applied in order. Check the account, item names, and destinations';
 
   @override
   String get mcpPlanApprove => 'Apply changes';
@@ -3784,35 +3783,34 @@ class AppLocalizationsEn extends AppLocalizations {
       'Directly resolve a short-lived temporary download link for a file. Access is currently set to Allow, so no confirmation dialog is shown; the link is returned only to this call and is never logged or persisted.';
 
   @override
-  String get mcpToolTitlePrepareDrivePlan =>
-      'Prepare a drive organization plan';
+  String get mcpToolTitlePrepareDrivePlan => 'Prepare a drive write request';
 
   @override
   String get mcpToolDescPrepareDrivePlan =>
-      'Validate create-folder, rename, move-file, or file/folder description-update intents and create a one-use plan. This tool does not modify the drive, but immediately raises a confirmation request in LanCloud. Only one unfinished plan is allowed.';
+      'Validate create-folder, rename, move-file, or file/folder description-update intents and create a one-use drive write request. This tool does not modify the drive, but immediately raises a confirmation request in LanCloud. Only one unfinished write request is allowed.';
 
   @override
   String get mcpToolDescPrepareDrivePlanNoConfirmation =>
-      'Validate create-folder, rename, move-file, or file/folder description-update intents and create a one-use plan. This tool does not modify the drive. With second confirmation off, the plan becomes executable immediately and must be applied separately with apply_drive_plan. Only one unfinished plan is allowed.';
+      'Validate create-folder, rename, move-file, or file/folder description-update intents and create a one-use drive write request. This tool does not modify the drive. With second confirmation off, the write request becomes executable immediately and must be applied separately with apply_drive_request. Only one unfinished write request is allowed.';
 
   @override
-  String get mcpToolTitleGetDrivePlan => 'Get organization plan status';
+  String get mcpToolTitleGetDrivePlan => 'Get drive write request status';
 
   @override
   String get mcpToolDescGetDrivePlan =>
-      'Read the current plan\'s confirmation state, execution results, and failure information. Poll again later when human confirmation is required.';
+      'Read the current drive write request\'s confirmation state, execution results, and failure information. Poll again later when human confirmation is required.';
 
   @override
   String get mcpToolTitleApplyDrivePlan =>
-      'Apply an approved organization plan';
+      'Apply an approved drive write request';
 
   @override
   String get mcpToolDescApplyDrivePlan =>
-      'Run only a one-time plan that the user confirmed in LanCloud and that has not expired. Before execution it rechecks item locations, original names, and destination folders. Results are returned per item and may be partially successful.';
+      'Run only a one-time drive write request that the user confirmed in LanCloud and that has not expired. Before execution it rechecks item locations, original names, and destination folders. Results are returned per item and may be partially successful.';
 
   @override
   String get mcpToolDescApplyDrivePlanNoConfirmation =>
-      'Run an approved one-time plan that has not expired. In-app second confirmation is currently off. Before execution it rechecks item locations, original names, and destination folders. Results are returned per item and may be partially successful.';
+      'Run an approved one-time drive write request that has not expired. In-app second confirmation is currently off. Before execution it rechecks item locations, original names, and destination folders. Results are returned per item and may be partially successful.';
 
   @override
   String get mcpArgAccountId =>
@@ -3905,42 +3903,24 @@ class AppLocalizationsEn extends AppLocalizations {
       'The item was not found in the specified folder; it may have been moved or deleted.';
 
   @override
-  String get mcpErrorPlanInProgress =>
-      'Another plan is still unfinished. Check its status first.';
-
-  @override
   String get mcpErrorDuplicateItem =>
-      'The same item can appear only once in a plan.';
+      'The same item can appear only once in a write request.';
 
   @override
   String get mcpErrorNoChange =>
       'The requested change is already in effect; no further action is needed.';
 
   @override
-  String get mcpErrorPlanNotFound =>
-      'The plan was not found or has been replaced by a newer plan.';
-
-  @override
   String get mcpErrorConfirmationRequired =>
-      'The plan has not been confirmed by the user in LanCloud.';
-
-  @override
-  String get mcpErrorPlanRejected => 'The user rejected the plan.';
-
-  @override
-  String get mcpErrorPlanExpired => 'The plan has expired. Prepare a new plan.';
-
-  @override
-  String get mcpErrorPlanFinished =>
-      'The plan has already finished and cannot be applied again.';
+      'The write request has not been confirmed by the user in the app.';
 
   @override
   String get mcpErrorPreflightFailed =>
-      'LanCloud could not recheck the drive state, so the plan was not executed.';
+      'LanCloud could not recheck the drive state, so the write request was not executed.';
 
   @override
   String get mcpErrorPlanStale =>
-      'The item or destination folder changed, so the plan was not executed. Prepare a new plan.';
+      'The item or destination folder changed, so the write request was not executed. Create a new request.';
 
   @override
   String get mcpErrorMembershipRequired =>
@@ -3963,24 +3943,23 @@ class AppLocalizationsEn extends AppLocalizations {
       'The share link could not be parsed. Confirm that it is a valid LanZou share link.';
 
   @override
-  String get mcpErrorApprovalRejected =>
-      'The user rejected this sensitive operation.';
+  String get mcpErrorApprovalRejected => 'The user rejected the request.';
 
   @override
   String get mcpErrorApprovalExpired =>
-      'This sensitive operation expired. Request it again.';
+      'This request has expired. Submit a new request.';
 
   @override
   String get mcpErrorRequestInProgress =>
-      'Another sensitive request is still being handled. Finish it or wait for it to expire.';
+      'Another request is still being handled. Finish it or wait for it to expire.';
 
   @override
   String get mcpErrorRequestNotFound =>
-      'The sensitive request was not found or was replaced by a newer request.';
+      'The request was not found or was replaced by a newer request.';
 
   @override
   String get mcpErrorRequestFinished =>
-      'This sensitive request has finished and cannot be reused.';
+      'This request has finished and cannot be reused.';
 
   @override
   String get mcpErrorShareInfoFailed =>

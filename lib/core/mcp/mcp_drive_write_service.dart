@@ -194,10 +194,10 @@ final class _FolderState {
   final List<PathNode> path;
 }
 
-/// 生成、确认并执行可逆整理计划的内存协调器。
+/// 生成、确认并执行可逆网盘写入请求的内存协调器。
 ///
-/// MCP 客户端只能创建和执行计划，不能代替用户确认。计划、冲突检查和结果都
-/// 不写入磁盘；应用重启后所有未应用计划自然失效。
+/// MCP 客户端只能创建和执行写入请求，不能代替用户确认。写入请求、冲突检查和结果都
+/// 不写入磁盘；应用重启后所有未应用写入请求自然失效。
 final class McpDriveWriteService extends ChangeNotifier {
   factory McpDriveWriteService({
     required McpDriveGateway gateway,
@@ -213,7 +213,7 @@ final class McpDriveWriteService extends ChangeNotifier {
     reads,
     executor ?? McpDriveExecutor(),
     now ?? DateTime.now,
-    planIdGenerator ?? _generatePlanId,
+    planIdGenerator ?? _generateWriteRequestId,
     pendingTtl,
     approvedTtl,
     maxActions,
@@ -265,16 +265,16 @@ final class McpDriveWriteService extends ChangeNotifier {
               current.status == McpDrivePlanStatus.approved ||
               current.status == McpDrivePlanStatus.applying)) {
         throw McpDriveException(
-          'plan_in_progress',
+          'request_in_progress',
           current.status == McpDrivePlanStatus.pendingConfirmation
-              ? '已有计划正在等待用户在蓝云中确认。'
-              : '已有计划尚未执行完成，请先通过 get_drive_plan 查看状态。',
+              ? '已有写入请求正在等待用户在应用中确认。'
+              : '已有写入请求尚未执行完成，请先通过 get_drive_request 查看状态。',
         );
       }
       if (actions.isEmpty || actions.length > maxActions) {
         throw McpDriveException(
           'invalid_arguments',
-          '计划必须包含 1 到 $maxActions 项操作。',
+          '写入请求必须包含 1 到 $maxActions 项操作。',
         );
       }
       final account = _reads.resolveAccount(accountId);
@@ -528,7 +528,7 @@ final class McpDriveWriteService extends ChangeNotifier {
     _expireIfNeeded();
     final stored = _current;
     if (stored == null || stored.plan.id != planId) {
-      throw const McpDriveException('plan_not_found', '找不到该计划或已被新计划替换。');
+      throw const McpDriveException('request_not_found', '找不到该写入请求或已被新请求替换。');
     }
     return stored.plan;
   }
@@ -563,7 +563,7 @@ final class McpDriveWriteService extends ChangeNotifier {
     return true;
   }
 
-  /// 访问策略变化时使仍在等待确认的计划立即失效。
+  /// 访问策略变化时使仍在等待确认的写入请求立即失效。
   bool rejectPending() {
     _expireIfNeeded();
     final pending = _current?.plan;
@@ -577,24 +577,24 @@ final class McpDriveWriteService extends ChangeNotifier {
     _expireIfNeeded();
     final stored = _current;
     if (stored == null || stored.plan.id != planId) {
-      throw const McpDriveException('plan_not_found', '找不到该计划或已被新计划替换。');
+      throw const McpDriveException('request_not_found', '找不到该写入请求或已被新请求替换。');
     }
     switch (stored.plan.status) {
       case McpDrivePlanStatus.pendingConfirmation:
         throw const McpDriveException(
           'confirmation_required',
-          '计划尚未得到用户在蓝云中的确认。',
+          '写入请求尚未得到用户在应用中的确认。',
         );
       case McpDrivePlanStatus.rejected:
-        throw const McpDriveException('plan_rejected', '用户已拒绝该计划。');
+        throw const McpDriveException('approval_rejected', '用户已拒绝该写入请求。');
       case McpDrivePlanStatus.expired:
-        throw const McpDriveException('plan_expired', '计划已过期，请重新生成。');
+        throw const McpDriveException('approval_expired', '写入请求已过期，请重新生成。');
       case McpDrivePlanStatus.applying:
-        throw const McpDriveException('plan_in_progress', '该计划正在执行。');
+        throw const McpDriveException('request_in_progress', '该写入请求正在执行。');
       case McpDrivePlanStatus.completed:
       case McpDrivePlanStatus.completedWithErrors:
       case McpDrivePlanStatus.failed:
-        throw const McpDriveException('plan_finished', '该计划已经结束，不能重复执行。');
+        throw const McpDriveException('request_finished', '该写入请求已经结束，不能重复执行。');
       case McpDrivePlanStatus.approved:
         break;
     }
@@ -620,7 +620,7 @@ final class McpDriveWriteService extends ChangeNotifier {
           AppLog.instance.error('mcp_write_preflight', error, stack);
           const failure = McpDriveException(
             'preflight_failed',
-            '无法重新检查网盘状态，计划未执行。',
+            '无法重新检查网盘状态，写入请求未执行。',
           );
           final failed = applying.copyWith(
             status: McpDrivePlanStatus.failed,
@@ -659,7 +659,7 @@ final class McpDriveWriteService extends ChangeNotifier {
         }
         final allSucceeded = results.every((item) => item.succeeded);
         if (!allSucceeded) {
-          // 简介更新失败时尽量回滚本计划中已经成功的简介变更；其它类型
+          // 简介更新失败时尽量回滚本写入请求中已经成功的简介变更；其它类型
           // 仍沿用既有的部分成功语义，不做不可靠的逆向猜测。
           for (var i = results.length - 1; i >= 0; i--) {
             final item = results[i];
@@ -808,7 +808,7 @@ final class McpDriveWriteService extends ChangeNotifier {
 
   void _ensureUniqueItem(String itemId, Set<String> touched) {
     if (!touched.add(itemId)) {
-      throw const McpDriveException('duplicate_item', '同一项目在一个计划中只能出现一次。');
+      throw const McpDriveException('duplicate_item', '同一项目在一个写入请求中只能出现一次。');
     }
   }
 
@@ -816,21 +816,21 @@ final class McpDriveWriteService extends ChangeNotifier {
     for (final folder in state.folders) {
       if (folder.id == id) return folder;
     }
-    throw McpDriveException('plan_stale', '文件夹“$id”已不在原位置，计划未执行。');
+    throw McpDriveException('request_stale', '文件夹“$id”已不在原位置，写入请求未执行。');
   }
 
   LzFile _findFile(_FolderState state, String id) {
     for (final file in state.files) {
       if (file.id == id) return file;
     }
-    throw McpDriveException('plan_stale', '文件“$id”已不在原位置，计划未执行。');
+    throw McpDriveException('request_stale', '文件“$id”已不在原位置，写入请求未执行。');
   }
 
   void _ensureUnchanged(String current, String expected) {
     if (current != expected) {
       throw McpDriveException(
-        'plan_stale',
-        '项目名称已从“$expected”变为“$current”，计划未执行。',
+        'request_stale',
+        '项目名称已从“$expected”变为“$current”，写入请求未执行。',
       );
     }
   }
@@ -849,7 +849,7 @@ final class McpDriveWriteService extends ChangeNotifier {
               current[index].name == expected[index].name,
         );
     if (!unchanged) {
-      throw const McpDriveException('plan_stale', '目标文件夹的名称或位置已变化，计划未执行。');
+      throw const McpDriveException('request_stale', '目标文件夹的名称或位置已变化，写入请求未执行。');
     }
   }
 
@@ -939,7 +939,7 @@ final class McpDriveWriteService extends ChangeNotifier {
 
   void _ensureDescriptionUnchanged(String current, String expected) {
     if (current != expected) {
-      throw const McpDriveException('plan_stale', '项目简介已发生变化，计划未执行。');
+      throw const McpDriveException('request_stale', '项目简介已发生变化，写入请求未执行。');
     }
   }
 
@@ -1005,12 +1005,12 @@ final class McpDrivePlanApplyResult {
   final McpDrivePlan plan;
 }
 
-String _generatePlanId() {
+String _generateWriteRequestId() {
   final random = Random.secure();
   final value = base64Url
       .encode(List<int>.generate(18, (_) => random.nextInt(256)))
       .replaceAll('=', '');
-  return 'plan_$value';
+  return 'req_$value';
 }
 
 final mcpDriveWriteServiceProvider = Provider<McpDriveWriteService>((ref) {

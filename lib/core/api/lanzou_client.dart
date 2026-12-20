@@ -432,7 +432,7 @@ class LanzouClient {
   /// 新建文件夹，返回新文件夹 id。
   ///
   /// [reuseExisting] 为 true 时沿用界面行为：同名文件夹已存在就直接复用其 id；
-  /// MCP 整理计划按 id 操作，传 false 保证每次都创建新的文件夹。
+  /// MCP 网盘写入请求按 id 操作，传 false 保证每次都创建新的文件夹。
   Future<String> mkdir(
     String parentId,
     String name, {

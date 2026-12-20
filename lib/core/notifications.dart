@@ -385,8 +385,8 @@ class NotificationService
       await androidImpl?.createNotificationChannel(
         AndroidNotificationChannel(
           mcpConfirmationChannelId,
-          i18n?.mcpPlanNotificationTitle ?? 'MCP 写入操作待确认',
-          description: i18n?.mcpPlanNotificationTitle ?? 'MCP 写入操作待确认',
+          i18n?.mcpPlanNotificationTitle ?? 'MCP 写入请求待确认',
+          description: i18n?.mcpPlanNotificationTitle ?? 'MCP 写入请求待确认',
           importance: Importance.defaultImportance,
           playSound: true,
           enableVibration: true,
@@ -443,7 +443,7 @@ class NotificationService
   @override
   Future<void> showMcpPlanPending(McpDrivePlan plan) async {
     final strings = i18n;
-    final title = strings?.mcpPlanNotificationTitle ?? 'MCP 写入操作待确认';
+    final title = strings?.mcpPlanNotificationTitle ?? 'MCP 写入请求待确认';
     final body =
         strings?.mcpPlanNotificationBody(
           plan.accountLabel,
@@ -503,7 +503,7 @@ class NotificationService
     try {
       await _plugin.cancel(id: mcpPlanConfirmationNotificationId);
     } catch (_) {
-      // 清理提醒失败不影响计划状态流转。
+      // 清理提醒失败不影响写入请求状态流转。
     }
   }
 

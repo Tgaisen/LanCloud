@@ -34,7 +34,7 @@ final class _FakeMcpPlanAttentionSink implements McpPlanAttentionSink {
 }
 
 void main() {
-  testWidgets('MCP 计划在应用内确认，拒绝和执行分别生效', (tester) async {
+  testWidgets('MCP 写入请求在应用内确认，拒绝和执行分别生效', (tester) async {
     final gateway = FakeMcpDriveGateway(
       accounts: const [
         McpGatewayAccount(uid: 'uid-1', nickname: '测试账号', username: ''),
@@ -85,7 +85,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(attention.pendingPlans.single.id, rejected.id);
-    expect(find.text('确认整理网盘？'), findsOneWidget);
+    expect(find.text('确认网盘写入请求？'), findsOneWidget);
     final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
     expect(dialog.icon, isNull);
     expect(

@@ -690,18 +690,20 @@ class _McpToolListSheet extends ConsumerWidget {
                           ListTile(
                             title: Text(l10n.mcpToolPreparePlan),
                             subtitle: Text(
-                              'prepare_drive_plan\n$prepareSubtitle',
+                              'prepare_drive_request\n$prepareSubtitle',
                             ),
                           ),
                           ListTile(
                             title: Text(l10n.mcpToolGetPlan),
                             subtitle: Text(
-                              'get_drive_plan\n${l10n.mcpToolGetPlanSubtitle}',
+                              'get_drive_request\n${l10n.mcpToolGetPlanSubtitle}',
                             ),
                           ),
                           ListTile(
                             title: Text(l10n.mcpToolApplyPlan),
-                            subtitle: Text('apply_drive_plan\n$applySubtitle'),
+                            subtitle: Text(
+                              'apply_drive_request\n$applySubtitle',
+                            ),
                           ),
                         ],
                       ],

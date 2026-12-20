@@ -664,7 +664,7 @@ final class McpDartHost implements McpLocalHost {
 
     if (_writeMode != McpAccessMode.forbidden) {
       server.registerTool(
-        'prepare_drive_plan',
+        'prepare_drive_request',
         title: l10n.mcpToolTitlePrepareDrivePlan,
         description: _writeMode == McpAccessMode.askEveryTime
             ? l10n.mcpToolDescPrepareDrivePlan
@@ -713,25 +713,25 @@ final class McpDartHost implements McpLocalHost {
           idempotentHint: false,
           openWorldHint: true,
         ),
-        callback: (args, extra) => _safeCall('prepare_drive_plan', () async {
-          final plan = await _writes.prepare(
+        callback: (args, extra) => _safeCall('prepare_drive_request', () async {
+          final request = await _writes.prepare(
             accountId: _optionalString(args, 'account_id'),
             actions: _parseActionRequests(args['actions']),
             requireConfirmation: _writeMode == McpAccessMode.askEveryTime,
           );
-          return _structured(_planJson(_localizations(), plan));
+          return _structured(_writeRequestJson(_localizations(), request));
         }),
       );
 
       server.registerTool(
-        'get_drive_plan',
+        'get_drive_request',
         title: l10n.mcpToolTitleGetDrivePlan,
         description: l10n.mcpToolDescGetDrivePlan,
         inputSchema: JsonSchema.object(
           properties: {
-            'plan_id': JsonSchema.string(minLength: 1, maxLength: 128),
+            'request_id': JsonSchema.string(minLength: 1, maxLength: 128),
           },
-          required: const ['plan_id'],
+          required: const ['request_id'],
           additionalProperties: false,
         ),
         annotations: const ToolAnnotations(
@@ -740,23 +740,23 @@ final class McpDartHost implements McpLocalHost {
           idempotentHint: true,
           openWorldHint: false,
         ),
-        callback: (args, extra) => _safeCall('get_drive_plan', () {
-          final plan = _writes.getPlan(_requiredString(args, 'plan_id'));
-          return _structured(_planJson(_localizations(), plan));
+        callback: (args, extra) => _safeCall('get_drive_request', () {
+          final request = _writes.getPlan(_requiredString(args, 'request_id'));
+          return _structured(_writeRequestJson(_localizations(), request));
         }),
       );
 
       server.registerTool(
-        'apply_drive_plan',
+        'apply_drive_request',
         title: l10n.mcpToolTitleApplyDrivePlan,
         description: _writeMode == McpAccessMode.askEveryTime
             ? l10n.mcpToolDescApplyDrivePlan
             : l10n.mcpToolDescApplyDrivePlanNoConfirmation,
         inputSchema: JsonSchema.object(
           properties: {
-            'plan_id': JsonSchema.string(minLength: 1, maxLength: 128),
+            'request_id': JsonSchema.string(minLength: 1, maxLength: 128),
           },
-          required: const ['plan_id'],
+          required: const ['request_id'],
           additionalProperties: false,
         ),
         annotations: const ToolAnnotations(
@@ -765,9 +765,11 @@ final class McpDartHost implements McpLocalHost {
           idempotentHint: false,
           openWorldHint: true,
         ),
-        callback: (args, extra) => _safeCall('apply_drive_plan', () async {
-          final result = await _writes.apply(_requiredString(args, 'plan_id'));
-          final payload = _planJson(_localizations(), result.plan);
+        callback: (args, extra) => _safeCall('apply_drive_request', () async {
+          final result = await _writes.apply(
+            _requiredString(args, 'request_id'),
+          );
+          final payload = _writeRequestJson(_localizations(), result.plan);
           if (result.plan.status == McpDrivePlanStatus.completedWithErrors) {
             return CallToolResult(
               content: [TextContent(text: jsonEncode(payload))],
@@ -989,8 +991,11 @@ McpDriveActionRequest _parseActionRequest(Map<Object?, Object?> action) {
   );
 }
 
-Map<String, dynamic> _planJson(AppLocalizations l10n, McpDrivePlan plan) => {
-  'plan_id': plan.id,
+Map<String, dynamic> _writeRequestJson(
+  AppLocalizations l10n,
+  McpDrivePlan plan,
+) => {
+  'request_id': plan.id,
   'status': _planStatusName(plan.status),
   'account_id': plan.accountId,
   'account_label': plan.accountLabel,
@@ -1044,16 +1049,11 @@ String mcpErrorMessage(AppLocalizations l10n, String code) => switch (code) {
   'account_not_found' => l10n.mcpErrorAccountNotFound,
   'invalid_arguments' => l10n.mcpErrorInvalidArguments,
   'item_not_found' => l10n.mcpErrorItemNotFound,
-  'plan_in_progress' => l10n.mcpErrorPlanInProgress,
   'duplicate_item' => l10n.mcpErrorDuplicateItem,
   'no_change' => l10n.mcpErrorNoChange,
-  'plan_not_found' => l10n.mcpErrorPlanNotFound,
   'confirmation_required' => l10n.mcpErrorConfirmationRequired,
-  'plan_rejected' => l10n.mcpErrorPlanRejected,
-  'plan_expired' => l10n.mcpErrorPlanExpired,
-  'plan_finished' => l10n.mcpErrorPlanFinished,
   'preflight_failed' => l10n.mcpErrorPreflightFailed,
-  'plan_stale' => l10n.mcpErrorPlanStale,
+  'request_stale' => l10n.mcpErrorPlanStale,
   'membership_required' => l10n.mcpErrorMembershipRequired,
   'approval_rejected' => l10n.mcpErrorApprovalRejected,
   'approval_expired' => l10n.mcpErrorApprovalExpired,

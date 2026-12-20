@@ -223,7 +223,7 @@ void main() {
     expect(hosts.last.downloadLinkMode, McpAccessMode.allowed);
   });
 
-  test('禁止写入会使待确认计划失效', () async {
+  test('禁止写入会使待确认写入请求失效', () async {
     final gateway = FakeMcpDriveGateway(
       accounts: const [
         McpGatewayAccount(uid: 'uid-1', nickname: '测试账号', username: ''),
