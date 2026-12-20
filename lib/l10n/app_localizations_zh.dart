@@ -3255,9 +3255,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpPort => '监听端口';
 
   @override
-  String get mcpPortLocked => '关闭服务后可修改';
-
-  @override
   String get mcpPortDialogTitle => '修改 MCP 监听端口';
 
   @override
@@ -3307,7 +3304,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpToolApplyPlanSubtitle => '仅执行用户已确认且未过期的一次性计划';
 
   @override
-  String get mcpRecentCalls => '最近调用';
+  String get mcpRecentCalls => '本次调用记录';
+
+  @override
+  String get mcpCallHistorySection => '调用记录';
+
+  @override
+  String get mcpCallHistoryEmpty => '暂无记录';
+
+  @override
+  String mcpCallHistoryCount(int count) {
+    return '$count 条记录';
+  }
 
   @override
   String get mcpNoCalls => '本次运行还没有工具调用';

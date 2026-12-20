@@ -3399,9 +3399,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mcpPort => 'Listening port';
 
   @override
-  String get mcpPortLocked => 'Stop the service to change this';
-
-  @override
   String get mcpPortDialogTitle => 'Change MCP port';
 
   @override
@@ -3457,7 +3454,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Runs only a one-time plan approved by the user before it expires';
 
   @override
-  String get mcpRecentCalls => 'Recent calls';
+  String get mcpRecentCalls => 'This run\'s calls';
+
+  @override
+  String get mcpCallHistorySection => 'Call history';
+
+  @override
+  String get mcpCallHistoryEmpty => 'No records';
+
+  @override
+  String mcpCallHistoryCount(int count) {
+    return 'Recorded calls: $count';
+  }
 
   @override
   String get mcpNoCalls => 'No tool calls in this run yet';

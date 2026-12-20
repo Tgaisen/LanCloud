@@ -6071,12 +6071,6 @@ abstract class AppLocalizations {
   /// **'监听端口'**
   String get mcpPort;
 
-  /// No description provided for @mcpPortLocked.
-  ///
-  /// In zh, this message translates to:
-  /// **'关闭服务后可修改'**
-  String get mcpPortLocked;
-
   /// No description provided for @mcpPortDialogTitle.
   ///
   /// In zh, this message translates to:
@@ -6176,8 +6170,26 @@ abstract class AppLocalizations {
   /// No description provided for @mcpRecentCalls.
   ///
   /// In zh, this message translates to:
-  /// **'最近调用'**
+  /// **'本次调用记录'**
   String get mcpRecentCalls;
+
+  /// No description provided for @mcpCallHistorySection.
+  ///
+  /// In zh, this message translates to:
+  /// **'调用记录'**
+  String get mcpCallHistorySection;
+
+  /// No description provided for @mcpCallHistoryEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无记录'**
+  String get mcpCallHistoryEmpty;
+
+  /// No description provided for @mcpCallHistoryCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 条记录'**
+  String mcpCallHistoryCount(int count);
 
   /// No description provided for @mcpNoCalls.
   ///

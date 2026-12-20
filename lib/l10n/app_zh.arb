@@ -1929,7 +1929,6 @@
   "mcpRotateToken": "更换访问令牌",
   "mcpRotateBody": "更换后，使用旧令牌的客户端会立即断开；如果服务正在运行，会使用新令牌重新启动。",
   "mcpPort": "监听端口",
-  "mcpPortLocked": "关闭服务后可修改",
   "mcpPortDialogTitle": "修改 MCP 监听端口",
   "mcpPortInvalid": "请输入 1024 到 65535 之间的端口",
   "mcpReadOnlyTitle": "查询与整理权限",
@@ -1946,7 +1945,17 @@
   "mcpToolGetPlanSubtitle": "读取确认、执行或失败状态",
   "mcpToolApplyPlan": "执行已确认计划",
   "mcpToolApplyPlanSubtitle": "仅执行用户已确认且未过期的一次性计划",
-  "mcpRecentCalls": "最近调用",
+  "mcpRecentCalls": "本次调用记录",
+  "mcpCallHistorySection": "调用记录",
+  "mcpCallHistoryEmpty": "暂无记录",
+  "mcpCallHistoryCount": "{count} 条记录",
+  "@mcpCallHistoryCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "mcpNoCalls": "本次运行还没有工具调用",
   "mcpCallSuccess": "成功",
   "mcpCallFailed": "失败",

@@ -118,7 +118,7 @@ class McpServerSettingsEntry extends ConsumerWidget {
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) => ListTile(
-        leading: const Icon(Icons.smart_button),
+        leading: const Icon(Icons.plug_connect),
         title: Text(context.l10n.mcpServer),
         subtitle: Text(mcpStatusLabel(context.l10n, controller)),
         trailing: const Icon(Icons.chevron_right),
@@ -149,20 +149,19 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
         final endpoint = controller.endpoint;
         final token = controller.token;
         final isError = controller.status == McpServerStatus.error;
-        final canEditPort =
-            !controller.busy &&
-            controller.status != McpServerStatus.running &&
-            controller.status != McpServerStatus.starting &&
-            controller.status != McpServerStatus.stopping;
+        final canEditPort = !controller.enabled && !controller.busy;
+        final historyCount = controller.history.length;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            InfoHintCard(text: l10n.mcpServiceHint),
-            const SizedBox(height: 16),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+              child: InfoHintCard(text: l10n.mcpServiceHint),
+            ),
             SegmentedList(
               children: [
                 SwitchListTile(
-                  secondary: const Icon(Icons.smart_button),
+                  secondary: const Icon(Icons.plug_connect),
                   title: Text(l10n.mcpEnable),
                   subtitle: Text(
                     controller.enabled
@@ -237,64 +236,51 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
                 ListTile(
                   leading: const Icon(Icons.tune),
                   title: Text(l10n.mcpPort),
-                  subtitle: Text(
-                    canEditPort
-                        ? '${controller.port}'
-                        : '${controller.port} · ${l10n.mcpPortLocked}',
-                  ),
+                  subtitle: Text('${controller.port}'),
                   enabled: canEditPort,
-                  trailing: const Icon(Icons.edit),
                   onTap: canEditPort
                       ? () => unawaited(_editPort(controller))
                       : null,
                 ),
+                ListTile(
+                  leading: const Icon(Icons.copy),
+                  title: Text(l10n.mcpCopyConfig),
+                  enabled:
+                      endpoint != null && token.isNotEmpty && !controller.busy,
+                  onTap: endpoint == null || token.isEmpty || controller.busy
+                      ? null
+                      : () => unawaited(
+                          _copy(
+                            context,
+                            _connectionConfig(endpoint, token),
+                            l10n.copiedToClipboard,
+                          ),
+                        ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.security),
+                  title: Text(l10n.mcpRotateToken),
+                  enabled: token.isNotEmpty && !controller.busy,
+                  onTap: token.isEmpty || controller.busy
+                      ? null
+                      : () => unawaited(_rotateToken(controller)),
+                ),
+                if (isError && controller.enabled)
+                  ListTile(
+                    leading: const Icon(Icons.refresh),
+                    title: Text(l10n.mcpRetry),
+                    enabled: !controller.busy,
+                    onTap: controller.busy
+                        ? null
+                        : () => unawaited(controller.retry()),
+                  ),
               ],
             ),
-            if (isError && controller.enabled) ...[
-              const SizedBox(height: 12),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: FilledButton.tonalIcon(
-                  onPressed: controller.busy
-                      ? null
-                      : () => unawaited(controller.retry()),
-                  icon: const Icon(Icons.refresh),
-                  label: Text(l10n.mcpRetry),
-                ),
-              ),
-            ],
-            const SizedBox(height: 12),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: FilledButton.tonalIcon(
-                onPressed: endpoint == null || token.isEmpty || controller.busy
-                    ? null
-                    : () => unawaited(
-                        _copy(
-                          context,
-                          _connectionConfig(endpoint, token),
-                          l10n.copiedToClipboard,
-                        ),
-                      ),
-                icon: const Icon(Icons.copy),
-                label: Text(l10n.mcpCopyConfig),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: OutlinedButton.icon(
-                onPressed: token.isEmpty || controller.busy
-                    ? null
-                    : () => unawaited(_rotateToken(controller)),
-                icon: const Icon(Icons.security),
-                label: Text(l10n.mcpRotateToken),
-              ),
-            ),
-            const SizedBox(height: 24),
             M3eSectionHeader(l10n.mcpReadOnlyTitle),
-            InfoHintCard(text: l10n.mcpReadOnlyHint),
-            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+              child: InfoHintCard(text: l10n.mcpReadOnlyHint),
+            ),
             SegmentedList(
               children: [
                 ListTile(
@@ -339,37 +325,26 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
                 ),
               ],
             ),
-            const SizedBox(height: 24),
-            M3eSectionHeader(l10n.mcpRecentCalls),
-            if (controller.history.isEmpty)
-              InfoHintCard(text: l10n.mcpNoCalls)
-            else
-              SegmentedList(
-                children: [
-                  for (final entry in controller.history.take(10))
-                    ListTile(
-                      leading: Icon(
-                        entry.call.succeeded
-                            ? Icons.check_circle
-                            : Icons.error_outline,
-                        color: entry.call.succeeded
-                            ? theme.colorScheme.primary
-                            : theme.colorScheme.error,
-                      ),
-                      title: Text(entry.call.toolName),
-                      subtitle: Text(
-                        '${_clock(entry.time)} · '
-                        '${entry.call.succeeded ? l10n.mcpCallSuccess : l10n.mcpCallFailed}',
-                      ),
+            M3eSectionHeader(l10n.mcpCallHistorySection),
+            SegmentedList(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.history),
+                  title: Text(l10n.mcpRecentCalls),
+                  subtitle: Text(
+                    historyCount == 0
+                        ? l10n.mcpCallHistoryEmpty
+                        : l10n.mcpCallHistoryCount(historyCount),
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => unawaited(
+                    showMcpCallHistorySheet(
+                      context,
+                      hasHistory: historyCount > 0,
                     ),
-                ],
-              ),
-            const SizedBox(height: 8),
-            Text(
-              l10n.mcpHistoryHint,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+                  ),
+                ),
+              ],
             ),
           ],
         );
@@ -397,6 +372,95 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
   ) async {
     await Clipboard.setData(ClipboardData(text: value));
     if (context.mounted) showAppToast(context, successMessage);
+  }
+}
+
+Future<void> showMcpCallHistorySheet(
+  BuildContext context, {
+  required bool hasHistory,
+}) => showAppSheet<void>(
+  context,
+  fitContent: !hasHistory,
+  maxHeightRatio: 0.72,
+  child: const _McpCallHistorySheet(),
+);
+
+class _McpCallHistorySheet extends ConsumerWidget {
+  const _McpCallHistorySheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.watch(mcpServerControllerProvider);
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final l10n = context.l10n;
+        final theme = Theme.of(context);
+        final history = controller.history;
+        final header = Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Text(
+            l10n.mcpRecentCalls,
+            style: context.m3eEmphasizedTheme.titleLarge,
+          ),
+        );
+        if (history.isEmpty) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              header,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                child: InfoHintCard(text: l10n.mcpNoCalls),
+              ),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            header,
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.only(bottom: 16),
+                children: [
+                  SheetListGroup(
+                    children: [
+                      for (final entry in history)
+                        ListTile(
+                          leading: Icon(
+                            entry.call.succeeded
+                                ? Icons.check_circle
+                                : Icons.error_outline,
+                            color: entry.call.succeeded
+                                ? theme.colorScheme.primary
+                                : theme.colorScheme.error,
+                          ),
+                          title: Text(entry.call.toolName),
+                          subtitle: Text(
+                            '${_clock(entry.time)} · '
+                            '${entry.call.succeeded ? l10n.mcpCallSuccess : l10n.mcpCallFailed}',
+                          ),
+                        ),
+                    ],
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: Text(
+                      l10n.mcpHistoryHint,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
   }
 }
 

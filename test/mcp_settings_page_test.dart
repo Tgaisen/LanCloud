@@ -6,6 +6,7 @@ import 'package:lancloud/core/mcp/mcp_local_host.dart';
 import 'package:lancloud/core/mcp/mcp_server_controller.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/l10n/delegates.dart';
+import 'package:lancloud/ui/app_icons.dart' as app_icons;
 import 'package:lancloud/ui/mcp_settings_page.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -63,6 +64,9 @@ void main() {
 
     expect(find.text('连接地址'), findsOneWidget);
     expect(find.text('启动服务后显示'), findsOneWidget);
+    expect(find.text('本次调用记录'), findsOneWidget);
+    expect(find.text('暂无记录'), findsOneWidget);
+    expect(find.byIcon(app_icons.Icons.plug_connect), findsOneWidget);
     expect(find.text('list_accounts'), findsNothing);
 
     await tester.tap(find.byType(SwitchListTile));
@@ -72,7 +76,42 @@ void main() {
     expect(find.text('http://127.0.0.1:19001/mcp'), findsOneWidget);
     expect(find.textContaining('list_accounts'), findsOneWidget);
     expect(hosts.single.started, isTrue);
+    hosts.single.onCall(
+      const McpToolInvocation(toolName: 'list_accounts', succeeded: true),
+    );
+    await tester.pump();
+    expect(find.text('1 条记录'), findsOneWidget);
 
+    final portTile = tester.widget<ListTile>(
+      find.widgetWithText(ListTile, '监听端口'),
+    );
+    expect(portTile.enabled, isFalse);
+    expect(
+      find.descendant(
+        of: find.widgetWithText(ListTile, '监听端口'),
+        matching: find.byIcon(Icons.edit),
+      ),
+      findsNothing,
+    );
+    expect(find.textContaining('关闭服务后可修改'), findsNothing);
+    final portY = tester.getTopLeft(find.text('监听端口')).dy;
+    final copyY = tester.getTopLeft(find.text('复制连接配置')).dy;
+    expect(copyY, greaterThan(portY));
+    expect(
+      tester.widget<ListTile>(find.widgetWithText(ListTile, '复制连接配置')).enabled,
+      isTrue,
+    );
+
+    await tester.ensureVisible(find.text('本次调用记录'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('本次调用记录'));
+    await tester.pumpAndSettle();
+    expect(find.text('list_accounts'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byType(SwitchListTile));
+    await tester.pumpAndSettle();
     await tester.tap(find.byType(SwitchListTile));
     await tester.pumpAndSettle();
 

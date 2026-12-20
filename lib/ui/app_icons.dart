@@ -121,6 +121,7 @@ class Icons {
   static const IconData play_arrow = Symbols.play_arrow;
   static const IconData playlist_add = Symbols.playlist_add;
   static const IconData playlist_remove = Symbols.playlist_remove;
+  static const IconData plug_connect = Symbols.plug_connect;
   static const IconData page_info = Symbols.page_info;
   static const IconData person = Symbols.person;
   static const IconData person_outline = Symbols.person;

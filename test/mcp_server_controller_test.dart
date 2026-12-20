@@ -53,7 +53,7 @@ void main() {
     tokenSequence = 0;
     failNextStart = false;
     controller = create();
-    addTearDown(controller.dispose);
+    addTearDown(() => controller.dispose());
   });
 
   test('启用时生成安全令牌、启动回环服务并记录工具调用', () async {
@@ -131,5 +131,22 @@ void main() {
 
     expect(controller.configuredPort, 19002);
     expect(controller.endpoint, 'http://127.0.0.1:19002/mcp');
+  });
+
+  test('默认关闭，记住启用选择并在下次启动恢复时自动开启', () async {
+    controller.dispose();
+    preferences = MemoryMcpPreferencesStore(enabled: true, port: 19001);
+    tokens = MemoryMcpTokenStore(
+      'persisted-token-012345678901234567890123456789',
+    );
+    hosts = [];
+    controller = create();
+
+    await controller.restore();
+
+    expect(controller.enabled, isTrue);
+    expect(controller.status, McpServerStatus.running);
+    expect(controller.token, tokens.value);
+    expect(hosts.single.started, isTrue);
   });
 }
