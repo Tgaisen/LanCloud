@@ -8,6 +8,7 @@ import 'package:mcp_dart/mcp_dart.dart';
 import '../app_info.dart';
 import '../app_log.dart';
 import '../../l10n/app_localizations.dart';
+import 'mcp_access_mode.dart';
 import 'mcp_drive_service.dart';
 import 'mcp_drive_write_service.dart';
 import 'mcp_local_host.dart';
@@ -27,10 +28,9 @@ final class McpDartHost implements McpLocalHost {
     required McpSensitiveAccessService sensitive,
     bool allowLanAccess = false,
     List<String> lanAddresses = const [],
-    bool readOnly = false,
-    bool requireWriteConfirmation = true,
-    bool allowShareLinkAccess = false,
-    bool allowDownloadLinkAccess = false,
+    McpAccessMode writeMode = McpAccessMode.forbidden,
+    McpAccessMode shareLinkMode = McpAccessMode.forbidden,
+    McpAccessMode downloadLinkMode = McpAccessMode.forbidden,
     String Function()? language,
     required void Function(McpToolInvocation invocation) onCall,
   }) => McpDartHost._(
@@ -41,10 +41,9 @@ final class McpDartHost implements McpLocalHost {
     sensitive,
     allowLanAccess,
     lanAddresses,
-    readOnly,
-    requireWriteConfirmation,
-    allowShareLinkAccess,
-    allowDownloadLinkAccess,
+    writeMode,
+    shareLinkMode,
+    downloadLinkMode,
     language ?? () => 'zh',
     onCall,
   );
@@ -57,10 +56,9 @@ final class McpDartHost implements McpLocalHost {
     this._sensitive,
     this._allowLanAccess,
     List<String> lanAddresses,
-    this._readOnly,
-    this._requireWriteConfirmation,
-    this._allowShareLinkAccess,
-    this._allowDownloadLinkAccess,
+    this._writeMode,
+    this._shareLinkMode,
+    this._downloadLinkMode,
     this._language,
     this._onCall,
   ) {
@@ -94,10 +92,9 @@ final class McpDartHost implements McpLocalHost {
   final McpDriveWriteService _writes;
   final McpSensitiveAccessService _sensitive;
   final bool _allowLanAccess;
-  final bool _readOnly;
-  final bool _requireWriteConfirmation;
-  final bool _allowShareLinkAccess;
-  final bool _allowDownloadLinkAccess;
+  final McpAccessMode _writeMode;
+  final McpAccessMode _shareLinkMode;
+  final McpAccessMode _downloadLinkMode;
   final String Function() _language;
   final void Function(McpToolInvocation invocation) _onCall;
   late final StreamableMcpServer _server;
@@ -161,18 +158,13 @@ final class McpDartHost implements McpLocalHost {
 
   McpServer _createServer() {
     final l10n = _localizations();
-    final instructions = _readOnly
-        ? l10n.mcpInstructionsReadOnly
-        : _requireWriteConfirmation
-        ? l10n.mcpInstructions
-        : l10n.mcpInstructionsNoConfirmation;
     final server = McpServer(
       const Implementation(name: 'lancloud', version: appVersion),
       options: McpServerOptions(
         capabilities: const ServerCapabilities(
           tools: ServerCapabilitiesTools(),
         ),
-        instructions: instructions,
+        instructions: l10n.mcpInstructions,
       ),
     );
     _registerTools(server, l10n);
@@ -522,11 +514,13 @@ final class McpDartHost implements McpLocalHost {
       }),
     );
 
-    if (_allowShareLinkAccess) {
+    if (_shareLinkMode != McpAccessMode.forbidden) {
       server.registerTool(
         'get_share_link',
         title: l10n.mcpToolTitleGetShareLink,
-        description: l10n.mcpToolDescGetShareLink,
+        description: _shareLinkMode == McpAccessMode.allowed
+            ? l10n.mcpToolDescGetShareLinkAllowed
+            : l10n.mcpToolDescGetShareLink,
         inputSchema: JsonSchema.object(
           properties: {
             'account_id': JsonSchema.string(
@@ -548,12 +542,16 @@ final class McpDartHost implements McpLocalHost {
               enumValues: ['file', 'folder'],
               description: l10n.mcpArgKind,
             ),
-            'request_id': JsonSchema.string(
-              minLength: 1,
-              maxLength: 128,
-              description: l10n.mcpArgApprovalRequestId,
-            ),
+            if (_shareLinkMode != McpAccessMode.allowed)
+              'request_id': JsonSchema.string(
+                minLength: 1,
+                maxLength: 128,
+                description: l10n.mcpArgApprovalRequestId,
+              ),
           },
+          required: _shareLinkMode == McpAccessMode.allowed
+              ? const ['item_id', 'kind']
+              : const [],
           additionalProperties: false,
         ),
         annotations: const ToolAnnotations(
@@ -563,6 +561,25 @@ final class McpDartHost implements McpLocalHost {
           openWorldHint: true,
         ),
         callback: (args, extra) => _safeCall('get_share_link', () async {
+          if (_shareLinkMode == McpAccessMode.allowed) {
+            final itemKind = _parseKind(_requiredString(args, 'kind'));
+            final payload = await _sensitive.resolveDirect(
+              kind: McpSensitiveRequestKind.shareLink,
+              accountId: _optionalString(args, 'account_id'),
+              parentId:
+                  _optionalString(args, 'parent_id') ??
+                  McpDriveService.defaultFolderId,
+              itemId: _requiredString(args, 'item_id'),
+              itemKind: itemKind,
+            );
+            return _structured(
+              _sensitivePayloadJson(
+                payload: payload,
+                kind: McpSensitiveRequestKind.shareLink,
+                itemKind: itemKind,
+              ),
+            );
+          }
           final resuming = _optionalString(args, 'request_id') != null;
           return _handleSensitiveTool(
             kind: McpSensitiveRequestKind.shareLink,
@@ -575,11 +592,13 @@ final class McpDartHost implements McpLocalHost {
       );
     }
 
-    if (_allowDownloadLinkAccess) {
+    if (_downloadLinkMode != McpAccessMode.forbidden) {
       server.registerTool(
         'resolve_download_link',
         title: l10n.mcpToolTitleResolveDownloadLink,
-        description: l10n.mcpToolDescResolveDownloadLink,
+        description: _downloadLinkMode == McpAccessMode.allowed
+            ? l10n.mcpToolDescResolveDownloadLinkAllowed
+            : l10n.mcpToolDescResolveDownloadLink,
         inputSchema: JsonSchema.object(
           properties: {
             'account_id': JsonSchema.string(
@@ -597,12 +616,16 @@ final class McpDartHost implements McpLocalHost {
               maxLength: 128,
               description: l10n.mcpArgItemId,
             ),
-            'request_id': JsonSchema.string(
-              minLength: 1,
-              maxLength: 128,
-              description: l10n.mcpArgApprovalRequestId,
-            ),
+            if (_downloadLinkMode != McpAccessMode.allowed)
+              'request_id': JsonSchema.string(
+                minLength: 1,
+                maxLength: 128,
+                description: l10n.mcpArgApprovalRequestId,
+              ),
           },
+          required: _downloadLinkMode == McpAccessMode.allowed
+              ? const ['item_id']
+              : const [],
           additionalProperties: false,
         ),
         annotations: const ToolAnnotations(
@@ -612,6 +635,24 @@ final class McpDartHost implements McpLocalHost {
           openWorldHint: true,
         ),
         callback: (args, extra) => _safeCall('resolve_download_link', () async {
+          if (_downloadLinkMode == McpAccessMode.allowed) {
+            final payload = await _sensitive.resolveDirect(
+              kind: McpSensitiveRequestKind.downloadLink,
+              accountId: _optionalString(args, 'account_id'),
+              parentId:
+                  _optionalString(args, 'parent_id') ??
+                  McpDriveService.defaultFolderId,
+              itemId: _requiredString(args, 'item_id'),
+              itemKind: McpDriveItemKind.file,
+            );
+            return _structured(
+              _sensitivePayloadJson(
+                payload: payload,
+                kind: McpSensitiveRequestKind.downloadLink,
+                itemKind: McpDriveItemKind.file,
+              ),
+            );
+          }
           return _handleSensitiveTool(
             kind: McpSensitiveRequestKind.downloadLink,
             itemKind: McpDriveItemKind.file,
@@ -621,11 +662,11 @@ final class McpDartHost implements McpLocalHost {
       );
     }
 
-    if (!_readOnly) {
+    if (_writeMode != McpAccessMode.forbidden) {
       server.registerTool(
         'prepare_drive_plan',
         title: l10n.mcpToolTitlePrepareDrivePlan,
-        description: _requireWriteConfirmation
+        description: _writeMode == McpAccessMode.askEveryTime
             ? l10n.mcpToolDescPrepareDrivePlan
             : l10n.mcpToolDescPrepareDrivePlanNoConfirmation,
         inputSchema: JsonSchema.object(
@@ -676,7 +717,7 @@ final class McpDartHost implements McpLocalHost {
           final plan = await _writes.prepare(
             accountId: _optionalString(args, 'account_id'),
             actions: _parseActionRequests(args['actions']),
-            requireConfirmation: _requireWriteConfirmation,
+            requireConfirmation: _writeMode == McpAccessMode.askEveryTime,
           );
           return _structured(_planJson(_localizations(), plan));
         }),
@@ -708,7 +749,7 @@ final class McpDartHost implements McpLocalHost {
       server.registerTool(
         'apply_drive_plan',
         title: l10n.mcpToolTitleApplyDrivePlan,
-        description: _requireWriteConfirmation
+        description: _writeMode == McpAccessMode.askEveryTime
             ? l10n.mcpToolDescApplyDrivePlan
             : l10n.mcpToolDescApplyDrivePlanNoConfirmation,
         inputSchema: JsonSchema.object(
@@ -775,31 +816,14 @@ final class McpDartHost implements McpLocalHost {
         break;
     }
     final payload = await _sensitive.resolve(requestId);
-    final share = payload.shareInfo;
-    if (share != null) {
-      return _structured({
-        'status': 'completed',
-        'request_id': requestId,
-        'kind': 'share_link',
-        'item_kind': request.itemKind.name,
-        'name': share.name,
-        'url': share.url,
-        'password': share.pwd,
-        if (share.desc.isNotEmpty) 'description': share.desc,
-      });
-    }
-    final direct = payload.directFile!;
-    return _structured({
-      'status': 'completed',
-      'request_id': requestId,
-      'kind': 'download_link',
-      'item_kind': 'file',
-      'name': direct.name,
-      'url': direct.url,
-      if (direct.size.isNotEmpty) 'size': direct.size,
-      if (direct.time.isNotEmpty) 'modified_time': direct.time,
-      'ephemeral': true,
-    });
+    return _structured(
+      _sensitivePayloadJson(
+        payload: payload,
+        kind: kind,
+        itemKind: request.itemKind,
+        requestId: requestId,
+      ),
+    );
   }
 
   Future<CallToolResult> _safeCall(
@@ -872,6 +896,41 @@ Map<String, dynamic> _sensitiveRequestJson(McpSensitiveRequest request) => {
         .toIso8601String(),
   'next_step': 'wait_for_user_confirmation_then_retry_with_request_id',
 };
+
+Map<String, dynamic> _sensitivePayloadJson({
+  required McpSensitivePayload payload,
+  required McpSensitiveRequestKind kind,
+  required McpDriveItemKind itemKind,
+  String? requestId,
+}) {
+  final share = payload.shareInfo;
+  if (share != null) {
+    return {
+      'status': 'completed',
+      'request_id': ?requestId,
+      'kind': 'share_link',
+      'item_kind': itemKind.name,
+      'name': share.name,
+      'url': share.url,
+      'password': share.pwd,
+      if (share.desc.isNotEmpty) 'description': share.desc,
+    };
+  }
+  final direct = payload.directFile!;
+  return {
+    'status': 'completed',
+    'request_id': ?requestId,
+    'kind': kind == McpSensitiveRequestKind.downloadLink
+        ? 'download_link'
+        : 'share_link',
+    'item_kind': itemKind.name,
+    'name': direct.name,
+    'url': direct.url,
+    if (direct.size.isNotEmpty) 'size': direct.size,
+    if (direct.time.isNotEmpty) 'modified_time': direct.time,
+    'ephemeral': true,
+  };
+}
 
 String _sensitiveStatusName(McpSensitiveRequestStatus status) =>
     switch (status) {

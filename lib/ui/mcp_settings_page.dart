@@ -5,11 +5,62 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
+import '../core/mcp/mcp_access_mode.dart';
 import '../core/mcp/mcp_server_controller.dart';
 import '../l10n/l10n.dart';
 import 'app_icons.dart';
 import 'common.dart';
 import 'm3e.dart';
+
+enum _AccessModeTarget { write, shareLink, downloadLink }
+
+String _accessModeLabel(AppLocalizations l10n, McpAccessMode mode) =>
+    switch (mode) {
+      McpAccessMode.forbidden => l10n.mcpAccessForbidden,
+      McpAccessMode.askEveryTime => l10n.mcpAccessAskEveryTime,
+      McpAccessMode.allowed => l10n.mcpAccessAllowed,
+    };
+
+Future<McpAccessMode?> _showMcpAccessModePicker(
+  BuildContext context, {
+  required String title,
+  required McpAccessMode current,
+  required String allowedWarning,
+}) {
+  final l10n = context.l10n;
+  return showDialog<McpAccessMode>(
+    context: context,
+    builder: (dialogContext) {
+      final scheme = Theme.of(dialogContext).colorScheme;
+      return AlertDialog(
+        title: Text(title),
+        contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+        content: SingleChildScrollView(
+          child: DialogListGroup(
+            children: [
+              for (final mode in McpAccessMode.values)
+                M3ePickTile(
+                  label: _accessModeLabel(l10n, mode),
+                  subtitle: mode == McpAccessMode.allowed
+                      ? allowedWarning
+                      : null,
+                  titleColor: mode == McpAccessMode.allowed
+                      ? scheme.error
+                      : null,
+                  subtitleColor: mode == McpAccessMode.allowed
+                      ? scheme.error
+                      : null,
+                  selected: current == mode,
+                  singleSelect: true,
+                  onTap: () => Navigator.of(dialogContext).pop(mode),
+                ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
 
 Future<int?> showMcpPortDialog(
   BuildContext context, {
@@ -281,44 +332,46 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
                             unawaited(controller.setAllowLanAccess(value))
                       : null,
                 ),
-                SwitchListTile(
-                  secondary: const Icon(Icons.lock_outline),
-                  title: Text(l10n.mcpReadOnlyMode),
-                  subtitle: Text(l10n.mcpReadOnlyModeSubtitle),
-                  value: controller.readOnly,
-                  onChanged: canEditStopped
-                      ? (value) => unawaited(controller.setReadOnly(value))
-                      : null,
-                ),
-                SwitchListTile(
-                  secondary: const Icon(Icons.shield),
-                  title: Text(l10n.mcpWriteConfirmation),
-                  subtitle: Text(l10n.mcpWriteConfirmationSubtitle),
-                  value: controller.requireWriteConfirmation,
-                  onChanged: canEditStopped
-                      ? (value) => unawaited(
-                          controller.setRequireWriteConfirmation(value),
+                ListTile(
+                  leading: const Icon(Icons.edit),
+                  title: Text(l10n.mcpWriteAccess),
+                  subtitle: Text(_accessModeLabel(l10n, controller.writeMode)),
+                  enabled: canEditStopped,
+                  onTap: canEditStopped
+                      ? () => unawaited(
+                          _pickAccessMode(controller, _AccessModeTarget.write),
                         )
                       : null,
                 ),
-                SwitchListTile(
-                  secondary: const Icon(Icons.link_outlined),
-                  title: Text(l10n.mcpAllowShareLinkAccess),
-                  subtitle: Text(l10n.mcpAllowShareLinkAccessSubtitle),
-                  value: controller.allowShareLinkAccess,
-                  onChanged: canEditStopped
-                      ? (value) =>
-                            unawaited(controller.setAllowShareLinkAccess(value))
+                ListTile(
+                  leading: const Icon(Icons.link_outlined),
+                  title: Text(l10n.mcpShareLinkAccess),
+                  subtitle: Text(
+                    _accessModeLabel(l10n, controller.shareLinkMode),
+                  ),
+                  enabled: canEditStopped,
+                  onTap: canEditStopped
+                      ? () => unawaited(
+                          _pickAccessMode(
+                            controller,
+                            _AccessModeTarget.shareLink,
+                          ),
+                        )
                       : null,
                 ),
-                SwitchListTile(
-                  secondary: const Icon(Icons.download_outlined),
-                  title: Text(l10n.mcpAllowDownloadLinkAccess),
-                  subtitle: Text(l10n.mcpAllowDownloadLinkAccessSubtitle),
-                  value: controller.allowDownloadLinkAccess,
-                  onChanged: canEditStopped
-                      ? (value) => unawaited(
-                          controller.setAllowDownloadLinkAccess(value),
+                ListTile(
+                  leading: const Icon(Icons.download_outlined),
+                  title: Text(l10n.mcpDownloadLinkAccess),
+                  subtitle: Text(
+                    _accessModeLabel(l10n, controller.downloadLinkMode),
+                  ),
+                  enabled: canEditStopped,
+                  onTap: canEditStopped
+                      ? () => unawaited(
+                          _pickAccessMode(
+                            controller,
+                            _AccessModeTarget.downloadLink,
+                          ),
                         )
                       : null,
                 ),
@@ -354,6 +407,44 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
         );
       },
     );
+  }
+
+  Future<void> _pickAccessMode(
+    McpServerController controller,
+    _AccessModeTarget target,
+  ) async {
+    final l10n = context.l10n;
+    final title = switch (target) {
+      _AccessModeTarget.write => l10n.mcpWriteAccess,
+      _AccessModeTarget.shareLink => l10n.mcpShareLinkAccess,
+      _AccessModeTarget.downloadLink => l10n.mcpDownloadLinkAccess,
+    };
+    final current = switch (target) {
+      _AccessModeTarget.write => controller.writeMode,
+      _AccessModeTarget.shareLink => controller.shareLinkMode,
+      _AccessModeTarget.downloadLink => controller.downloadLinkMode,
+    };
+    final allowedWarning = switch (target) {
+      _AccessModeTarget.write => l10n.mcpWriteAccessAllowedWarning,
+      _AccessModeTarget.shareLink => l10n.mcpShareLinkAccessAllowedWarning,
+      _AccessModeTarget.downloadLink =>
+        l10n.mcpDownloadLinkAccessAllowedWarning,
+    };
+    final selected = await _showMcpAccessModePicker(
+      context,
+      title: title,
+      current: current,
+      allowedWarning: allowedWarning,
+    );
+    if (selected == null || selected == current) return;
+    switch (target) {
+      case _AccessModeTarget.write:
+        await controller.setWriteMode(selected);
+      case _AccessModeTarget.shareLink:
+        await controller.setShareLinkMode(selected);
+      case _AccessModeTarget.downloadLink:
+        await controller.setDownloadLinkMode(selected);
+    }
   }
 
   Future<void> _editPort(McpServerController controller) async {
@@ -482,17 +573,26 @@ class _McpToolListSheet extends ConsumerWidget {
       listenable: controller,
       builder: (context, _) {
         final l10n = context.l10n;
-        final hint = controller.readOnly
-            ? l10n.mcpReadOnlyModeHint
-            : controller.requireWriteConfirmation
-            ? l10n.mcpReadOnlyHint
-            : l10n.mcpWriteNoConfirmationHint;
-        final prepareSubtitle = controller.requireWriteConfirmation
+        final writeMode = controller.writeMode;
+        final hint = switch (writeMode) {
+          McpAccessMode.forbidden => l10n.mcpToolHintNoWrite,
+          McpAccessMode.askEveryTime => l10n.mcpToolHintWriteAsk,
+          McpAccessMode.allowed => l10n.mcpToolHintWriteAllow,
+        };
+        final writeNeedsConfirmation = writeMode == McpAccessMode.askEveryTime;
+        final prepareSubtitle = writeNeedsConfirmation
             ? l10n.mcpToolPreparePlanSubtitle
             : l10n.mcpToolPreparePlanNoConfirmationSubtitle;
-        final applySubtitle = controller.requireWriteConfirmation
+        final applySubtitle = writeNeedsConfirmation
             ? l10n.mcpToolApplyPlanSubtitle
             : l10n.mcpToolApplyPlanNoConfirmationSubtitle;
+        final shareSubtitle = controller.shareLinkMode == McpAccessMode.allowed
+            ? l10n.mcpToolAccountShareLinkAllowedSubtitle
+            : l10n.mcpToolAccountShareLinkSubtitle;
+        final downloadSubtitle =
+            controller.downloadLinkMode == McpAccessMode.allowed
+            ? l10n.mcpToolDownloadLinkAllowedSubtitle
+            : l10n.mcpToolDownloadLinkSubtitle;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -551,21 +651,21 @@ class _McpToolListSheet extends ConsumerWidget {
                               'resolve_share_link\n${l10n.mcpToolShareLinkSubtitle}',
                             ),
                           ),
-                          if (controller.allowShareLinkAccess)
+                          if (controller.shareLinkMode !=
+                              McpAccessMode.forbidden)
                             ListTile(
                               title: Text(l10n.mcpToolAccountShareLink),
-                              subtitle: Text(
-                                'get_share_link\n${l10n.mcpToolAccountShareLinkSubtitle}',
-                              ),
+                              subtitle: Text('get_share_link\n$shareSubtitle'),
                             ),
-                          if (controller.allowDownloadLinkAccess)
+                          if (controller.downloadLinkMode !=
+                              McpAccessMode.forbidden)
                             ListTile(
                               title: Text(l10n.mcpToolDownloadLink),
                               subtitle: Text(
-                                'resolve_download_link\n${l10n.mcpToolDownloadLinkSubtitle}',
+                                'resolve_download_link\n$downloadSubtitle',
                               ),
                             ),
-                          if (!controller.readOnly) ...[
+                          if (writeMode != McpAccessMode.forbidden) ...[
                             ListTile(
                               title: Text(l10n.mcpToolPreparePlan),
                               subtitle: Text(

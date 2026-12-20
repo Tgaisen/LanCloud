@@ -238,6 +238,40 @@ final class McpSensitiveAccessService extends ChangeNotifier {
     });
   }
 
+  /// 已获“允许”策略时直接校验目标并读取结果，不创建确认请求。
+  Future<McpSensitivePayload> resolveDirect({
+    required McpSensitiveRequestKind kind,
+    String? accountId,
+    String parentId = McpDriveService.defaultFolderId,
+    required String itemId,
+    required McpDriveItemKind itemKind,
+  }) {
+    return _executor.run(() async {
+      if (kind == McpSensitiveRequestKind.downloadLink &&
+          itemKind != McpDriveItemKind.file) {
+        throw const McpDriveException(
+          'invalid_arguments',
+          'resolve_download_link 只能解析文件直链。',
+        );
+      }
+      final normalizedParentId = _requiredId(parentId, 'parent_id');
+      final normalizedItemId = _requiredId(itemId, 'item_id');
+      final account = _reads.resolveAccount(accountId);
+      final snapshot = await _loadFolder(account.uid, normalizedParentId);
+      if (itemKind == McpDriveItemKind.folder) {
+        _findFolder(snapshot, normalizedItemId);
+      } else {
+        _findFile(snapshot, normalizedItemId);
+      }
+      return _loadPayload(
+        account.uid,
+        kind: kind,
+        itemKind: itemKind,
+        itemId: normalizedItemId,
+      );
+    });
+  }
+
   McpSensitiveRequest getRequest(String requestId) {
     _expireIfNeeded();
     final stored = _current;
@@ -337,23 +371,14 @@ final class McpSensitiveAccessService extends ChangeNotifier {
     _expiryTimer?.cancel();
     _notify();
     try {
-      final payload = await _executor.run(() async {
-        return switch (applying.kind) {
-          McpSensitiveRequestKind.shareLink => McpSensitivePayload.share(
-            await _gateway.shareInfoOfItem(
-              stored.accountUid,
-              kind: applying.itemKind,
-              itemId: applying.itemId,
-            ),
-          ),
-          McpSensitiveRequestKind.downloadLink => McpSensitivePayload.download(
-            await _gateway.resolveDownloadLink(
-              stored.accountUid,
-              fileId: applying.itemId,
-            ),
-          ),
-        };
-      });
+      final payload = await _executor.run(
+        () => _loadPayload(
+          stored.accountUid,
+          kind: applying.kind,
+          itemKind: applying.itemKind,
+          itemId: applying.itemId,
+        ),
+      );
       _current = _StoredSensitiveRequest(
         accountUid: stored.accountUid,
         request: applying.copyWith(status: McpSensitiveRequestStatus.completed),
@@ -404,6 +429,20 @@ final class McpSensitiveAccessService extends ChangeNotifier {
       path: folders.path,
     );
   }
+
+  Future<McpSensitivePayload> _loadPayload(
+    String uid, {
+    required McpSensitiveRequestKind kind,
+    required McpDriveItemKind itemKind,
+    required String itemId,
+  }) async => switch (kind) {
+    McpSensitiveRequestKind.shareLink => McpSensitivePayload.share(
+      await _gateway.shareInfoOfItem(uid, kind: itemKind, itemId: itemId),
+    ),
+    McpSensitiveRequestKind.downloadLink => McpSensitivePayload.download(
+      await _gateway.resolveDownloadLink(uid, fileId: itemId),
+    ),
+  };
 
   List<McpPathEntry> _folderPath(_FolderState state, String folderId) {
     if (folderId == McpDriveService.defaultFolderId) return const [];

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lancloud/core/mcp/mcp_access_mode.dart';
 import 'package:lancloud/core/mcp/mcp_drive_service.dart';
 import 'package:lancloud/core/mcp/mcp_drive_write_service.dart';
 import 'package:lancloud/core/mcp/mcp_local_host.dart';
@@ -10,6 +11,7 @@ import 'package:lancloud/l10n/delegates.dart';
 import 'package:lancloud/ui/app_icons.dart' as app_icons;
 import 'package:lancloud/ui/common.dart';
 import 'package:lancloud/ui/mcp_settings_page.dart';
+import 'package:lancloud/ui/m3e.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/mcp_test_support.dart';
@@ -45,10 +47,9 @@ void main() {
               onCall: onCall,
               allowLanAccess: access.allowLanAccess,
               lanAddresses: access.lanAddresses,
-              readOnly: access.readOnly,
-              requireWriteConfirmation: access.requireWriteConfirmation,
-              allowShareLinkAccess: access.allowShareLinkAccess,
-              allowDownloadLinkAccess: access.allowDownloadLinkAccess,
+              writeMode: access.writeMode,
+              shareLinkMode: access.shareLinkMode,
+              downloadLinkMode: access.downloadLinkMode,
             );
             hosts.add(host);
             return host;
@@ -99,28 +100,17 @@ void main() {
     final allowLanTile = tester.widget<SwitchListTile>(
       find.widgetWithText(SwitchListTile, '允许局域网访问'),
     );
-    final readOnlyTile = tester.widget<SwitchListTile>(
-      find.widgetWithText(SwitchListTile, '只读模式'),
-    );
-    final confirmationTile = tester.widget<SwitchListTile>(
-      find.widgetWithText(SwitchListTile, '写入操作需二次确认'),
-    );
-    final shareLinkTile = tester.widget<SwitchListTile>(
-      find.widgetWithText(SwitchListTile, '允许读取分享链接'),
-    );
-    final downloadLinkTile = tester.widget<SwitchListTile>(
-      find.widgetWithText(SwitchListTile, '允许解析临时直链'),
-    );
     expect(allowLanTile.value, isFalse);
-    expect(readOnlyTile.value, isFalse);
-    expect(confirmationTile.value, isTrue);
-    expect(shareLinkTile.value, isFalse);
-    expect(downloadLinkTile.value, isFalse);
     expect(allowLanTile.onChanged, isNotNull);
-    expect(readOnlyTile.onChanged, isNotNull);
-    expect(confirmationTile.onChanged, isNotNull);
-    expect(shareLinkTile.onChanged, isNotNull);
-    expect(downloadLinkTile.onChanged, isNotNull);
+    for (final title in ['允许网盘写入操作', '读取分享链接', '解析临时直链']) {
+      final tile = tester.widget<ListTile>(
+        find.widgetWithText(ListTile, title),
+      );
+      expect(tile.enabled, isTrue, reason: title);
+      expect(tile.onTap, isNotNull, reason: title);
+      expect((tile.subtitle! as Text).data, '禁止', reason: title);
+    }
+    expect(find.text('6 个工具'), findsOneWidget);
     expect(
       tester.widget<ListTile>(find.widgetWithText(ListTile, '工具调用记录')).trailing,
       isNull,
@@ -150,24 +140,67 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('只读模式'));
+    Future<void> chooseAccessMode(String title, String option) async {
+      await tester.ensureVisible(find.text(title));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(title));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text(option),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await tester.ensureVisible(find.text('允许网盘写入操作'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('只读模式'));
+    await tester.tap(find.text('允许网盘写入操作'));
     await tester.pumpAndSettle();
-    expect(controller.readOnly, isTrue);
-    expect(find.text('6 个工具'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('允许'), findsOneWidget);
+    expect(find.text('每次使用询问'), findsOneWidget);
+    final allowedPick = tester.widget<M3ePickTile>(
+      find.widgetWithText(M3ePickTile, '允许'),
+    );
+    final dialogScheme = Theme.of(tester.element(find.byType(AlertDialog)))
+        .colorScheme;
+    expect(allowedPick.titleColor, dialogScheme.error);
+    expect(allowedPick.subtitle, 'MCP 客户端将能不受限制地修改网盘内容，无需再次确认。');
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('每次使用询问'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.writeMode, McpAccessMode.askEveryTime);
+    expect(
+      (tester
+                  .widget<ListTile>(find.widgetWithText(ListTile, '允许网盘写入操作'))
+                  .subtitle!
+              as Text)
+          .data,
+      '每次使用询问',
+    );
+    expect(find.text('9 个工具'), findsOneWidget);
+
+    await chooseAccessMode('读取分享链接', '每次使用询问');
+    expect(controller.shareLinkMode, McpAccessMode.askEveryTime);
+    await chooseAccessMode('解析临时直链', '允许');
+    expect(controller.downloadLinkMode, McpAccessMode.allowed);
+    expect(find.text('11 个工具'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('工具列表'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('工具列表'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('prepare_drive_plan'), findsNothing);
-    expect(find.text('搜索网盘项目'), findsOneWidget);
-    expect(find.text('解析公开分享链接'), findsOneWidget);
-    expect(find.byType(SheetNestedScrollView), findsOneWidget);
+    expect(find.textContaining('prepare_drive_plan'), findsOneWidget);
+    expect(find.textContaining('get_share_link'), findsOneWidget);
+    expect(find.textContaining('resolve_download_link'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('只读模式'));
-    await tester.pumpAndSettle();
-    expect(controller.readOnly, isFalse);
-    expect(find.text('9 个工具'), findsOneWidget);
 
     await tester.ensureVisible(
       find.widgetWithText(SwitchListTile, '启用 MCP 服务'),
@@ -181,22 +214,23 @@ void main() {
     expect(find.textContaining('list_accounts'), findsNothing);
     expect(hosts.single.started, isTrue);
     expect(hosts.single.allowLanAccess, isFalse);
-    expect(hosts.single.readOnly, isFalse);
-    expect(hosts.single.requireWriteConfirmation, isTrue);
-    for (final title in [
-      '允许局域网访问',
-      '只读模式',
-      '写入操作需二次确认',
-      '允许读取分享链接',
-      '允许解析临时直链',
-    ]) {
-      expect(
-        tester
-            .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, title))
-            .onChanged,
-        isNull,
-        reason: title,
+    expect(hosts.single.writeMode, McpAccessMode.askEveryTime);
+    expect(hosts.single.shareLinkMode, McpAccessMode.askEveryTime);
+    expect(hosts.single.downloadLinkMode, McpAccessMode.allowed);
+    expect(
+      tester
+          .widget<SwitchListTile>(
+            find.widgetWithText(SwitchListTile, '允许局域网访问'),
+          )
+          .onChanged,
+      isNull,
+    );
+    for (final title in ['允许网盘写入操作', '读取分享链接', '解析临时直链']) {
+      final tile = tester.widget<ListTile>(
+        find.widgetWithText(ListTile, title),
       );
+      expect(tile.enabled, isFalse, reason: title);
+      expect(tile.onTap, isNull, reason: title);
     }
     final tokenBefore = controller.token;
     await tester.tap(find.text('访问令牌'));
@@ -249,20 +283,20 @@ void main() {
     expect(controller.status, McpServerStatus.stopped);
     expect(find.text('启动服务后显示'), findsOneWidget);
     expect(hosts.single.stopCalls, 1);
-    for (final title in [
-      '允许局域网访问',
-      '只读模式',
-      '写入操作需二次确认',
-      '允许读取分享链接',
-      '允许解析临时直链',
-    ]) {
-      expect(
-        tester
-            .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, title))
-            .onChanged,
-        isNotNull,
-        reason: title,
+    expect(
+      tester
+          .widget<SwitchListTile>(
+            find.widgetWithText(SwitchListTile, '允许局域网访问'),
+          )
+          .onChanged,
+      isNotNull,
+    );
+    for (final title in ['允许网盘写入操作', '读取分享链接', '解析临时直链']) {
+      final tile = tester.widget<ListTile>(
+        find.widgetWithText(ListTile, title),
       );
+      expect(tile.enabled, isTrue, reason: title);
+      expect(tile.onTap, isNotNull, reason: title);
     }
   });
 

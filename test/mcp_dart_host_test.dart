@@ -4,6 +4,7 @@ import 'dart:ui' show Locale;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/core/api/models.dart';
+import 'package:lancloud/core/mcp/mcp_access_mode.dart';
 import 'package:lancloud/core/mcp/mcp_dart_host.dart';
 import 'package:lancloud/core/mcp/mcp_drive_service.dart';
 import 'package:lancloud/core/mcp/mcp_drive_write_service.dart';
@@ -37,6 +38,7 @@ void main() {
       drive: reads,
       writes: writes,
       sensitive: sensitive,
+      writeMode: McpAccessMode.askEveryTime,
       language: () => languageSetting,
       onCall: (call) => calls.add(call.toolName),
     );
@@ -397,7 +399,7 @@ void main() {
     }
   });
 
-  test('只读模式只暴露查询工具并使用只读说明', () async {
+  test('禁止写入时只暴露查询工具', () async {
     final gateway = FakeMcpDriveGateway(
       accounts: const [
         McpGatewayAccount(uid: 'uid-1', nickname: '测试账号', username: ''),
@@ -415,7 +417,6 @@ void main() {
       drive: reads,
       writes: writes,
       sensitive: sensitive,
-      readOnly: true,
       language: () => 'zh',
       onCall: (_) {},
     );
@@ -429,7 +430,7 @@ void main() {
     final session = await _openSession(client, endpoint, token);
     final zh = lookupAppLocalizations(const Locale('zh'));
 
-    expect(session.instructions, zh.mcpInstructionsReadOnly);
+    expect(session.instructions, zh.mcpInstructions);
     final tools = await _toolNames(client, endpoint, token, session.sessionId);
     expect(tools, [
       'list_accounts',
@@ -615,8 +616,8 @@ void main() {
       drive: reads,
       writes: writes,
       sensitive: sensitive,
-      allowShareLinkAccess: true,
-      allowDownloadLinkAccess: true,
+      shareLinkMode: McpAccessMode.askEveryTime,
+      downloadLinkMode: McpAccessMode.askEveryTime,
       onCall: (_) {},
     );
     await server.start();
@@ -749,6 +750,7 @@ void main() {
       drive: reads,
       writes: writes,
       sensitive: sensitive,
+      writeMode: McpAccessMode.askEveryTime,
       onCall: (_) {},
     );
     await server.start();
@@ -809,6 +811,92 @@ void main() {
     expect(gateway.folders.folders.single.desc, '新文件夹简介');
   });
 
+  test('敏感权限设为允许时直接返回结果且不创建确认请求', () async {
+    final gateway = FakeMcpDriveGateway(
+      accounts: const [
+        McpGatewayAccount(uid: 'uid-1', nickname: '测试账号', username: ''),
+      ],
+      activeUid: 'uid-1',
+    );
+    gateway.files = [
+      LzFile(id: 'file-1', name: '应用.apk', time: '', size: '10 MB'),
+    ];
+    gateway.shareInfo = ShareInfo(
+      url: 'https://wwa.lanzoui.com/iaccount',
+      pwd: 'abcd',
+      isFile: true,
+      name: '应用.apk',
+    );
+    final reads = McpDriveService(gateway);
+    final writes = McpDriveWriteService(gateway: gateway, reads: reads);
+    final sensitive = McpSensitiveAccessService(gateway: gateway, reads: reads);
+    addTearDown(writes.dispose);
+    addTearDown(sensitive.dispose);
+    const token = 'allowed-token-0123456789abcdef0123456789';
+    final server = McpDartHost(
+      port: 0,
+      token: token,
+      drive: reads,
+      writes: writes,
+      sensitive: sensitive,
+      shareLinkMode: McpAccessMode.allowed,
+      downloadLinkMode: McpAccessMode.allowed,
+      onCall: (_) {},
+    );
+    await server.start();
+    addTearDown(server.stop);
+    final client = HttpClient();
+    addTearDown(() => client.close(force: true));
+    final endpoint = Uri.parse('http://127.0.0.1:${server.port}/mcp');
+    final session = await _openSession(client, endpoint, token);
+
+    final tools = await _toolNames(client, endpoint, token, session.sessionId);
+    expect(tools, [
+      'list_accounts',
+      'get_account_info',
+      'list_drive_items',
+      'get_item',
+      'search_items',
+      'resolve_share_link',
+      'get_share_link',
+      'resolve_download_link',
+    ]);
+
+    final share = await _callTool(
+      client,
+      endpoint,
+      token,
+      session.sessionId,
+      'get_share_link',
+      const {'item_id': 'file-1', 'kind': 'file'},
+    );
+    final shareJson = (share['structuredContent'] as Map<dynamic, dynamic>)
+        .cast<String, dynamic>();
+    expect(shareJson['status'], 'completed');
+    expect(shareJson['url'], 'https://wwa.lanzoui.com/iaccount');
+    expect(shareJson['password'], 'abcd');
+    expect(shareJson.containsKey('request_id'), isFalse);
+    expect(sensitive.pendingConfirmation, isNull);
+
+    final download = await _callTool(
+      client,
+      endpoint,
+      token,
+      session.sessionId,
+      'resolve_download_link',
+      const {'item_id': 'file-1'},
+    );
+    final downloadJson =
+        (download['structuredContent'] as Map<dynamic, dynamic>)
+            .cast<String, dynamic>();
+    expect(downloadJson['status'], 'completed');
+    expect(downloadJson['url'], 'https://download-secret.invalid/file');
+    expect(downloadJson['ephemeral'], isTrue);
+    expect(gateway.shareInfoRequests, [(McpDriveItemKind.file, 'file-1')]);
+    expect(gateway.downloadLinkRequests, ['file-1']);
+    expect(sensitive.currentRequest, isNull);
+  });
+
   test('关闭二次确认时准备计划直接批准并可执行', () async {
     final gateway = FakeMcpDriveGateway(
       accounts: const [
@@ -828,7 +916,7 @@ void main() {
       drive: reads,
       writes: writes,
       sensitive: sensitive,
-      requireWriteConfirmation: false,
+      writeMode: McpAccessMode.allowed,
       language: () => 'zh',
       onCall: (_) {},
     );

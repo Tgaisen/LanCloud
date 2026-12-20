@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'mcp_drive_service.dart';
 import 'mcp_drive_write_service.dart';
 import 'mcp_sensitive_access_service.dart';
+import 'mcp_access_mode.dart';
 
 @immutable
 final class McpToolInvocation {
@@ -18,18 +19,16 @@ final class McpAccessPolicy {
   const McpAccessPolicy({
     this.allowLanAccess = false,
     this.lanAddresses = const [],
-    this.readOnly = false,
-    this.requireWriteConfirmation = true,
-    this.allowShareLinkAccess = false,
-    this.allowDownloadLinkAccess = false,
+    this.writeMode = McpAccessMode.forbidden,
+    this.shareLinkMode = McpAccessMode.forbidden,
+    this.downloadLinkMode = McpAccessMode.forbidden,
   });
 
   final bool allowLanAccess;
   final List<String> lanAddresses;
-  final bool readOnly;
-  final bool requireWriteConfirmation;
-  final bool allowShareLinkAccess;
-  final bool allowDownloadLinkAccess;
+  final McpAccessMode writeMode;
+  final McpAccessMode shareLinkMode;
+  final McpAccessMode downloadLinkMode;
 }
 
 /// 本地 MCP 监听器的窄生命周期接口，便于测试控制器而不启动真实端口。

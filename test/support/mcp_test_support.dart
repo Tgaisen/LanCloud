@@ -1,4 +1,5 @@
 import 'package:lancloud/core/api/models.dart';
+import 'package:lancloud/core/mcp/mcp_access_mode.dart';
 import 'package:lancloud/core/mcp/mcp_drive_service.dart';
 import 'package:lancloud/core/mcp/mcp_drive_write_service.dart';
 import 'package:lancloud/core/mcp/mcp_local_host.dart';
@@ -236,25 +237,22 @@ final class MemoryMcpPreferencesStore implements McpServerPreferencesStore {
     bool enabled = false,
     int port = defaultMcpServerPort,
     bool allowLanAccess = false,
-    bool readOnly = false,
-    bool requireWriteConfirmation = true,
-    bool allowShareLinkAccess = false,
-    bool allowDownloadLinkAccess = false,
+    McpAccessMode writeMode = McpAccessMode.forbidden,
+    McpAccessMode shareLinkMode = McpAccessMode.forbidden,
+    McpAccessMode downloadLinkMode = McpAccessMode.forbidden,
   }) : _enabled = enabled,
        _port = port,
        _allowLanAccess = allowLanAccess,
-       _readOnly = readOnly,
-       _requireWriteConfirmation = requireWriteConfirmation,
-       _allowShareLinkAccess = allowShareLinkAccess,
-       _allowDownloadLinkAccess = allowDownloadLinkAccess;
+       _writeMode = writeMode,
+       _shareLinkMode = shareLinkMode,
+       _downloadLinkMode = downloadLinkMode;
 
   bool _enabled;
   int _port;
   bool _allowLanAccess;
-  bool _readOnly;
-  bool _requireWriteConfirmation;
-  bool _allowShareLinkAccess;
-  bool _allowDownloadLinkAccess;
+  McpAccessMode _writeMode;
+  McpAccessMode _shareLinkMode;
+  McpAccessMode _downloadLinkMode;
 
   bool get enabled => _enabled;
 
@@ -262,23 +260,20 @@ final class MemoryMcpPreferencesStore implements McpServerPreferencesStore {
 
   bool get allowLanAccess => _allowLanAccess;
 
-  bool get readOnly => _readOnly;
+  McpAccessMode get writeMode => _writeMode;
 
-  bool get requireWriteConfirmation => _requireWriteConfirmation;
+  McpAccessMode get shareLinkMode => _shareLinkMode;
 
-  bool get allowShareLinkAccess => _allowShareLinkAccess;
-
-  bool get allowDownloadLinkAccess => _allowDownloadLinkAccess;
+  McpAccessMode get downloadLinkMode => _downloadLinkMode;
 
   @override
   Future<McpServerPreferences> load() async => McpServerPreferences(
     enabled: _enabled,
     port: _port,
     allowLanAccess: _allowLanAccess,
-    readOnly: _readOnly,
-    requireWriteConfirmation: _requireWriteConfirmation,
-    allowShareLinkAccess: _allowShareLinkAccess,
-    allowDownloadLinkAccess: _allowDownloadLinkAccess,
+    writeMode: _writeMode,
+    shareLinkMode: _shareLinkMode,
+    downloadLinkMode: _downloadLinkMode,
   );
 
   @override
@@ -297,23 +292,18 @@ final class MemoryMcpPreferencesStore implements McpServerPreferencesStore {
   }
 
   @override
-  Future<void> setReadOnly(bool value) async {
-    _readOnly = value;
+  Future<void> setWriteMode(McpAccessMode value) async {
+    _writeMode = value;
   }
 
   @override
-  Future<void> setRequireWriteConfirmation(bool value) async {
-    _requireWriteConfirmation = value;
+  Future<void> setShareLinkMode(McpAccessMode value) async {
+    _shareLinkMode = value;
   }
 
   @override
-  Future<void> setAllowShareLinkAccess(bool value) async {
-    _allowShareLinkAccess = value;
-  }
-
-  @override
-  Future<void> setAllowDownloadLinkAccess(bool value) async {
-    _allowDownloadLinkAccess = value;
+  Future<void> setDownloadLinkMode(McpAccessMode value) async {
+    _downloadLinkMode = value;
   }
 }
 
@@ -340,10 +330,9 @@ final class FakeMcpHost implements McpLocalHost {
     required this.onCall,
     this.allowLanAccess = false,
     this.lanAddresses = const [],
-    this.readOnly = false,
-    this.requireWriteConfirmation = true,
-    this.allowShareLinkAccess = false,
-    this.allowDownloadLinkAccess = false,
+    this.writeMode = McpAccessMode.forbidden,
+    this.shareLinkMode = McpAccessMode.forbidden,
+    this.downloadLinkMode = McpAccessMode.forbidden,
     this.failStart = false,
   });
 
@@ -352,10 +341,9 @@ final class FakeMcpHost implements McpLocalHost {
   final void Function(McpToolInvocation invocation) onCall;
   final bool allowLanAccess;
   final List<String> lanAddresses;
-  final bool readOnly;
-  final bool requireWriteConfirmation;
-  final bool allowShareLinkAccess;
-  final bool allowDownloadLinkAccess;
+  final McpAccessMode writeMode;
+  final McpAccessMode shareLinkMode;
+  final McpAccessMode downloadLinkMode;
   bool failStart;
   int startCalls = 0;
   int stopCalls = 0;

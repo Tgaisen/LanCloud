@@ -1021,6 +1021,8 @@ class M3ePickTile extends StatelessWidget {
     required this.onTap,
     this.subtitle,
     this.leading,
+    this.titleColor,
+    this.subtitleColor,
     this.singleSelect = false,
     this.showSelector = true,
     this.enabled = true,
@@ -1033,6 +1035,8 @@ class M3ePickTile extends StatelessWidget {
     required this.onTap,
     this.subtitle,
     this.leading,
+    this.titleColor,
+    this.subtitleColor,
   }) : selected = false,
        singleSelect = false,
        enabled = true,
@@ -1041,6 +1045,8 @@ class M3ePickTile extends StatelessWidget {
   final String label;
   final String? subtitle;
   final Widget? leading;
+  final Color? titleColor;
+  final Color? subtitleColor;
 
   /// 是否选中。弹窗里的列表组会据此强调整行；页面正文只改变选择控件。
   final bool selected;
@@ -1071,8 +1077,18 @@ class M3ePickTile extends StatelessWidget {
         iconColor: scheme.onSurfaceVariant,
         selectedColor: scheme.onPrimaryContainer,
         leading: leading,
-        title: Text(label),
-        subtitle: subtitle == null ? null : Text(subtitle!),
+        title: Text(
+          label,
+          style: titleColor == null ? null : TextStyle(color: titleColor),
+        ),
+        subtitle: subtitle == null
+            ? null
+            : Text(
+                subtitle!,
+                style: subtitleColor == null
+                    ? null
+                    : TextStyle(color: subtitleColor),
+              ),
         trailing: showSelector ? _selector() : null,
         onTap: enabled ? onTap : null,
       ),

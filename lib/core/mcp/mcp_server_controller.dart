@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app_log.dart';
 import '../data/secure_storage.dart';
+import 'mcp_access_mode.dart';
 import 'mcp_dart_host.dart';
 import 'mcp_drive_service.dart';
 import 'mcp_drive_write_service.dart';
@@ -27,19 +28,17 @@ final class McpServerPreferences {
     required this.enabled,
     required this.port,
     this.allowLanAccess = false,
-    this.readOnly = false,
-    this.requireWriteConfirmation = true,
-    this.allowShareLinkAccess = false,
-    this.allowDownloadLinkAccess = false,
+    this.writeMode = McpAccessMode.forbidden,
+    this.shareLinkMode = McpAccessMode.forbidden,
+    this.downloadLinkMode = McpAccessMode.forbidden,
   });
 
   final bool enabled;
   final int port;
   final bool allowLanAccess;
-  final bool readOnly;
-  final bool requireWriteConfirmation;
-  final bool allowShareLinkAccess;
-  final bool allowDownloadLinkAccess;
+  final McpAccessMode writeMode;
+  final McpAccessMode shareLinkMode;
+  final McpAccessMode downloadLinkMode;
 }
 
 abstract interface class McpServerPreferencesStore {
@@ -51,13 +50,11 @@ abstract interface class McpServerPreferencesStore {
 
   Future<void> setAllowLanAccess(bool value);
 
-  Future<void> setReadOnly(bool value);
+  Future<void> setWriteMode(McpAccessMode value);
 
-  Future<void> setRequireWriteConfirmation(bool value);
+  Future<void> setShareLinkMode(McpAccessMode value);
 
-  Future<void> setAllowShareLinkAccess(bool value);
-
-  Future<void> setAllowDownloadLinkAccess(bool value);
+  Future<void> setDownloadLinkMode(McpAccessMode value);
 }
 
 /// 开关、端口与访问权限都是本地运行偏好，不随设置备份恢复。
@@ -66,11 +63,9 @@ final class SharedPreferencesMcpServerStore
   static const _enabledKey = 'mcp_server_enabled';
   static const _portKey = 'mcp_server_port';
   static const _allowLanAccessKey = 'mcp_server_allow_lan_access';
-  static const _readOnlyKey = 'mcp_server_read_only';
-  static const _requireWriteConfirmationKey =
-      'mcp_server_require_write_confirmation';
-  static const _allowShareLinkAccessKey = 'mcp_server_allow_share_link';
-  static const _allowDownloadLinkAccessKey = 'mcp_server_allow_download_link';
+  static const _writeModeKey = 'mcp_server_write_mode';
+  static const _shareLinkModeKey = 'mcp_server_share_link_mode';
+  static const _downloadLinkModeKey = 'mcp_server_download_link_mode';
 
   @override
   Future<McpServerPreferences> load() async {
@@ -82,12 +77,9 @@ final class SharedPreferencesMcpServerStore
           ? storedPort
           : defaultMcpServerPort,
       allowLanAccess: prefs.getBool(_allowLanAccessKey) ?? false,
-      readOnly: prefs.getBool(_readOnlyKey) ?? false,
-      requireWriteConfirmation:
-          prefs.getBool(_requireWriteConfirmationKey) ?? true,
-      allowShareLinkAccess: prefs.getBool(_allowShareLinkAccessKey) ?? false,
-      allowDownloadLinkAccess:
-          prefs.getBool(_allowDownloadLinkAccessKey) ?? false,
+      writeMode: _readAccessMode(prefs, _writeModeKey),
+      shareLinkMode: _readAccessMode(prefs, _shareLinkModeKey),
+      downloadLinkMode: _readAccessMode(prefs, _downloadLinkModeKey),
     );
   }
 
@@ -110,29 +102,30 @@ final class SharedPreferencesMcpServerStore
   }
 
   @override
-  Future<void> setReadOnly(bool value) async {
+  Future<void> setWriteMode(McpAccessMode value) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_readOnlyKey, value);
+    await prefs.setString(_writeModeKey, value.name);
   }
 
   @override
-  Future<void> setRequireWriteConfirmation(bool value) async {
+  Future<void> setShareLinkMode(McpAccessMode value) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_requireWriteConfirmationKey, value);
+    await prefs.setString(_shareLinkModeKey, value.name);
   }
 
   @override
-  Future<void> setAllowShareLinkAccess(bool value) async {
+  Future<void> setDownloadLinkMode(McpAccessMode value) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_allowShareLinkAccessKey, value);
-  }
-
-  @override
-  Future<void> setAllowDownloadLinkAccess(bool value) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_allowDownloadLinkAccessKey, value);
+    await prefs.setString(_downloadLinkModeKey, value.name);
   }
 }
+
+McpAccessMode _readAccessMode(SharedPreferences prefs, String key) =>
+    switch (prefs.getString(key)) {
+      'askEveryTime' => McpAccessMode.askEveryTime,
+      'allowed' => McpAccessMode.allowed,
+      _ => McpAccessMode.forbidden,
+    };
 
 abstract interface class McpTokenStore {
   Future<String?> read();
@@ -177,10 +170,9 @@ McpLocalHost _createMcpHost({
   sensitive: sensitive,
   allowLanAccess: access.allowLanAccess,
   lanAddresses: access.lanAddresses,
-  readOnly: access.readOnly,
-  requireWriteConfirmation: access.requireWriteConfirmation,
-  allowShareLinkAccess: access.allowShareLinkAccess,
-  allowDownloadLinkAccess: access.allowDownloadLinkAccess,
+  writeMode: access.writeMode,
+  shareLinkMode: access.shareLinkMode,
+  downloadLinkMode: access.downloadLinkMode,
   language: language,
   onCall: onCall,
 );
@@ -244,10 +236,9 @@ final class McpServerController extends ChangeNotifier {
   bool _disposed = false;
   int _port = defaultMcpServerPort;
   bool _allowLanAccess = false;
-  bool _readOnly = false;
-  bool _requireWriteConfirmation = true;
-  bool _allowShareLinkAccess = false;
-  bool _allowDownloadLinkAccess = false;
+  McpAccessMode _writeMode = McpAccessMode.forbidden;
+  McpAccessMode _shareLinkMode = McpAccessMode.forbidden;
+  McpAccessMode _downloadLinkMode = McpAccessMode.forbidden;
   List<String> _lanAddresses = const [];
   McpServerStatus _status = McpServerStatus.stopped;
   McpServerError? _error;
@@ -263,21 +254,19 @@ final class McpServerController extends ChangeNotifier {
 
   bool get allowLanAccess => _allowLanAccess;
 
-  bool get readOnly => _readOnly;
+  McpAccessMode get writeMode => _writeMode;
 
-  bool get requireWriteConfirmation => _requireWriteConfirmation;
+  McpAccessMode get shareLinkMode => _shareLinkMode;
 
-  bool get allowShareLinkAccess => _allowShareLinkAccess;
-
-  bool get allowDownloadLinkAccess => _allowDownloadLinkAccess;
+  McpAccessMode get downloadLinkMode => _downloadLinkMode;
 
   int get readToolCount => 6;
 
   int get toolCount =>
       readToolCount +
-      (_allowShareLinkAccess ? 1 : 0) +
-      (_allowDownloadLinkAccess ? 1 : 0) +
-      (_readOnly ? 0 : 3);
+      (_shareLinkMode == McpAccessMode.forbidden ? 0 : 1) +
+      (_downloadLinkMode == McpAccessMode.forbidden ? 0 : 1) +
+      (_writeMode == McpAccessMode.forbidden ? 0 : 3);
 
   bool get canEditStoppedSettings =>
       _initialized &&
@@ -330,10 +319,9 @@ final class McpServerController extends ChangeNotifier {
       _enabled = preferences.enabled;
       _port = preferences.port;
       _allowLanAccess = preferences.allowLanAccess;
-      _readOnly = preferences.readOnly;
-      _requireWriteConfirmation = preferences.requireWriteConfirmation;
-      _allowShareLinkAccess = preferences.allowShareLinkAccess;
-      _allowDownloadLinkAccess = preferences.allowDownloadLinkAccess;
+      _writeMode = preferences.writeMode;
+      _shareLinkMode = preferences.shareLinkMode;
+      _downloadLinkMode = preferences.downloadLinkMode;
       final storedToken = await _tokens.read();
       _token = storedToken != null && storedToken.length >= 32
           ? storedToken
@@ -440,10 +428,9 @@ final class McpServerController extends ChangeNotifier {
         access: McpAccessPolicy(
           allowLanAccess: _allowLanAccess,
           lanAddresses: List.unmodifiable(lanAddresses),
-          readOnly: _readOnly,
-          requireWriteConfirmation: _requireWriteConfirmation,
-          allowShareLinkAccess: _allowShareLinkAccess,
-          allowDownloadLinkAccess: _allowDownloadLinkAccess,
+          writeMode: _writeMode,
+          shareLinkMode: _shareLinkMode,
+          downloadLinkMode: _downloadLinkMode,
         ),
         language: _language,
         onCall: _recordCall,
@@ -516,30 +503,23 @@ final class McpServerController extends ChangeNotifier {
     apply: () => _allowLanAccess = value,
   );
 
-  Future<bool> setReadOnly(bool value) => _setStoppedAccessPreference(
-    persist: () => _preferences.setReadOnly(value),
-    apply: () => _readOnly = value,
+  Future<bool> setWriteMode(McpAccessMode value) => _setStoppedAccessPreference(
+    persist: () => _preferences.setWriteMode(value),
+    apply: () => _writeMode = value,
     rejectPending: true,
   );
 
-  Future<bool> setRequireWriteConfirmation(bool value) =>
+  Future<bool> setShareLinkMode(McpAccessMode value) =>
       _setStoppedAccessPreference(
-        persist: () => _preferences.setRequireWriteConfirmation(value),
-        apply: () => _requireWriteConfirmation = value,
-        rejectPending: true,
-      );
-
-  Future<bool> setAllowShareLinkAccess(bool value) =>
-      _setStoppedAccessPreference(
-        persist: () => _preferences.setAllowShareLinkAccess(value),
-        apply: () => _allowShareLinkAccess = value,
+        persist: () => _preferences.setShareLinkMode(value),
+        apply: () => _shareLinkMode = value,
         rejectSensitive: true,
       );
 
-  Future<bool> setAllowDownloadLinkAccess(bool value) =>
+  Future<bool> setDownloadLinkMode(McpAccessMode value) =>
       _setStoppedAccessPreference(
-        persist: () => _preferences.setAllowDownloadLinkAccess(value),
-        apply: () => _allowDownloadLinkAccess = value,
+        persist: () => _preferences.setDownloadLinkMode(value),
+        apply: () => _downloadLinkMode = value,
         rejectSensitive: true,
       );
 

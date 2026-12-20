@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/core/api/models.dart';
+import 'package:lancloud/core/mcp/mcp_access_mode.dart';
 import 'package:lancloud/core/mcp/mcp_drive_service.dart';
 import 'package:lancloud/core/mcp/mcp_drive_write_service.dart';
 import 'package:lancloud/core/mcp/mcp_local_host.dart';
@@ -45,10 +46,9 @@ void main() {
               onCall: onCall,
               allowLanAccess: access.allowLanAccess,
               lanAddresses: access.lanAddresses,
-              readOnly: access.readOnly,
-              requireWriteConfirmation: access.requireWriteConfirmation,
-              allowShareLinkAccess: access.allowShareLinkAccess,
-              allowDownloadLinkAccess: access.allowDownloadLinkAccess,
+              writeMode: access.writeMode,
+              shareLinkMode: access.shareLinkMode,
+              downloadLinkMode: access.downloadLinkMode,
               failStart: failNextStart,
             );
             hosts.add(host);
@@ -90,8 +90,9 @@ void main() {
     expect(hosts.single.startCalls, 1);
     expect(hosts.single.allowLanAccess, isFalse);
     expect(hosts.single.lanAddresses, isEmpty);
-    expect(hosts.single.readOnly, isFalse);
-    expect(hosts.single.requireWriteConfirmation, isTrue);
+    expect(hosts.single.writeMode, McpAccessMode.forbidden);
+    expect(hosts.single.shareLinkMode, McpAccessMode.forbidden);
+    expect(hosts.single.downloadLinkMode, McpAccessMode.forbidden);
 
     hosts.single.onCall(
       const McpToolInvocation(toolName: 'list_accounts', succeeded: true),
@@ -173,36 +174,40 @@ void main() {
   test('访问权限默认保守，运行中不可修改，关闭后保存并在下次启动生效', () async {
     await controller.restore();
     expect(controller.allowLanAccess, isFalse);
-    expect(controller.readOnly, isFalse);
-    expect(controller.requireWriteConfirmation, isTrue);
-    expect(controller.allowShareLinkAccess, isFalse);
-    expect(controller.allowDownloadLinkAccess, isFalse);
+    expect(controller.writeMode, McpAccessMode.forbidden);
+    expect(controller.shareLinkMode, McpAccessMode.forbidden);
+    expect(controller.downloadLinkMode, McpAccessMode.forbidden);
 
     await controller.setEnabled(true);
     expect(await controller.setAllowLanAccess(true), isFalse);
-    expect(await controller.setReadOnly(true), isFalse);
-    expect(await controller.setRequireWriteConfirmation(false), isFalse);
-    expect(await controller.setAllowShareLinkAccess(true), isFalse);
-    expect(await controller.setAllowDownloadLinkAccess(true), isFalse);
+    expect(await controller.setWriteMode(McpAccessMode.askEveryTime), isFalse);
+    expect(
+      await controller.setShareLinkMode(McpAccessMode.askEveryTime),
+      isFalse,
+    );
+    expect(
+      await controller.setDownloadLinkMode(McpAccessMode.allowed),
+      isFalse,
+    );
     expect(controller.allowLanAccess, isFalse);
-    expect(controller.readOnly, isFalse);
-    expect(controller.requireWriteConfirmation, isTrue);
-    expect(controller.allowShareLinkAccess, isFalse);
-    expect(controller.allowDownloadLinkAccess, isFalse);
+    expect(controller.writeMode, McpAccessMode.forbidden);
+    expect(controller.shareLinkMode, McpAccessMode.forbidden);
+    expect(controller.downloadLinkMode, McpAccessMode.forbidden);
     expect(controller.canEditStoppedSettings, isFalse);
 
     await controller.setEnabled(false);
     expect(controller.canEditStoppedSettings, isTrue);
     expect(await controller.setAllowLanAccess(true), isTrue);
-    expect(await controller.setReadOnly(true), isTrue);
-    expect(await controller.setRequireWriteConfirmation(false), isTrue);
-    expect(await controller.setAllowShareLinkAccess(true), isTrue);
-    expect(await controller.setAllowDownloadLinkAccess(true), isTrue);
+    expect(await controller.setWriteMode(McpAccessMode.allowed), isTrue);
+    expect(
+      await controller.setShareLinkMode(McpAccessMode.askEveryTime),
+      isTrue,
+    );
+    expect(await controller.setDownloadLinkMode(McpAccessMode.allowed), isTrue);
     expect(preferences.allowLanAccess, isTrue);
-    expect(preferences.readOnly, isTrue);
-    expect(preferences.requireWriteConfirmation, isFalse);
-    expect(preferences.allowShareLinkAccess, isTrue);
-    expect(preferences.allowDownloadLinkAccess, isTrue);
+    expect(preferences.writeMode, McpAccessMode.allowed);
+    expect(preferences.shareLinkMode, McpAccessMode.askEveryTime);
+    expect(preferences.downloadLinkMode, McpAccessMode.allowed);
 
     await controller.setEnabled(true);
     expect(controller.endpoint, 'http://192.168.1.20:19001/mcp');
@@ -210,16 +215,15 @@ void main() {
       'http://192.168.1.20:19001/mcp',
       'http://127.0.0.1:19001/mcp',
     ]);
-    expect(controller.toolCount, 8);
+    expect(controller.toolCount, 11);
     expect(hosts.last.allowLanAccess, isTrue);
     expect(hosts.last.lanAddresses, ['192.168.1.20']);
-    expect(hosts.last.readOnly, isTrue);
-    expect(hosts.last.requireWriteConfirmation, isFalse);
-    expect(hosts.last.allowShareLinkAccess, isTrue);
-    expect(hosts.last.allowDownloadLinkAccess, isTrue);
+    expect(hosts.last.writeMode, McpAccessMode.allowed);
+    expect(hosts.last.shareLinkMode, McpAccessMode.askEveryTime);
+    expect(hosts.last.downloadLinkMode, McpAccessMode.allowed);
   });
 
-  test('开启只读模式会使待确认计划失效', () async {
+  test('禁止写入会使待确认计划失效', () async {
     final gateway = FakeMcpDriveGateway(
       accounts: const [
         McpGatewayAccount(uid: 'uid-1', nickname: '测试账号', username: ''),
@@ -246,6 +250,10 @@ void main() {
     );
     addTearDown(localController.dispose);
     await localController.restore();
+    expect(
+      await localController.setWriteMode(McpAccessMode.askEveryTime),
+      isTrue,
+    );
     final plan = await localWrites.prepare(
       actions: const [
         McpDriveActionRequest(
@@ -257,7 +265,7 @@ void main() {
     );
     expect(localWrites.pendingConfirmation, isNotNull);
 
-    expect(await localController.setReadOnly(true), isTrue);
+    expect(await localController.setWriteMode(McpAccessMode.forbidden), isTrue);
 
     expect(localWrites.pendingConfirmation, isNull);
     expect(localWrites.getPlan(plan.id).status, McpDrivePlanStatus.rejected);
@@ -293,7 +301,10 @@ void main() {
     );
     addTearDown(localController.dispose);
     await localController.restore();
-    expect(await localController.setAllowShareLinkAccess(true), isTrue);
+    expect(
+      await localController.setShareLinkMode(McpAccessMode.askEveryTime),
+      isTrue,
+    );
 
     final request = await localSensitive.prepare(
       kind: McpSensitiveRequestKind.shareLink,
@@ -302,7 +313,10 @@ void main() {
     );
     expect(localSensitive.pendingConfirmation, isNotNull);
 
-    expect(await localController.setAllowShareLinkAccess(false), isTrue);
+    expect(
+      await localController.setShareLinkMode(McpAccessMode.forbidden),
+      isTrue,
+    );
 
     expect(localSensitive.pendingConfirmation, isNull);
     expect(
