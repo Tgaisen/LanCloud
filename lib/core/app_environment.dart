@@ -10,9 +10,13 @@ import 'drive_state.dart';
 import 'favorite_monitor_settings_state.dart';
 import 'language_clipboard_settings_state.dart';
 import 'list_home_settings_state.dart';
+import 'mcp/lanzou_mcp_drive_gateway.dart';
+import 'mcp/mcp_drive_service.dart';
+import 'mcp/mcp_server_controller.dart';
 import 'navigation_appearance_settings_state.dart';
 import 'navigation_state.dart';
 import 'notification_settings_state.dart';
+import 'platform_capabilities.dart';
 import 'search_settings_state.dart';
 import 'settings_state.dart';
 import 'system_motion.dart';
@@ -83,6 +87,17 @@ final class AppEnvironment {
   late final CachePageSettingsState cachePageSettings;
   late final DownloadDirectorySettingsState downloadDirectorySettings;
 
+  late final LanzouMcpDriveGateway _mcpGateway = LanzouMcpDriveGateway(
+    accountStore: accountState.store,
+    clientRegistry: clientRegistry,
+  );
+  late final McpServerController mcpServer = McpServerController(
+    drive: McpDriveService(_mcpGateway),
+    preferences: SharedPreferencesMcpServerStore(),
+    tokens: const SecureMcpTokenStore(),
+    supported: PlatformCapabilities.current.supportsMcpServer,
+  );
+
   late final AccountLogin accountLogin = AccountLogin(
     accountState: accountState,
     clients: clientRegistry,
@@ -109,6 +124,7 @@ final class AppEnvironment {
   }
 
   void dispose() {
+    mcpServer.dispose();
     accountState.dispose();
     navigation.dispose();
     drive.dispose();

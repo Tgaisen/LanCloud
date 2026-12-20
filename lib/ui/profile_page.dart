@@ -25,6 +25,7 @@ import 'common.dart';
 import 'login_page.dart';
 import 'licenses_page.dart';
 import 'm3e.dart';
+import 'mcp_settings_page.dart';
 import 'reduce_motion.dart';
 import 'scroll_tint.dart';
 import 'settings_page.dart';
@@ -1076,6 +1077,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
               context,
               scrollKey: _paneKey,
             ),
+            ProfileSubPage.mcp => const McpSettingsContent(),
             ProfileSubPage.licenses => LicensesContent(
               onOpenPackage: _openLicensePackage,
               loadingMinHeight: loadingMinHeight,

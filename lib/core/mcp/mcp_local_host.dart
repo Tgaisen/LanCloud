@@ -1,0 +1,28 @@
+import 'package:flutter/foundation.dart';
+
+import 'mcp_drive_service.dart';
+
+@immutable
+final class McpToolInvocation {
+  const McpToolInvocation({required this.toolName, required this.succeeded});
+
+  final String toolName;
+  final bool succeeded;
+}
+
+/// 本地 MCP 监听器的窄生命周期接口，便于测试控制器而不启动真实端口。
+abstract interface class McpLocalHost {
+  /// 实际绑定的端口；配置为自动端口时可能与请求端口不同。
+  int get port;
+
+  Future<void> start();
+
+  Future<void> stop();
+}
+
+typedef McpHostFactory = McpLocalHost Function({
+  required int port,
+  required String token,
+  required McpDriveService drive,
+  required void Function(McpToolInvocation invocation) onCall,
+});

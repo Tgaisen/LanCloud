@@ -24,6 +24,7 @@ void main() {
       secureStorageLoadError: () => error,
       bindDriveCache: (_) async {},
       enableDynamicColorIfUnset: () async {},
+      restoreMcpServer: () async {},
     );
 
     await startup.initialize();
@@ -52,6 +53,7 @@ void main() {
       loadSettings: () async => order.add('settings'),
       applyRuntimeSettings: () => order.add('runtime-settings'),
       bindDriveCache: (uid) async => order.add('bind-cache'),
+      restoreMcpServer: () async => order.add('mcp'),
       refreshActiveAccountInfo: () {
         order.add('refresh-account');
         return refresh.future;
@@ -71,6 +73,7 @@ void main() {
       'settings',
       'runtime-settings',
       'bind-cache',
+      'mcp',
       'changed',
       'refresh-account',
       'dynamic-color',

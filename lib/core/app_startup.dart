@@ -25,6 +25,7 @@ final class AppStartup {
     this.refreshActiveAccountInfo,
     this.enableDynamicColorIfUnset,
     this.normalizeDynamicColorAfterRestore,
+    Future<void> Function()? restoreMcpServer,
   }) : _secureStorageUpgradeCheck =
            secureStorageUpgradeCheck ?? checkSecureStorageUpgradeOnce,
        _loadAccounts = loadAccounts ?? environment.accountState.store.load,
@@ -32,7 +33,8 @@ final class AppStartup {
        _secureStorageLoadError =
            secureStorageLoadError ??
            (() => environment.accountState.store.secureStorageLoadError),
-       _bindDriveCache = bindDriveCache ?? environment.drive.cache.bindAccount;
+       _bindDriveCache = bindDriveCache ?? environment.drive.cache.bindAccount,
+       _restoreMcpServer = restoreMcpServer ?? environment.mcpServer.restore;
 
   final AppEnvironment environment;
   final void Function() onChanged;
@@ -46,6 +48,7 @@ final class AppStartup {
   final Future<void> Function() _loadSettings;
   final Object? Function() _secureStorageLoadError;
   final Future<void> Function(String? uid) _bindDriveCache;
+  final Future<void> Function() _restoreMcpServer;
 
   Future<void> initialize() async {
     await _inspectSecureStorageUpgrade();
@@ -56,6 +59,7 @@ final class AppStartup {
     environment.searchSettings.refresh();
     _syncRuntimeSettings();
     await _bindDriveCache(accountStore.activeUid);
+    await _restoreMcpServer();
     environment.runtimeState.ready.value = true;
     onChanged();
     unawaited(_refreshActiveAccount());

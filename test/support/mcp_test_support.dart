@@ -1,0 +1,135 @@
+import 'package:lancloud/core/api/models.dart';
+import 'package:lancloud/core/mcp/mcp_drive_service.dart';
+import 'package:lancloud/core/mcp/mcp_local_host.dart';
+import 'package:lancloud/core/mcp/mcp_server_controller.dart';
+
+final class FakeMcpDriveGateway implements McpDriveGateway {
+  FakeMcpDriveGateway({List<McpGatewayAccount>? accounts, this.activeUid})
+    : accounts = accounts ?? const [];
+
+  @override
+  final List<McpGatewayAccount> accounts;
+
+  @override
+  String? activeUid;
+
+  McpFolderSnapshot folders = (folders: const [], path: const []);
+  List<LzFile> files = [];
+  List<List<LzFile>> filePages = [];
+  final Map<String, String> descriptions = {};
+  final List<(String, String)> folderRequests = [];
+  final List<(String, String, int)> filePageRequests = [];
+
+  @override
+  Future<McpFolderSnapshot> listFolders(String uid, String folderId) async {
+    folderRequests.add((uid, folderId));
+    return folders;
+  }
+
+  @override
+  Future<McpFilePageSnapshot> listFilesPage(
+    String uid,
+    String folderId,
+    int page,
+  ) async {
+    filePageRequests.add((uid, folderId, page));
+    if (filePages.isNotEmpty) {
+      final index = page - 1;
+      return (
+        files: index >= 0 && index < filePages.length
+            ? filePages[index]
+            : const <LzFile>[],
+        hasMore: index + 1 < filePages.length,
+      );
+    }
+    return (files: files, hasMore: false);
+  }
+
+  @override
+  Future<List<LzFile>> listFiles(String uid, String folderId) async => files;
+
+  @override
+  Future<String> fileDescription(String uid, String fileId) async {
+    final value = descriptions[fileId];
+    if (value == null) throw StateError('missing description');
+    return value;
+  }
+}
+
+final class MemoryMcpPreferencesStore implements McpServerPreferencesStore {
+  MemoryMcpPreferencesStore({
+    bool enabled = false,
+    int port = defaultMcpServerPort,
+  }) : _enabled = enabled,
+       _port = port;
+
+  bool _enabled;
+  int _port;
+
+  bool get enabled => _enabled;
+
+  int get port => _port;
+
+  @override
+  Future<McpServerPreferences> load() async =>
+      McpServerPreferences(enabled: _enabled, port: _port);
+
+  @override
+  Future<void> setEnabled(bool value) async {
+    _enabled = value;
+  }
+
+  @override
+  Future<void> setPort(int value) async {
+    _port = value;
+  }
+}
+
+final class MemoryMcpTokenStore implements McpTokenStore {
+  MemoryMcpTokenStore([this.value]);
+
+  String? value;
+  int writes = 0;
+
+  @override
+  Future<String?> read() async => value;
+
+  @override
+  Future<void> write(String value) async {
+    this.value = value;
+    writes += 1;
+  }
+}
+
+final class FakeMcpHost implements McpLocalHost {
+  FakeMcpHost({
+    required this.requestedPort,
+    required this.token,
+    required this.onCall,
+    this.failStart = false,
+  });
+
+  final int requestedPort;
+  final String token;
+  final void Function(McpToolInvocation invocation) onCall;
+  bool failStart;
+  int startCalls = 0;
+  int stopCalls = 0;
+  bool started = false;
+
+  @override
+  int get port => requestedPort == 0 ? 43123 : requestedPort;
+
+  @override
+  Future<void> start() async {
+    startCalls += 1;
+    if (failStart) throw StateError('port unavailable');
+    started = true;
+  }
+
+  @override
+  Future<void> stop() async {
+    stopCalls += 1;
+    started = false;
+  }
+}

@@ -41,6 +41,7 @@ final class PlatformCapabilities {
     required this.usesMobileWebUserAgent,
     required this.dynamicColorSource,
     required this.updateArtifact,
+    this.supportsMcpServer = false,
   });
 
   static const android = PlatformCapabilities(
@@ -87,6 +88,7 @@ final class PlatformCapabilities {
     usesMobileWebUserAgent: false,
     dynamicColorSource: DynamicColorSource.systemAccent,
     updateArtifact: UpdateArtifact.windowsPortable,
+    supportsMcpServer: true,
   );
 
   static const ios = PlatformCapabilities(
@@ -156,6 +158,7 @@ final class PlatformCapabilities {
     usesMobileWebUserAgent: false,
     dynamicColorSource: DynamicColorSource.systemAccent,
     updateArtifact: UpdateArtifact.linuxPackage,
+    supportsMcpServer: true,
   );
 
   /// 未知或不支持平台的保守矩阵：所有可选能力保持关闭。
@@ -202,6 +205,9 @@ final class PlatformCapabilities {
   final bool usesMobileWebUserAgent;
   final DynamicColorSource dynamicColorSource;
   final UpdateArtifact updateArtifact;
+
+  /// 当前版本是否提供进程内只读 MCP 监听器。
+  final bool supportsMcpServer;
 
   /// 按指定平台取得能力矩阵；未知平台返回关闭全部可选能力的矩阵。
   static PlatformCapabilities forPlatform(TargetPlatform platform) =>

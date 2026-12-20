@@ -1,0 +1,419 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart' hide Icons;
+
+import '../core/mcp/mcp_server_controller.dart';
+import '../l10n/l10n.dart';
+import 'app_icons.dart';
+import 'common.dart';
+import 'm3e.dart';
+
+Future<int?> showMcpPortDialog(
+  BuildContext context, {
+  required int current,
+}) async {
+  final l10n = context.l10n;
+  final controller = TextEditingController(text: '$current');
+  String? errorText;
+  final result = await showDialog<int>(
+    context: context,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (context, setDialogState) {
+        void validate(String value) {
+          final port = int.tryParse(value);
+          setDialogState(() {
+            errorText = port == null || !isValidMcpServerPort(port)
+                ? l10n.mcpPortInvalid
+                : null;
+          });
+        }
+
+        final port = int.tryParse(controller.text);
+        final canSave = port != null && isValidMcpServerPort(port);
+        return formDialog(
+          dialogContext,
+          title: Text(l10n.mcpPortDialogTitle),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            onChanged: validate,
+            decoration: InputDecoration(
+              labelText: l10n.mcpPort,
+              errorText: errorText,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: canSave
+                  ? () => Navigator.of(dialogContext).pop(port)
+                  : null,
+              child: Text(l10n.save),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+  controller.dispose();
+  return result;
+}
+
+Future<bool> showMcpRotateTokenDialog(BuildContext context) async {
+  final l10n = context.l10n;
+  return await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(l10n.mcpRotateToken),
+          content: Text(l10n.mcpRotateBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(l10n.confirm),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+}
+
+String mcpStatusLabel(AppLocalizations l10n, McpServerController controller) {
+  if (controller.status == McpServerStatus.error) {
+    return switch (controller.error) {
+      McpServerError.storage => l10n.mcpErrorStorage,
+      McpServerError.startFailed => l10n.mcpErrorStartFailed,
+      null => l10n.mcpStatusError,
+    };
+  }
+  return switch (controller.status) {
+    McpServerStatus.stopped => l10n.mcpStatusStopped,
+    McpServerStatus.starting => l10n.mcpStatusStarting,
+    McpServerStatus.running => l10n.mcpStatusRunning,
+    McpServerStatus.stopping => l10n.mcpStatusStopping,
+    McpServerStatus.error => l10n.mcpStatusError,
+  };
+}
+
+/// 设置大类中的入口行；状态只读取 MCP 控制器，不触发启动。
+class McpServerSettingsEntry extends ConsumerWidget {
+  const McpServerSettingsEntry({super.key, required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.watch(mcpServerControllerProvider);
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) => ListTile(
+        leading: const Icon(Icons.smart_button),
+        title: Text(context.l10n.mcpServer),
+        subtitle: Text(mcpStatusLabel(context.l10n, controller)),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: onTap,
+      ),
+    );
+  }
+}
+
+class McpSettingsContent extends ConsumerStatefulWidget {
+  const McpSettingsContent({super.key});
+
+  @override
+  ConsumerState<McpSettingsContent> createState() => _McpSettingsContentState();
+}
+
+class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
+  bool _showToken = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = ref.watch(mcpServerControllerProvider);
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final l10n = context.l10n;
+        final theme = Theme.of(context);
+        final endpoint = controller.endpoint;
+        final token = controller.token;
+        final isError = controller.status == McpServerStatus.error;
+        final canEditPort =
+            !controller.busy &&
+            controller.status != McpServerStatus.running &&
+            controller.status != McpServerStatus.starting &&
+            controller.status != McpServerStatus.stopping;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            InfoHintCard(text: l10n.mcpServiceHint),
+            const SizedBox(height: 16),
+            SegmentedList(
+              children: [
+                SwitchListTile(
+                  secondary: const Icon(Icons.smart_button),
+                  title: Text(l10n.mcpEnable),
+                  subtitle: Text(
+                    controller.enabled
+                        ? mcpStatusLabel(l10n, controller)
+                        : '${l10n.mcpEnableSubtitle} · ${mcpStatusLabel(l10n, controller)}',
+                    style: isError
+                        ? TextStyle(color: theme.colorScheme.error)
+                        : null,
+                  ),
+                  value: controller.enabled,
+                  onChanged: controller.busy
+                      ? null
+                      : (value) => unawaited(controller.setEnabled(value)),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.link),
+                  title: Text(l10n.mcpEndpoint),
+                  subtitle: Text(
+                    endpoint ?? l10n.mcpEndpointUnavailable,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: endpoint == null
+                      ? null
+                      : IconButton(
+                          tooltip: l10n.copy,
+                          icon: const Icon(Icons.copy),
+                          onPressed: () => unawaited(
+                            _copy(context, endpoint, l10n.copiedToClipboard),
+                          ),
+                        ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.key_outlined),
+                  title: Text(l10n.mcpAccessToken),
+                  subtitle: Text(
+                    token.isEmpty
+                        ? l10n.mcpTokenUnavailable
+                        : _showToken
+                        ? token
+                        : l10n.mcpTokenHidden,
+                    maxLines: _showToken ? 3 : 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: token.isEmpty
+                      ? null
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: _showToken
+                                  ? l10n.mcpHideToken
+                                  : l10n.mcpShowToken,
+                              icon: Icon(
+                                _showToken
+                                    ? Icons.visibility_off
+                                    : Icons.visibility,
+                              ),
+                              onPressed: () =>
+                                  setState(() => _showToken = !_showToken),
+                            ),
+                            IconButton(
+                              tooltip: l10n.copy,
+                              icon: const Icon(Icons.copy),
+                              onPressed: () => unawaited(
+                                _copy(context, token, l10n.copiedToClipboard),
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.tune),
+                  title: Text(l10n.mcpPort),
+                  subtitle: Text(
+                    canEditPort
+                        ? '${controller.port}'
+                        : '${controller.port} · ${l10n.mcpPortLocked}',
+                  ),
+                  enabled: canEditPort,
+                  trailing: const Icon(Icons.edit),
+                  onTap: canEditPort
+                      ? () => unawaited(_editPort(controller))
+                      : null,
+                ),
+              ],
+            ),
+            if (isError && controller.enabled) ...[
+              const SizedBox(height: 12),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FilledButton.tonalIcon(
+                  onPressed: controller.busy
+                      ? null
+                      : () => unawaited(controller.retry()),
+                  icon: const Icon(Icons.refresh),
+                  label: Text(l10n.mcpRetry),
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: FilledButton.tonalIcon(
+                onPressed: endpoint == null || token.isEmpty || controller.busy
+                    ? null
+                    : () => unawaited(
+                        _copy(
+                          context,
+                          _connectionConfig(endpoint, token),
+                          l10n.copiedToClipboard,
+                        ),
+                      ),
+                icon: const Icon(Icons.copy),
+                label: Text(l10n.mcpCopyConfig),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OutlinedButton.icon(
+                onPressed: token.isEmpty || controller.busy
+                    ? null
+                    : () => unawaited(_rotateToken(controller)),
+                icon: const Icon(Icons.security),
+                label: Text(l10n.mcpRotateToken),
+              ),
+            ),
+            const SizedBox(height: 24),
+            M3eSectionHeader(l10n.mcpReadOnlyTitle),
+            InfoHintCard(text: l10n.mcpReadOnlyHint),
+            const SizedBox(height: 8),
+            SegmentedList(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.badge_outlined),
+                  title: Text(l10n.mcpToolAccounts),
+                  subtitle: Text(
+                    'list_accounts\n${l10n.mcpToolAccountsSubtitle}',
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.folder_outlined),
+                  title: Text(l10n.mcpToolDrive),
+                  subtitle: Text(
+                    'list_drive_items\n${l10n.mcpToolDriveSubtitle}',
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.description_outlined),
+                  title: Text(l10n.mcpToolItem),
+                  subtitle: Text('get_item\n${l10n.mcpToolItemSubtitle}'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            M3eSectionHeader(l10n.mcpRecentCalls),
+            if (controller.history.isEmpty)
+              InfoHintCard(text: l10n.mcpNoCalls)
+            else
+              SegmentedList(
+                children: [
+                  for (final entry in controller.history.take(10))
+                    ListTile(
+                      leading: Icon(
+                        entry.call.succeeded
+                            ? Icons.check_circle
+                            : Icons.error_outline,
+                        color: entry.call.succeeded
+                            ? theme.colorScheme.primary
+                            : theme.colorScheme.error,
+                      ),
+                      title: Text(entry.call.toolName),
+                      subtitle: Text(
+                        '${_clock(entry.time)} · '
+                        '${entry.call.succeeded ? l10n.mcpCallSuccess : l10n.mcpCallFailed}',
+                      ),
+                    ),
+                ],
+              ),
+            const SizedBox(height: 8),
+            Text(
+              l10n.mcpHistoryHint,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _editPort(McpServerController controller) async {
+    final port = await showMcpPortDialog(
+      context,
+      current: controller.configuredPort,
+    );
+    if (port != null) await controller.setPort(port);
+  }
+
+  Future<void> _rotateToken(McpServerController controller) async {
+    final confirmed = await showMcpRotateTokenDialog(context);
+    if (confirmed) await controller.rotateToken();
+  }
+
+  Future<void> _copy(
+    BuildContext context,
+    String value,
+    String successMessage,
+  ) async {
+    await Clipboard.setData(ClipboardData(text: value));
+    if (context.mounted) showAppToast(context, successMessage);
+  }
+}
+
+String _connectionConfig(String endpoint, String token) {
+  return const JsonEncoder.withIndent('  ').convert({
+    'mcpServers': {
+      'lancloud': {
+        'type': 'http',
+        'url': endpoint,
+        'headers': {'Authorization': 'Bearer $token'},
+      },
+    },
+  });
+}
+
+String _clock(DateTime time) {
+  String two(int value) => value.toString().padLeft(2, '0');
+  return '${two(time.hour)}:${two(time.minute)}:${two(time.second)}';
+}
+
+class McpSettingsPage extends StatelessWidget {
+  const McpSettingsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return TopBarOverlayScaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        leading: const AppBarBackButton(),
+        title: Text(context.l10n.mcpServer),
+      ),
+      slivers: [
+        M3eReadingSliverPadding(
+          padding: kM3eSectionPagePadding.copyWith(top: 16),
+          sliver: const SliverToBoxAdapter(child: McpSettingsContent()),
+        ),
+      ],
+    );
+  }
+}

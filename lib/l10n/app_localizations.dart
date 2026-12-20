@@ -1955,6 +1955,24 @@ abstract class AppLocalizations {
   /// **'正常情况下不宜更改这些选项，否则可能导致相关功能故障'**
   String get advancedHint;
 
+  /// No description provided for @mcpServer.
+  ///
+  /// In zh, this message translates to:
+  /// **'MCP 服务'**
+  String get mcpServer;
+
+  /// No description provided for @mcpServerSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许外部 AI agent 只读浏览网盘'**
+  String get mcpServerSubtitle;
+
+  /// No description provided for @mcpServerKeywords.
+  ///
+  /// In zh, this message translates to:
+  /// **'mcp ai agent 外部 模型 智能体 工具 连接 只读'**
+  String get mcpServerKeywords;
+
   /// No description provided for @clearData.
   ///
   /// In zh, this message translates to:
@@ -5927,6 +5945,234 @@ abstract class AppLocalizations {
   /// **'已复制电子邮箱地址'**
   String get emailCopied;
 
+  /// No description provided for @mcpServiceHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'服务仅在蓝云运行期间开放，只监听本机回环地址，并要求访问令牌。启用后，外部 AI agent 可以读取已登录账号的网盘信息。'**
+  String get mcpServiceHint;
+
+  /// No description provided for @mcpEnable.
+  ///
+  /// In zh, this message translates to:
+  /// **'启用 MCP 服务'**
+  String get mcpEnable;
+
+  /// No description provided for @mcpEnableSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭时不会监听任何端口'**
+  String get mcpEnableSubtitle;
+
+  /// No description provided for @mcpStatusStopped.
+  ///
+  /// In zh, this message translates to:
+  /// **'已关闭'**
+  String get mcpStatusStopped;
+
+  /// No description provided for @mcpStatusStarting.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在启动'**
+  String get mcpStatusStarting;
+
+  /// No description provided for @mcpStatusRunning.
+  ///
+  /// In zh, this message translates to:
+  /// **'运行中，仅限本机访问'**
+  String get mcpStatusRunning;
+
+  /// No description provided for @mcpStatusStopping.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在关闭'**
+  String get mcpStatusStopping;
+
+  /// No description provided for @mcpStatusError.
+  ///
+  /// In zh, this message translates to:
+  /// **'启动失败'**
+  String get mcpStatusError;
+
+  /// No description provided for @mcpErrorStorage.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法读写本地设置或安全存储。'**
+  String get mcpErrorStorage;
+
+  /// No description provided for @mcpErrorStartFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法启动本地服务，端口可能已被占用。'**
+  String get mcpErrorStartFailed;
+
+  /// No description provided for @mcpEndpoint.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接地址'**
+  String get mcpEndpoint;
+
+  /// No description provided for @mcpEndpointUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'启动服务后显示'**
+  String get mcpEndpointUnavailable;
+
+  /// No description provided for @mcpCopyConfig.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制连接配置'**
+  String get mcpCopyConfig;
+
+  /// No description provided for @mcpAccessToken.
+  ///
+  /// In zh, this message translates to:
+  /// **'访问令牌'**
+  String get mcpAccessToken;
+
+  /// No description provided for @mcpTokenHidden.
+  ///
+  /// In zh, this message translates to:
+  /// **'已隐藏'**
+  String get mcpTokenHidden;
+
+  /// No description provided for @mcpTokenUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'启用服务后生成'**
+  String get mcpTokenUnavailable;
+
+  /// No description provided for @mcpShowToken.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示令牌'**
+  String get mcpShowToken;
+
+  /// No description provided for @mcpHideToken.
+  ///
+  /// In zh, this message translates to:
+  /// **'隐藏令牌'**
+  String get mcpHideToken;
+
+  /// No description provided for @mcpRotateToken.
+  ///
+  /// In zh, this message translates to:
+  /// **'更换访问令牌'**
+  String get mcpRotateToken;
+
+  /// No description provided for @mcpRotateBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'更换后，使用旧令牌的客户端会立即断开；如果服务正在运行，会使用新令牌重新启动。'**
+  String get mcpRotateBody;
+
+  /// No description provided for @mcpPort.
+  ///
+  /// In zh, this message translates to:
+  /// **'监听端口'**
+  String get mcpPort;
+
+  /// No description provided for @mcpPortLocked.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭服务后可修改'**
+  String get mcpPortLocked;
+
+  /// No description provided for @mcpPortDialogTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'修改 MCP 监听端口'**
+  String get mcpPortDialogTitle;
+
+  /// No description provided for @mcpPortInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入 1024 到 65535 之间的端口'**
+  String get mcpPortInvalid;
+
+  /// No description provided for @mcpReadOnlyTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前能力'**
+  String get mcpReadOnlyTitle;
+
+  /// No description provided for @mcpReadOnlyHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'第一版只提供只读查询，不会创建、移动、重命名、删除、上传或下载文件。'**
+  String get mcpReadOnlyHint;
+
+  /// No description provided for @mcpToolAccounts.
+  ///
+  /// In zh, this message translates to:
+  /// **'列出账号'**
+  String get mcpToolAccounts;
+
+  /// No description provided for @mcpToolAccountsSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'返回本地别名和临时账号标识，不返回 Cookie 或原始账号 ID'**
+  String get mcpToolAccountsSubtitle;
+
+  /// No description provided for @mcpToolDrive.
+  ///
+  /// In zh, this message translates to:
+  /// **'浏览目录'**
+  String get mcpToolDrive;
+
+  /// No description provided for @mcpToolDriveSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'读取文件夹、文件元信息和分页游标'**
+  String get mcpToolDriveSubtitle;
+
+  /// No description provided for @mcpToolItem.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看项目详情'**
+  String get mcpToolItem;
+
+  /// No description provided for @mcpToolItemSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'按父文件夹和项目 ID 读取文件或文件夹详情'**
+  String get mcpToolItemSubtitle;
+
+  /// No description provided for @mcpRecentCalls.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近调用'**
+  String get mcpRecentCalls;
+
+  /// No description provided for @mcpNoCalls.
+  ///
+  /// In zh, this message translates to:
+  /// **'本次运行还没有工具调用'**
+  String get mcpNoCalls;
+
+  /// No description provided for @mcpCallSuccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'成功'**
+  String get mcpCallSuccess;
+
+  /// No description provided for @mcpCallFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'失败'**
+  String get mcpCallFailed;
+
+  /// No description provided for @mcpHistoryHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'调用记录只保存在本次运行中，不记录参数、文件名或文件内容。'**
+  String get mcpHistoryHint;
+
+  /// No description provided for @mcpRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重试启动'**
+  String get mcpRetry;
+
   /// No description provided for @termsBody.
   ///
   /// In zh, this message translates to:
@@ -5936,7 +6182,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacyBody.
   ///
   /// In zh, this message translates to:
-  /// **'1. 本应用不收集、不上传任何个人信息，没有账号系统，也没有统计、广告或崩溃上报 SDK。\n\n2. 你的蓝奏云账号（Cookie）、昵称、账号名、收藏、最近使用、传输记录与设置只保存在本机。Cookie 保存在系统加密存储中；查看 Cookie 需要先通过生物识别或锁屏验证。应用还会在本机保存运行日志（含错误信息与版本信息），只有你主动点击「导出运行日志」时才会通过系统「保存文件」对话框写入你选择的位置。\n\n3. 应用运行时直接与蓝奏云官方接口通信（pc.woozooo.com、up.woozooo.com 等），请求内容仅用于完成你发起的登录、列表、上传、下载等操作。\n\n4. 分享由系统分享面板完成：只有你主动点击分享时，选中的内容或文件才会交给你选择的应用；剪贴板仅在你主动点击「复制」时写入；「识别剪贴板链接」默认关闭，开启后（设置-通知）回到应用前台时会读取剪贴板里是否有蓝奏云分享链接，仅用于提示打开，不会上传。\n\n5. 如果你在「备份与恢复」中配置了 WebDAV，备份文件会上传到你自己填写的服务器。包含 Cookie 或 WebDAV 密码的备份必须使用独立备份密码整包加密；普通备份也可以选择加密。是否开启与上传到哪台服务器完全由你决定。\n\n6. 相机权限仅用于扫码，安装应用权限仅用于打开你下载的 APK，忽略电池优化仅用于让后台传输更稳定；这些权限都可以随时在系统设置中撤销。\n\n7. 卸载应用会一并删除本机保存的账号与数据，删除前请自行备份。'**
+  /// **'1. 本应用不收集、不上传任何个人信息，没有账号系统，也没有统计、广告或崩溃上报 SDK。\n\n2. 你的蓝奏云账号（Cookie）、昵称、账号名、收藏、最近使用、传输记录与设置只保存在本机。Cookie 与 MCP 访问令牌保存在系统加密存储中；查看 Cookie 需要先通过生物识别或锁屏验证。应用还会在本机保存运行日志（含错误信息与版本信息），只有你主动点击「导出运行日志」时才会通过系统「保存文件」对话框写入你选择的位置。\n\n3. 应用运行时直接与蓝奏云官方接口通信（pc.woozooo.com、up.woozooo.com 等），请求内容仅用于完成你发起的登录、列表、上传、下载等操作。只有你明确启用「MCP 服务」后，应用才会在本机回环地址开放只读接口；外部 AI agent 使用令牌调用时，应用会把其请求的账号别名、文件名和元信息交给该 agent，agent 对数据的后续处理受其自身隐私规则约束。该服务不会创建、修改、删除或传输文件。\n\n4. 分享由系统分享面板完成：只有你主动点击分享时，选中的内容或文件才会交给你选择的应用；剪贴板仅在你主动点击「复制」时写入，复制 MCP 连接配置会把访问令牌交给剪贴板；「识别剪贴板链接」默认关闭，开启后（设置-通知）回到应用前台时会读取剪贴板里是否有蓝奏云分享链接，仅用于提示打开，不会上传。\n\n5. 如果你在「备份与恢复」中配置了 WebDAV，备份文件会上传到你自己填写的服务器。包含 Cookie 或 WebDAV 密码的备份必须使用独立备份密码整包加密；普通备份也可以选择加密。是否开启与上传到哪台服务器完全由你决定。\n\n6. 相机权限仅用于扫码，安装应用权限仅用于打开你下载的 APK，忽略电池优化仅用于让后台传输更稳定；这些权限都可以随时在系统设置中撤销。\n\n7. 卸载应用会一并删除本机保存的账号与数据，删除前请自行备份。'**
   String get privacyBody;
 }
 

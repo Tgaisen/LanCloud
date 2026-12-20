@@ -11,8 +11,8 @@
   调用 `AppStartup.initialize()`。
 - `AppEnvironment` 构造并保持应用级状态、存储和服务的实例同一性，不执行启动
   副作用。
-- `AppStartup` 加载账号与设置、同步运行时状态、绑定目录，并编排启动和恢复后的
-  重载。
+- `AppStartup` 加载账号与设置、同步运行时状态、绑定目录、恢复用户启用的本地 MCP
+  监听器，并编排启动和恢复后的重载。
 - `AppCompositionRoot` 把已初始化对象和显式回调装配为备份服务、传输依赖及
   `ProviderContainer`。生产入口在 `runApp` 前主动创建传输管理器，以保持任务恢复
   和后台服务启停顺序。
@@ -49,6 +49,7 @@
 | `lib/core/backup/` | 本地及 WebDAV 备份、加密、分片与恢复依赖 |
 | `lib/core/favorites/` | 收藏快照、公开分享探测、互斥任务和进度报告 |
 | `lib/core/update/` | 更新状态、更新设置、制品选择和平台交付 |
+| `lib/core/mcp/` | 只读网盘自动化能力、令牌与监听器生命周期、`mcp_dart` 协议适配 |
 | `lib/core/platform_capabilities.dart` | 产品级静态能力矩阵 |
 | `lib/core/platform_support.dart` | ABI、通道和适配器工厂所需的低层平台探测 |
 | `lib/ui/lanzou_webview.dart` | `webview_all` 适配、Cookie 顺序、JS 通道和用户脚本 |
@@ -72,6 +73,7 @@
 | 平台差异与系统集成 | `lib/core/platform_capabilities.dart`、`lib/core/platform_support.dart`、`lib/ui/pointer_support.dart`、[PLATFORM_COMPATIBILITY.md](PLATFORM_COMPATIBILITY.md) |
 | 主题、动效、无障碍 | `lib/app.dart`、`lib/ui/m3e.dart`、`lib/core/system_motion.dart`、`lib/ui/reduce_motion.dart` |
 | 日志与诊断 | `lib/core/app_log.dart`、`lib/core/webview_diagnostics.dart` |
+| 本地 MCP 服务 | `lib/core/mcp/mcp_drive_service.dart`、`lib/core/mcp/mcp_server_controller.dart`、`lib/core/mcp/mcp_dart_host.dart`、`lib/ui/mcp_settings_page.dart` |
 | 文案与本地化 | `lib/l10n/app_zh.arb`、`lib/l10n/app_en.arb`、`l10n.yaml` |
 | 版本与发布 | `tool/bump_version.dart`、[VERSIONING.md](VERSIONING.md)、[CI_RELEASE.md](CI_RELEASE.md) |
 

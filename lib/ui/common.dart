@@ -61,12 +61,14 @@ const double kModalSheetMaxWidth = 640;
 enum ProfileSubPage {
   advanced,
   backup,
+  mcp,
   licenses;
 
   /// 二级页标题（也是「我的」顶栏在两栏模式下的标题）。
   String label(AppLocalizations l10n) => switch (this) {
     ProfileSubPage.advanced => l10n.advanced,
     ProfileSubPage.backup => l10n.backupAndRestore,
+    ProfileSubPage.mcp => l10n.mcpServer,
     ProfileSubPage.licenses => l10n.aboutLicenses,
   };
 }
