@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -201,6 +202,10 @@ class NotificationService
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
   bool _ready = false;
+  final Map<String, ({int version, TransferNotificationSnapshot snapshot})>
+  _pendingTransferNotifications = {};
+  final Map<String, int> _transferNotificationVersions = {};
+  final Set<String> _flushingTransferNotifications = {};
 
   static const progressChannelId = 'transfers_progress';
   static const favoriteUpdateChannelId = 'favorites_updates';
@@ -499,7 +504,53 @@ class NotificationService
   void showTransferTask(TransferNotificationSnapshot task) {
     if (!_ready) return;
     if (!shouldShowTransferTask(task)) return;
+    final version = (_transferNotificationVersions[task.taskId] ?? 0) + 1;
+    _transferNotificationVersions[task.taskId] = version;
+    _pendingTransferNotifications[task.taskId] = (
+      version: version,
+      snapshot: task,
+    );
+    _flushTransferNotification(task.taskId);
+  }
 
+  void _flushTransferNotification(String taskId) {
+    if (!_flushingTransferNotifications.add(taskId)) return;
+    unawaited(_flushTransferNotificationQueue(taskId));
+  }
+
+  Future<void> _flushTransferNotificationQueue(String taskId) async {
+    int? blockedVersion;
+    try {
+      while (true) {
+        final entry = _pendingTransferNotifications.remove(taskId);
+        if (entry == null) break;
+        if (_transferNotificationVersions[taskId] != entry.version) continue;
+        if (!shouldShowTransferTask(entry.snapshot)) {
+          await _plugin.cancel(id: notificationIdFor(taskId));
+          continue;
+        }
+        try {
+          await _showTransferTaskSnapshot(entry.snapshot);
+        } catch (_) {
+          if (_transferNotificationVersions[taskId] == entry.version) {
+            _pendingTransferNotifications[taskId] = entry;
+            blockedVersion = entry.version;
+          }
+          break;
+        }
+      }
+    } finally {
+      _flushingTransferNotifications.remove(taskId);
+      final pending = _pendingTransferNotifications[taskId];
+      if (pending != null && pending.version != blockedVersion) {
+        _flushTransferNotification(taskId);
+      }
+    }
+  }
+
+  Future<void> _showTransferTaskSnapshot(
+    TransferNotificationSnapshot task,
+  ) async {
     final strings = i18n;
     final hasTotal = task.total > 0;
     final showProgress = switch (task.state) {
@@ -542,31 +593,33 @@ class NotificationService
         ? (strings?.notifChannelDone ?? '传输完成')
         : (strings?.notifChannelProgress ?? '传输进度');
 
-    _plugin.show(
-      id: notificationIdFor(task.taskId),
-      title: task.name,
-      body: _taskBody(task, strings),
-      payload: payload,
-      notificationDetails: NotificationDetails(
-        android: AndroidNotificationDetails(
-          channelId,
-          channelName,
-          importance: task.isTerminal
-              ? Importance.defaultImportance
-              : Importance.low,
-          priority: task.isTerminal ? Priority.high : Priority.low,
-          playSound: false,
-          enableVibration: false,
-          onlyAlertOnce: true,
-          ongoing: ongoing,
-          autoCancel: !ongoing,
-          showProgress: showProgress,
-          maxProgress: 100,
-          progress: showProgress && !indeterminate ? percent : 0,
-          indeterminate: showProgress && indeterminate,
-        ),
-      ),
-    );
+    await _plugin
+        .show(
+          id: notificationIdFor(task.taskId),
+          title: task.name,
+          body: _taskBody(task, strings),
+          payload: payload,
+          notificationDetails: NotificationDetails(
+            android: AndroidNotificationDetails(
+              channelId,
+              channelName,
+              importance: task.isTerminal
+                  ? Importance.defaultImportance
+                  : Importance.low,
+              priority: task.isTerminal ? Priority.high : Priority.low,
+              playSound: false,
+              enableVibration: false,
+              onlyAlertOnce: true,
+              ongoing: ongoing,
+              autoCancel: !ongoing,
+              showProgress: showProgress,
+              maxProgress: 100,
+              progress: showProgress && !indeterminate ? percent : 0,
+              indeterminate: showProgress && indeterminate,
+            ),
+          ),
+        )
+        .timeout(const Duration(seconds: 5));
   }
 
   /// 传输进度只在支持常驻进度的平台显示；完成 / 失败提醒仍需本地通知能力。
@@ -577,7 +630,18 @@ class NotificationService
   @override
   void cancelTransferTask(String taskId) {
     if (!_ready) return;
-    _plugin.cancel(id: notificationIdFor(taskId));
+    _transferNotificationVersions[taskId] =
+        (_transferNotificationVersions[taskId] ?? 0) + 1;
+    _pendingTransferNotifications.remove(taskId);
+    unawaited(_cancelTransferNotification(taskId));
+  }
+
+  Future<void> _cancelTransferNotification(String taskId) async {
+    try {
+      await _plugin.cancel(id: notificationIdFor(taskId));
+    } catch (_) {
+      // 取消失败时下一次任务更新或回前台同步会再次覆盖同一通知 ID。
+    }
   }
 
   static const String favoriteUpdateGroupKey = 'favorite_folder_updates';

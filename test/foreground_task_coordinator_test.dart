@@ -277,6 +277,33 @@ void main() {
     expect(backend.running, isFalse);
   });
 
+  test('巡检会重发存活服务通知并重建已被系统停止的服务', () async {
+    final backend = _RecordingBackend();
+    final coordinator = ForegroundTaskCoordinator(backend);
+    coordinator.acquire(
+      ForegroundTaskReason.transfers,
+      title: '正在传输 1 个任务',
+      text: '点按打开应用',
+    );
+    await coordinator.idle;
+    expect(backend.events, ['start:正在传输 1 个任务:点按打开应用']);
+
+    await coordinator.verifyRunning();
+    expect(backend.events.last, 'update:正在传输 1 个任务:点按打开应用');
+
+    backend.running = false;
+    await coordinator.verifyRunning();
+    expect(
+      backend.events.where((event) => event.startsWith('start:')),
+      hasLength(2),
+    );
+    expect(coordinator.running, isTrue);
+
+    coordinator.release(ForegroundTaskReason.transfers);
+    await coordinator.idle;
+    expect(backend.events.last, 'stop');
+  });
+
   test('收藏检测 reporter 开始和结束成对持有前台服务', () async {
     final backend = _RecordingBackend();
     final coordinator = ForegroundTaskCoordinator(backend);

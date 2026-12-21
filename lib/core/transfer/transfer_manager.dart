@@ -168,8 +168,10 @@ class TransferManager extends ChangeNotifier {
   final List<TransferTask> tasks = [];
   final List<void Function(TransferTask)> _taskListeners = [];
   final Map<String, Future<void>> _activeStarts = {};
+  final Set<String> _notificationsNeedResync = {};
   int _seq = 0;
   bool _resettingForDataReset = false;
+  bool _appInForeground = true;
 
   /// 测试注入：重启后重试时用来重新解析直链；默认走账号端口的公开客户端。
   @visibleForTesting
@@ -1104,6 +1106,25 @@ class TransferManager extends ChangeNotifier {
   /// 由应用根生命周期观察器同步前后台，供 Android 15+ 六小时计时使用。
   void setAppInForeground(bool foreground) {
     timeLimitMonitor?.setAppInForeground(foreground);
+    final wasForeground = _appInForeground;
+    _appInForeground = foreground;
+    if (foreground && !wasForeground) _resyncNotificationsAfterForeground();
+  }
+
+  /// Android 可能在后台限流通知或停止前台服务；回前台时按真实状态补齐一次。
+  void _resyncNotificationsAfterForeground() {
+    final dirty = Set<String>.of(_notificationsNeedResync);
+    _notificationsNeedResync.clear();
+    for (final task in List<TransferTask>.of(tasks)) {
+      if (_isActiveTransferStatus(task.status) ||
+          task.status == TransferStatus.paused ||
+          dirty.contains(task.id)) {
+        task.restartProgressWindow();
+        _syncTaskNotification(task);
+      }
+    }
+    _syncForegroundService();
+    unawaited(_foregroundTasks.verifyRunning());
   }
 
   /// 达到系统时限前已提醒；到点后暂停可续传下载并中断无法续传的上传。
@@ -1298,6 +1319,7 @@ class TransferManager extends ChangeNotifier {
   /// 按任务和设置同步单条通知。进行中任务受“传输进度通知”控制，
   /// 完成 / 失败受“传输完成通知”控制。
   void _syncTaskNotification(TransferTask task) {
+    if (!_appInForeground) _notificationsNeedResync.add(task.id);
     if (_resettingForDataReset) {
       _notifications.cancelTransferTask(task.id);
       return;

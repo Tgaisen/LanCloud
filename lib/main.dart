@@ -14,6 +14,7 @@ import 'core/app_log.dart';
 import 'core/app_startup.dart';
 import 'core/download_path_service.dart';
 import 'core/favorites/favorite_monitor.dart';
+import 'core/foreground_task_coordinator.dart';
 import 'core/incoming_links.dart';
 import 'core/notifications.dart';
 import 'core/platform_capabilities.dart';
@@ -43,6 +44,7 @@ void initializePlatformForegroundService({
 }) {
   final currentCapabilities = capabilities ?? PlatformCapabilities.current;
   if (!currentCapabilities.supportsForegroundTask) return;
+  ForegroundTaskCoordinator.instance.enableWatchdog();
   (initialize ?? _initializeForegroundService)();
 }
 
