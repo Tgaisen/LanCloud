@@ -43,16 +43,16 @@ dependencies:
   dio: ^5.11.1
   sqflite: ^2.4.6
   # 桌面端（Windows）用 FFI 实现跑 SQLite；Android/iOS 仍走 sqflite 原生实现
-  sqflite_common_ffi: ^2.4.7
+  sqflite_common_ffi: ^2.4.8
   # Windows 注册表（「清除数据」的注册表项目）：win32 API + FFI 字符串工具
   ffi: ^2.2.0
   win32: ^6.4.0
   path: ^1.9.1
-  path_provider: ^2.1.6
+  path_provider: ^2.1.7
   shared_preferences: ^2.5.5
   shared_preferences_android: ^2.5.5
   flutter_secure_storage: ^11.2.0
-  file_picker: ^13.4.1
+  file_picker: ^13.6.3
   # 13.3.1 起 dbus 依赖 0.8.0，而 desktop_drop 0.8.4 依赖 0.7.10，冲突。
   # 等 file_picker 跟进 cross_file 0.4 后再处理。
   open_filex: ^5.0.0
@@ -61,14 +61,14 @@ dependencies:
   webview_all: 1.5.5
   qr: ^4.0.1
   material_symbols_icons: ^4.2960.0
-  flutter_local_notifications: ^23.0.4
+  flutter_local_notifications: ^23.2.0
   lpinyin: ^2.0.3
   receive_sharing_intent: ^1.9.0
   flutter_foreground_task: ^11.0.3
-  local_auth: ^3.0.3
+  local_auth: ^3.0.4
   # 直接依赖平台实现包，用于传入系统验证弹窗的本地化文案
-  local_auth_android: 2.3.2
-  local_auth_darwin: 2.1.0
+  local_auth_android: 2.4.0
+  local_auth_darwin: 2.2.0
   # 2.x 起基于 material_ui（1.x 给的是框架版 ColorScheme，迁移后类型对不上）
   dynamic_color: 2.1.0
   zxing2: ^0.2.4
