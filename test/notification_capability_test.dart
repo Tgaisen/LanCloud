@@ -118,18 +118,13 @@ void main() {
         ),
       );
       service.cancelTransferTask('task');
-      await service.showFavoriteCheckProgress(
-        title: '检测',
-        completed: 1,
-        total: 2,
-        name: '收藏夹',
-      );
       await service.showFavoriteFolderUpdate(
         ref: 'https://share.example/folder',
         name: '收藏夹',
         time: '刚刚',
       );
-      await service.showWebdavBackupProgress();
+      await service.showTransferTimeLimitWarning();
+      await service.clearTransferTimeLimitWarning();
     });
 
     test('MCP 待确认提醒会请求并停止窗口注意', () async {

@@ -2089,6 +2089,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get foregroundServiceRunningBody => 'Tap to open the app';
 
   @override
+  String transferForegroundServiceTitle(int count) {
+    return 'Transferring $count tasks';
+  }
+
+  @override
+  String get transferTimeLimitWarningTitle =>
+      'Background transfer is approaching the system time limit';
+
+  @override
+  String get transferTimeLimitWarningBody =>
+      'Staying in the background may interrupt the transfer. Open the app and keep it in the foreground to reset the system timer';
+
+  @override
+  String get transferTimeLimitInterrupted =>
+      'Background execution reached the system time limit. The transfer was interrupted; open the app and try again';
+
+  @override
   String get notifUploadDone => 'Upload complete';
 
   @override
@@ -2117,18 +2134,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get favoriteAccessCheckProgressTitle =>
       'Checking favorite items for availability';
-
-  @override
-  String favoriteCheckProgressBody(int completed, int total, String name) {
-    return '$completed/$total · $name';
-  }
-
-  @override
-  String get favoriteCheckChannel => 'Favorite folder checks';
-
-  @override
-  String get favoriteCheckChannelDesc =>
-      'Progress while checking favorite folder updates';
 
   @override
   String get favoriteUpdateChannel => 'Favorite folder updates';
@@ -2968,10 +2973,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Catch up at launch or when returning to the app';
 
   @override
-  String get webdavBackupProgressTitle => 'WebDAV backup';
-
-  @override
-  String get webdavBackupProgressBody => 'Backing up';
+  String get webdavBackupForegroundTitle => 'Backing up via WebDAV';
 
   @override
   String get webdavInterval => 'Backup frequency';
@@ -3380,8 +3382,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mcpForegroundServiceTitle => 'MCP local service running';
 
   @override
-  String get mcpForegroundServiceBody =>
-      'Loopback access only · Tap to open LanCloud';
+  String get mcpForegroundServiceBody => 'Loopback access only';
+
+  @override
+  String get mcpForegroundServiceLanBody => 'LAN access enabled';
 
   @override
   String get mcpForegroundServiceChannelName => 'MCP local service';

@@ -799,6 +799,17 @@
   },
   "foregroundServiceRunningTitle": "Foreground service running",
   "foregroundServiceRunningBody": "Tap to open the app",
+  "transferForegroundServiceTitle": "Transferring {count} tasks",
+  "@transferForegroundServiceTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "transferTimeLimitWarningTitle": "Background transfer is approaching the system time limit",
+  "transferTimeLimitWarningBody": "Staying in the background may interrupt the transfer. Open the app and keep it in the foreground to reset the system timer",
+  "transferTimeLimitInterrupted": "Background execution reached the system time limit. The transfer was interrupted; open the app and try again",
   "notifUploadDone": "Upload complete",
   "notifDownloadDone": "Download complete",
   "notifFailed": "Transfer failed",
@@ -808,22 +819,6 @@
   "notifChannelDoneDesc": "Alerts when downloads and uploads finish or fail",
   "favoriteCheckProgressTitle": "Checking favorite folder updates",
   "favoriteAccessCheckProgressTitle": "Checking favorite items for availability",
-  "favoriteCheckProgressBody": "{completed}/{total} · {name}",
-  "@favoriteCheckProgressBody": {
-    "placeholders": {
-      "completed": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      },
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "favoriteCheckChannel": "Favorite folder checks",
-  "favoriteCheckChannelDesc": "Progress while checking favorite folder updates",
   "favoriteUpdateChannel": "Favorite folder updates",
   "favoriteUpdateChannelDesc": "Alerts when favorite folders are updated",
   "favoriteFolderUpdateNotificationBody": "Folder updated · {time}",
@@ -1243,8 +1238,7 @@
   "restoreLatestTag": "Latest",
   "webdavAutoBackup": "Auto backup",
   "webdavAutoBackupSubtitle": "Catch up at launch or when returning to the app",
-  "webdavBackupProgressTitle": "WebDAV backup",
-  "webdavBackupProgressBody": "Backing up",
+  "webdavBackupForegroundTitle": "Backing up via WebDAV",
   "webdavInterval": "Backup frequency",
   "webdavDaily": "Daily",
   "webdavWeekly": "Weekly",
@@ -1522,7 +1516,8 @@
   "mcpErrorForegroundService": "The Android foreground service could not stay running, so the MCP server stopped. Try starting it again",
   "mcpErrorLocalNetworkPermission": "Allow the system Local network permission to enable Android LAN access, then try again",
   "mcpForegroundServiceTitle": "MCP local service running",
-  "mcpForegroundServiceBody": "Loopback access only · Tap to open LanCloud",
+  "mcpForegroundServiceBody": "Loopback access only",
+  "mcpForegroundServiceLanBody": "LAN access enabled",
   "mcpForegroundServiceChannelName": "MCP local service",
   "mcpForegroundServiceChannelDescription": "Keeps the local MCP listener running in the background",
   "mcpAndroidServiceHint": "On Android, the server listens only on 127.0.0.1 by default. For same-device access, run adb forward tcp:{port} tcp:{port}. To let devices on the same LAN connect, enable Allow LAN access below and grant the system Local network permission. A persistent notification appears in the background; removing the app task or the system ending the process stops the service, and it resumes on the next launch.",

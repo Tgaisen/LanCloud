@@ -2013,6 +2013,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get foregroundServiceRunningBody => '点按打开应用';
 
   @override
+  String transferForegroundServiceTitle(int count) {
+    return '正在传输 $count 个任务';
+  }
+
+  @override
+  String get transferTimeLimitWarningTitle => '后台传输即将达到系统时限';
+
+  @override
+  String get transferTimeLimitWarningBody => '继续停留在后台可能导致传输中断，打开应用并保持前台可重置系统计时';
+
+  @override
+  String get transferTimeLimitInterrupted => '后台运行达到系统时限，传输已中断，请打开应用后重试';
+
+  @override
   String get notifUploadDone => '上传完成';
 
   @override
@@ -2037,18 +2051,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get favoriteCheckProgressTitle => '正在检测收藏夹更新';
 
   @override
-  String get favoriteAccessCheckProgressTitle => '正在检测收藏夹失效项目';
-
-  @override
-  String favoriteCheckProgressBody(int completed, int total, String name) {
-    return '$completed/$total · $name';
-  }
-
-  @override
-  String get favoriteCheckChannel => '收藏文件夹检测';
-
-  @override
-  String get favoriteCheckChannelDesc => '检测收藏夹更新时的进度';
+  String get favoriteAccessCheckProgressTitle => '正在检测失效项目';
 
   @override
   String get favoriteUpdateChannel => '收藏文件夹更新';
@@ -2847,10 +2850,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get webdavAutoBackupSubtitle => '启动或回到前台时按频率补做备份';
 
   @override
-  String get webdavBackupProgressTitle => 'WebDAV 备份';
-
-  @override
-  String get webdavBackupProgressBody => '正在备份';
+  String get webdavBackupForegroundTitle => '正在通过 WebDAV 备份';
 
   @override
   String get webdavInterval => '备份频率';
@@ -3235,7 +3235,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpForegroundServiceTitle => 'MCP 本机服务运行中';
 
   @override
-  String get mcpForegroundServiceBody => '仅限本机回环访问 · 点按打开蓝云';
+  String get mcpForegroundServiceBody => '仅限本机回环访问';
+
+  @override
+  String get mcpForegroundServiceLanBody => '允许局域网访问';
 
   @override
   String get mcpForegroundServiceChannelName => 'MCP 本机服务';

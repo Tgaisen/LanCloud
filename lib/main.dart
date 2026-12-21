@@ -73,7 +73,7 @@ ForegroundTaskOptions buildForegroundTaskOptions() => ForegroundTaskOptions(
   autoRunOnBoot: false,
   autoRunOnMyPackageReplaced: false,
   allowWakeLock: true,
-  allowWifiLock: true,
+  allowWifiLock: false,
   allowAutoRestart: false,
   stopWithTask: true,
 );

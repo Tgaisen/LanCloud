@@ -47,7 +47,7 @@ void main() {
       expect(options.allowAutoRestart, isFalse);
       expect(options.stopWithTask, isTrue);
       expect(options.allowWakeLock, isTrue);
-      expect(options.allowWifiLock, isTrue);
+      expect(options.allowWifiLock, isFalse);
     });
 
     test('iOS 应该跳过未接入的 edge-to-edge 与前台服务', () async {

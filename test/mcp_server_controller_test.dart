@@ -369,6 +369,7 @@ void main() {
 
     expect(hosts.single.allowLanAccess, isTrue);
     expect(hosts.single.lanAddresses, ['192.168.1.20']);
+    expect(foreground.allowLanAccess, isTrue);
     expect(controller.endpoints, [
       'http://192.168.1.20:19001/mcp',
       'http://127.0.0.1:19001/mcp',

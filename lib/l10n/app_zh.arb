@@ -1199,6 +1199,17 @@
   },
   "foregroundServiceRunningTitle": "前台服务运行中",
   "foregroundServiceRunningBody": "点按打开应用",
+  "transferForegroundServiceTitle": "正在传输 {count} 个任务",
+  "@transferForegroundServiceTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "transferTimeLimitWarningTitle": "后台传输即将达到系统时限",
+  "transferTimeLimitWarningBody": "继续停留在后台可能导致传输中断，打开应用并保持前台可重置系统计时",
+  "transferTimeLimitInterrupted": "后台运行达到系统时限，传输已中断，请打开应用后重试",
   "notifUploadDone": "上传完成",
   "notifDownloadDone": "下载完成",
   "notifFailed": "传输失败",
@@ -1207,23 +1218,7 @@
   "notifChannelDone": "传输完成",
   "notifChannelDoneDesc": "下载与上传完成或失败的提醒",
   "favoriteCheckProgressTitle": "正在检测收藏夹更新",
-  "favoriteAccessCheckProgressTitle": "正在检测收藏夹失效项目",
-  "favoriteCheckProgressBody": "{completed}/{total} · {name}",
-  "@favoriteCheckProgressBody": {
-    "placeholders": {
-      "completed": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      },
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "favoriteCheckChannel": "收藏文件夹检测",
-  "favoriteCheckChannelDesc": "检测收藏夹更新时的进度",
+  "favoriteAccessCheckProgressTitle": "正在检测失效项目",
   "favoriteUpdateChannel": "收藏文件夹更新",
   "favoriteUpdateChannelDesc": "收藏文件夹有更新时提醒",
   "favoriteFolderUpdateNotificationBody": "文件夹有更新 · {time}",
@@ -1643,8 +1638,7 @@
   "restoreLatestTag": "最新版本",
   "webdavAutoBackup": "自动备份",
   "webdavAutoBackupSubtitle": "启动或回到前台时按频率补做备份",
-  "webdavBackupProgressTitle": "WebDAV 备份",
-  "webdavBackupProgressBody": "正在备份",
+  "webdavBackupForegroundTitle": "正在通过 WebDAV 备份",
   "webdavInterval": "备份频率",
   "webdavDaily": "每天",
   "webdavWeekly": "每周",
@@ -1922,7 +1916,8 @@
   "mcpErrorForegroundService": "Android 前台服务未能保持运行，MCP 监听已关闭，请重试启动",
   "mcpErrorLocalNetworkPermission": "需要允许系统“本地网络”权限才能开放 Android 局域网访问，请在系统设置中允许后重试",
   "mcpForegroundServiceTitle": "MCP 本机服务运行中",
-  "mcpForegroundServiceBody": "仅限本机回环访问 · 点按打开蓝云",
+  "mcpForegroundServiceBody": "仅限本机回环访问",
+  "mcpForegroundServiceLanBody": "允许局域网访问",
   "mcpForegroundServiceChannelName": "MCP 本机服务",
   "mcpForegroundServiceChannelDescription": "MCP 本机服务运行期间保持后台监听",
   "mcpAndroidServiceHint": "Android 默认只监听 127.0.0.1；仅本机使用时可执行 adb forward tcp:{port} tcp:{port}。需要同一局域网设备连接时，可在下方开启“允许局域网访问”并授予系统“本地网络”权限。应用退到后台时会显示常驻通知；划掉任务或系统结束进程会停止服务，下次启动时恢复。",

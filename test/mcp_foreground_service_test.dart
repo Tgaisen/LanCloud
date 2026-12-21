@@ -63,7 +63,7 @@ void main() {
     final zh = lookupAppLocalizations(const Locale('zh'));
     final en = lookupAppLocalizations(const Locale('en'));
 
-    await service.start();
+    await service.start(allowLanAccess: false);
     expect(transport.starts.last, {
       'title': zh.mcpForegroundServiceTitle,
       'body': zh.mcpForegroundServiceBody,
@@ -72,10 +72,10 @@ void main() {
     });
 
     language = 'en';
-    await service.start();
+    await service.start(allowLanAccess: true);
     expect(transport.starts.last, {
       'title': en.mcpForegroundServiceTitle,
-      'body': en.mcpForegroundServiceBody,
+      'body': en.mcpForegroundServiceLanBody,
       'channelName': en.mcpForegroundServiceChannelName,
       'channelDescription': en.mcpForegroundServiceChannelDescription,
     });
@@ -110,7 +110,7 @@ void main() {
       code: 'notification_permission_denied',
     );
     await expectLater(
-      service.start(),
+      service.start(allowLanAccess: false),
       throwsA(
         isA<McpForegroundServiceException>().having(
           (error) => error.failure,
@@ -124,7 +124,7 @@ void main() {
       code: 'foreground_service_start_failed',
     );
     await expectLater(
-      service.start(),
+      service.start(allowLanAccess: false),
       throwsA(
         isA<McpForegroundServiceException>().having(
           (error) => error.failure,

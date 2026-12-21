@@ -368,6 +368,7 @@ final class FakeMcpForegroundService implements McpForegroundService {
   int startCalls = 0;
   int stopCalls = 0;
   int networkListenerSets = 0;
+  bool allowLanAccess = false;
   void Function()? _networkListener;
 
   void emitNetworkChanged() => _networkListener?.call();
@@ -386,8 +387,9 @@ final class FakeMcpForegroundService implements McpForegroundService {
   }
 
   @override
-  Future<void> start() async {
+  Future<void> start({required bool allowLanAccess}) async {
     startCalls += 1;
+    this.allowLanAccess = allowLanAccess;
     if (failStart) {
       throw McpForegroundServiceException(startFailure);
     }

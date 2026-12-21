@@ -291,7 +291,7 @@ void main() {
     );
     await coordinator.idle;
     expect(coordinator.activeReasons, {ForegroundTaskReason.favoriteCheck});
-    expect(backend.events.single, 'start:前台服务运行中:点按打开应用');
+    expect(backend.events.single, 'start:正在检测收藏夹更新:点按打开应用');
 
     await reporter.finish(total: 3, succeeded: 2, failed: 1);
     await coordinator.idle;

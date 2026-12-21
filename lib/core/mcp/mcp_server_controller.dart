@@ -496,7 +496,7 @@ final class McpServerController extends ChangeNotifier {
       }
       final foregroundService = _foregroundService;
       if (foregroundService != null) {
-        await foregroundService.start();
+        await foregroundService.start(allowLanAccess: useLan);
         if (_disposed) {
           await _stopRuntime();
           return;

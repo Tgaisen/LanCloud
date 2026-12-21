@@ -195,7 +195,7 @@ class _LanCloudAppState extends ConsumerState<LanCloudApp> {
                   ),
                 ),
               ),
-              home: const McpForegroundLifecycleObserver(
+              home: const AppForegroundLifecycleObserver(
                 child: McpPlanApprovalHost(child: AgreementGate()),
               ),
             );

@@ -9,7 +9,6 @@ import 'package:lancloud/core/backup/backup_service.dart';
 import 'package:lancloud/core/backup/webdav_client.dart';
 import 'package:lancloud/core/backup/webdav_store.dart';
 import 'package:lancloud/core/foreground_task_coordinator.dart';
-import 'package:lancloud/core/notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -59,28 +58,13 @@ class _FakeWebdavClient extends WebdavClient {
       const <WebdavEntry>[];
 }
 
-class _RecordingNotificationSink implements WebdavBackupNotificationSink {
-  int shown = 0;
-  int canceled = 0;
-
-  @override
-  Future<void> showWebdavBackupProgress() async {
-    shown += 1;
-  }
-
-  @override
-  Future<void> cancelWebdavBackupProgress() async {
-    canceled += 1;
-  }
-}
-
 class _RecordingBackend implements ForegroundTaskBackend {
   final List<String> events = [];
   bool running = false;
 
   @override
   Future<void> start({required String title, required String text}) async {
-    events.add('start');
+    events.add('start:$title:$text');
     running = true;
   }
 
@@ -114,7 +98,6 @@ Future<
     BackupService service,
     _MemoryWebdavStore store,
     _FakeWebdavClient client,
-    _RecordingNotificationSink notifications,
     ForegroundTaskCoordinator foregroundTasks,
     _RecordingBackend backend,
   })
@@ -140,13 +123,11 @@ _configuredService({
   await store.setAutoBackup(autoBackup);
 
   final client = _FakeWebdavClient();
-  final notifications = _RecordingNotificationSink();
   final backend = _RecordingBackend();
   final foregroundTasks = ForegroundTaskCoordinator(backend);
   final service = BackupService(
     _dependencies(environment),
     webdav: store,
-    notifications: notifications,
     foregroundTasks: foregroundTasks,
     clientFactory: () => client,
     clock: clock,
@@ -155,7 +136,6 @@ _configuredService({
     service: service,
     store: store,
     client: client,
-    notifications: notifications,
     foregroundTasks: foregroundTasks,
     backend: backend,
   );
@@ -182,7 +162,6 @@ void main() {
     expect(harness.foregroundTasks.activeReasons, {
       ForegroundTaskReason.webdavBackup,
     });
-    expect(harness.notifications.shown, 1);
 
     await expectLater(
       harness.service.uploadNow(),
@@ -198,9 +177,8 @@ void main() {
     expect(harness.store.lastAttemptAt, now.millisecondsSinceEpoch);
     expect(harness.service.webdavBackupRunning.value, isFalse);
     expect(harness.foregroundTasks.activeReasons, isEmpty);
-    expect(harness.notifications.canceled, 1);
     await harness.foregroundTasks.idle;
-    expect(harness.backend.events, ['start', 'stop']);
+    expect(harness.backend.events, ['start:正在通过 WebDAV 备份:点按打开应用', 'stop']);
   });
 
   test('自动备份期间手动入口被 single-flight 拒绝', () async {

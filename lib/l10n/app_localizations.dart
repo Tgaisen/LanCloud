@@ -3785,6 +3785,30 @@ abstract class AppLocalizations {
   /// **'点按打开应用'**
   String get foregroundServiceRunningBody;
 
+  /// No description provided for @transferForegroundServiceTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在传输 {count} 个任务'**
+  String transferForegroundServiceTitle(int count);
+
+  /// No description provided for @transferTimeLimitWarningTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'后台传输即将达到系统时限'**
+  String get transferTimeLimitWarningTitle;
+
+  /// No description provided for @transferTimeLimitWarningBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续停留在后台可能导致传输中断，打开应用并保持前台可重置系统计时'**
+  String get transferTimeLimitWarningBody;
+
+  /// No description provided for @transferTimeLimitInterrupted.
+  ///
+  /// In zh, this message translates to:
+  /// **'后台运行达到系统时限，传输已中断，请打开应用后重试'**
+  String get transferTimeLimitInterrupted;
+
   /// No description provided for @notifUploadDone.
   ///
   /// In zh, this message translates to:
@@ -3836,26 +3860,8 @@ abstract class AppLocalizations {
   /// No description provided for @favoriteAccessCheckProgressTitle.
   ///
   /// In zh, this message translates to:
-  /// **'正在检测收藏夹失效项目'**
+  /// **'正在检测失效项目'**
   String get favoriteAccessCheckProgressTitle;
-
-  /// No description provided for @favoriteCheckProgressBody.
-  ///
-  /// In zh, this message translates to:
-  /// **'{completed}/{total} · {name}'**
-  String favoriteCheckProgressBody(int completed, int total, String name);
-
-  /// No description provided for @favoriteCheckChannel.
-  ///
-  /// In zh, this message translates to:
-  /// **'收藏文件夹检测'**
-  String get favoriteCheckChannel;
-
-  /// No description provided for @favoriteCheckChannelDesc.
-  ///
-  /// In zh, this message translates to:
-  /// **'检测收藏夹更新时的进度'**
-  String get favoriteCheckChannelDesc;
 
   /// No description provided for @favoriteUpdateChannel.
   ///
@@ -5351,17 +5357,11 @@ abstract class AppLocalizations {
   /// **'启动或回到前台时按频率补做备份'**
   String get webdavAutoBackupSubtitle;
 
-  /// No description provided for @webdavBackupProgressTitle.
+  /// No description provided for @webdavBackupForegroundTitle.
   ///
   /// In zh, this message translates to:
-  /// **'WebDAV 备份'**
-  String get webdavBackupProgressTitle;
-
-  /// No description provided for @webdavBackupProgressBody.
-  ///
-  /// In zh, this message translates to:
-  /// **'正在备份'**
-  String get webdavBackupProgressBody;
+  /// **'正在通过 WebDAV 备份'**
+  String get webdavBackupForegroundTitle;
 
   /// No description provided for @webdavInterval.
   ///
@@ -6032,8 +6032,14 @@ abstract class AppLocalizations {
   /// No description provided for @mcpForegroundServiceBody.
   ///
   /// In zh, this message translates to:
-  /// **'仅限本机回环访问 · 点按打开蓝云'**
+  /// **'仅限本机回环访问'**
   String get mcpForegroundServiceBody;
+
+  /// No description provided for @mcpForegroundServiceLanBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许局域网访问'**
+  String get mcpForegroundServiceLanBody;
 
   /// No description provided for @mcpForegroundServiceChannelName.
   ///

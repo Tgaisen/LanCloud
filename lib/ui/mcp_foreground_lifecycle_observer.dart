@@ -4,22 +4,23 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/mcp/mcp_server_controller.dart';
+import '../core/transfer/transfer_manager_provider.dart';
 
-/// 在应用根组件观察回到前台，核对 Android MCP 前台服务是否仍与监听器一致。
+/// 在应用根组件观察前后台切换，驱动 MCP 状态核对和传输六小时计时。
 ///
-/// 桌面端控制器没有前台服务，核对为空操作；这里不持有额外状态。
-class McpForegroundLifecycleObserver extends ConsumerStatefulWidget {
-  const McpForegroundLifecycleObserver({super.key, required this.child});
+/// 这里不持有业务状态；桌面端相关调用为空操作。
+class AppForegroundLifecycleObserver extends ConsumerStatefulWidget {
+  const AppForegroundLifecycleObserver({super.key, required this.child});
 
   final Widget child;
 
   @override
-  ConsumerState<McpForegroundLifecycleObserver> createState() =>
-      _McpForegroundLifecycleObserverState();
+  ConsumerState<AppForegroundLifecycleObserver> createState() =>
+      _AppForegroundLifecycleObserverState();
 }
 
-class _McpForegroundLifecycleObserverState
-    extends ConsumerState<McpForegroundLifecycleObserver>
+class _AppForegroundLifecycleObserverState
+    extends ConsumerState<AppForegroundLifecycleObserver>
     with WidgetsBindingObserver {
   @override
   void initState() {
@@ -29,8 +30,14 @@ class _McpForegroundLifecycleObserverState
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) return;
-    unawaited(ref.read(mcpServerControllerProvider).refreshForegroundState());
+    final transfers = ref.read(transferManagerProvider);
+    if (state == AppLifecycleState.resumed) {
+      transfers.setAppInForeground(true);
+      unawaited(ref.read(mcpServerControllerProvider).refreshForegroundState());
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      transfers.setAppInForeground(false);
+    }
   }
 
   @override

@@ -27,7 +27,7 @@ abstract interface class McpForegroundService {
 
   Future<bool> requestPermission();
 
-  Future<void> start();
+  Future<void> start({required bool allowLanAccess});
 
   Future<void> stop();
 
@@ -146,12 +146,14 @@ final class AndroidMcpForegroundService implements McpForegroundService {
   }
 
   @override
-  Future<void> start() async {
+  Future<void> start({required bool allowLanAccess}) async {
     final l10n = _localizations();
     try {
       await _transport.start(<String, Object?>{
         'title': l10n.mcpForegroundServiceTitle,
-        'body': l10n.mcpForegroundServiceBody,
+        'body': allowLanAccess
+            ? l10n.mcpForegroundServiceLanBody
+            : l10n.mcpForegroundServiceBody,
         'channelName': l10n.mcpForegroundServiceChannelName,
         'channelDescription': l10n.mcpForegroundServiceChannelDescription,
       });

@@ -114,6 +114,7 @@ class ForegroundTaskCoordinator {
 
   final ForegroundTaskBackend _backend;
   final Map<ForegroundTaskReason, ({String title, String text})> _active = {};
+  final Set<void Function(bool active)> _activityListeners = {};
   bool _serviceRunning = false;
   bool _syncing = false;
   bool _syncRequested = false;
@@ -123,12 +124,23 @@ class ForegroundTaskCoordinator {
   @visibleForTesting
   Set<ForegroundTaskReason> get activeReasons => _active.keys.toSet();
 
+  bool get hasActiveReasons => _active.isNotEmpty;
+
   @visibleForTesting
   bool get running => _serviceRunning;
 
   /// 等待已排队的启动、更新和停止操作全部完成；测试用来断言真实调用顺序。
   @visibleForTesting
   Future<void> get idle => _drainFuture ?? Future<void>.value();
+
+  /// 监听是否任意任务占用 dataSync 前台服务；传输六小时守护按共享额度计时。
+  void addActivityListener(void Function(bool active) listener) {
+    _activityListeners.add(listener);
+  }
+
+  void removeActivityListener(void Function(bool active) listener) {
+    _activityListeners.remove(listener);
+  }
 
   void acquire(
     ForegroundTaskReason reason, {
@@ -162,6 +174,10 @@ class ForegroundTaskCoordinator {
 
   /// 所有平台调用串行执行；连续 acquire/update/release 会合并为最终状态。
   void _scheduleSync() {
+    final active = _active.isNotEmpty;
+    for (final listener in List<void Function(bool)>.of(_activityListeners)) {
+      listener(active);
+    }
     if (_syncing) {
       _syncRequested = true;
       return;

@@ -94,12 +94,10 @@ class BackupService {
   BackupService(
     this.dependencies, {
     WebdavStore? webdav,
-    WebdavBackupNotificationSink? notifications,
     ForegroundTaskCoordinator? foregroundTasks,
     this.clientFactory,
     WebdavBackupClock? clock,
   }) : webdav = webdav ?? WebdavStore(),
-       _notifications = notifications ?? NotificationService.instance,
        _foregroundTasks = foregroundTasks ?? ForegroundTaskCoordinator.instance,
        _clock = clock ?? DateTime.now;
 
@@ -118,7 +116,6 @@ class BackupService {
 
   final BackupDependencies dependencies;
   final WebdavStore webdav;
-  final WebdavBackupNotificationSink _notifications;
   final ForegroundTaskCoordinator _foregroundTasks;
   @visibleForTesting
   final WebdavBackupClientFactory? clientFactory;
@@ -575,26 +572,15 @@ class BackupService {
     final i18n = NotificationService.i18n;
     _foregroundTasks.acquire(
       ForegroundTaskReason.webdavBackup,
-      title: i18n?.foregroundServiceRunningTitle ?? '前台服务运行中',
+      title: i18n?.webdavBackupForegroundTitle ?? '正在通过 WebDAV 备份',
       text: i18n?.foregroundServiceRunningBody ?? '点按打开应用',
     );
-    try {
-      await _notifications.showWebdavBackupProgress();
-    } catch (error, stack) {
-      AppLog.instance.error('webdav_backup_notification', error, stack);
-    }
   }
 
   Future<void> _stopBackupTracking() async {
     if (!_backupTrackingStarted) return;
     _backupTrackingStarted = false;
-    try {
-      await _notifications.cancelWebdavBackupProgress();
-    } catch (error, stack) {
-      AppLog.instance.error('webdav_backup_notification', error, stack);
-    } finally {
-      _foregroundTasks.release(ForegroundTaskReason.webdavBackup);
-    }
+    _foregroundTasks.release(ForegroundTaskReason.webdavBackup);
   }
 
   Future<void> _recordBackupFailure(Object error) async {
