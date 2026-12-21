@@ -229,7 +229,13 @@ void main() {
       tester.state<NavigatorState>(find.byType(Navigator)).canPop(),
       isFalse,
     );
-    expect(tester.getRect(cardFinder), cardRect);
+    final restoreCardRect = tester.getRect(cardFinder);
+    final appBarRect = tester.getRect(find.byType(AppBar));
+    expect(restoreCardRect.left, cardRect.left);
+    expect(restoreCardRect.top, kToolbarHeight);
+    expect(restoreCardRect.right, cardRect.right);
+    expect(restoreCardRect.bottom, cardRect.bottom);
+    expect(restoreCardRect.top, closeTo(appBarRect.bottom, 0.01));
     expect(find.byType(Md3eBodyCard), findsNothing);
     expect(find.text('请选择备份来源'), findsOneWidget);
     expect(find.text('本地备份文件'), findsOneWidget);
@@ -251,6 +257,9 @@ void main() {
 
     await tester.tap(find.text('WebDAV 云端'));
     await tester.pumpAndSettle();
+    // 恢复向导内部换阶段只替换卡片里的内容，顶栏与卡片位置不再参与转场。
+    expect(tester.getRect(cardFinder), restoreCardRect);
+    expect(tester.getRect(find.byType(AppBar)).bottom, restoreCardRect.top);
     expect(find.byType(TextField), findsNWidgets(4));
     expect(find.text('备份密码'), findsNothing);
     expect(find.text('连接并查找备份'), findsOneWidget);
@@ -260,6 +269,61 @@ void main() {
       M3EButtonStyle.filled,
     );
     expect(find.text('建议使用 HTTPS，避免 WebDAV 密码在不安全连接中传输。'), findsNothing);
+  });
+
+  testWidgets('宽屏进入和退出恢复时卡片按前进后退方向交接', (tester) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(host(const LoginPage(firstRun: true)));
+    await tester.pumpAndSettle();
+
+    const cardKey = ValueKey('onboarding-main-card');
+    final landingBefore = tester.getRect(find.byKey(cardKey));
+    expect(landingBefore.top, 8);
+
+    await tester.tap(find.widgetWithText(ListTile, '从已有备份恢复'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    final openingCards = find.byKey(cardKey);
+    expect(openingCards, findsNWidgets(2));
+    final openingRects = [
+      tester.getRect(openingCards.at(0)),
+      tester.getRect(openingCards.at(1)),
+    ];
+    final landingOut = openingRects.singleWhere((rect) => rect.top < 10);
+    final restoreIn = openingRects.singleWhere((rect) => rect.top > 50);
+    expect(landingOut.left, lessThan(landingBefore.left));
+    expect(restoreIn.left, greaterThan(landingBefore.left));
+    expect(restoreIn.top, kToolbarHeight);
+
+    await tester.pumpAndSettle();
+    final restoreSettled = tester.getRect(find.byKey(cardKey));
+    expect(restoreSettled.left, landingBefore.left);
+    expect(restoreSettled.top, kToolbarHeight);
+    expect(
+      restoreSettled.top,
+      closeTo(tester.getRect(find.byType(AppBar)).bottom, 0.01),
+    );
+
+    await tester.tap(find.byIcon(app_icons.Icons.arrow_back));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    final closingCards = find.byKey(cardKey);
+    expect(closingCards, findsNWidgets(2));
+    final closingRects = [
+      tester.getRect(closingCards.at(0)),
+      tester.getRect(closingCards.at(1)),
+    ];
+    final restoreOut = closingRects.singleWhere((rect) => rect.top > 50);
+    final landingIn = closingRects.singleWhere((rect) => rect.top < 10);
+    expect(restoreOut.left, greaterThan(restoreSettled.left));
+    expect(landingIn.left, lessThan(restoreSettled.left));
+    expect(landingIn.top, 8);
+
+    await tester.pumpAndSettle();
+    expect(find.byType(RestorePage), findsNothing);
+    expect(tester.getRect(find.byKey(cardKey)), landingBefore);
   });
 
   testWidgets('低于 840dp 时仍推入独立的恢复页', (tester) async {

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:animations/animations.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -269,6 +270,7 @@ class LoginPage extends ConsumerStatefulWidget {
 
 class _LoginPageState extends ConsumerState<LoginPage> {
   bool _restoreOpen = false;
+  bool _restoreForward = true;
   int _restoreGeneration = 0;
 
   /// 宽屏内嵌恢复流程跨过 840dp 来回缩放时，靠它保留正在填写的表单和阶段。
@@ -300,6 +302,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       setState(() {
         _restoreGeneration += 1;
         _embeddedRestoreKey = GlobalKey();
+        _restoreForward = true;
         _restoreOpen = true;
       });
       _paneFocus.requestFocus();
@@ -310,7 +313,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
   void _closeEmbeddedRestore(int generation) {
     if (!mounted || !_restoreOpen || generation != _restoreGeneration) return;
-    setState(() => _restoreOpen = false);
+    setState(() {
+      _restoreForward = false;
+      _restoreOpen = false;
+    });
     _paneFocus.requestFocus();
   }
 
@@ -323,7 +329,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     }
     // 带着有效登录态恢复时，RootShell 会直接换成主界面，不能在这里 pop 根路由。
     if (ref.read(accountStateProvider).store.activeUid != null) return;
-    setState(() => _restoreOpen = false);
+    setState(() {
+      _restoreForward = false;
+      _restoreOpen = false;
+    });
     _paneFocus.requestFocus();
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(context.l10n.restoreDataDone)));
@@ -396,29 +405,35 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   }
 
   Widget _buildWideLandingPane(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const verticalPadding = 32.0;
-        final viewportHeight = math.max(
-          0.0,
-          constraints.maxHeight - verticalPadding * 2,
-        );
-        return SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 32,
-            vertical: verticalPadding,
-          ),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: viewportHeight),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: _actions(context),
+    final topInset = MediaQuery.paddingOf(context).top;
+    return Padding(
+      padding: EdgeInsets.only(top: topInset + OnboardingWideFrame.outerGap),
+      child: OnboardingMainCard(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            const verticalPadding = 32.0;
+            final viewportHeight = math.max(
+              0.0,
+              constraints.maxHeight - verticalPadding * 2,
+            );
+            return SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 32,
+                vertical: verticalPadding,
               ),
-            ),
-          ),
-        );
-      },
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: viewportHeight),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 480),
+                    child: _actions(context),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 
@@ -433,29 +448,24 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     final duration = reduceMotionOf(context)
         ? Duration.zero
         : const Duration(milliseconds: 300);
-    return OnboardingWideFrame(
+    return OnboardingWideCanvas(
       brand: _brand(context, wide: true),
       child: Focus(
         focusNode: _paneFocus,
         skipTraversal: true,
-        child: AnimatedSwitcher(
+        child: PageTransitionSwitcher(
           duration: duration,
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
-          layoutBuilder: (currentChild, previousChildren) => Stack(
-            fit: StackFit.expand,
-            children: [...previousChildren, ?currentChild],
-          ),
-          transitionBuilder: (child, animation) {
-            final slide = Tween<Offset>(
-              begin: const Offset(0.035, 0),
-              end: Offset.zero,
-            ).animate(animation);
-            return FadeTransition(
-              opacity: animation,
-              child: SlideTransition(position: slide, child: child),
-            );
-          },
+          reverse: !_restoreForward,
+          layoutBuilder: (entries) =>
+              Stack(fit: StackFit.expand, children: entries),
+          transitionBuilder: (child, primaryAnimation, secondaryAnimation) =>
+              SharedAxisTransition(
+                animation: primaryAnimation,
+                secondaryAnimation: secondaryAnimation,
+                transitionType: SharedAxisTransitionType.horizontal,
+                fillColor: Colors.transparent,
+                child: child,
+              ),
           child: KeyedSubtree(
             key: _restoreOpen
                 ? ValueKey('onboarding-restore-$_restoreGeneration')

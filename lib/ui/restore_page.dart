@@ -378,7 +378,7 @@ class _RestorePageState extends ConsumerState<RestorePage> {
         body = pane;
       } else {
         final l10n = context.l10n;
-        body = OnboardingWideFrame(
+        body = OnboardingWideCanvas(
           brand: OnboardingBrand(
             icon: Icons.login,
             title: l10n.startUsingTitle,
@@ -546,47 +546,62 @@ class _RestorePageState extends ConsumerState<RestorePage> {
     );
   }
 
-  /// 宽屏右栏：外框已经提供主区域圆角卡片，这里只铺顶栏与可滚动阶段内容。
+  /// 宽屏右栏：顶栏坐在 navigation area，圆角主区域卡片从顶栏下沿开始。
+  ///
+  /// 卡片底与正文使用同一份收起进度；阶段切换只替换卡片内的滚动内容。
   Widget _buildWideBody(BuildContext context, bool hideTopBar) {
+    final topInset = MediaQuery.paddingOf(context).top;
+    final headerHeight = topInset + kToolbarHeight;
     return ScrollTint(
-      hideDistance: kToolbarHeight + 4,
+      hideDistance: headerHeight + 4,
       readBarsHidden: () => _topBarHide.value,
       onBarsHidden: hideTopBar ? (value) => _topBarHide.value = value : null,
       child: Builder(
         builder: (context) {
           final appBar = _buildAppBar(context, _networkCancel);
-          final topInset = appBar.preferredSize.height;
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              ValueListenableBuilder<double>(
-                valueListenable: _topBarHide,
-                child: _buildAnimatedStages(context, topInset, EdgeInsets.zero),
-                builder: (context, value, child) {
-                  final t = hideTopBar ? value.clamp(0.0, 1.0) : 0.0;
-                  return ClipPath(
-                    key: const ValueKey('restore-pane-content-clip'),
-                    clipper: _RestoreBodyContentClipper(
-                      top: topInset * (1 - t),
-                      clip: true,
+          final topBarHeight = topInset + appBar.preferredSize.height;
+          return ValueListenableBuilder<double>(
+            valueListenable: _topBarHide,
+            child: _buildAnimatedStages(context, headerHeight, EdgeInsets.zero),
+            builder: (context, value, child) {
+              final t = hideTopBar ? value.clamp(0.0, 1.0) : 0.0;
+              final cardTop = headerHeight * (1 - t);
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  Positioned(
+                    key: const ValueKey('restore-pane-card'),
+                    left: 0,
+                    right: 0,
+                    top: cardTop,
+                    bottom: 0,
+                    child: const OnboardingMainCard(child: SizedBox.expand()),
+                  ),
+                  Positioned.fill(
+                    child: ClipPath(
+                      key: const ValueKey('restore-pane-content-clip'),
+                      clipper: _RestoreBodyContentClipper(
+                        top: cardTop,
+                        clip: true,
+                      ),
+                      child: child,
                     ),
-                    child: child,
-                  );
-                },
-              ),
-              Positioned(
-                left: 0,
-                right: 0,
-                top: 0,
-                child: TopBarOverlay(
-                  height: topInset,
-                  progress: _topBarHide,
-                  // 透明顶栏让右卡片的主区域底色直接透出，与卡片保持一体。
-                  background: Colors.transparent,
-                  builder: (context) => appBar,
-                ),
-              ),
-            ],
+                  ),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: 0,
+                    child: TopBarOverlay(
+                      height: topBarHeight,
+                      progress: _topBarHide,
+                      // 顶栏直接坐在 navigation area 上色，卡片从它的下沿开始。
+                      background: Colors.transparent,
+                      builder: (context) => appBar,
+                    ),
+                  ),
+                ],
+              );
+            },
           );
         },
       ),

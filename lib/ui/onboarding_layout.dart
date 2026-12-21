@@ -10,30 +10,23 @@ import 'm3e.dart';
 /// 手机、折叠屏小窗和窄分屏继续使用单栏。
 const double kOnboardingWideBreakpoint = 840;
 
-/// 大屏引导页的共用外框：左侧是 navigation area 背景，右侧是圆角主区域卡片。
+/// 大屏引导页的共用画布：左侧品牌区使用 navigation area 背景，右侧交给页面
+/// 自己排布顶栏、圆角主区域卡片与转场。
 ///
-/// 欢迎页和「开始使用」页共用同一套几何与配色，恢复向导在右侧卡片内切换内容，
-/// 左栏保持不动。小屏不经过本组件，沿用各页面原有的单栏结构。
-class OnboardingWideFrame extends StatelessWidget {
-  const OnboardingWideFrame({
+/// 右栏已让开系统导航栏与外侧 8dp 留白，并保留状态栏 padding，供 AppBar 使用。
+class OnboardingWideCanvas extends StatelessWidget {
+  const OnboardingWideCanvas({
     super.key,
     required this.brand,
     required this.child,
   });
 
-  /// 左栏品牌内容；由外层决定垂直居中，并在高度不足时允许滚动。
   final Widget brand;
-
-  /// 右栏主区域内容；外框只负责圆角、主区域底色和系统栏让位。
   final Widget child;
-
-  static const double outerGap = 8;
-  static const double cardRadius = 16;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final scheme = Theme.of(context).colorScheme;
     final systemInsets = MediaQuery.paddingOf(context);
     return Scaffold(
       backgroundColor: scheme.surfaceContainer,
@@ -71,23 +64,14 @@ class OnboardingWideFrame extends StatelessWidget {
               Expanded(
                 child: Padding(
                   padding: EdgeInsets.only(
-                    top: systemInsets.top + outerGap,
-                    right: systemInsets.right + outerGap,
-                    bottom: systemInsets.bottom + outerGap,
+                    right: systemInsets.right + OnboardingWideFrame.outerGap,
+                    bottom: systemInsets.bottom + OnboardingWideFrame.outerGap,
                   ),
-                  // 卡片已经统一让开系统栏；AppBar / 滚动视图不应再重复消费一次。
                   child: MediaQuery.removePadding(
                     context: context,
-                    removeTop: true,
                     removeRight: true,
                     removeBottom: true,
-                    child: Material(
-                      key: const ValueKey('onboarding-main-card'),
-                      color: theme.scaffoldBackgroundColor,
-                      borderRadius: BorderRadius.circular(cardRadius),
-                      clipBehavior: Clip.antiAlias,
-                      child: child,
-                    ),
+                    child: child,
                   ),
                 ),
               ),
@@ -95,6 +79,62 @@ class OnboardingWideFrame extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+/// 大屏引导页的静态外框：右栏直接铺一张从状态栏下方开始的圆角主区域卡片。
+///
+/// 欢迎页使用它；需要让卡片本身参与左右转场或给顶栏单独留位的页面改用
+/// [OnboardingWideCanvas] 自行组合 [OnboardingMainCard]。
+class OnboardingWideFrame extends StatelessWidget {
+  const OnboardingWideFrame({
+    super.key,
+    required this.brand,
+    required this.child,
+  });
+
+  /// 左栏品牌内容；由外层决定垂直居中，并在高度不足时允许滚动。
+  final Widget brand;
+
+  /// 右栏主区域内容；外框只负责圆角、主区域底色和系统栏让位。
+  final Widget child;
+
+  static const double outerGap = 8;
+  static const double cardRadius = 16;
+
+  @override
+  Widget build(BuildContext context) {
+    return OnboardingWideCanvas(
+      brand: brand,
+      child: Builder(
+        builder: (context) {
+          final topInset = MediaQuery.paddingOf(context).top;
+          return Padding(
+            padding: EdgeInsets.only(top: topInset + outerGap),
+            child: OnboardingMainCard(child: child),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// 右栏的圆角主区域卡片。所有大屏引导窗格共用同一视觉角色。
+class OnboardingMainCard extends StatelessWidget {
+  const OnboardingMainCard({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      key: const ValueKey('onboarding-main-card'),
+      color: theme.scaffoldBackgroundColor,
+      borderRadius: BorderRadius.circular(OnboardingWideFrame.cardRadius),
+      clipBehavior: Clip.antiAlias,
+      child: child,
     );
   }
 }
