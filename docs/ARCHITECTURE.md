@@ -49,7 +49,7 @@
 | `lib/core/backup/` | 本地及 WebDAV 备份、加密、分片与恢复依赖 |
 | `lib/core/favorites/` | 收藏快照、公开分享探测、互斥任务和进度报告 |
 | `lib/core/update/` | 更新状态、更新设置、制品选择和平台交付 |
-| `lib/core/mcp/` | 网盘查询、基于写入请求的可逆变更、令牌与监听器生命周期、`mcp_dart` 协议适配 |
+| `lib/core/mcp/` | 网盘查询、基于写入请求的可逆变更、令牌与监听器生命周期、`mcp_dart` 协议适配；Android 使用同进程专用前台服务保活，Windows/Linux 保持进程内监听 |
 | `lib/core/platform_capabilities.dart` | 产品级静态能力矩阵 |
 | `lib/core/platform_support.dart` | ABI、通道和适配器工厂所需的低层平台探测 |
 | `lib/ui/lanzou_webview.dart` | `webview_all` 适配、Cookie 顺序、JS 通道和用户脚本 |

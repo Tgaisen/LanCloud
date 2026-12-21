@@ -1518,6 +1518,20 @@
   "mcpStatusError": "Failed to start",
   "mcpErrorStorage": "Could not access local settings or secure storage",
   "mcpErrorStartFailed": "The local service could not start; the port may already be in use",
+  "mcpErrorNotificationPermission": "Allow notifications to show the MCP foreground service notice, then try again",
+  "mcpErrorForegroundService": "The Android foreground service could not stay running, so the MCP server stopped. Try starting it again",
+  "mcpForegroundServiceTitle": "MCP local service running",
+  "mcpForegroundServiceBody": "Loopback access only · Tap to open LanCloud",
+  "mcpForegroundServiceChannelName": "MCP local service",
+  "mcpForegroundServiceChannelDescription": "Keeps the local MCP listener running in the background",
+  "mcpAndroidServiceHint": "On Android, the server listens only on 127.0.0.1. Run adb forward tcp:{port} tcp:{port} on a computer to connect. A persistent notification appears in the background; removing the app task or the system ending the process stops the service, and it resumes on the next launch.",
+  "@mcpAndroidServiceHint": {
+    "placeholders": {
+      "port": {
+        "type": "int"
+      }
+    }
+  },
   "mcpEndpoint": "Endpoint",
   "mcpEndpointUnavailable": "Shown after the service starts",
   "mcpCopyConfig": "Copy connection config",

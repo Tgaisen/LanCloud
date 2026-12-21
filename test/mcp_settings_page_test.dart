@@ -365,4 +365,98 @@ void main() {
     expect(find.byType(MeasuredSheet), findsNothing);
     expect(find.text('打开工具列表'), findsOneWidget);
   });
+
+  testWidgets('Android 设置页隐藏局域网开关并展示权限与前台服务错误', (tester) async {
+    final gateway = FakeMcpDriveGateway();
+    final reads = McpDriveService(gateway);
+    final writes = McpDriveWriteService(gateway: gateway, reads: reads);
+    final sensitive = McpSensitiveAccessService(gateway: gateway, reads: reads);
+    final foreground = FakeMcpForegroundService(permissionGranted: false);
+    final hosts = <FakeMcpHost>[];
+    final controller = McpServerController(
+      drive: reads,
+      writes: writes,
+      sensitive: sensitive,
+      preferences: MemoryMcpPreferencesStore(port: 19002),
+      tokens: MemoryMcpTokenStore(),
+      supportsLanAccess: false,
+      foregroundService: foreground,
+      hostFactory:
+          ({
+            required port,
+            required token,
+            required drive,
+            required writes,
+            required sensitive,
+            required access,
+            required language,
+            required onCall,
+          }) {
+            final host = FakeMcpHost(
+              requestedPort: port,
+              token: token,
+              onCall: onCall,
+            );
+            hosts.add(host);
+            return host;
+          },
+    );
+    addTearDown(controller.dispose);
+    addTearDown(writes.dispose);
+    addTearDown(sensitive.dispose);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 900);
+    addTearDown(tester.view.reset);
+    await controller.restore();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [mcpServerControllerProvider.overrideWithValue(controller)],
+        child: MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('zh'),
+          home: const Scaffold(
+            body: SingleChildScrollView(
+              padding: EdgeInsets.all(16),
+              child: McpSettingsContent(),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('允许局域网访问'), findsNothing);
+    expect(find.byIcon(app_icons.Icons.lan), findsNothing);
+    expect(
+      find.textContaining('adb forward tcp:19002 tcp:19002'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('启用 MCP 服务'));
+    await tester.pumpAndSettle();
+
+    expect(foreground.permissionRequests, 1);
+    expect(hosts, isEmpty);
+    expect(controller.status, McpServerStatus.error);
+    expect(controller.error, McpServerError.notificationPermission);
+    expect(find.text('需要允许通知权限才能显示 MCP 前台服务通知，请在系统设置中允许后重试'), findsOneWidget);
+
+    foreground.grantOnRequest = true;
+    await tester.ensureVisible(find.text('重试启动'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('重试启动'));
+    await tester.pumpAndSettle();
+
+    expect(controller.status, McpServerStatus.running);
+    expect(foreground.running, isTrue);
+    expect(hosts.single.started, isTrue);
+    expect(find.text('仅限本机回环访问 · 点按打开蓝云'), findsNothing);
+    expect(find.text('允许局域网访问'), findsNothing);
+
+    foreground.running = false;
+    await controller.refreshForegroundState();
+    await tester.pumpAndSettle();
+    expect(find.text('Android 前台服务未能保持运行，MCP 监听已关闭，请重试启动'), findsOneWidget);
+    expect(find.text('允许局域网访问'), findsNothing);
+  });
 }

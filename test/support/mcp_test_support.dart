@@ -1,6 +1,7 @@
 import 'package:lancloud/core/api/models.dart';
 import 'package:lancloud/core/mcp/mcp_access_mode.dart';
 import 'package:lancloud/core/mcp/mcp_drive_service.dart';
+import 'package:lancloud/core/mcp/mcp_foreground_service.dart';
 import 'package:lancloud/core/mcp/mcp_local_host.dart';
 import 'package:lancloud/core/mcp/mcp_server_controller.dart';
 import 'package:lancloud/core/upload_policy.dart';
@@ -346,4 +347,59 @@ final class FakeMcpHost implements McpLocalHost {
     stopCalls += 1;
     started = false;
   }
+}
+
+final class FakeMcpForegroundService implements McpForegroundService {
+  FakeMcpForegroundService({
+    this.permissionGranted = true,
+    this.running = false,
+  });
+
+  bool permissionGranted;
+  bool grantOnRequest = false;
+  bool running;
+  bool failStart = false;
+  bool failStop = false;
+  McpForegroundServiceFailure startFailure =
+      McpForegroundServiceFailure.unavailable;
+  int permissionChecks = 0;
+  int permissionRequests = 0;
+  int startCalls = 0;
+  int stopCalls = 0;
+
+  @override
+  Future<bool> hasPermission() async {
+    permissionChecks += 1;
+    return permissionGranted;
+  }
+
+  @override
+  Future<bool> requestPermission() async {
+    permissionRequests += 1;
+    if (grantOnRequest) permissionGranted = true;
+    return permissionGranted;
+  }
+
+  @override
+  Future<void> start() async {
+    startCalls += 1;
+    if (failStart) {
+      throw McpForegroundServiceException(startFailure);
+    }
+    running = true;
+  }
+
+  @override
+  Future<void> stop() async {
+    stopCalls += 1;
+    if (failStop) {
+      throw const McpForegroundServiceException(
+        McpForegroundServiceFailure.unavailable,
+      );
+    }
+    running = false;
+  }
+
+  @override
+  Future<bool> isRunning() async => running;
 }

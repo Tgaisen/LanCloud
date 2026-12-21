@@ -2,6 +2,7 @@ package com.lancloud.lancloud
 
 import android.Manifest
 import android.annotation.TargetApi
+import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipDescription
@@ -34,6 +35,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.content.FileProvider
+import com.lancloud.lancloud.mcp.McpForegroundService
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.android.FlutterView
 import io.flutter.embedding.engine.FlutterEngine
@@ -63,6 +65,8 @@ class MainActivity : FlutterFragmentActivity() {
     private var pendingLink: String? = null
     /// 等待结果的「本地网络」权限请求（Android 17 起局域网访问需要）。
     private var localNetworkResult: MethodChannel.Result? = null
+    /// 等待结果的 MCP 前台服务通知权限请求（Android 13+）。
+    private var mcpNotificationPermissionResult: MethodChannel.Result? = null
     /// 外部拖拽（其它应用 → 本应用）：原生只负责接住 Android 的 drag 事件，
     /// 解析成文本 / 文件清单后转给 Dart 侧处理。
     private var dragDropChannel: MethodChannel? = null
@@ -100,6 +104,7 @@ class MainActivity : FlutterFragmentActivity() {
     companion object {
         private const val TAG = "LanCloudDrag"
         private const val LOCAL_NETWORK_REQUEST = 2002
+        private const val MCP_NOTIFICATION_PERMISSION_REQUEST = 2003
         /// 蓝奏云分享链接域名：lanzoua.com ~ lanzouz.com（含 *.cn 与子域名）
         private val LANZOU_HOST =
             Regex("(^|\\.)lanzou[a-z]*\\.(com|cn)$", RegexOption.IGNORE_CASE)
@@ -572,6 +577,109 @@ class MainActivity : FlutterFragmentActivity() {
         }
         observeMotionState(systemChannel)
         setupDragDrop(flutterEngine)
+        setupMcpServiceChannel(flutterEngine)
+    }
+
+    /// MCP 专用前台服务通道：原生服务只负责通知和进程优先级，真正监听器仍在
+    /// 主 Dart isolate 中；通知不包含任何批准动作。
+    private fun setupMcpServiceChannel(flutterEngine: FlutterEngine) {
+        val channel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "lancloud/mcp_service",
+        )
+        channel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "checkNotificationPermission" ->
+                    result.success(mcpNotificationPermissionGranted())
+                "requestNotificationPermission" ->
+                    requestMcpNotificationPermission(result)
+                "start" -> {
+                    if (!mcpNotificationPermissionGranted()) {
+                        result.error(
+                            "notification_permission_denied",
+                            "notification permission is required for the MCP foreground service",
+                            null,
+                        )
+                        return@setMethodCallHandler
+                    }
+                    val title = call.argument<String>("title").orEmpty()
+                    val body = call.argument<String>("body").orEmpty()
+                    val channelName = call.argument<String>("channelName").orEmpty()
+                    val channelDescription =
+                        call.argument<String>("channelDescription").orEmpty()
+                    if (title.isBlank() || body.isBlank()) {
+                        result.error("bad_args", "notification text required", null)
+                        return@setMethodCallHandler
+                    }
+                    McpForegroundService.start(
+                        context = applicationContext,
+                        engine = flutterEngine,
+                        title = title,
+                        body = body,
+                        channelName = channelName,
+                        channelDescription = channelDescription,
+                    ) { started, message ->
+                        if (started) {
+                            result.success(null)
+                        } else {
+                            val code = if (!mcpNotificationPermissionGranted()) {
+                                "notification_permission_denied"
+                            } else {
+                                "foreground_service_start_failed"
+                            }
+                            result.error(
+                                code,
+                                message ?: "MCP foreground service could not start",
+                                null,
+                            )
+                        }
+                    }
+                }
+                "stop" -> {
+                    McpForegroundService.stop(applicationContext)
+                    result.success(null)
+                }
+                "isRunning" -> result.success(McpForegroundService.isRunning)
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun mcpNotificationPermissionGranted(): Boolean {
+        val manager =
+            getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                    ?: return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
+            !manager.areNotificationsEnabled()
+        ) {
+            return false
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = manager.getNotificationChannel(McpForegroundService.CHANNEL_ID)
+            if (channel != null && channel.importance == NotificationManager.IMPORTANCE_NONE) {
+                return false
+            }
+        }
+        return true
+    }
+
+    /// 仅在用户打开 MCP 开关或点击重试时请求通知权限；启动恢复不会主动弹窗。
+    private fun requestMcpNotificationPermission(result: MethodChannel.Result) {
+        if (mcpNotificationPermissionGranted()) {
+            result.success(true)
+            return
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            // Android 12L 及以下没有运行时权限可弹，只能由用户到系统设置开启。
+            result.success(false)
+            return
+        }
+        mcpNotificationPermissionResult?.success(false)
+        mcpNotificationPermissionResult = result
+        requestPermissions(
+            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+            MCP_NOTIFICATION_PERMISSION_REQUEST,
+        )
     }
 
     private fun accessibilityManager(): AccessibilityManager? =
@@ -782,11 +890,21 @@ class MainActivity : FlutterFragmentActivity() {
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode != LOCAL_NETWORK_REQUEST) return
-        val granted = grantResults.isNotEmpty() &&
-            grantResults[0] == PackageManager.PERMISSION_GRANTED
-        localNetworkResult?.success(granted)
-        localNetworkResult = null
+        when (requestCode) {
+            LOCAL_NETWORK_REQUEST -> {
+                val granted = grantResults.isNotEmpty() &&
+                    grantResults[0] == PackageManager.PERMISSION_GRANTED
+                localNetworkResult?.success(granted)
+                localNetworkResult = null
+            }
+            MCP_NOTIFICATION_PERMISSION_REQUEST -> {
+                val granted = grantResults.isNotEmpty() &&
+                    grantResults[0] == PackageManager.PERMISSION_GRANTED &&
+                    mcpNotificationPermissionGranted()
+                mcpNotificationPermissionResult?.success(granted)
+                mcpNotificationPermissionResult = null
+            }
+        }
     }
 
     // 不再覆写 onActivityResult：本应用自己的系统对话框走 Activity Result API，

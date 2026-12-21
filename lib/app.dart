@@ -46,6 +46,7 @@ import 'ui/home_page.dart';
 import 'ui/login_page.dart';
 import 'ui/m3e.dart';
 import 'ui/mcp_plan_approval_host.dart';
+import 'ui/mcp_foreground_lifecycle_observer.dart';
 import 'ui/predictive_back_transitions.dart';
 import 'ui/profile_page.dart';
 import 'ui/reduce_motion.dart';
@@ -194,7 +195,9 @@ class _LanCloudAppState extends ConsumerState<LanCloudApp> {
                   ),
                 ),
               ),
-              home: const McpPlanApprovalHost(child: AgreementGate()),
+              home: const McpForegroundLifecycleObserver(
+                child: McpPlanApprovalHost(child: AgreementGate()),
+              ),
             );
           },
         );

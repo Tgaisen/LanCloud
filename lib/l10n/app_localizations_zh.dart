@@ -3221,6 +3221,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpErrorStartFailed => '无法启动本地服务，端口可能已被占用';
 
   @override
+  String get mcpErrorNotificationPermission =>
+      '需要允许通知权限才能显示 MCP 前台服务通知，请在系统设置中允许后重试';
+
+  @override
+  String get mcpErrorForegroundService => 'Android 前台服务未能保持运行，MCP 监听已关闭，请重试启动';
+
+  @override
+  String get mcpForegroundServiceTitle => 'MCP 本机服务运行中';
+
+  @override
+  String get mcpForegroundServiceBody => '仅限本机回环访问 · 点按打开蓝云';
+
+  @override
+  String get mcpForegroundServiceChannelName => 'MCP 本机服务';
+
+  @override
+  String get mcpForegroundServiceChannelDescription => 'MCP 本机服务运行期间保持后台监听';
+
+  @override
+  String mcpAndroidServiceHint(int port) {
+    return 'Android 端只监听 127.0.0.1；可在电脑执行 adb forward tcp:$port tcp:$port 后连接。应用退到后台时会显示常驻通知；划掉任务或系统结束进程会停止服务，下次启动时恢复。';
+  }
+
+  @override
   String get mcpEndpoint => '连接地址';
 
   @override

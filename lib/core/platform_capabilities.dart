@@ -42,6 +42,8 @@ final class PlatformCapabilities {
     required this.dynamicColorSource,
     required this.updateArtifact,
     this.supportsMcpServer = false,
+    this.supportsMcpLanAccess = false,
+    this.supportsMcpForegroundService = false,
   });
 
   static const android = PlatformCapabilities(
@@ -65,6 +67,8 @@ final class PlatformCapabilities {
     usesMobileWebUserAgent: true,
     dynamicColorSource: DynamicColorSource.wallpaper,
     updateArtifact: UpdateArtifact.androidApk,
+    supportsMcpServer: true,
+    supportsMcpForegroundService: true,
   );
 
   static const windows = PlatformCapabilities(
@@ -89,6 +93,7 @@ final class PlatformCapabilities {
     dynamicColorSource: DynamicColorSource.systemAccent,
     updateArtifact: UpdateArtifact.windowsPortable,
     supportsMcpServer: true,
+    supportsMcpLanAccess: true,
   );
 
   static const ios = PlatformCapabilities(
@@ -159,6 +164,7 @@ final class PlatformCapabilities {
     dynamicColorSource: DynamicColorSource.systemAccent,
     updateArtifact: UpdateArtifact.linuxPackage,
     supportsMcpServer: true,
+    supportsMcpLanAccess: true,
   );
 
   /// 未知或不支持平台的保守矩阵：所有可选能力保持关闭。
@@ -208,6 +214,12 @@ final class PlatformCapabilities {
 
   /// 当前版本是否提供进程内只读 MCP 监听器。
   final bool supportsMcpServer;
+
+  /// 当前平台是否允许把 MCP 监听器暴露到局域网；Android 仅允许回环访问。
+  final bool supportsMcpLanAccess;
+
+  /// 当前平台是否通过专用的 Android 前台服务维持 MCP 监听器生命周期。
+  final bool supportsMcpForegroundService;
 
   /// 按指定平台取得能力矩阵；未知平台返回关闭全部可选能力的矩阵。
   static PlatformCapabilities forPlatform(TargetPlatform platform) =>

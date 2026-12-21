@@ -160,6 +160,9 @@ String mcpStatusLabel(AppLocalizations l10n, McpServerController controller) {
     return switch (controller.error) {
       McpServerError.storage => l10n.mcpErrorStorage,
       McpServerError.startFailed => l10n.mcpErrorStartFailed,
+      McpServerError.notificationPermission =>
+        l10n.mcpErrorNotificationPermission,
+      McpServerError.foregroundService => l10n.mcpErrorForegroundService,
       null => l10n.mcpStatusError,
     };
   }
@@ -227,6 +230,21 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
               padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
               child: InfoHintCard(text: l10n.mcpServiceHint),
             ),
+            if (controller.usesForegroundService)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                child: InfoHintCard(
+                  text: l10n.mcpAndroidServiceHint(controller.port),
+                ),
+              ),
+            if (isError && controller.usesForegroundService)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                child: InfoHintCard(
+                  icon: Icons.error_outline,
+                  text: mcpStatusLabel(l10n, controller),
+                ),
+              ),
             SegmentedList(
               children: [
                 SwitchListTile(
@@ -337,16 +355,17 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
             M3eSectionHeader(l10n.mcpAccessSection),
             SegmentedList(
               children: [
-                SwitchListTile(
-                  secondary: const Icon(Icons.lan),
-                  title: Text(l10n.mcpAllowLan),
-                  subtitle: Text(l10n.mcpAllowLanSubtitle),
-                  value: controller.allowLanAccess,
-                  onChanged: canEditStopped
-                      ? (value) =>
-                            unawaited(controller.setAllowLanAccess(value))
-                      : null,
-                ),
+                if (controller.supportsLanAccess)
+                  SwitchListTile(
+                    secondary: const Icon(Icons.lan),
+                    title: Text(l10n.mcpAllowLan),
+                    subtitle: Text(l10n.mcpAllowLanSubtitle),
+                    value: controller.allowLanAccess,
+                    onChanged: canEditStopped
+                        ? (value) =>
+                              unawaited(controller.setAllowLanAccess(value))
+                        : null,
+                  ),
                 ListTile(
                   leading: const Icon(Icons.edit),
                   title: Text(l10n.mcpWriteAccess),

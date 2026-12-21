@@ -13,6 +13,7 @@ import 'list_home_settings_state.dart';
 import 'mcp/lanzou_mcp_drive_gateway.dart';
 import 'mcp/mcp_drive_service.dart';
 import 'mcp/mcp_drive_write_service.dart';
+import 'mcp/mcp_foreground_service.dart';
 import 'mcp/mcp_sensitive_access_service.dart';
 import 'mcp/mcp_server_controller.dart';
 import 'navigation_appearance_settings_state.dart';
@@ -116,6 +117,12 @@ final class AppEnvironment {
     preferences: SharedPreferencesMcpServerStore(),
     tokens: const SecureMcpTokenStore(),
     supported: PlatformCapabilities.current.supportsMcpServer,
+    supportsLanAccess: PlatformCapabilities.current.supportsMcpLanAccess,
+    foregroundService: PlatformCapabilities.current.supportsMcpForegroundService
+        ? AndroidMcpForegroundService(
+            language: () => languageClipboardSettings.language,
+          )
+        : null,
     language: () => languageClipboardSettings.language,
   );
 

@@ -3365,6 +3365,33 @@ class AppLocalizationsEn extends AppLocalizations {
       'The local service could not start; the port may already be in use';
 
   @override
+  String get mcpErrorNotificationPermission =>
+      'Allow notifications to show the MCP foreground service notice, then try again';
+
+  @override
+  String get mcpErrorForegroundService =>
+      'The Android foreground service could not stay running, so the MCP server stopped. Try starting it again';
+
+  @override
+  String get mcpForegroundServiceTitle => 'MCP local service running';
+
+  @override
+  String get mcpForegroundServiceBody =>
+      'Loopback access only · Tap to open LanCloud';
+
+  @override
+  String get mcpForegroundServiceChannelName => 'MCP local service';
+
+  @override
+  String get mcpForegroundServiceChannelDescription =>
+      'Keeps the local MCP listener running in the background';
+
+  @override
+  String mcpAndroidServiceHint(int port) {
+    return 'On Android, the server listens only on 127.0.0.1. Run adb forward tcp:$port tcp:$port on a computer to connect. A persistent notification appears in the background; removing the app task or the system ending the process stops the service, and it resumes on the next launch.';
+  }
+
+  @override
   String get mcpEndpoint => 'Endpoint';
 
   @override

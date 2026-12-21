@@ -20,13 +20,18 @@ void main() {
   var tokenSequence = 0;
   var failNextStart = false;
 
-  McpServerController create() {
+  McpServerController create({
+    FakeMcpForegroundService? foregroundService,
+    bool supportsLanAccess = true,
+  }) {
     return McpServerController(
       drive: drive,
       writes: writes,
       sensitive: sensitive,
       preferences: preferences,
       tokens: tokens,
+      supportsLanAccess: supportsLanAccess,
+      foregroundService: foregroundService,
       tokenGenerator: () => 'token-${++tokenSequence}'.padRight(40, 'x'),
       lanAddressResolver: () async => const ['192.168.1.20'],
       hostFactory:
@@ -169,6 +174,177 @@ void main() {
     expect(controller.status, McpServerStatus.running);
     expect(controller.token, tokens.value);
     expect(hosts.single.started, isTrue);
+  });
+
+  test('Android 前台服务与监听器同开后同关', () async {
+    final foreground = FakeMcpForegroundService();
+    controller.dispose();
+    controller = create(foregroundService: foreground);
+
+    await controller.setEnabled(true);
+
+    expect(controller.status, McpServerStatus.running);
+    expect(hosts.single.started, isTrue);
+    expect(foreground.running, isTrue);
+    expect(foreground.startCalls, 1);
+
+    await controller.setEnabled(false);
+
+    expect(controller.status, McpServerStatus.stopped);
+    expect(hosts.single.started, isFalse);
+    expect(hosts.single.stopCalls, 1);
+    expect(foreground.running, isFalse);
+    expect(foreground.stopCalls, 1);
+    expect(preferences.enabled, isFalse);
+  });
+
+  test('Android 默认关闭，恢复时不请求权限也不启动监听器与前台服务', () async {
+    final foreground = FakeMcpForegroundService();
+    controller.dispose();
+    controller = create(
+      foregroundService: foreground,
+      supportsLanAccess: false,
+    );
+
+    await controller.restore();
+
+    expect(controller.enabled, isFalse);
+    expect(controller.status, McpServerStatus.stopped);
+    expect(foreground.permissionChecks, 0);
+    expect(foreground.permissionRequests, 0);
+    expect(foreground.startCalls, 0);
+    expect(hosts, isEmpty);
+  });
+
+  test('Android 通知权限拒绝时不启动监听器，授权后重试恢复', () async {
+    final foreground = FakeMcpForegroundService(permissionGranted: false);
+    controller.dispose();
+    controller = create(foregroundService: foreground);
+
+    await controller.setEnabled(true);
+
+    expect(foreground.permissionRequests, 1);
+    expect(foreground.startCalls, 0);
+    expect(hosts, isEmpty);
+    expect(controller.enabled, isTrue);
+    expect(controller.status, McpServerStatus.error);
+    expect(controller.error, McpServerError.notificationPermission);
+    expect(preferences.enabled, isTrue);
+
+    foreground.grantOnRequest = true;
+    await controller.retry();
+
+    expect(foreground.permissionRequests, 2);
+    expect(foreground.running, isTrue);
+    expect(hosts.single.started, isTrue);
+    expect(controller.status, McpServerStatus.running);
+    expect(controller.error, isNull);
+  });
+
+  test('启动恢复不会主动弹通知权限，缺少权限时保持可见错误状态', () async {
+    controller.dispose();
+    preferences.enabled = true;
+    tokens.value = 'persisted-token-012345678901234567890123456789';
+    final foreground = FakeMcpForegroundService(permissionGranted: false);
+    controller = create(foregroundService: foreground);
+
+    await controller.restore();
+
+    expect(foreground.permissionChecks, 1);
+    expect(foreground.permissionRequests, 0);
+    expect(hosts, isEmpty);
+    expect(foreground.startCalls, 0);
+    expect(controller.enabled, isTrue);
+    expect(controller.status, McpServerStatus.error);
+    expect(controller.error, McpServerError.notificationPermission);
+  });
+
+  test('前台服务启动失败会关闭已启动监听器并可重试', () async {
+    final foreground = FakeMcpForegroundService()..failStart = true;
+    controller.dispose();
+    controller = create(foregroundService: foreground);
+
+    await controller.setEnabled(true);
+
+    expect(hosts.single.startCalls, 1);
+    expect(hosts.single.stopCalls, 1);
+    expect(hosts.single.started, isFalse);
+    expect(foreground.running, isFalse);
+    expect(controller.status, McpServerStatus.error);
+    expect(controller.error, McpServerError.foregroundService);
+
+    foreground.failStart = false;
+    await controller.retry();
+
+    expect(hosts, hasLength(2));
+    expect(hosts.last.started, isTrue);
+    expect(foreground.running, isTrue);
+    expect(controller.status, McpServerStatus.running);
+  });
+
+  test('运行中轮换令牌会一起重建监听器与前台服务', () async {
+    final foreground = FakeMcpForegroundService();
+    controller.dispose();
+    controller = create(foregroundService: foreground);
+    await controller.setEnabled(true);
+    final oldToken = controller.token;
+
+    await controller.rotateToken();
+
+    expect(oldToken, isNot(controller.token));
+    expect(hosts, hasLength(2));
+    expect(hosts.first.started, isFalse);
+    expect(hosts.first.stopCalls, 1);
+    expect(hosts.last.started, isTrue);
+    expect(hosts.last.token, controller.token);
+    expect(foreground.stopCalls, 1);
+    expect(foreground.startCalls, 2);
+    expect(foreground.running, isTrue);
+    expect(tokens.value, controller.token);
+    expect(controller.status, McpServerStatus.running);
+  });
+
+  test('回到前台发现通知权限撤销或服务消失时关闭监听器', () async {
+    final foreground = FakeMcpForegroundService();
+    controller.dispose();
+    controller = create(foregroundService: foreground);
+    await controller.setEnabled(true);
+
+    foreground.permissionGranted = false;
+    await controller.refreshForegroundState();
+
+    expect(hosts.single.started, isFalse);
+    expect(foreground.running, isFalse);
+    expect(controller.status, McpServerStatus.error);
+    expect(controller.error, McpServerError.notificationPermission);
+    expect(controller.enabled, isTrue);
+
+    foreground.grantOnRequest = true;
+    await controller.retry();
+    expect(controller.status, McpServerStatus.running);
+    expect(hosts, hasLength(2));
+
+    foreground.running = false;
+    await controller.refreshForegroundState();
+    expect(hosts.last.started, isFalse);
+    expect(controller.status, McpServerStatus.error);
+    expect(controller.error, McpServerError.foregroundService);
+  });
+
+  test('Android 忽略历史局域网偏好并且只提供回环地址', () async {
+    controller.dispose();
+    preferences.allowLanAccess = true;
+    controller = create(supportsLanAccess: false);
+
+    await controller.restore();
+    expect(controller.allowLanAccess, isFalse);
+    expect(await controller.setAllowLanAccess(true), isFalse);
+
+    await controller.setEnabled(true);
+
+    expect(hosts.single.allowLanAccess, isFalse);
+    expect(hosts.single.lanAddresses, isEmpty);
+    expect(controller.endpoints, ['http://127.0.0.1:19001/mcp']);
   });
 
   test('访问权限默认保守，运行中不可修改，关闭后保存并在下次启动生效', () async {

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/core/account_state.dart';
 import 'package:lancloud/core/account_session.dart';
 import 'package:lancloud/core/api/lanzou_client_registry.dart';
+import 'package:lancloud/core/app_environment.dart';
 import 'package:lancloud/core/data/app_db.dart';
 import 'package:lancloud/core/data/app_db_provider.dart';
 import 'package:lancloud/core/data/settings_store.dart';
@@ -11,6 +12,7 @@ import 'package:lancloud/core/data/settings_store_provider.dart';
 import 'package:lancloud/core/drive_state.dart';
 import 'package:lancloud/core/navigation_appearance_settings_state.dart';
 import 'package:lancloud/core/navigation_state.dart';
+import 'package:lancloud/core/mcp/mcp_server_controller.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/ui/profile_page.dart';
 import 'package:lancloud/ui/settings_page.dart';
@@ -33,6 +35,7 @@ Future<void> _pump(
     settings,
     navigation: navigation,
   );
+  final environment = AppEnvironment();
   final session = AccountSession(
     accountState: accounts,
     clients: LanzouClientRegistry(),
@@ -42,6 +45,7 @@ Future<void> _pump(
   addTearDown(accounts.dispose);
   addTearDown(drive.dispose);
   addTearDown(navigation.dispose);
+  addTearDown(environment.dispose);
   tester.view.devicePixelRatio = 1.0;
   tester.view.physicalSize = size;
   addTearDown(tester.view.reset);
@@ -57,6 +61,7 @@ Future<void> _pump(
           navigationAppearance,
         ),
         navigationStateProvider.overrideWithValue(navigation),
+        mcpServerControllerProvider.overrideWithValue(environment.mcpServer),
       ],
       child: MaterialApp(
         localizationsDelegates: appLocalizationsDelegates,

@@ -6005,6 +6005,48 @@ abstract class AppLocalizations {
   /// **'无法启动本地服务，端口可能已被占用'**
   String get mcpErrorStartFailed;
 
+  /// No description provided for @mcpErrorNotificationPermission.
+  ///
+  /// In zh, this message translates to:
+  /// **'需要允许通知权限才能显示 MCP 前台服务通知，请在系统设置中允许后重试'**
+  String get mcpErrorNotificationPermission;
+
+  /// No description provided for @mcpErrorForegroundService.
+  ///
+  /// In zh, this message translates to:
+  /// **'Android 前台服务未能保持运行，MCP 监听已关闭，请重试启动'**
+  String get mcpErrorForegroundService;
+
+  /// No description provided for @mcpForegroundServiceTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'MCP 本机服务运行中'**
+  String get mcpForegroundServiceTitle;
+
+  /// No description provided for @mcpForegroundServiceBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅限本机回环访问 · 点按打开蓝云'**
+  String get mcpForegroundServiceBody;
+
+  /// No description provided for @mcpForegroundServiceChannelName.
+  ///
+  /// In zh, this message translates to:
+  /// **'MCP 本机服务'**
+  String get mcpForegroundServiceChannelName;
+
+  /// No description provided for @mcpForegroundServiceChannelDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'MCP 本机服务运行期间保持后台监听'**
+  String get mcpForegroundServiceChannelDescription;
+
+  /// No description provided for @mcpAndroidServiceHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'Android 端只监听 127.0.0.1；可在电脑执行 adb forward tcp:{port} tcp:{port} 后连接。应用退到后台时会显示常驻通知；划掉任务或系统结束进程会停止服务，下次启动时恢复。'**
+  String mcpAndroidServiceHint(int port);
+
   /// No description provided for @mcpEndpoint.
   ///
   /// In zh, this message translates to:
