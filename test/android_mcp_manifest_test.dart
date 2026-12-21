@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('Android MCP 服务声明 specialUse、随任务停止且保留原前台任务声明', () {
+  test('Android MCP 与通用前台服务都随任务停止且保留原 dataSync 类型', () {
     final manifest = File('android/app/src/main/AndroidManifest.xml')
         .readAsStringSync();
 
@@ -44,7 +44,7 @@ void main() {
       existingService,
       contains('android:foregroundServiceType="dataSync"'),
     );
-    expect(existingService, isNot(contains('stopWithTask')));
+    expect(existingService, contains('android:stopWithTask="true"'));
   });
 
   test('Android MCP 服务不绑定空 Flutter 引擎且禁止系统粘性重启', () {

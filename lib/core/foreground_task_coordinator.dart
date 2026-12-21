@@ -4,54 +4,65 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'app_log.dart';
 import 'platform_capabilities.dart';
 
 enum ForegroundTaskReason { transfers, favoriteCheck, webdavBackup }
 
 abstract interface class ForegroundTaskBackend {
-  void start({required String title, required String text});
+  Future<void> start({required String title, required String text});
 
-  void update({required String title, required String text});
+  Future<void> update({required String title, required String text});
 
-  void stop();
+  Future<void> stop();
+
+  Future<bool> isRunning();
 }
 
 abstract interface class ForegroundTaskPlatform {
-  void start({required String title, required String text});
+  Future<void> start({required String title, required String text});
 
-  void update({required String title, required String text});
+  Future<void> update({required String title, required String text});
 
-  void stop();
+  Future<void> stop();
+
+  Future<bool> isRunning();
 }
 
 final class _FlutterForegroundTaskPlatform implements ForegroundTaskPlatform {
   const _FlutterForegroundTaskPlatform();
 
   @override
-  void start({required String title, required String text}) {
-    unawaited(
-      FlutterForegroundTask.startService(
-        serviceId: 1000,
-        serviceTypes: const [ForegroundServiceTypes.dataSync],
-        notificationTitle: title,
-        notificationText: text,
-      ),
+  Future<void> start({required String title, required String text}) async {
+    final result = await FlutterForegroundTask.startService(
+      serviceId: 1000,
+      serviceTypes: const [ForegroundServiceTypes.dataSync],
+      notificationTitle: title,
+      notificationText: text,
     );
+    _throwIfFailed(result);
   }
 
   @override
-  void update({required String title, required String text}) {
-    unawaited(
-      FlutterForegroundTask.updateService(
-        notificationTitle: title,
-        notificationText: text,
-      ),
+  Future<void> update({required String title, required String text}) async {
+    final result = await FlutterForegroundTask.updateService(
+      notificationTitle: title,
+      notificationText: text,
     );
+    _throwIfFailed(result);
   }
 
   @override
-  void stop() {
-    unawaited(FlutterForegroundTask.stopService());
+  Future<void> stop() async {
+    final result = await FlutterForegroundTask.stopService();
+    _throwIfFailed(result);
+  }
+
+  @override
+  Future<bool> isRunning() => FlutterForegroundTask.isRunningService;
+
+  void _throwIfFailed(ServiceRequestResult result) {
+    if (result is ServiceRequestFailure) throw result.error;
   }
 }
 
@@ -66,21 +77,27 @@ class FlutterForegroundTaskBackend implements ForegroundTaskBackend {
   final ForegroundTaskPlatform _platform;
 
   @override
-  void start({required String title, required String text}) {
+  Future<void> start({required String title, required String text}) async {
     if (!_capabilities.supportsForegroundTask) return;
-    _platform.start(title: title, text: text);
+    await _platform.start(title: title, text: text);
   }
 
   @override
-  void update({required String title, required String text}) {
+  Future<void> update({required String title, required String text}) async {
     if (!_capabilities.supportsForegroundTask) return;
-    _platform.update(title: title, text: text);
+    await _platform.update(title: title, text: text);
   }
 
   @override
-  void stop() {
+  Future<void> stop() async {
     if (!_capabilities.supportsForegroundTask) return;
-    _platform.stop();
+    await _platform.stop();
+  }
+
+  @override
+  Future<bool> isRunning() async {
+    if (!_capabilities.supportsForegroundTask) return false;
+    return _platform.isRunning();
   }
 }
 
@@ -97,10 +114,21 @@ class ForegroundTaskCoordinator {
 
   final ForegroundTaskBackend _backend;
   final Map<ForegroundTaskReason, ({String title, String text})> _active = {};
-  bool _running = false;
+  bool _serviceRunning = false;
+  bool _syncing = false;
+  bool _syncRequested = false;
+  ({String title, String text})? _shownDetails;
+  Future<void>? _drainFuture;
 
   @visibleForTesting
   Set<ForegroundTaskReason> get activeReasons => _active.keys.toSet();
+
+  @visibleForTesting
+  bool get running => _serviceRunning;
+
+  /// 等待已排队的启动、更新和停止操作全部完成；测试用来断言真实调用顺序。
+  @visibleForTesting
+  Future<void> get idle => _drainFuture ?? Future<void>.value();
 
   void acquire(
     ForegroundTaskReason reason, {
@@ -108,7 +136,7 @@ class ForegroundTaskCoordinator {
     required String text,
   }) {
     _active[reason] = (title: title, text: text);
-    _sync();
+    _scheduleSync();
   }
 
   void update(
@@ -118,31 +146,126 @@ class ForegroundTaskCoordinator {
   }) {
     if (!_active.containsKey(reason)) return;
     _active[reason] = (title: title, text: text);
-    _sync();
+    _scheduleSync();
   }
 
   void release(ForegroundTaskReason reason) {
     if (_active.remove(reason) == null) return;
-    _sync();
+    _scheduleSync();
   }
 
-  void _sync() {
-    if (_active.isEmpty) {
-      if (_running) {
-        _running = false;
-        _backend.stop();
-      }
+  ({String title, String text})? get _desiredDetails => _active.isEmpty
+      ? null
+      : _active[ForegroundTaskReason.transfers] ??
+            _active[ForegroundTaskReason.favoriteCheck] ??
+            _active[ForegroundTaskReason.webdavBackup]!;
+
+  /// 所有平台调用串行执行；连续 acquire/update/release 会合并为最终状态。
+  void _scheduleSync() {
+    if (_syncing) {
+      _syncRequested = true;
       return;
     }
-    final details =
-        _active[ForegroundTaskReason.transfers] ??
-        _active[ForegroundTaskReason.favoriteCheck] ??
-        _active[ForegroundTaskReason.webdavBackup]!;
-    if (_running) {
-      _backend.update(title: details.title, text: details.text);
+    _syncing = true;
+    _syncRequested = false;
+    final future = _drain();
+    _drainFuture = future;
+    unawaited(future);
+  }
+
+  Future<void> _drain() async {
+    try {
+      do {
+        _syncRequested = false;
+        await _reconcile();
+      } while (_syncRequested);
+    } finally {
+      _syncing = false;
+      _drainFuture = null;
+      if (_syncRequested) _scheduleSync();
+    }
+  }
+
+  Future<void> _reconcile() async {
+    final desired = _desiredDetails;
+    if (desired == null) {
+      if (!_serviceRunning) {
+        _shownDetails = null;
+        return;
+      }
+      if (await _attempt('停止', _backend.stop)) {
+        _serviceRunning = false;
+        _shownDetails = null;
+        return;
+      }
+      _serviceRunning = await _queryRunning();
+      if (!_serviceRunning) _shownDetails = null;
+      return;
+    }
+
+    if (!_serviceRunning) {
+      if (await _attempt(
+        '启动',
+        () => _backend.start(title: desired.title, text: desired.text),
+      )) {
+        _serviceRunning = true;
+        _shownDetails = desired;
+        return;
+      }
+      // 启动请求可能因“服务已经在运行”而失败，按真实状态继续更新通知。
+      _serviceRunning = await _queryRunning();
+      _shownDetails = null;
+      if (!_serviceRunning) return;
+    }
+
+    if (_shownDetails == desired) return;
+    if (await _attempt(
+      '更新通知',
+      () => _backend.update(title: desired.title, text: desired.text),
+    )) {
+      _shownDetails = desired;
+      return;
+    }
+    _serviceRunning = await _queryRunning();
+    _shownDetails = null;
+    if (_serviceRunning) return;
+
+    // 服务在更新前已经消失，立即用同一份期望状态尝试恢复一次。
+    if (await _attempt(
+      '重新启动',
+      () => _backend.start(title: desired.title, text: desired.text),
+    )) {
+      _serviceRunning = true;
+      _shownDetails = desired;
     } else {
-      _running = true;
-      _backend.start(title: details.title, text: details.text);
+      _serviceRunning = await _queryRunning();
+      _shownDetails = null;
+    }
+  }
+
+  Future<bool> _attempt(
+    String operation,
+    Future<void> Function() action,
+  ) async {
+    try {
+      await action();
+      return true;
+    } catch (error, stack) {
+      AppLog.instance.error(
+        'foreground_task',
+        StateError('前台服务$operation失败：$error'),
+        stack,
+      );
+      return false;
+    }
+  }
+
+  Future<bool> _queryRunning() async {
+    try {
+      return await _backend.isRunning();
+    } catch (error, stack) {
+      AppLog.instance.error('foreground_task', error, stack);
+      return false;
     }
   }
 }

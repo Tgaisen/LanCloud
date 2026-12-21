@@ -61,13 +61,22 @@ void _initializeForegroundService() {
       showWhen: false,
     ),
     iosNotificationOptions: const IOSNotificationOptions(),
-    foregroundTaskOptions: ForegroundTaskOptions(
-      eventAction: ForegroundTaskEventAction.nothing(),
-      allowWakeLock: true,
-      allowWifiLock: true,
-    ),
+    foregroundTaskOptions: buildForegroundTaskOptions(),
   );
 }
+
+/// 传输、收藏检测和备份都依赖主 Flutter 引擎；引擎或任务消失后不能留下
+/// 由插件空引擎重启的幽灵通知，因此关闭自动/粘性重启并随任务移除停止。
+@visibleForTesting
+ForegroundTaskOptions buildForegroundTaskOptions() => ForegroundTaskOptions(
+  eventAction: ForegroundTaskEventAction.nothing(),
+  autoRunOnBoot: false,
+  autoRunOnMyPackageReplaced: false,
+  allowWakeLock: true,
+  allowWifiLock: true,
+  allowAutoRestart: false,
+  stopWithTask: true,
+);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

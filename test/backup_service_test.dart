@@ -76,21 +76,27 @@ class _RecordingNotificationSink implements WebdavBackupNotificationSink {
 
 class _RecordingBackend implements ForegroundTaskBackend {
   final List<String> events = [];
+  bool running = false;
 
   @override
-  void start({required String title, required String text}) {
+  Future<void> start({required String title, required String text}) async {
     events.add('start');
+    running = true;
   }
 
   @override
-  void update({required String title, required String text}) {
+  Future<void> update({required String title, required String text}) async {
     events.add('update');
   }
 
   @override
-  void stop() {
+  Future<void> stop() async {
     events.add('stop');
+    running = false;
   }
+
+  @override
+  Future<bool> isRunning() async => running;
 }
 
 Future<void> _noopReload() async {}
@@ -193,6 +199,7 @@ void main() {
     expect(harness.service.webdavBackupRunning.value, isFalse);
     expect(harness.foregroundTasks.activeReasons, isEmpty);
     expect(harness.notifications.canceled, 1);
+    await harness.foregroundTasks.idle;
     expect(harness.backend.events, ['start', 'stop']);
   });
 

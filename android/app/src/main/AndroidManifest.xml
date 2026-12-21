@@ -153,6 +153,7 @@
         <service
             android:name="com.pravera.flutter_foreground_task.service.ForegroundService"
             android:foregroundServiceType="dataSync"
+            android:stopWithTask="true"
             android:exported="false" />
         <!-- MCP 同进程保活服务：只维持用户主动开启的本机回环监听，
              随任务移除停止，且不允许系统在无主 Flutter 引擎时拉起。 -->

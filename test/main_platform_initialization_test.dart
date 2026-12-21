@@ -39,6 +39,17 @@ void main() {
       expect(foregroundInitializations, 0);
     });
 
+    test('Android 通用前台服务关闭自动重启并随任务移除停止', () {
+      final options = app_main.buildForegroundTaskOptions();
+
+      expect(options.autoRunOnBoot, isFalse);
+      expect(options.autoRunOnMyPackageReplaced, isFalse);
+      expect(options.allowAutoRestart, isFalse);
+      expect(options.stopWithTask, isTrue);
+      expect(options.allowWakeLock, isTrue);
+      expect(options.allowWifiLock, isTrue);
+    });
+
     test('iOS 应该跳过未接入的 edge-to-edge 与前台服务', () async {
       var systemUiCalls = 0;
       var foregroundInitializations = 0;
