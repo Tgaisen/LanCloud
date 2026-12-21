@@ -42,7 +42,7 @@ String _mcpEndpointSummary(
   return endpoints
       .map(
         (endpoint) =>
-            '${endpoint.address}·${_mcpEndpointTypeLabel(l10n, endpoint.isLocal)}',
+            '${endpoint.address} · ${_mcpEndpointTypeLabel(l10n, endpoint.isLocal)}',
       )
       .join('\n');
 }
@@ -321,19 +321,25 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
                   leading: const Icon(Icons.link),
                   title: Text(l10n.mcpEndpoint),
                   subtitle: Text(_mcpEndpointSummary(l10n, endpoints)),
-                  trailing: endpoints.isEmpty
+                  enabled: endpoints.isNotEmpty,
+                  onTap: endpoints.isEmpty
                       ? null
-                      : IconButton(
-                          tooltip: l10n.copy,
-                          icon: const Icon(Icons.copy),
-                          onPressed: () => unawaited(
-                            _copyEndpoint(
-                              context,
-                              endpoints,
-                              l10n.copiedToClipboard,
-                            ),
+                      : () => unawaited(
+                          _copyEndpoint(
+                            context,
+                            endpoints,
+                            l10n.copiedToClipboard,
                           ),
                         ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.tune),
+                  title: Text(l10n.mcpPort),
+                  subtitle: Text('${controller.port}'),
+                  enabled: canEditStopped,
+                  onTap: canEditStopped
+                      ? () => unawaited(_editPort(controller))
+                      : null,
                 ),
                 ListTile(
                   leading: const Icon(Icons.key_outlined),
@@ -376,15 +382,6 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
                   onTap: token.isEmpty || controller.busy
                       ? null
                       : () => unawaited(_rotateToken(controller)),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.tune),
-                  title: Text(l10n.mcpPort),
-                  subtitle: Text('${controller.port}'),
-                  enabled: canEditStopped,
-                  onTap: canEditStopped
-                      ? () => unawaited(_editPort(controller))
-                      : null,
                 ),
                 ListTile(
                   leading: const Icon(Icons.copy),

@@ -102,6 +102,12 @@ void main() {
 
     expect(find.text('连接地址'), findsOneWidget);
     expect(find.text('启动服务后显示'), findsOneWidget);
+    final stoppedEndpointTile = tester.widget<ListTile>(
+      find.widgetWithText(ListTile, '连接地址'),
+    );
+    expect(stoppedEndpointTile.enabled, isFalse);
+    expect(stoppedEndpointTile.onTap, isNull);
+    expect(stoppedEndpointTile.trailing, isNull);
     expect(find.text('访问权限'), findsOneWidget);
     expect(find.text('工具'), findsOneWidget);
     expect(find.text('工具列表'), findsOneWidget);
@@ -240,6 +246,12 @@ void main() {
 
     expect(controller.status, McpServerStatus.running);
     expect(find.text('http://127.0.0.1:19001/mcp'), findsOneWidget);
+    final runningEndpointTile = tester.widget<ListTile>(
+      find.widgetWithText(ListTile, '连接地址'),
+    );
+    expect(runningEndpointTile.enabled, isTrue);
+    expect(runningEndpointTile.onTap, isNotNull);
+    expect(runningEndpointTile.trailing, isNull);
     expect(find.textContaining('list_accounts'), findsNothing);
     expect(hosts.single.started, isTrue);
     expect(hosts.single.allowLanAccess, isFalse);
@@ -287,8 +299,10 @@ void main() {
     );
     expect(find.textContaining('关闭服务后可修改'), findsNothing);
     final portY = tester.getTopLeft(find.text('监听端口')).dy;
+    final tokenY = tester.getTopLeft(find.text('访问令牌')).dy;
     final copyY = tester.getTopLeft(find.text('复制连接配置')).dy;
-    expect(copyY, greaterThan(portY));
+    expect(tokenY, greaterThan(portY));
+    expect(copyY, greaterThan(tokenY));
     expect(
       tester.widget<ListTile>(find.widgetWithText(ListTile, '复制连接配置')).enabled,
       isTrue,
@@ -296,12 +310,7 @@ void main() {
 
     await tester.ensureVisible(find.text('连接地址'));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.widgetWithText(ListTile, '连接地址'),
-        matching: find.byTooltip('复制'),
-      ),
-    );
+    await tester.tap(find.widgetWithText(ListTile, '连接地址'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
     expect(clipboard.last, 'http://127.0.0.1:19001/mcp');
@@ -339,6 +348,11 @@ void main() {
 
     expect(controller.status, McpServerStatus.stopped);
     expect(find.text('启动服务后显示'), findsOneWidget);
+    final reStoppedEndpointTile = tester.widget<ListTile>(
+      find.widgetWithText(ListTile, '连接地址'),
+    );
+    expect(reStoppedEndpointTile.enabled, isFalse);
+    expect(reStoppedEndpointTile.onTap, isNull);
     expect(hosts.single.stopCalls, 1);
     expect(
       tester
@@ -646,21 +660,24 @@ void main() {
     final endpointTile = tester.widget<ListTile>(
       find.widgetWithText(ListTile, '连接地址'),
     );
+    expect(endpointTile.enabled, isTrue);
+    expect(endpointTile.onTap, isNotNull);
+    expect(endpointTile.trailing, isNull);
     expect(
       (endpointTile.subtitle! as Text).data,
-      'http://127.0.0.1:19003/mcp·本机\n'
-      'http://192.168.1.20:19003/mcp·局域网',
+      'http://127.0.0.1:19003/mcp · 本机\n'
+      'http://192.168.1.20:19003/mcp · 局域网',
     );
 
     Future<void> openEndpointDialog() async {
-      await tester.ensureVisible(find.widgetWithText(ListTile, '连接地址'));
+      final endpointEntry = find.widgetWithText(ListTile, '连接地址');
+      await tester.ensureVisible(endpointEntry);
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(
-          of: find.widgetWithText(ListTile, '连接地址'),
-          matching: find.byTooltip('复制'),
-        ),
+      expect(
+        find.descendant(of: endpointEntry, matching: find.byTooltip('复制')),
+        findsNothing,
       );
+      await tester.tap(endpointEntry);
       await tester.pumpAndSettle();
       final dialog = find.byType(AlertDialog);
       expect(dialog, findsOneWidget);
