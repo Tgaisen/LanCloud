@@ -11,19 +11,19 @@
 #   5. --live 是可选实时输出模式；默认仍缓存并只打印结论与末尾，避免日志膨胀。
 #
 # 用法：tools\agent.cmd <动词> [参数...]
-#   analyze [文件...]   有未提交改动就只分析这些文件，否则全量
-#   test    [文件...]   按未提交改动推断受影响的测试文件，推断不出则全量；默认 4 路并发
-#   coverage [文件...] 跑覆盖率并生成 coverage\lcov.info；默认全量、4 路并发
+#   analyze [文件...]   有未提交改动就只分析这些文件，否则全量（冷缓存约 1 分钟）
+#   test    [文件...]   推断受影响测试；全量参考 4–8 分钟，默认 4 路并发
+#   coverage [文件...] 生成 coverage\lcov.info；全量参考 6–8 分钟，默认 4 路并发
 #   LANCLOUD_TEST_CONCURRENCY 可覆盖 test / coverage 并发数（正整数）
 #   golden-update      更新 test\golden 下的 golden 基准图
-#   integration-test [设备] 运行 integration_test，默认 Windows 桌面
+#   integration-test [设备] 运行 integration_test，默认 Windows 桌面（约 1–3 分钟）
 #   format  [目录...]   格式化 Dart 代码，默认 lib test integration_test tool
 #   gen-l10n           生成本地化代码
 #   pub-get             pub get（需要联网，会被沙箱拦，属预期）
-#   build-android [参数] 默认 --debug 并拆 ABI；--install 构建后安装，--universal 不拆
-#   build-windows [参数] 直接编译 Windows 应用，默认 --debug
-#   package-android     正式拆 ABI 构建并校验 release 签名
-#   package-windows     正式构建 Windows x64 便携版
+#   build-android [参数] 默认 --debug 并拆 ABI；构建可能数分钟
+#   build-windows [参数] 直接编译 Windows 应用，默认 --debug；可能数分钟
+#   package-android     正式拆 ABI 构建并校验 release 签名；可能数分钟
+#   package-windows     正式构建 Windows x64 便携版；可能数分钟
 #   install-build-android   把 build 目录中匹配设备 ABI 的 APK 装到设备
 #   install-package-android 把 outputs 中匹配设备 ABI 的 APK 装到设备
 #   logcat              拉最近 500 行并筛 flutter 相关
@@ -453,7 +453,7 @@ switch ($Verb) {
       Write-Output "增量分析 $($targets.Count) 个文件"
       Invoke-Flutter -FlutterArgs (@('analyze', '--fatal-infos', '--no-pub') + $targets) -OnlyIssues -Tail 2
     } else {
-      Write-Output '无未提交的 lib 改动，跑全量（冷缓存约 1 分钟）'
+      Write-Output '无未提交的 lib 改动，跑全量（冷缓存约 1 分钟；热缓存通常更快）'
       Invoke-Flutter -FlutterArgs @('analyze', '--fatal-infos', '--no-pub') -OnlyIssues -Tail 2
     }
   }
@@ -471,7 +471,7 @@ switch ($Verb) {
     if ($targets.Count -gt 60) {
       $batchSize = 24
       $batchCount = [int][Math]::Ceiling($targets.Count / [double]$batchSize)
-      Write-Output "受影响测试文件较多（$($targets.Count) 个），分 $batchCount 批运行（并发 $concurrency）"
+      Write-Output "受影响测试文件较多（$($targets.Count) 个），分 $batchCount 批运行（并发 $concurrency；耗时随范围变化，可能数分钟）"
       for ($batchIndex = 0; $batchIndex -lt $batchCount; $batchIndex++) {
         $start = $batchIndex * $batchSize
         $end = [Math]::Min($start + $batchSize, $targets.Count)
@@ -490,7 +490,7 @@ switch ($Verb) {
         -Tail 16 `
         -FailureDetails
     } else {
-      Write-Output "推断不出受影响的测试文件，跑全量（并发 $concurrency）"
+      Write-Output "推断不出受影响的测试文件，跑全量（并发 $concurrency；参考约 4–8 分钟，受缓存与并发影响）"
       Invoke-Flutter `
         -FlutterArgs @('test', '--no-pub', "--concurrency=$concurrency") `
         -Tail 16 `
@@ -506,9 +506,9 @@ switch ($Verb) {
     }
     $targets = @($Rest | Where-Object { $_ })
     if ($targets.Count -gt 0) {
-      Write-Output "生成 $($targets.Count) 个测试文件的覆盖率（并发 $concurrency）"
+      Write-Output "生成 $($targets.Count) 个测试文件的覆盖率（并发 $concurrency；耗时随范围变化）"
     } else {
-      Write-Output "生成全量测试覆盖率（并发 $concurrency）"
+      Write-Output "生成全量测试覆盖率（并发 $concurrency；参考约 6–8 分钟，受缓存与并发影响）"
     }
     Invoke-Flutter `
       -FlutterArgs (@('test', '--no-pub', "--concurrency=$concurrency", '--coverage') + $targets) `
@@ -529,6 +529,11 @@ switch ($Verb) {
   'integration-test' {
     $device = ($Rest | Where-Object { $_ -and $_.Trim() } | Select-Object -First 1)
     if ([string]::IsNullOrWhiteSpace($device)) { $device = 'windows' }
+    if ($device.Trim().ToLowerInvariant() -eq 'windows') {
+      Write-Output '运行 Windows 桌面集成测试（参考约 1–3 分钟；首次编译或清理后可能更久）'
+    } else {
+      Write-Output "运行 $device 集成测试（耗时取决于构建与设备安装，可能数分钟）"
+    }
     Invoke-Flutter `
       -FlutterArgs @('test', '--no-pub', 'integration_test', '-d', $device) `
       -Tail 20 `
@@ -554,6 +559,9 @@ switch ($Verb) {
     $buildArgs = @(Resolve-AndroidBuildArgs -Arguments $rawArgs)
     $buildArgs = @(Add-BuildTimeArg -Arguments $buildArgs)
     $buildStartedAt = Get-Date
+    if (!$showHelp) {
+      Write-Output '开始 Android 构建（可能数分钟；首次构建、Release 与多 ABI 更久）'
+    }
     # Flutter 3.50 的 --no-pub release 构建会排除 dev dependency 插件，
     # 却可能保留带 integration_test 的旧 registrant。配置阶段必须允许 Flutter
     # 执行平台工具生成；实际 APK 构建仍使用 --no-pub。
@@ -573,12 +581,18 @@ switch ($Verb) {
   'build-windows' {
     $buildArgs = @(Resolve-BuildArgs -Arguments $Rest)
     $buildArgs = @(Add-BuildTimeArg -Arguments $buildArgs)
+    if ($buildArgs -notcontains '--help' -and $buildArgs -notcontains '-h') {
+      Write-Output '开始 Windows 构建（参考约 1–3 分钟；受缓存与构建模式影响）'
+    }
     Invoke-Flutter -FlutterArgs (@('build', 'windows', '--no-pub') + $buildArgs) -Tail 20 -FailureDetails
   }
   'package-android' {
     $scriptArgs = @($Rest | Where-Object { $_ })
     if ($scriptArgs -notcontains '-SkipPubGet') {
       $scriptArgs += '-SkipPubGet'
+    }
+    if ($scriptArgs -notcontains '-DryRun') {
+      Write-Output '开始 Android 正式打包（含校验与签名检查；可能数分钟）'
     }
     Invoke-ProjectScript `
       -Path (Join-Path $tools 'release\build_android.ps1') `
@@ -588,6 +602,9 @@ switch ($Verb) {
     $scriptArgs = @($Rest | Where-Object { $_ })
     if ($scriptArgs -notcontains '-SkipPubGet') {
       $scriptArgs += '-SkipPubGet'
+    }
+    if ($scriptArgs -notcontains '-DryRun') {
+      Write-Output '开始 Windows 正式打包（含构建与便携版压缩；可能数分钟）'
     }
     Invoke-ProjectScript `
       -Path (Join-Path $tools 'release\build_windows.ps1') `
