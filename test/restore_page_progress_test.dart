@@ -168,6 +168,15 @@ void main() {
     expect(find.text('解锁加密备份'), findsNothing);
     expect(find.byType(M3eLinearProgressIndicator), findsNothing);
     expect(find.text('恢复凭据与数据'), findsOneWidget);
+    // 预览阶段的主次操作同样走 MD3E 按钮组件，仅配色 / 强调层级不同。
+    expect(
+      tester.widget<M3eButton>(find.widgetWithText(M3eButton, '恢复凭据与数据')).style,
+      M3EButtonStyle.filled,
+    );
+    expect(
+      tester.widget<M3eButton>(find.widgetWithText(M3eButton, '仅恢复数据')).style,
+      M3EButtonStyle.outlined,
+    );
     expect(auth.calls, 0);
 
     await tester.tap(find.text('恢复凭据与数据'));

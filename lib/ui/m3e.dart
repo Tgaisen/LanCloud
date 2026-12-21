@@ -1979,6 +1979,208 @@ class _M3eIconButtonState extends State<M3eIconButton>
   }
 }
 
+/// MD3E 文本按钮（Small 档）：引导页的主要 / 次要操作统一使用它。
+///
+/// 尺寸与 [M3eIconButton] 同为 Small 档：40dp 可视容器 + 48dp 触控目标；
+/// 形态沿用同一套规则：
+/// - 静止 = 圆（胶囊，半径取容器半高 20dp）；[selected] 为真时换成方形档
+///   12dp ——「未选中圆 → 选中方」；
+/// - 按下统一形变到 8dp 圆角，松开弹回静止形状；
+/// - 形状动效用 expressive fast spatial 弹簧，系统要求少动效时直接跳变。
+///
+/// 配色按 [style] 取 M3E 按钮角色（filled / tonal / elevated / outlined /
+/// text），禁用态统一压暗；宽度跟随父约束，通常铺满所在的按钮区域。
+class M3eButton extends StatefulWidget {
+  const M3eButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.style = core.M3EButtonStyle.filled,
+    this.selected = false,
+  });
+
+  /// 按钮文案；同时作为读屏名称。
+  final String label;
+
+  /// null = 禁用：不响应点击，按 M3E 禁用态压暗。
+  final VoidCallback? onPressed;
+
+  /// 配色与强调层级。
+  final core.M3EButtonStyle style;
+
+  /// 开关型按钮的选中态：静止形状从胶囊变方形（`selected` 由调用方控制）。
+  final bool selected;
+
+  @override
+  State<M3eButton> createState() => _M3eButtonState();
+}
+
+class _M3eButtonState extends State<M3eButton> with TickerProviderStateMixin {
+  /// Small 档：40dp 可视容器，触控目标补到 48dp（M3E 要求 ≥48dp）。
+  static const double _containerHeight = 40;
+  static const double _targetHeight = 48;
+
+  /// 静止：圆 = CornerFull（半径取容器一半）；选中：方形档 12dp；
+  /// 按下：两种形状统一 8dp（M3E 按钮尺寸表，S 档）。
+  static const double _circleRadius = _containerHeight / 2;
+  static const double _squareRadius = 12;
+  static const double _pressedRadius = 8;
+
+  /// 按下形变（0 = 静止，1 = 按下）与选中形变（0 = 圆，1 = 方）。
+  late final M3eShapeMorph _press = M3eShapeMorph(vsync: this);
+  late final M3eShapeMorph _selection = M3eShapeMorph(
+    vsync: this,
+    morphed: widget.selected,
+  );
+  late final Listenable _repaint = Listenable.merge([
+    _press.controller,
+    _selection.controller,
+  ]);
+
+  @override
+  void didUpdateWidget(covariant M3eButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.onPressed == null) {
+      _press.controller.value = 0;
+    }
+    if (widget.selected != oldWidget.selected) {
+      _selection.setMorphed(context, widget.selected);
+    }
+  }
+
+  @override
+  void dispose() {
+    _press.dispose();
+    _selection.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final enabled = widget.onPressed != null;
+    final palette = _paletteFor(scheme, enabled);
+    return Semantics(
+      label: widget.label,
+      button: true,
+      enabled: enabled,
+      onTap: enabled ? widget.onPressed : null,
+      excludeSemantics: true,
+      child: SizedBox(
+        height: _targetHeight,
+        child: Center(
+          child: AnimatedBuilder(
+            animation: _repaint,
+            builder: (BuildContext context, _) {
+              // 先算当前静止形状（胶囊 ↔ 方形），再叠按下那层
+              final double rest = m3eLerpRadius(
+                _circleRadius,
+                _squareRadius,
+                _selection.value,
+              );
+              final shape = RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(
+                  m3eLerpRadius(rest, _pressedRadius, _press.value),
+                ),
+                side: palette.border ?? BorderSide.none,
+              );
+              return Material(
+                color: palette.background,
+                elevation: palette.elevation,
+                shape: shape,
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: enabled ? widget.onPressed : null,
+                  onHighlightChanged: enabled
+                      ? (pressed) => _press.setMorphed(context, pressed)
+                      : null,
+                  excludeFromSemantics: true,
+                  customBorder: shape,
+                  hoverColor: palette.foreground.withValues(alpha: 0.08),
+                  focusColor: palette.foreground.withValues(alpha: 0.10),
+                  highlightColor: palette.foreground.withValues(alpha: 0.10),
+                  splashColor: palette.foreground.withValues(alpha: 0.10),
+                  child: SizedBox(
+                    height: _containerHeight,
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Text(
+                          widget.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: context.m3eEmphasizedTheme.labelLarge
+                              ?.copyWith(color: palette.foreground),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  _M3eButtonPalette _paletteFor(ColorScheme scheme, bool enabled) {
+    final disabledForeground = scheme.onSurface.withValues(alpha: 0.38);
+    final disabledBackground = scheme.onSurface.withValues(alpha: 0.12);
+    if (!enabled) {
+      final transparent =
+          widget.style == core.M3EButtonStyle.outlined ||
+          widget.style == core.M3EButtonStyle.text;
+      return _M3eButtonPalette(
+        background: transparent ? Colors.transparent : disabledBackground,
+        foreground: disabledForeground,
+        border: widget.style == core.M3EButtonStyle.outlined
+            ? BorderSide(color: disabledBackground, width: 1)
+            : null,
+      );
+    }
+    return switch (widget.style) {
+      core.M3EButtonStyle.filled => _M3eButtonPalette(
+        background: scheme.primary,
+        foreground: scheme.onPrimary,
+      ),
+      core.M3EButtonStyle.tonal => _M3eButtonPalette(
+        background: scheme.secondaryContainer,
+        foreground: scheme.onSecondaryContainer,
+      ),
+      core.M3EButtonStyle.elevated => _M3eButtonPalette(
+        background: scheme.surfaceContainerLow,
+        foreground: scheme.primary,
+        elevation: 1,
+      ),
+      core.M3EButtonStyle.outlined => _M3eButtonPalette(
+        background: Colors.transparent,
+        foreground: scheme.primary,
+        border: BorderSide(color: scheme.outline, width: 1),
+      ),
+      core.M3EButtonStyle.text => _M3eButtonPalette(
+        background: Colors.transparent,
+        foreground: scheme.primary,
+      ),
+    };
+  }
+}
+
+class _M3eButtonPalette {
+  const _M3eButtonPalette({
+    required this.background,
+    required this.foreground,
+    this.border,
+    this.elevation = 0,
+  });
+
+  final Color background;
+  final Color foreground;
+  final BorderSide? border;
+  final double elevation;
+}
+
 /// ────────────────────────────── 弹出菜单 ──────────────────────────────
 
 /// [showM3eMenu] 里的一项：图标 + 文案 + 选中后返回的值。

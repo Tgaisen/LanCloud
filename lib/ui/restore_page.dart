@@ -620,9 +620,10 @@ class _RestorePageState extends ConsumerState<RestorePage> {
             constraints: const BoxConstraints(maxWidth: 360),
             child: SizedBox(
               width: double.infinity,
-              child: FilledButton(
+              child: M3eButton(
+                label: l10n.restoreConnect,
+                style: M3EButtonStyle.filled,
                 onPressed: _busy ? null : _connectCloud,
-                child: Text(l10n.restoreConnect),
               ),
             ),
           ),
@@ -667,19 +668,22 @@ class _RestorePageState extends ConsumerState<RestorePage> {
         ),
         const SizedBox(height: 20),
         if (preview.hasSensitiveData) ...[
-          FilledButton(
+          M3eButton(
+            label: l10n.restoreCredentialsAndData,
+            style: M3EButtonStyle.filled,
             onPressed: _busy ? null : () => _restore(includeAccounts: true),
-            child: Text(l10n.restoreCredentialsAndData),
           ),
           const SizedBox(height: 8),
-          OutlinedButton(
+          M3eButton(
+            label: l10n.restoreOnlyData,
+            style: M3EButtonStyle.outlined,
             onPressed: _busy ? null : () => _restore(includeAccounts: false),
-            child: Text(l10n.restoreOnlyData),
           ),
         ] else
-          FilledButton(
+          M3eButton(
+            label: l10n.restoreData,
+            style: M3EButtonStyle.filled,
             onPressed: _busy ? null : () => _restore(includeAccounts: false),
-            child: Text(l10n.restoreData),
           ),
       ],
     );

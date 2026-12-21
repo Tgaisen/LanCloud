@@ -169,6 +169,11 @@ void main() {
     expect(find.byType(TextField), findsNWidgets(4));
     expect(find.text('备份密码'), findsNothing);
     expect(find.text('连接并查找备份'), findsOneWidget);
+    // 后续引导页的主要操作也使用统一的 MD3E 按钮组件。
+    expect(
+      tester.widget<M3eButton>(find.widgetWithText(M3eButton, '连接并查找备份')).style,
+      M3EButtonStyle.filled,
+    );
     expect(find.text('建议使用 HTTPS，避免 WebDAV 密码在不安全连接中传输。'), findsNothing);
   });
 

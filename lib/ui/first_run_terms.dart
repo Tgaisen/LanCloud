@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../core/agreements.dart';
 import '../l10n/l10n.dart';
+import 'app_icons.dart';
 import 'legal_dialog.dart';
 import 'm3e.dart';
 import 'system_ui.dart';
@@ -127,14 +128,12 @@ class _FirstRunTermsState extends State<FirstRunTerms> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: align,
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(20),
-          child: Image.asset(
-            'assets/images/logo/app_icon.png',
-            width: 88,
-            height: 88,
-            excludeFromSemantics: true,
-          ),
+        // 与「开始使用」页同一套主视觉：MD3E 形状图标框 + 标题 + 副标题。
+        const M3eShapedIcon(
+          icon: Icons.waving_hand,
+          size: 88,
+          iconSize: 44,
+          shape: Shapes.c4SidedCookie,
         ),
         const SizedBox(height: 20),
         Text(
@@ -176,6 +175,8 @@ class _FirstRunTermsState extends State<FirstRunTerms> {
                 ? const BoxConstraints(maxWidth: 400)
                 : const BoxConstraints(),
             child: Row(
+              // 收缩到内容实际宽度，让复选框与协议文案整体居中。
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // 只有 Checkbox 本身响应勾选；正文与链接各有独立点击语义。
@@ -245,19 +246,29 @@ class _FirstRunTermsState extends State<FirstRunTerms> {
             constraints: const BoxConstraints(maxWidth: _buttonMaxWidth),
             child: SizedBox(
               width: double.infinity,
-              child: FilledButton(
+              child: M3eButton(
+                label: l10n.agreeAndContinue,
+                style: M3EButtonStyle.filled,
+                // 勾选协议 = 选中态：未选中圆形 → 选中方形。
+                selected: _agreed,
                 onPressed: _agreed && !_busy ? _continue : null,
-                child: Text(l10n.agreeAndContinue),
               ),
             ),
           ),
         ),
         const SizedBox(height: 4),
-        TextButton(
-          onPressed: _busy ? null : () => SystemNavigator.pop(),
-          child: Text(
-            l10n.disagreeAndExit,
-            style: TextStyle(color: scheme.onSurfaceVariant),
+        Align(
+          alignment: Alignment.center,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _buttonMaxWidth),
+            child: SizedBox(
+              width: double.infinity,
+              child: M3eButton(
+                label: l10n.disagreeAndExit,
+                style: M3EButtonStyle.tonal,
+                onPressed: _busy ? null : () => SystemNavigator.pop(),
+              ),
+            ),
           ),
         ),
       ],

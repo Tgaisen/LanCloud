@@ -198,6 +198,7 @@ class Icons {
   static const IconData visibility = Symbols.visibility;
   static const IconData visibility_off = Symbols.visibility_off;
   static const IconData view_list = Symbols.view_list;
+  static const IconData waving_hand = Symbols.waving_hand;
   static const IconData wifi_off = Symbols.wifi_off;
   static const IconData window_outlined = Symbols.window;
 }

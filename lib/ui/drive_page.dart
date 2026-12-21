@@ -353,8 +353,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
   final Set<String> _pulsingFiles = {};
   final Set<String> _pulsingFolders = {};
   bool _directorySwitching = false;
-  int _enterFolderCount = 1;
-  int _enterFileCount = 1;
+  int _enterItemCount = 1;
 
   final ScrollController _scroll = ScrollController();
   final ScrollController _previewScroll = ScrollController();
@@ -1115,10 +1114,13 @@ class _DrivePageState extends ConsumerState<DrivePage>
 
   /// 内容就绪：只有联网取得的新快照才播放一次错峰出现动画。
   void _playEnterAnimation({required bool animate}) {
-    // 在本次动画开始时固定分组数量。自动补页可能紧接着追加条目；
+    // 在本次动画开始时固定整张列表的条目总数（文件夹 + 文件按同一套顺序
+    // 连续错峰）。自动补页可能紧接着追加条目；
     // 继续用新总数重算步长会让正在播放的条目突然跳变。
-    _enterFolderCount = math.max(1, _folders.length);
-    _enterFileCount = math.max(1, _files.length);
+    _enterItemCount = math.max(
+      1,
+      _visibleFolders.length + _visibleFiles.length,
+    );
     if (!animate || !_animationsEnabled) {
       _enterAnim.value = 1;
       return;
@@ -4884,7 +4886,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
             itemBuilder: (context, index) => _folderItem(
               folders[index],
               index,
-              itemCount: _enterFolderCount,
+              itemCount: _enterItemCount,
               grid: true,
               animate: animate,
             ),
@@ -4903,8 +4905,8 @@ class _DrivePageState extends ConsumerState<DrivePage>
             itemCount: files.length,
             itemBuilder: (context, index) => _fileItem(
               files[index],
-              index,
-              itemCount: _enterFileCount,
+              folderCount + index,
+              itemCount: _enterItemCount,
               grid: true,
               animate: animate,
             ),
@@ -4927,14 +4929,14 @@ class _DrivePageState extends ConsumerState<DrivePage>
                 ? _folderItem(
                     folders[index],
                     index,
-                    itemCount: _enterFolderCount,
+                    itemCount: _enterItemCount,
                     grid: false,
                     animate: animate,
                   )
                 : _fileItem(
                     files[index - folderCount],
-                    index - folderCount,
-                    itemCount: _enterFileCount,
+                    index,
+                    itemCount: _enterItemCount,
                     grid: false,
                     animate: animate,
                   ),

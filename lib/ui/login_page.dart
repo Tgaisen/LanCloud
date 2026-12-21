@@ -285,8 +285,8 @@ class LoginPage extends ConsumerWidget {
           ? CrossAxisAlignment.start
           : CrossAxisAlignment.center,
       children: [
-        // 欢迎页已经展示过应用 Logo；这里用 MD3E 形状图标框直接表达
-        // “开始使用”的动作，不再重复品牌图。
+        // 与欢迎页的 Waving Hand 同一套 MD3E 形状图标框布局，这里用 login
+        // 图标直接表达“开始使用”的动作。
         const M3eShapedIcon(
           icon: Icons.login,
           size: 88,

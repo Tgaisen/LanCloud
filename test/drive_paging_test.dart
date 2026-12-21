@@ -84,6 +84,58 @@ class _FakeClient extends LanzouClient {
   }
 }
 
+/// 同时包含文件夹与文件的目录：验证切换目录时整张列表按同一套错峰顺序出现。
+class _MixedDirectoryClient extends LanzouClient {
+  _MixedDirectoryClient() : super(uid: '1');
+
+  @override
+  Future<({List<LzFolder> folders, List<PathNode> path})> listFolders(
+    String folderId, {
+    CancelToken? cancelToken,
+  }) async {
+    if (folderId == '-1') {
+      return (
+        folders: [
+          LzFolder(id: 'folder-a', name: 'folder-a', desc: ''),
+          LzFolder(id: 'folder-b', name: 'folder-b', desc: ''),
+          LzFolder(id: 'folder-c', name: 'folder-c', desc: ''),
+          LzFolder(id: 'sub', name: '子目录', desc: ''),
+        ],
+        path: const <PathNode>[],
+      );
+    }
+    return (
+      folders: const <LzFolder>[],
+      path: [PathNode(id: folderId, name: '子目录')],
+    );
+  }
+
+  @override
+  Future<({List<LzFile> files, bool hasMore})> listFilesPage(
+    String folderId,
+    int page, {
+    CancelToken? cancelToken,
+  }) async {
+    if (folderId == '-1') {
+      return (
+        files: [
+          LzFile(id: 'file-a', name: 'file-a.zip', size: '1 M', time: ''),
+          LzFile(id: 'file-b', name: 'file-b.zip', size: '1 M', time: ''),
+          LzFile(id: 'file-c', name: 'file-c.zip', size: '1 M', time: ''),
+        ],
+        hasMore: false,
+      );
+    }
+    return (
+      files: [
+        LzFile(id: 'f0', name: 'f0.zip', size: '1 M', time: ''),
+        LzFile(id: 'f1', name: 'f1.zip', size: '1 M', time: ''),
+      ],
+      hasMore: false,
+    );
+  }
+}
+
 /// 第一页足够长、且服务端明确还有下一页；搜索期间不应再补页。
 class _IncompleteSearchClient extends LanzouClient {
   _IncompleteSearchClient() : super(uid: '1');
@@ -299,8 +351,9 @@ List<Override> _overrides(
 void main() {
   testWidgets('联网取得新目录时播放入场动画', (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
-    final client = _FakeClient();
+    final client = _MixedDirectoryClient();
     final app = _FakeApp();
+    app.environment.cachePageSettings.store.gridView = false;
     final manager = buildTransferManagerForEnvironment(app.environment);
     addTearDown(app.dispose);
     tester.view.devicePixelRatio = 1.0;
@@ -320,22 +373,27 @@ void main() {
     );
     await tester.pump();
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
 
-    expect(find.text('子目录'), findsOneWidget);
-    final opacities = tester
+    double minOpacity(Finder item) => tester
         .widgetList<Opacity>(
-          find.ancestor(of: find.text('子目录'), matching: find.byType(Opacity)),
+          find.descendant(of: item, matching: find.byType(Opacity)),
         )
-        .map((widget) => widget.opacity);
-    expect(opacities, contains(lessThan(1)));
+        .map((widget) => widget.opacity)
+        .reduce((a, b) => a < b ? a : b);
+    final folder = find.byKey(const ValueKey('-1-f-folder-a'));
+    final file = find.byKey(const ValueKey('-1-l-file-a'));
+    expect(folder, findsOneWidget);
+    expect(file, findsOneWidget);
+    final folderOpacity = minOpacity(folder);
+    final fileOpacity = minOpacity(file);
+    expect(folderOpacity, lessThan(1));
+    // 文件夹与文件共用同一套错峰索引：文件排在文件夹之后，不从 0 重新开始。
+    expect(fileOpacity, lessThan(folderOpacity));
 
     await tester.pumpAndSettle();
-    final settled = tester
-        .widgetList<Opacity>(
-          find.ancestor(of: find.text('子目录'), matching: find.byType(Opacity)),
-        )
-        .map((widget) => widget.opacity);
-    expect(settled, everyElement(1.0));
+    expect(minOpacity(folder), 1);
+    expect(minOpacity(file), 1);
   });
 
   Future<void> openLoadAllRemaining(WidgetTester tester) async {
@@ -560,7 +618,7 @@ void main() {
   });
 
   testWidgets('返回已有缓存的上一级时播放入场动画', (tester) async {
-    final client = _FakeClient();
+    final client = _MixedDirectoryClient();
     final app = _FakeApp();
     app.environment.settingsState.store.recentLimit = 0;
     final manager = buildTransferManagerForEnvironment(app.environment);
@@ -589,24 +647,30 @@ void main() {
     // 点路径栏的根目录回到上一级；父目录已经有缓存，仍应单独播一次入场。
     await tester.tap(find.text('根目录'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 190));
+    // 先完成旧目录淡出 / 切换（170ms），再进入新列表入场动画。
+    await tester.pump(const Duration(milliseconds: 180));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
 
-    final folder = find.byKey(const ValueKey('-1-f-sub'));
-    expect(folder, findsOneWidget);
-    final opacities = tester
+    double minOpacity(Finder item) => tester
         .widgetList<Opacity>(
-          find.descendant(of: folder, matching: find.byType(Opacity)),
+          find.descendant(of: item, matching: find.byType(Opacity)),
         )
-        .map((widget) => widget.opacity);
-    expect(opacities, contains(lessThan(1)));
+        .map((widget) => widget.opacity)
+        .reduce((a, b) => a < b ? a : b);
+    final folder = find.byKey(const ValueKey('-1-f-sub'));
+    final file = find.byKey(const ValueKey('-1-l-file-a'));
+    expect(folder, findsOneWidget);
+    expect(file, findsOneWidget);
+    final folderOpacity = minOpacity(folder);
+    final fileOpacity = minOpacity(file);
+    expect(folderOpacity, lessThan(1));
+    // 网格模式下文件夹与文件也共用一套顺序，不再各播各的。
+    expect(fileOpacity, lessThan(folderOpacity));
 
     await tester.pumpAndSettle();
-    final settled = tester
-        .widgetList<Opacity>(
-          find.descendant(of: folder, matching: find.byType(Opacity)),
-        )
-        .map((widget) => widget.opacity);
-    expect(settled, everyElement(1.0));
+    expect(minOpacity(folder), 1);
+    expect(minOpacity(file), 1);
   });
 
   testWidgets('目录加载中返回会取消请求并回到上一级', (tester) async {

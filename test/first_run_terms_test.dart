@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
+import 'package:lancloud/ui/app_icons.dart' as app_icons;
 import 'package:lancloud/ui/first_run_terms.dart';
+import 'package:lancloud/ui/m3e.dart';
 import 'package:lancloud/ui/system_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -59,7 +61,17 @@ void main() {
       tester.getSize(find.byType(SingleChildScrollView)),
       const Size(400, 800),
     );
-    expect(tester.getTopLeft(find.byType(Image)).dy, greaterThanOrEqualTo(120));
+    final iconBox = tester.widget<M3eShapedIcon>(find.byType(M3eShapedIcon));
+    expect(
+      tester.getTopLeft(find.byType(M3eShapedIcon)).dy,
+      greaterThanOrEqualTo(120),
+    );
+    // 与「开始使用」页同一套 MD3E 主视觉，图标换成 Waving Hand。
+    expect(iconBox.size, 88);
+    expect(iconBox.iconSize, 44);
+    expect(iconBox.icon, app_icons.Icons.waving_hand);
+    expect(iconBox.shape, Shapes.c4SidedCookie);
+    expect(find.byType(Image), findsNothing);
   });
 
   testWidgets('欢迎页的导航栏也沉浸：透明、不加系统遮罩、图标随主题', (tester) async {
@@ -126,17 +138,42 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final next = find.widgetWithText(FilledButton, '下一步');
-    expect(tester.widget<FilledButton>(next).onPressed, isNull);
-    // 大屏只约束操作宽度，不把按钮拉成整屏宽。
-    expect(tester.getSize(next).width, lessThanOrEqualTo(360));
+    final next = find.widgetWithText(M3eButton, '下一步');
+    final exit = find.widgetWithText(M3eButton, '不同意并退出');
+    expect(next, findsOneWidget);
+    expect(exit, findsOneWidget);
+    // 两个按钮统一尺寸，只通过颜色区分主次。
+    expect(tester.getSize(next), const Size(360, 48));
+    expect(tester.getSize(exit), const Size(360, 48));
+    expect(tester.widget<M3eButton>(next).onPressed, isNull);
+    expect(tester.widget<M3eButton>(next).selected, isFalse);
+    expect(tester.widget<M3eButton>(exit).onPressed, isNotNull);
+    expect(tester.widget<M3eButton>(next).style, M3EButtonStyle.filled);
+    expect(tester.widget<M3eButton>(exit).style, M3EButtonStyle.tonal);
+
+    Material materialOf(Finder button) => tester.widget<Material>(
+      find.descendant(of: button, matching: find.byType(Material)).first,
+    );
+    double radiusOf(Finder button) {
+      final shape = materialOf(button).shape! as RoundedRectangleBorder;
+      return shape.borderRadius.resolve(TextDirection.ltr).topLeft.x;
+    }
+
+    final scheme = Theme.of(tester.element(next)).colorScheme;
+    // 未选中 / 未按下：胶囊形（半径 20dp），配色不同。
+    expect(radiusOf(next), moreOrLessEquals(20, epsilon: 0.5));
+    expect(radiusOf(exit), moreOrLessEquals(20, epsilon: 0.5));
+    expect(materialOf(next).color, isNot(materialOf(exit).color));
+    expect(materialOf(next).color, isNot(scheme.primary));
+    expect(materialOf(exit).color, scheme.secondaryContainer);
 
     final checkbox = find.byType(Checkbox);
     expect(find.byType(CheckboxListTile), findsNothing);
     final consentRow = find
         .ancestor(of: checkbox, matching: find.byType(Row))
         .first;
-    expect(tester.getSize(consentRow).width, lessThanOrEqualTo(400));
+    // 复选框与协议文案收缩到实际内容宽度后整体居中，不再铺满 400dp 而偏左。
+    expect(tester.getSize(consentRow).width, lessThan(380));
     expect(
       tester.getCenter(consentRow).dx,
       closeTo(tester.getCenter(next).dx, 1),
@@ -149,7 +186,28 @@ void main() {
 
     await tester.tap(checkbox);
     await tester.pumpAndSettle();
-    expect(tester.widget<FilledButton>(next).onPressed, isNotNull);
+    expect(tester.widget<M3eButton>(next).onPressed, isNotNull);
+    expect(tester.widget<M3eButton>(next).selected, isTrue);
+    // 勾选协议后「下一步」从未选中圆形形变到选中方形（12dp）。
+    expect(radiusOf(next), moreOrLessEquals(12, epsilon: 0.5));
+    expect(materialOf(next).color, scheme.primary);
+
+    // 按下统一形变到 8dp 方角，松开弹回各自的静止形状。
+    final nextPress = await tester.press(next);
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(radiusOf(next), lessThan(12));
+    await nextPress.cancel();
+    await tester.pumpAndSettle();
+    expect(radiusOf(next), moreOrLessEquals(12, epsilon: 0.5));
+
+    final exitPress = await tester.press(exit);
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(radiusOf(exit), lessThan(20));
+    await exitPress.cancel();
+    await tester.pumpAndSettle();
+    expect(radiusOf(exit), moreOrLessEquals(20, epsilon: 0.5));
 
     await tester.tap(next);
     await tester.pumpAndSettle();
