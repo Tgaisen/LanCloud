@@ -163,6 +163,8 @@ String mcpStatusLabel(AppLocalizations l10n, McpServerController controller) {
       McpServerError.notificationPermission =>
         l10n.mcpErrorNotificationPermission,
       McpServerError.foregroundService => l10n.mcpErrorForegroundService,
+      McpServerError.localNetworkPermission =>
+        l10n.mcpErrorLocalNetworkPermission,
       null => l10n.mcpStatusError,
     };
   }

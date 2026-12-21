@@ -14,6 +14,7 @@ import 'mcp/lanzou_mcp_drive_gateway.dart';
 import 'mcp/mcp_drive_service.dart';
 import 'mcp/mcp_drive_write_service.dart';
 import 'mcp/mcp_foreground_service.dart';
+import 'mcp/mcp_lan_permission.dart';
 import 'mcp/mcp_sensitive_access_service.dart';
 import 'mcp/mcp_server_controller.dart';
 import 'navigation_appearance_settings_state.dart';
@@ -122,6 +123,9 @@ final class AppEnvironment {
         ? AndroidMcpForegroundService(
             language: () => languageClipboardSettings.language,
           )
+        : null,
+    lanPermission: PlatformCapabilities.current.supportsMcpForegroundService
+        ? const AppPermissionsMcpLanPermission()
         : null,
     language: () => languageClipboardSettings.language,
   );

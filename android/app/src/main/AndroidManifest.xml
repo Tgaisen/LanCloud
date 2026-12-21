@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- 监听默认网络切换，及时刷新 MCP 局域网监听地址与 Host 白名单 -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <!-- Android 17（targetSdk 37）起访问局域网（如局域网内的 WebDAV）需要该运行时权限 -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>

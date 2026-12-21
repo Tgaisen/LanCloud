@@ -10,8 +10,11 @@ final class _RecordingTransport implements McpForegroundServiceTransport {
   bool requestResult = true;
   bool running = false;
   Object? startError;
+  Object? monitoringError;
   final List<Map<String, Object?>> starts = [];
   int stopCalls = 0;
+  bool monitoring = false;
+  void Function()? networkCallback;
 
   @override
   Future<bool?> checkNotificationPermission() async => permission;
@@ -21,6 +24,18 @@ final class _RecordingTransport implements McpForegroundServiceTransport {
 
   @override
   Future<bool?> isRunning() async => running;
+
+  @override
+  void setNetworkChangeCallback(void Function()? callback) {
+    networkCallback = callback;
+  }
+
+  @override
+  Future<void> setNetworkMonitoring(bool enabled) async {
+    final error = monitoringError;
+    if (error != null) throw error;
+    monitoring = enabled;
+  }
 
   @override
   Future<void> start(Map<String, Object?> arguments) async {
@@ -118,5 +133,23 @@ void main() {
         ),
       ),
     );
+  });
+
+  test('Android 网络变化回调经前台服务适配器转发并可取消监听', () async {
+    final transport = _RecordingTransport();
+    final service = AndroidMcpForegroundService(
+      language: () => 'zh',
+      transport: transport,
+    );
+    var changes = 0;
+
+    await service.setNetworkChangeListener(() => changes += 1);
+    expect(transport.monitoring, isTrue);
+    transport.networkCallback?.call();
+    expect(changes, 1);
+
+    await service.setNetworkChangeListener(null);
+    expect(transport.monitoring, isFalse);
+    expect(transport.networkCallback, isNull);
   });
 }

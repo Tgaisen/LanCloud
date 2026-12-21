@@ -30,6 +30,7 @@ void main() {
           dynamicColorSource: DynamicColorSource.wallpaper,
           updateArtifact: UpdateArtifact.androidApk,
           supportsMcpServer: true,
+          supportsMcpLanAccess: true,
           supportsMcpForegroundService: true,
         ),
       );

@@ -32,6 +32,9 @@ abstract interface class McpForegroundService {
   Future<void> stop();
 
   Future<bool> isRunning();
+
+  /// 监听默认网络变化；传 null 时取消监听。
+  Future<void> setNetworkChangeListener(void Function()? listener);
 }
 
 /// `lancloud/mcp_service` 的窄传输接口，便于测试平台适配器。
@@ -45,6 +48,10 @@ abstract interface class McpForegroundServiceTransport {
   Future<void> stop();
 
   Future<bool?> isRunning();
+
+  void setNetworkChangeCallback(void Function()? callback);
+
+  Future<void> setNetworkMonitoring(bool enabled);
 }
 
 final class _MethodChannelMcpForegroundServiceTransport
@@ -70,6 +77,23 @@ final class _MethodChannelMcpForegroundServiceTransport
 
   @override
   Future<bool?> isRunning() => _channel.invokeMethod<bool>('isRunning');
+
+  @override
+  void setNetworkChangeCallback(void Function()? callback) {
+    _channel.setMethodCallHandler(
+      callback == null
+          ? null
+          : (call) async {
+              if (call.method == 'networkChanged') callback();
+            },
+    );
+  }
+
+  @override
+  Future<void> setNetworkMonitoring(bool enabled) =>
+      _channel.invokeMethod<void>(
+        enabled ? 'watchNetworkChanges' : 'unwatchNetworkChanges',
+      );
 }
 
 /// Android 端 MCP 前台服务适配器。
@@ -85,6 +109,7 @@ final class AndroidMcpForegroundService implements McpForegroundService {
 
   final String Function() language;
   final McpForegroundServiceTransport _transport;
+  void Function()? _networkListener;
 
   @override
   Future<bool> hasPermission() async {
@@ -172,6 +197,31 @@ final class AndroidMcpForegroundService implements McpForegroundService {
         error,
       );
     } on MissingPluginException catch (error) {
+      throw McpForegroundServiceException(
+        McpForegroundServiceFailure.unavailable,
+        error,
+      );
+    }
+  }
+
+  @override
+  Future<void> setNetworkChangeListener(void Function()? listener) async {
+    _networkListener = listener;
+    _transport.setNetworkChangeCallback(
+      listener == null ? null : () => _networkListener?.call(),
+    );
+    try {
+      await _transport.setNetworkMonitoring(listener != null);
+    } on PlatformException catch (error) {
+      _networkListener = null;
+      _transport.setNetworkChangeCallback(null);
+      throw McpForegroundServiceException(
+        McpForegroundServiceFailure.unavailable,
+        error,
+      );
+    } on MissingPluginException catch (error) {
+      _networkListener = null;
+      _transport.setNetworkChangeCallback(null);
       throw McpForegroundServiceException(
         McpForegroundServiceFailure.unavailable,
         error,

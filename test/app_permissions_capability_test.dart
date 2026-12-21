@@ -10,6 +10,7 @@ class _FakeSystemSettingsTransport implements SystemSettingsTransport {
   };
   bool? installResult = true;
   bool? batteryResult = true;
+  bool? localNetworkCheckResult = true;
   bool? localNetworkResult = true;
   bool? appSettingsResult = true;
   bool? defaultLinkResult = true;
@@ -35,6 +36,13 @@ class _FakeSystemSettingsTransport implements SystemSettingsTransport {
     calls.add('battery');
     _throwIfNeeded();
     return batteryResult;
+  }
+
+  @override
+  Future<bool?> checkLocalNetworkPermission() async {
+    calls.add('checkLocalNetwork');
+    _throwIfNeeded();
+    return localNetworkCheckResult;
   }
 
   @override
@@ -89,6 +97,7 @@ void main() {
       );
       expect(await permissions.openInstallSettings(), isTrue);
       expect(await permissions.requestBattery(), isTrue);
+      expect(await permissions.hasLocalNetworkPermission(), isTrue);
       expect(await permissions.requestLocalNetwork(), isTrue);
       expect(await permissions.openAppSettings(), isTrue);
       expect(await permissions.openDefaultLinkSettings(), isTrue);
@@ -96,6 +105,7 @@ void main() {
         'status',
         'install',
         'battery',
+        'checkLocalNetwork',
         'localNetwork',
         'appSettings',
         'defaultLinks',
@@ -118,6 +128,7 @@ void main() {
         expect(await permissions.requestBattery(), isFalse);
         expect(await permissions.openAppSettings(), isFalse);
         expect(await permissions.openDefaultLinkSettings(), isFalse);
+        expect(await permissions.hasLocalNetworkPermission(), isTrue);
         expect(transport.calls, isEmpty, reason: name);
       }
     });
@@ -129,12 +140,15 @@ void main() {
         capabilities: PlatformCapabilities.android,
         transport: transport,
       );
+      expect(await permissions.hasLocalNetworkPermission(), isTrue);
       expect(await permissions.requestLocalNetwork(), isTrue);
 
       transport.error = MissingPluginException();
+      expect(await permissions.hasLocalNetworkPermission(), isTrue);
       expect(await permissions.requestLocalNetwork(), isTrue);
 
       transport.error = PlatformException(code: 'denied');
+      expect(await permissions.hasLocalNetworkPermission(), isFalse);
       expect(await permissions.requestLocalNetwork(), isFalse);
     });
 

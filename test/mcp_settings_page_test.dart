@@ -366,12 +366,13 @@ void main() {
     expect(find.text('打开工具列表'), findsOneWidget);
   });
 
-  testWidgets('Android 设置页隐藏局域网开关并展示权限与前台服务错误', (tester) async {
+  testWidgets('Android 设置页展示局域网开关、通知权限与前台服务错误', (tester) async {
     final gateway = FakeMcpDriveGateway();
     final reads = McpDriveService(gateway);
     final writes = McpDriveWriteService(gateway: gateway, reads: reads);
     final sensitive = McpSensitiveAccessService(gateway: gateway, reads: reads);
     final foreground = FakeMcpForegroundService(permissionGranted: false);
+    final lanPermission = FakeMcpLanPermission();
     final hosts = <FakeMcpHost>[];
     final controller = McpServerController(
       drive: reads,
@@ -379,8 +380,8 @@ void main() {
       sensitive: sensitive,
       preferences: MemoryMcpPreferencesStore(port: 19002),
       tokens: MemoryMcpTokenStore(),
-      supportsLanAccess: false,
       foregroundService: foreground,
+      lanPermission: lanPermission,
       hostFactory:
           ({
             required port,
@@ -425,8 +426,8 @@ void main() {
       ),
     );
 
-    expect(find.text('允许局域网访问'), findsNothing);
-    expect(find.byIcon(app_icons.Icons.lan), findsNothing);
+    expect(find.text('允许局域网访问'), findsOneWidget);
+    expect(find.byIcon(app_icons.Icons.lan), findsOneWidget);
     expect(
       find.textContaining('adb forward tcp:19002 tcp:19002'),
       findsOneWidget,
@@ -450,13 +451,136 @@ void main() {
     expect(controller.status, McpServerStatus.running);
     expect(foreground.running, isTrue);
     expect(hosts.single.started, isTrue);
-    expect(find.text('仅限本机回环访问 · 点按打开蓝云'), findsNothing);
-    expect(find.text('允许局域网访问'), findsNothing);
+    expect(
+      tester
+          .widget<SwitchListTile>(
+            find.widgetWithText(SwitchListTile, '允许局域网访问'),
+          )
+          .onChanged,
+      isNull,
+    );
 
     foreground.running = false;
     await controller.refreshForegroundState();
     await tester.pumpAndSettle();
     expect(find.text('Android 前台服务未能保持运行，MCP 监听已关闭，请重试启动'), findsOneWidget);
-    expect(find.text('允许局域网访问'), findsNothing);
+    expect(find.text('允许局域网访问'), findsOneWidget);
+  });
+
+  testWidgets('Android 局域网开关复用现有设置并在授权后显示局域网地址', (tester) async {
+    final gateway = FakeMcpDriveGateway();
+    final reads = McpDriveService(gateway);
+    final writes = McpDriveWriteService(gateway: gateway, reads: reads);
+    final sensitive = McpSensitiveAccessService(gateway: gateway, reads: reads);
+    final foreground = FakeMcpForegroundService();
+    final lanPermission = FakeMcpLanPermission(permissionGranted: false);
+    final hosts = <FakeMcpHost>[];
+    final controller = McpServerController(
+      drive: reads,
+      writes: writes,
+      sensitive: sensitive,
+      preferences: MemoryMcpPreferencesStore(port: 19003),
+      tokens: MemoryMcpTokenStore(),
+      foregroundService: foreground,
+      lanPermission: lanPermission,
+      lanAddressResolver: () async => const ['192.168.1.20'],
+      hostFactory:
+          ({
+            required port,
+            required token,
+            required drive,
+            required writes,
+            required sensitive,
+            required access,
+            required language,
+            required onCall,
+          }) {
+            final host = FakeMcpHost(
+              requestedPort: port,
+              token: token,
+              onCall: onCall,
+              allowLanAccess: access.allowLanAccess,
+              lanAddresses: access.lanAddresses,
+            );
+            hosts.add(host);
+            return host;
+          },
+    );
+    addTearDown(controller.dispose);
+    addTearDown(writes.dispose);
+    addTearDown(sensitive.dispose);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 900);
+    addTearDown(tester.view.reset);
+    await controller.restore();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [mcpServerControllerProvider.overrideWithValue(controller)],
+        child: MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('zh'),
+          home: const Scaffold(
+            body: SingleChildScrollView(
+              padding: EdgeInsets.all(16),
+              child: McpSettingsContent(),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.ensureVisible(find.text('允许局域网访问'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<SwitchListTile>(
+            find.widgetWithText(SwitchListTile, '允许局域网访问'),
+          )
+          .value,
+      isFalse,
+    );
+
+    await tester.tap(find.text('允许局域网访问'));
+    await tester.pumpAndSettle();
+
+    expect(lanPermission.requests, 1);
+    expect(controller.allowLanAccess, isFalse);
+    expect(controller.error, McpServerError.localNetworkPermission);
+    expect(
+      find.text('需要允许系统“本地网络”权限才能开放 Android 局域网访问，请在系统设置中允许后重试'),
+      findsOneWidget,
+    );
+
+    lanPermission.grantOnRequest = true;
+    await tester.ensureVisible(find.text('允许局域网访问'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('允许局域网访问'));
+    await tester.pumpAndSettle();
+
+    expect(lanPermission.requests, 2);
+    expect(controller.allowLanAccess, isTrue);
+    expect(
+      tester
+          .widget<SwitchListTile>(
+            find.widgetWithText(SwitchListTile, '允许局域网访问'),
+          )
+          .value,
+      isTrue,
+    );
+
+    await tester.ensureVisible(find.text('启用 MCP 服务'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('启用 MCP 服务'));
+    await tester.pumpAndSettle();
+
+    expect(controller.status, McpServerStatus.running);
+    expect(hosts.single.allowLanAccess, isTrue);
+    expect(foreground.running, isTrue);
+    expect(
+      find.textContaining('http://192.168.1.20:19003/mcp'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('http://127.0.0.1:19003/mcp'), findsOneWidget);
   });
 }

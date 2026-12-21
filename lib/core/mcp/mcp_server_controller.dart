@@ -13,6 +13,7 @@ import 'mcp_dart_host.dart';
 import 'mcp_drive_service.dart';
 import 'mcp_drive_write_service.dart';
 import 'mcp_foreground_service.dart';
+import 'mcp_lan_permission.dart';
 import 'mcp_local_host.dart';
 import 'mcp_network.dart';
 import 'mcp_sensitive_access_service.dart';
@@ -27,6 +28,7 @@ enum McpServerError {
   startFailed,
   notificationPermission,
   foregroundService,
+  localNetworkPermission,
 }
 
 final class McpServerPreferences {
@@ -194,6 +196,7 @@ final class McpServerController extends ChangeNotifier {
     bool supported = true,
     bool supportsLanAccess = true,
     McpForegroundService? foregroundService,
+    McpLanPermission? lanPermission,
     String Function()? language,
     String Function()? tokenGenerator,
     McpHostFactory? hostFactory,
@@ -207,6 +210,7 @@ final class McpServerController extends ChangeNotifier {
     supported,
     supportsLanAccess,
     foregroundService,
+    lanPermission,
     language ?? () => 'zh',
     tokenGenerator ?? generateMcpAccessToken,
     hostFactory ?? _createMcpHost,
@@ -222,6 +226,7 @@ final class McpServerController extends ChangeNotifier {
     this._supported,
     this._supportsLanAccess,
     this._foregroundService,
+    this._lanPermission,
     this._language,
     this._tokenGenerator,
     this._hostFactory,
@@ -236,6 +241,7 @@ final class McpServerController extends ChangeNotifier {
   final bool _supported;
   final bool _supportsLanAccess;
   final McpForegroundService? _foregroundService;
+  final McpLanPermission? _lanPermission;
   final String Function() _language;
   final String Function() _tokenGenerator;
   final McpHostFactory _hostFactory;
@@ -248,6 +254,8 @@ final class McpServerController extends ChangeNotifier {
   bool _enabled = false;
   bool _busy = false;
   bool _disposed = false;
+  bool _networkListenerActive = false;
+  bool _networkRefreshPending = false;
   int _port = defaultMcpServerPort;
   bool _allowLanAccess = false;
   McpAccessMode _writeMode = McpAccessMode.forbidden;
@@ -355,7 +363,7 @@ final class McpServerController extends ChangeNotifier {
     }
     _initialized = true;
     _notify();
-    if (_enabled) await _startHost(requestForegroundPermission: false);
+    if (_enabled) await _startHost(requestPermissions: false);
   }
 
   Future<void> setEnabled(bool value) async {
@@ -383,7 +391,7 @@ final class McpServerController extends ChangeNotifier {
     }
     _busy = false;
     if (_status != McpServerStatus.running) {
-      await _startHost(requestForegroundPermission: true);
+      await _startHost(requestPermissions: true);
     } else {
       _notify();
     }
@@ -392,7 +400,7 @@ final class McpServerController extends ChangeNotifier {
   Future<void> retry() async {
     await restore();
     if (!_supported || !_enabled || _busy) return;
-    await _startHost(requestForegroundPermission: true);
+    await _startHost(requestPermissions: true);
   }
 
   Future<void> _stopAndPersist() async {
@@ -416,7 +424,7 @@ final class McpServerController extends ChangeNotifier {
     _notify();
   }
 
-  Future<void> _startHost({required bool requestForegroundPermission}) async {
+  Future<void> _startHost({required bool requestPermissions}) async {
     if (!_enabled || _disposed) return;
     _busy = true;
     _status = McpServerStatus.starting;
@@ -424,7 +432,7 @@ final class McpServerController extends ChangeNotifier {
     _notify();
     try {
       if (!await _ensureForegroundPermission(
-        requestPermission: requestForegroundPermission,
+        requestPermission: requestPermissions,
       )) {
         _status = McpServerStatus.error;
         _error = McpServerError.notificationPermission;
@@ -440,6 +448,15 @@ final class McpServerController extends ChangeNotifier {
       _notify();
       return;
     }
+    final useLan = _supportsLanAccess && _allowLanAccess;
+    if (useLan &&
+        !await _ensureLanPermission(requestPermission: requestPermissions)) {
+      _status = McpServerStatus.error;
+      _error = McpServerError.localNetworkPermission;
+      _busy = false;
+      _notify();
+      return;
+    }
     try {
       await _ensureToken();
     } catch (error, stack) {
@@ -450,7 +467,6 @@ final class McpServerController extends ChangeNotifier {
       _notify();
       return;
     }
-    final useLan = _supportsLanAccess && _allowLanAccess;
     try {
       final lanAddresses = useLan
           ? normalizeMcpLanIpv4Addresses(await _lanAddressResolver())
@@ -485,6 +501,7 @@ final class McpServerController extends ChangeNotifier {
           await _stopRuntime();
           return;
         }
+        if (useLan) await _setNetworkListener(true);
       }
       _lanAddresses = List.unmodifiable(lanAddresses);
       _status = McpServerStatus.running;
@@ -505,6 +522,7 @@ final class McpServerController extends ChangeNotifier {
     }
     _busy = false;
     _notify();
+    _drainNetworkRefresh();
   }
 
   Future<bool> _ensureForegroundPermission({
@@ -515,6 +533,21 @@ final class McpServerController extends ChangeNotifier {
     if (await service.hasPermission()) return true;
     if (!requestPermission) return false;
     return service.requestPermission();
+  }
+
+  Future<bool> _ensureLanPermission({required bool requestPermission}) async {
+    final permission = _lanPermission;
+    if (permission == null) return true;
+    if (await permission.hasPermission()) return true;
+    if (!requestPermission) return false;
+    return permission.requestPermission();
+  }
+
+  Future<void> _setNetworkListener(bool enabled) async {
+    final service = _foregroundService;
+    if (service == null || _networkListenerActive == enabled) return;
+    await service.setNetworkChangeListener(enabled ? _onNetworkChanged : null);
+    _networkListenerActive = enabled;
   }
 
   Future<void> _ensureToken() async {
@@ -541,6 +574,14 @@ final class McpServerController extends ChangeNotifier {
     await _stopHost();
     final service = _foregroundService;
     if (service == null) return null;
+    if (_networkListenerActive) {
+      try {
+        await service.setNetworkChangeListener(null);
+      } catch (error, stack) {
+        AppLog.instance.error('mcp', error, stack);
+      }
+      _networkListenerActive = false;
+    }
     try {
       await service.stop();
       return null;
@@ -577,6 +618,16 @@ final class McpServerController extends ChangeNotifier {
   Future<bool> setAllowLanAccess(bool value) async {
     await restore();
     if (!_supportsLanAccess) return false;
+    if (!canEditStoppedSettings) return false;
+    if (value) {
+      final permission = _lanPermission;
+      if (permission != null && !await permission.requestPermission()) {
+        _status = McpServerStatus.error;
+        _error = McpServerError.localNetworkPermission;
+        _notify();
+        return false;
+      }
+    }
     return _setStoppedAccessPreference(
       persist: () => _preferences.setAllowLanAccess(value),
       apply: () => _allowLanAccess = value,
@@ -657,7 +708,7 @@ final class McpServerController extends ChangeNotifier {
     }
     if (wasRunning) {
       _busy = false;
-      await _startHost(requestForegroundPermission: true);
+      await _startHost(requestPermissions: true);
       return;
     }
     if (_status == McpServerStatus.stopping) {
@@ -667,7 +718,7 @@ final class McpServerController extends ChangeNotifier {
     _notify();
   }
 
-  /// 应用回到前台时核对 Android 前台服务与通知权限。
+  /// 应用回到前台时核对 Android 前台服务、通知和本地网络权限。
   ///
   /// 桌面端没有前台服务，这里是空操作。若通知权限被撤销或服务意外消失，
   /// 立即关闭仍然存活的监听器，避免出现“服务已死但通知仍显示”或相反状态。
@@ -682,31 +733,111 @@ final class McpServerController extends ChangeNotifier {
     }
     var permissionGranted = false;
     var serviceRunning = false;
+    var lanPermissionGranted = true;
     McpServerError? failure;
     try {
       permissionGranted = await service.hasPermission();
       if (permissionGranted) serviceRunning = await service.isRunning();
+      if (permissionGranted && serviceRunning && _allowLanAccess) {
+        lanPermissionGranted = await _lanPermission?.hasPermission() ?? true;
+      }
     } on McpForegroundServiceException catch (error, stack) {
       AppLog.instance.error('mcp', error, stack);
       failure = McpServerError.foregroundService;
     }
-    if (failure == null && permissionGranted && serviceRunning) return;
+    if (failure == null &&
+        permissionGranted &&
+        serviceRunning &&
+        lanPermissionGranted) {
+      if (_allowLanAccess) await refreshLanAddresses();
+      return;
+    }
     final nextError =
         failure ??
-        (permissionGranted
+        (!permissionGranted
+            ? McpServerError.notificationPermission
+            : !serviceRunning
             ? McpServerError.foregroundService
-            : McpServerError.notificationPermission);
+            : McpServerError.localNetworkPermission);
+    await _deactivateForError(nextError);
+  }
+
+  void _onNetworkChanged() {
+    if (_disposed) return;
+    if (_busy) {
+      _networkRefreshPending = true;
+      return;
+    }
+    unawaited(refreshLanAddresses());
+  }
+
+  void _drainNetworkRefresh() {
+    if (!_networkRefreshPending || _busy || _disposed) return;
+    if (_status != McpServerStatus.running) {
+      _networkRefreshPending = false;
+      return;
+    }
+    _networkRefreshPending = false;
+    unawaited(refreshLanAddresses());
+  }
+
+  /// 网络切换后重新解析局域网地址；地址变化时重建监听器刷新 Host 白名单。
+  Future<void> refreshLanAddresses() async {
+    final service = _foregroundService;
+    if (service == null ||
+        !_enabled ||
+        !_allowLanAccess ||
+        _disposed ||
+        _status != McpServerStatus.running) {
+      return;
+    }
+    if (_busy) {
+      _networkRefreshPending = true;
+      return;
+    }
+    final permission = _lanPermission;
+    if (permission != null && !await permission.hasPermission()) {
+      await _deactivateForError(McpServerError.localNetworkPermission);
+      return;
+    }
+    final List<String> next;
+    try {
+      next = normalizeMcpLanIpv4Addresses(await _lanAddressResolver());
+    } catch (error, stack) {
+      AppLog.instance.error('mcp', error, stack);
+      return;
+    }
+    if (_busy || _status != McpServerStatus.running) {
+      if (_busy) _networkRefreshPending = true;
+      return;
+    }
+    if (listEquals(next, _lanAddresses)) return;
+    if (next.isEmpty) {
+      _lanAddresses = const [];
+      _notify();
+      return;
+    }
     _busy = true;
     _status = McpServerStatus.stopping;
     _notify();
-    await _stopHost();
-    try {
-      await service.stop();
-    } catch (error, stack) {
-      AppLog.instance.error('mcp', error, stack);
+    await _stopRuntime();
+    _busy = false;
+    if (!_enabled || _disposed) {
+      _notify();
+      return;
     }
+    await _startHost(requestPermissions: false);
+  }
+
+  Future<void> _deactivateForError(McpServerError error) async {
+    if (_busy || _disposed) return;
+    _busy = true;
+    _networkRefreshPending = false;
+    _status = McpServerStatus.stopping;
+    _notify();
+    await _stopRuntime();
     _status = McpServerStatus.error;
-    _error = nextError;
+    _error = error;
     _busy = false;
     _notify();
   }

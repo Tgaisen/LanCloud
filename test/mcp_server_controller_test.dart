@@ -22,7 +22,9 @@ void main() {
 
   McpServerController create({
     FakeMcpForegroundService? foregroundService,
+    FakeMcpLanPermission? lanPermission,
     bool supportsLanAccess = true,
+    Future<List<String>> Function()? lanAddressResolver,
   }) {
     return McpServerController(
       drive: drive,
@@ -32,8 +34,10 @@ void main() {
       tokens: tokens,
       supportsLanAccess: supportsLanAccess,
       foregroundService: foregroundService,
+      lanPermission: lanPermission,
       tokenGenerator: () => 'token-${++tokenSequence}'.padRight(40, 'x'),
-      lanAddressResolver: () async => const ['192.168.1.20'],
+      lanAddressResolver:
+          lanAddressResolver ?? () async => const ['192.168.1.20'],
       hostFactory:
           ({
             required port,
@@ -200,10 +204,11 @@ void main() {
 
   test('Android 默认关闭，恢复时不请求权限也不启动监听器与前台服务', () async {
     final foreground = FakeMcpForegroundService();
+    final lanPermission = FakeMcpLanPermission();
     controller.dispose();
     controller = create(
       foregroundService: foreground,
-      supportsLanAccess: false,
+      lanPermission: lanPermission,
     );
 
     await controller.restore();
@@ -213,6 +218,8 @@ void main() {
     expect(foreground.permissionChecks, 0);
     expect(foreground.permissionRequests, 0);
     expect(foreground.startCalls, 0);
+    expect(lanPermission.checks, 0);
+    expect(lanPermission.requests, 0);
     expect(hosts, isEmpty);
   });
 
@@ -331,20 +338,136 @@ void main() {
     expect(controller.error, McpServerError.foregroundService);
   });
 
-  test('Android 忽略历史局域网偏好并且只提供回环地址', () async {
+  test('Android 复用局域网偏好，拒绝本地网络权限时不保存', () async {
+    final foreground = FakeMcpForegroundService();
+    final lanPermission = FakeMcpLanPermission(permissionGranted: false);
     controller.dispose();
-    preferences.allowLanAccess = true;
-    controller = create(supportsLanAccess: false);
+    controller = create(
+      foregroundService: foreground,
+      lanPermission: lanPermission,
+    );
 
     await controller.restore();
+    expect(controller.supportsLanAccess, isTrue);
     expect(controller.allowLanAccess, isFalse);
+
     expect(await controller.setAllowLanAccess(true), isFalse);
+    expect(lanPermission.requests, 1);
+    expect(preferences.allowLanAccess, isFalse);
+    expect(controller.allowLanAccess, isFalse);
+    expect(controller.status, McpServerStatus.error);
+    expect(controller.error, McpServerError.localNetworkPermission);
+
+    lanPermission.grantOnRequest = true;
+    expect(await controller.setAllowLanAccess(true), isTrue);
+    expect(lanPermission.requests, 2);
+    expect(preferences.allowLanAccess, isTrue);
+    expect(controller.allowLanAccess, isTrue);
+    expect(controller.status, McpServerStatus.stopped);
 
     await controller.setEnabled(true);
 
-    expect(hosts.single.allowLanAccess, isFalse);
-    expect(hosts.single.lanAddresses, isEmpty);
-    expect(controller.endpoints, ['http://127.0.0.1:19001/mcp']);
+    expect(hosts.single.allowLanAccess, isTrue);
+    expect(hosts.single.lanAddresses, ['192.168.1.20']);
+    expect(controller.endpoints, [
+      'http://192.168.1.20:19001/mcp',
+      'http://127.0.0.1:19001/mcp',
+    ]);
+    expect(foreground.running, isTrue);
+  });
+
+  test('Android 启动恢复不会主动弹本地网络权限，授权重试后恢复局域网', () async {
+    controller.dispose();
+    preferences
+      ..enabled = true
+      ..allowLanAccess = true;
+    tokens.value = 'persisted-token-012345678901234567890123456789';
+    final foreground = FakeMcpForegroundService();
+    final lanPermission = FakeMcpLanPermission(permissionGranted: false);
+    controller = create(
+      foregroundService: foreground,
+      lanPermission: lanPermission,
+    );
+
+    await controller.restore();
+
+    expect(lanPermission.checks, 1);
+    expect(lanPermission.requests, 0);
+    expect(hosts, isEmpty);
+    expect(foreground.startCalls, 0);
+    expect(controller.status, McpServerStatus.error);
+    expect(controller.error, McpServerError.localNetworkPermission);
+
+    lanPermission.grantOnRequest = true;
+    await controller.retry();
+
+    expect(lanPermission.requests, 1);
+    expect(hosts.single.allowLanAccess, isTrue);
+    expect(foreground.running, isTrue);
+    expect(controller.status, McpServerStatus.running);
+  });
+
+  test('局域网运行时撤销本地网络权限会关闭监听器与前台服务', () async {
+    final foreground = FakeMcpForegroundService();
+    final lanPermission = FakeMcpLanPermission();
+    controller.dispose();
+    controller = create(
+      foregroundService: foreground,
+      lanPermission: lanPermission,
+    );
+    await controller.restore();
+    expect(await controller.setAllowLanAccess(true), isTrue);
+    await controller.setEnabled(true);
+
+    lanPermission.permissionGranted = false;
+    await controller.refreshForegroundState();
+
+    expect(hosts.single.started, isFalse);
+    expect(foreground.running, isFalse);
+    expect(controller.status, McpServerStatus.error);
+    expect(controller.error, McpServerError.localNetworkPermission);
+    expect(controller.enabled, isTrue);
+    expect(controller.allowLanAccess, isTrue);
+  });
+
+  test('局域网地址变化会重建监听器并刷新 Host 白名单', () async {
+    var addresses = const ['192.168.1.20'];
+    final foreground = FakeMcpForegroundService();
+    final lanPermission = FakeMcpLanPermission();
+    controller.dispose();
+    controller = create(
+      foregroundService: foreground,
+      lanPermission: lanPermission,
+      lanAddressResolver: () async => addresses,
+    );
+    await controller.restore();
+    expect(await controller.setAllowLanAccess(true), isTrue);
+    await controller.setEnabled(true);
+    final token = controller.token;
+
+    foreground.emitNetworkChanged();
+    await pumpEventQueue();
+    expect(hosts, hasLength(1));
+    expect(foreground.startCalls, 1);
+
+    addresses = const ['10.0.0.8'];
+    foreground.emitNetworkChanged();
+    await pumpEventQueue();
+
+    expect(hosts, hasLength(2));
+    expect(hosts.first.started, isFalse);
+    expect(hosts.first.stopCalls, 1);
+    expect(hosts.last.started, isTrue);
+    expect(hosts.last.allowLanAccess, isTrue);
+    expect(hosts.last.lanAddresses, ['10.0.0.8']);
+    expect(hosts.last.token, token);
+    expect(foreground.stopCalls, 1);
+    expect(foreground.startCalls, 2);
+    expect(foreground.running, isTrue);
+    expect(controller.endpoints, [
+      'http://10.0.0.8:19001/mcp',
+      'http://127.0.0.1:19001/mcp',
+    ]);
   });
 
   test('访问权限默认保守，运行中不可修改，关闭后保存并在下次启动生效', () async {

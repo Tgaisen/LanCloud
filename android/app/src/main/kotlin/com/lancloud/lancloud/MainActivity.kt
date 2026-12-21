@@ -11,6 +11,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.database.ContentObserver
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
+import android.net.NetworkRequest
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -67,6 +71,9 @@ class MainActivity : FlutterFragmentActivity() {
     private var localNetworkResult: MethodChannel.Result? = null
     /// 等待结果的 MCP 前台服务通知权限请求（Android 13+）。
     private var mcpNotificationPermissionResult: MethodChannel.Result? = null
+    /// MCP 局域网地址变化监听；仅 Dart 请求开启时注册，Activity 销毁时注销。
+    private var mcpServiceChannel: MethodChannel? = null
+    private var mcpNetworkCallback: ConnectivityManager.NetworkCallback? = null
     /// 外部拖拽（其它应用 → 本应用）：原生只负责接住 Android 的 drag 事件，
     /// 解析成文本 / 文件清单后转给 Dart 侧处理。
     private var dragDropChannel: MethodChannel? = null
@@ -481,6 +488,8 @@ class MainActivity : FlutterFragmentActivity() {
                 )
                 "openInstallSettings" -> result.success(openInstallSettings())
                 "requestBattery" -> result.success(requestBatteryOptimization())
+                "checkLocalNetworkPermission" ->
+                    result.success(localNetworkPermissionGranted())
                 "requestLocalNetwork" -> requestLocalNetworkPermission(result)
                 "openAppSettings" -> result.success(openAppSettings())
                 "openDefaultLinksSettings" ->
@@ -587,6 +596,7 @@ class MainActivity : FlutterFragmentActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             "lancloud/mcp_service",
         )
+        mcpServiceChannel = channel
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "checkNotificationPermission" ->
@@ -636,13 +646,96 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                 }
                 "stop" -> {
+                    stopMcpNetworkMonitoring()
                     McpForegroundService.stop(applicationContext)
                     result.success(null)
                 }
                 "isRunning" -> result.success(McpForegroundService.isRunning)
+                "watchNetworkChanges" -> {
+                    if (watchMcpNetworkChanges()) {
+                        result.success(null)
+                    } else {
+                        result.error(
+                            "network_monitor_failed",
+                            "could not monitor network changes",
+                            null,
+                        )
+                    }
+                }
+                "unwatchNetworkChanges" -> {
+                    stopMcpNetworkMonitoring()
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }
+    }
+
+    private fun watchMcpNetworkChanges(): Boolean {
+        if (mcpNetworkCallback != null) return true
+        val connectivity =
+            getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                    ?: return false
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                notifyMcpNetworkChanged()
+            }
+
+            override fun onLost(network: Network) {
+                notifyMcpNetworkChanged()
+            }
+
+            override fun onLinkPropertiesChanged(
+                network: Network,
+                linkProperties: LinkProperties,
+            ) {
+                notifyMcpNetworkChanged()
+            }
+        }
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                connectivity.registerDefaultNetworkCallback(callback)
+            } else {
+                connectivity.registerNetworkCallback(
+                    NetworkRequest.Builder().build(),
+                    callback,
+                )
+            }
+            mcpNetworkCallback = callback
+            true
+        } catch (error: Exception) {
+            Log.w(TAG, "register MCP network callback failed: ${error.message}")
+            false
+        }
+    }
+
+    private fun notifyMcpNetworkChanged() {
+        Handler(Looper.getMainLooper()).post {
+            try {
+                mcpServiceChannel?.invokeMethod("networkChanged", null)
+            } catch (_: Exception) {
+                // Dart 引擎尚未附着或已销毁时忽略；下次启动会重新解析地址。
+            }
+        }
+    }
+
+    private fun stopMcpNetworkMonitoring() {
+        val callback = mcpNetworkCallback ?: return
+        mcpNetworkCallback = null
+        try {
+            val connectivity =
+                getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            connectivity?.unregisterNetworkCallback(callback)
+        } catch (error: Exception) {
+            Log.w(TAG, "unregister MCP network callback failed: ${error.message}")
+        }
+    }
+
+    override fun onDestroy() {
+        stopMcpNetworkMonitoring()
+        mcpServiceChannel?.setMethodCallHandler(null)
+        mcpServiceChannel = null
+        super.onDestroy()
     }
 
     private fun mcpNotificationPermissionGranted(): Boolean {
@@ -864,14 +957,18 @@ class MainActivity : FlutterFragmentActivity() {
 
     /// 请求「本地网络」权限：Android 17（API 37）起 targetSdk 37 的应用
     /// 默认无法访问局域网，需要在访问前拿到该权限；低版本直接视为已授权。
+    private fun localNetworkPermissionGranted(): Boolean {
+        if (Build.VERSION.SDK_INT < 37) return true
+        return checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+
     private fun requestLocalNetworkPermission(result: MethodChannel.Result) {
         if (Build.VERSION.SDK_INT < 37) {
             result.success(true)
             return
         }
-        val granted = checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) ==
-            PackageManager.PERMISSION_GRANTED
-        if (granted) {
+        if (localNetworkPermissionGranted()) {
             result.success(true)
             return
         }

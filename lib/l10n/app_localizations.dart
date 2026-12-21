@@ -6017,6 +6017,12 @@ abstract class AppLocalizations {
   /// **'Android 前台服务未能保持运行，MCP 监听已关闭，请重试启动'**
   String get mcpErrorForegroundService;
 
+  /// No description provided for @mcpErrorLocalNetworkPermission.
+  ///
+  /// In zh, this message translates to:
+  /// **'需要允许系统“本地网络”权限才能开放 Android 局域网访问，请在系统设置中允许后重试'**
+  String get mcpErrorLocalNetworkPermission;
+
   /// No description provided for @mcpForegroundServiceTitle.
   ///
   /// In zh, this message translates to:
@@ -6044,7 +6050,7 @@ abstract class AppLocalizations {
   /// No description provided for @mcpAndroidServiceHint.
   ///
   /// In zh, this message translates to:
-  /// **'Android 端只监听 127.0.0.1；可在电脑执行 adb forward tcp:{port} tcp:{port} 后连接。应用退到后台时会显示常驻通知；划掉任务或系统结束进程会停止服务，下次启动时恢复。'**
+  /// **'Android 默认只监听 127.0.0.1；仅本机使用时可执行 adb forward tcp:{port} tcp:{port}。需要同一局域网设备连接时，可在下方开启“允许局域网访问”并授予系统“本地网络”权限。应用退到后台时会显示常驻通知；划掉任务或系统结束进程会停止服务，下次启动时恢复。'**
   String mcpAndroidServiceHint(int port);
 
   /// No description provided for @mcpEndpoint.

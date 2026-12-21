@@ -2,6 +2,7 @@ import 'package:lancloud/core/api/models.dart';
 import 'package:lancloud/core/mcp/mcp_access_mode.dart';
 import 'package:lancloud/core/mcp/mcp_drive_service.dart';
 import 'package:lancloud/core/mcp/mcp_foreground_service.dart';
+import 'package:lancloud/core/mcp/mcp_lan_permission.dart';
 import 'package:lancloud/core/mcp/mcp_local_host.dart';
 import 'package:lancloud/core/mcp/mcp_server_controller.dart';
 import 'package:lancloud/core/upload_policy.dart';
@@ -366,6 +367,10 @@ final class FakeMcpForegroundService implements McpForegroundService {
   int permissionRequests = 0;
   int startCalls = 0;
   int stopCalls = 0;
+  int networkListenerSets = 0;
+  void Function()? _networkListener;
+
+  void emitNetworkChanged() => _networkListener?.call();
 
   @override
   Future<bool> hasPermission() async {
@@ -402,4 +407,32 @@ final class FakeMcpForegroundService implements McpForegroundService {
 
   @override
   Future<bool> isRunning() async => running;
+
+  @override
+  Future<void> setNetworkChangeListener(void Function()? listener) async {
+    networkListenerSets += 1;
+    _networkListener = listener;
+  }
+}
+
+final class FakeMcpLanPermission implements McpLanPermission {
+  FakeMcpLanPermission({this.permissionGranted = true});
+
+  bool permissionGranted;
+  bool grantOnRequest = false;
+  int checks = 0;
+  int requests = 0;
+
+  @override
+  Future<bool> hasPermission() async {
+    checks += 1;
+    return permissionGranted;
+  }
+
+  @override
+  Future<bool> requestPermission() async {
+    requests += 1;
+    if (grantOnRequest) permissionGranted = true;
+    return permissionGranted;
+  }
 }
