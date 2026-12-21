@@ -404,44 +404,63 @@ class _RestorePageState extends ConsumerState<RestorePage> {
                     hide: _topBarHide,
                     // 大屏：navigation area 用 surfaceContainer，正文进入统一的
                     // 16dp 圆角 surface 卡片；小屏原样铺满。
-                    child: AnimatedSwitcher(
-                      duration: reduceMotionOf(context)
-                          ? Duration.zero
-                          : const Duration(milliseconds: 300),
-                      switchInCurve: Curves.easeOutCubic,
-                      switchOutCurve: Curves.easeInCubic,
-                      // 每个步骤都占满同一个视口。旧内容和新内容在固定尺寸的
-                      // Stack 中沿 X 轴交接，不会因为高度不同先掉到下面。
-                      layoutBuilder: (currentChild, previousChildren) => Stack(
-                        fit: StackFit.expand,
-                        children: [...previousChildren, ?currentChild],
-                      ),
-                      transitionBuilder: (child, animation) {
-                        final incoming = child.key == ValueKey(_stage);
-                        const distance = 0.06;
-                        final slide = Offset(
-                          _forward ? distance : -distance,
-                          0,
-                        );
-                        return SlideTransition(
-                          position: Tween<Offset>(
-                            begin: incoming ? slide : -slide,
-                            end: Offset.zero,
-                          ).animate(animation),
-                          child: FadeTransition(
-                            opacity: animation,
-                            child: child,
+                    child: ValueListenableBuilder<double>(
+                      valueListenable: _topBarHide,
+                      // 步骤切换内容与顶栏收起进度无关，作为 child 缓存。
+                      child: AnimatedSwitcher(
+                        duration: reduceMotionOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 300),
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeInCubic,
+                        // 每个步骤都占满同一个视口。旧内容和新内容在固定尺寸的
+                        // Stack 中沿 X 轴交接，不会因为高度不同先掉到下面。
+                        layoutBuilder: (currentChild, previousChildren) =>
+                            Stack(
+                              fit: StackFit.expand,
+                              children: [...previousChildren, ?currentChild],
+                            ),
+                        transitionBuilder: (child, animation) {
+                          final incoming = child.key == ValueKey(_stage);
+                          const distance = 0.06;
+                          final slide = Offset(
+                            _forward ? distance : -distance,
+                            0,
+                          );
+                          return SlideTransition(
+                            position: Tween<Offset>(
+                              begin: incoming ? slide : -slide,
+                              end: Offset.zero,
+                            ).animate(animation),
+                            child: FadeTransition(
+                              opacity: animation,
+                              child: child,
+                            ),
+                          );
+                        },
+                        child: KeyedSubtree(
+                          key: ValueKey(_stage),
+                          child: _buildStageViewport(
+                            context,
+                            topInset,
+                            contentInsets,
                           ),
-                        );
-                      },
-                      child: KeyedSubtree(
-                        key: ValueKey(_stage),
-                        child: _buildStageViewport(
-                          context,
-                          topInset,
-                          contentInsets,
                         ),
                       ),
+                      builder: (context, value, child) {
+                        final t = hideTopBar ? value.clamp(0.0, 1.0) : 0.0;
+                        // 与二级设置页 / Md3eBodyCard 同一套裁剪：大屏时正文
+                        // 只能出现在卡片圆角范围内，并随顶栏收起同步上移，
+                        // 不能滚进顶栏所在的 navigation area。
+                        return ClipPath(
+                          key: const ValueKey('restore-body-content-clip'),
+                          clipper: _RestoreBodyContentClipper(
+                            top: topInset * (1 - t),
+                            clip: large,
+                          ),
+                          child: child,
+                        );
+                      },
                     ),
                   ),
                   Positioned(
@@ -700,6 +719,32 @@ class _RestorePageState extends ConsumerState<RestorePage> {
       if (latest) l10n.restoreLatestTag,
     ].join(' · ');
   }
+}
+
+/// 恢复向导正文在大屏下的裁剪范围：与 [Md3eBodyCard] 的卡片圆角一致，
+/// 顶边跟随顶栏收起进度上移。小屏不裁（顶栏自带不透明底色，正文可滚到
+/// 顶栏后方）。
+class _RestoreBodyContentClipper extends CustomClipper<Path> {
+  const _RestoreBodyContentClipper({required this.top, required this.clip});
+
+  final double top;
+  final bool clip;
+
+  @override
+  Path getClip(Size size) {
+    if (!clip) return Path()..addRect(Offset.zero & size);
+    final clippedTop = top.clamp(0.0, size.height).toDouble();
+    return Path()..addRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTRB(0, clippedTop, size.width, size.height),
+        const Radius.circular(16),
+      ),
+    );
+  }
+
+  @override
+  bool shouldReclip(_RestoreBodyContentClipper oldClipper) =>
+      oldClipper.top != top || oldClipper.clip != clip;
 }
 
 class _ErrorBanner extends StatelessWidget {

@@ -234,6 +234,39 @@ void main() {
     );
     expect(scrolledBar.background, isNot(initialBar.background));
     expect(tester.getTopLeft(find.byType(AppBar)).dy, lessThan(initialTop));
+
+    // 回到顶部后切到大屏（折叠屏 / 平板）宽度并略微上滑：正文必须像二级
+    // 设置页一样裁进圆角卡片，不能滚进顶栏所在的 navigation area。
+    await tester.drag(
+      find.byType(SingleChildScrollView).last,
+      const Offset(0, 400),
+    );
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(1200, 360);
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byType(SingleChildScrollView).last,
+      const Offset(0, -24),
+    );
+    await tester.pumpAndSettle();
+
+    final cardTop = tester
+        .getTopLeft(find.byKey(const ValueKey('md3e-card-background')))
+        .dy;
+    final clipFinder = find.byKey(const ValueKey('restore-body-content-clip'));
+    expect(clipFinder, findsOneWidget);
+    final clip = tester.widget<ClipPath>(clipFinder);
+    final clipBounds = clip.clipper!
+        .getClip(tester.getSize(clipFinder))
+        .getBounds();
+    final clipTop = tester.getTopLeft(clipFinder).dy + clipBounds.top;
+    expect(clipTop, closeTo(cardTop, 0.01));
+    expect(
+      clipTop,
+      greaterThanOrEqualTo(
+        tester.getBottomLeft(find.byType(AppBar).last).dy - 0.01,
+      ),
+    );
   });
 
   testWidgets('从恢复页直接返回时不会误报数据已恢复', (tester) async {
