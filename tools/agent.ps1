@@ -12,8 +12,9 @@
 #
 # 用法：tools\agent.cmd <动词> [参数...]
 #   analyze [文件...]   有未提交改动就只分析这些文件，否则全量
-#   test    [文件...]   按未提交改动推断受影响的测试文件，推断不出则全量
-#   coverage [文件...] 跑覆盖率并生成 coverage\lcov.info；默认全量
+#   test    [文件...]   按未提交改动推断受影响的测试文件，推断不出则全量；默认 4 路并发
+#   coverage [文件...] 跑覆盖率并生成 coverage\lcov.info；默认全量、4 路并发
+#   LANCLOUD_TEST_CONCURRENCY 可覆盖 test / coverage 并发数（正整数）
 #   golden-update      更新 test\golden 下的 golden 基准图
 #   integration-test [设备] 运行 integration_test，默认 Windows 桌面
 #   format  [目录...]   格式化 Dart 代码，默认 lib test integration_test tool
@@ -247,6 +248,16 @@ function Resolve-AndroidBuildArgs {
   @($extra)
 }
 
+function Resolve-TestConcurrency {
+  param([string]$Raw)
+  if ([string]::IsNullOrWhiteSpace($Raw)) { return 4 }
+  $parsed = 0
+  if (-not [int]::TryParse($Raw.Trim(), [ref]$parsed) -or $parsed -le 0) {
+    return $null
+  }
+  return $parsed
+}
+
 function Add-BuildTimeArg {
   param([string[]]$Arguments)
   $filtered = @(
@@ -447,30 +458,60 @@ switch ($Verb) {
     }
   }
   'test' {
+    $concurrency = Resolve-TestConcurrency -Raw $env:LANCLOUD_TEST_CONCURRENCY
+    if ($null -eq $concurrency) {
+      Write-Output 'LANCLOUD_TEST_CONCURRENCY 必须是大于 0 的整数'
+      $script:ExitCode = 1
+      break
+    }
     $targets = @($Rest | Where-Object { $_ })
     if (-not $targets) { $targets = @(Resolve-Tests -Dirty @(Get-DirtyDart)) }
-    # Windows 命令行长度有限；宽改动的绝对路径列表可能超过上限，
-    # 在这种情况下直接跑全量，避免 cmd.exe 在 Flutter 启动前就报语法错误。
+    # Windows 命令行长度有限；宽改动按小批运行，避免路径列表超过上限，
+    # 同时减少一次性并行读写大量测试 dill。
     if ($targets.Count -gt 60) {
-      Write-Output "受影响测试文件过多（$($targets.Count) 个），跑全量（约 1.5 分钟）"
-      Invoke-Flutter -FlutterArgs @('test', '--no-pub') -Tail 16 -FailureDetails
+      $batchSize = 24
+      $batchCount = [int][Math]::Ceiling($targets.Count / [double]$batchSize)
+      Write-Output "受影响测试文件较多（$($targets.Count) 个），分 $batchCount 批运行（并发 $concurrency）"
+      for ($batchIndex = 0; $batchIndex -lt $batchCount; $batchIndex++) {
+        $start = $batchIndex * $batchSize
+        $end = [Math]::Min($start + $batchSize, $targets.Count)
+        $batch = @($targets[$start..($end - 1)])
+        Write-Output "第 $($batchIndex + 1)/$batchCount 批（$($start + 1)-$end / $($targets.Count)）"
+        Invoke-Flutter `
+          -FlutterArgs (@('test', '--no-pub', "--concurrency=$concurrency") + $batch) `
+          -Tail 16 `
+          -FailureDetails
+        if ($script:ExitCode -ne 0) { break }
+      }
     } elseif ($targets.Count -gt 0) {
-      Write-Output "运行 $($targets.Count) 个受影响的测试文件"
-      Invoke-Flutter -FlutterArgs (@('test', '--no-pub') + $targets) -Tail 16 -FailureDetails
+      Write-Output "运行 $($targets.Count) 个受影响的测试文件（并发 $concurrency）"
+      Invoke-Flutter `
+        -FlutterArgs (@('test', '--no-pub', "--concurrency=$concurrency") + $targets) `
+        -Tail 16 `
+        -FailureDetails
     } else {
-      Write-Output '推断不出受影响的测试文件，跑全量（约 1.5 分钟）'
-      Invoke-Flutter -FlutterArgs @('test', '--no-pub') -Tail 16 -FailureDetails
+      Write-Output "推断不出受影响的测试文件，跑全量（并发 $concurrency）"
+      Invoke-Flutter `
+        -FlutterArgs @('test', '--no-pub', "--concurrency=$concurrency") `
+        -Tail 16 `
+        -FailureDetails
     }
   }
   'coverage' {
+    $concurrency = Resolve-TestConcurrency -Raw $env:LANCLOUD_TEST_CONCURRENCY
+    if ($null -eq $concurrency) {
+      Write-Output 'LANCLOUD_TEST_CONCURRENCY 必须是大于 0 的整数'
+      $script:ExitCode = 1
+      break
+    }
     $targets = @($Rest | Where-Object { $_ })
     if ($targets.Count -gt 0) {
-      Write-Output "生成 $($targets.Count) 个测试文件的覆盖率"
+      Write-Output "生成 $($targets.Count) 个测试文件的覆盖率（并发 $concurrency）"
     } else {
-      Write-Output '生成全量测试覆盖率'
+      Write-Output "生成全量测试覆盖率（并发 $concurrency）"
     }
     Invoke-Flutter `
-      -FlutterArgs (@('test', '--no-pub', '--coverage') + $targets) `
+      -FlutterArgs (@('test', '--no-pub', "--concurrency=$concurrency", '--coverage') + $targets) `
       -Tail 16 `
       -FailureDetails
   }
