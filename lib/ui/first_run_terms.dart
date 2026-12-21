@@ -15,9 +15,13 @@ import 'system_ui.dart';
 /// 协议同意和登录是两个独立步骤：勾选协议只改变当前页面的按钮状态，
 /// 点击“下一步”后才持久化同意版本并进入登录 / 恢复页。
 class FirstRunTerms extends StatefulWidget {
-  const FirstRunTerms({super.key, required this.onAccepted});
+  const FirstRunTerms({super.key, required this.onAccepted, this.onExit});
 
   final VoidCallback onAccepted;
+
+  /// 退出应用的动作；默认按平台选择桌面进程退出或移动端系统返回。
+  /// 测试可注入替身，避免真正结束测试进程。
+  final VoidCallback? onExit;
 
   @override
   State<FirstRunTerms> createState() => _FirstRunTermsState();
@@ -249,8 +253,6 @@ class _FirstRunTermsState extends State<FirstRunTerms> {
               child: M3eButton(
                 label: l10n.agreeAndContinue,
                 style: M3EButtonStyle.filled,
-                // 勾选协议 = 选中态：未选中圆形 → 选中方形。
-                selected: _agreed,
                 onPressed: _agreed && !_busy ? _continue : null,
               ),
             ),
@@ -265,8 +267,8 @@ class _FirstRunTermsState extends State<FirstRunTerms> {
               width: double.infinity,
               child: M3eButton(
                 label: l10n.disagreeAndExit,
-                style: M3EButtonStyle.tonal,
-                onPressed: _busy ? null : () => SystemNavigator.pop(),
+                style: M3EButtonStyle.text,
+                onPressed: _busy ? null : (widget.onExit ?? exitApplication),
               ),
             ),
           ),

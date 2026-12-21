@@ -765,7 +765,8 @@ class _DrivePageState extends ConsumerState<DrivePage>
         _path = const [];
         _pendingDirectoryId = null;
       });
-      await _load();
+      // 再次进入已缓存目录时也要播放入场动画（缓存分支不会自己播放）。
+      await _load(animateEnter: true);
       if (!mounted || navGeneration != _directoryNavGeneration) return;
       _clearDirectoryOrigin();
       _restoreFolderOffset(folderId);
@@ -1736,7 +1737,8 @@ class _DrivePageState extends ConsumerState<DrivePage>
         _pendingDirectoryId = null;
         _previewTarget = _validatedPreviewTarget();
       });
-      await _load();
+      // 再次进入已缓存目录时也要播放入场动画（缓存分支不会自己播放）。
+      await _load(animateEnter: true);
       if (!mounted || navGeneration != _directoryNavGeneration) return;
       _restoreFolderOffset(folder.id);
     } finally {

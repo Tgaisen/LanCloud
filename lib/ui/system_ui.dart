@@ -1,7 +1,33 @@
+import 'dart:async';
+import 'dart:io' show exit;
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+
+import '../core/platform_support.dart';
+
+/// 退出应用。
+///
+/// 移动端调用 `SystemNavigator.pop` 交给系统返回；Windows / Linux / macOS
+/// 桌面壳没有对应的系统返回处理，`SystemNavigator.pop` 会静默无反应，
+/// 因此桌面端直接结束进程。
+///
+/// [exitProcess] / [systemPop] 仅用于测试注入，生产调用不传。
+void exitApplication({
+  void Function(int code)? exitProcess,
+  void Function()? systemPop,
+}) {
+  if (PlatformSupport.isDesktop) {
+    (exitProcess ?? exit)(0);
+    return;
+  }
+  if (systemPop != null) {
+    systemPop();
+  } else {
+    unawaited(SystemNavigator.pop());
+  }
+}
 
 /// 全局系统栏样式：状态栏、导航栏都透明，图标明暗随主题，
 /// 并关掉系统给透明导航栏垫的半透明遮罩（否则看着不是真透明）。

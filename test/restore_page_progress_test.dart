@@ -175,7 +175,7 @@ void main() {
     );
     expect(
       tester.widget<M3eButton>(find.widgetWithText(M3eButton, '仅恢复数据')).style,
-      M3EButtonStyle.outlined,
+      M3EButtonStyle.tonal,
     );
     expect(auth.calls, 0);
 

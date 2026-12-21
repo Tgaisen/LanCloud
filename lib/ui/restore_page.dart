@@ -676,7 +676,7 @@ class _RestorePageState extends ConsumerState<RestorePage> {
           const SizedBox(height: 8),
           M3eButton(
             label: l10n.restoreOnlyData,
-            style: M3EButtonStyle.outlined,
+            style: M3EButtonStyle.tonal,
             onPressed: _busy ? null : () => _restore(includeAccounts: false),
           ),
         ] else

@@ -1420,7 +1420,7 @@ class _RootShellState extends ConsumerState<RootShell>
             if (didPop) return;
             final shouldExit = await _handleBack();
             if (shouldExit && mounted) {
-              await SystemNavigator.pop();
+              exitApplication();
             }
           },
           child: child!,

@@ -671,6 +671,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(minOpacity(folder), 1);
     expect(minOpacity(file), 1);
+
+    // 再次进入刚访问过、已有缓存的子目录，也必须重新播放入场动画。
+    await tester.tap(find.text('子目录'));
+    await tester.pump();
+    // 先完成旧目录淡出 / 切换（170ms），再进入缓存列表的入场动画。
+    await tester.pump(const Duration(milliseconds: 180));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    final cachedFile = find.byKey(const ValueKey('sub-l-f0'));
+    expect(cachedFile, findsOneWidget);
+    expect(minOpacity(cachedFile), lessThan(1));
+    await tester.pumpAndSettle();
+    expect(minOpacity(cachedFile), 1);
   });
 
   testWidgets('目录加载中返回会取消请求并回到上一级', (tester) async {

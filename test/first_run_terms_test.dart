@@ -146,10 +146,9 @@ void main() {
     expect(tester.getSize(next), const Size(360, 48));
     expect(tester.getSize(exit), const Size(360, 48));
     expect(tester.widget<M3eButton>(next).onPressed, isNull);
-    expect(tester.widget<M3eButton>(next).selected, isFalse);
     expect(tester.widget<M3eButton>(exit).onPressed, isNotNull);
     expect(tester.widget<M3eButton>(next).style, M3EButtonStyle.filled);
-    expect(tester.widget<M3eButton>(exit).style, M3EButtonStyle.tonal);
+    expect(tester.widget<M3eButton>(exit).style, M3EButtonStyle.text);
 
     Material materialOf(Finder button) => tester.widget<Material>(
       find.descendant(of: button, matching: find.byType(Material)).first,
@@ -160,12 +159,16 @@ void main() {
     }
 
     final scheme = Theme.of(tester.element(next)).colorScheme;
-    // 未选中 / 未按下：胶囊形（半径 20dp），配色不同。
-    expect(radiusOf(next), moreOrLessEquals(20, epsilon: 0.5));
-    expect(radiusOf(exit), moreOrLessEquals(20, epsilon: 0.5));
+    // 静止统一使用 M3E square 档（12dp 圆角），只通过配色区分主次。
+    expect(radiusOf(next), moreOrLessEquals(12, epsilon: 0.5));
+    expect(radiusOf(exit), moreOrLessEquals(12, epsilon: 0.5));
     expect(materialOf(next).color, isNot(materialOf(exit).color));
     expect(materialOf(next).color, isNot(scheme.primary));
-    expect(materialOf(exit).color, scheme.secondaryContainer);
+    expect(materialOf(exit).color, Colors.transparent);
+    final exitLabel = tester.widget<Text>(
+      find.descendant(of: exit, matching: find.byType(Text)),
+    );
+    expect(exitLabel.style?.color, scheme.primary);
 
     final checkbox = find.byType(Checkbox);
     expect(find.byType(CheckboxListTile), findsNothing);
@@ -187,8 +190,7 @@ void main() {
     await tester.tap(checkbox);
     await tester.pumpAndSettle();
     expect(tester.widget<M3eButton>(next).onPressed, isNotNull);
-    expect(tester.widget<M3eButton>(next).selected, isTrue);
-    // 勾选协议后「下一步」从未选中圆形形变到选中方形（12dp）。
+    // 勾选协议后启用主操作：形状保持 12dp square，配色切换为主色。
     expect(radiusOf(next), moreOrLessEquals(12, epsilon: 0.5));
     expect(materialOf(next).color, scheme.primary);
 
@@ -204,15 +206,34 @@ void main() {
     final exitPress = await tester.press(exit);
     await tester.pump(const Duration(milliseconds: 150));
     await tester.pump(const Duration(milliseconds: 120));
-    expect(radiusOf(exit), lessThan(20));
+    expect(radiusOf(exit), lessThan(12));
     await exitPress.cancel();
     await tester.pumpAndSettle();
-    expect(radiusOf(exit), moreOrLessEquals(20, epsilon: 0.5));
+    expect(radiusOf(exit), moreOrLessEquals(12, epsilon: 0.5));
 
     await tester.tap(next);
     await tester.pumpAndSettle();
     expect(accepted, isTrue);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getInt('terms_accepted_version'), isNotNull);
+
+    // 桌面端点按“不同意并退出”必须触发退出动作，而不是无响应的系统返回。
+    var exited = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('zh'),
+        home: FirstRunTerms(
+          key: const ValueKey('exit-test'),
+          onAccepted: () {},
+          onExit: () => exited = true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(M3eButton, '不同意并退出'));
+    await tester.pumpAndSettle();
+    expect(exited, isTrue);
   });
 }

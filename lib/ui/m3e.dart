@@ -1979,13 +1979,12 @@ class _M3eIconButtonState extends State<M3eIconButton>
   }
 }
 
-/// MD3E 文本按钮（Small 档）：引导页的主要 / 次要操作统一使用它。
+/// MD3E 文本按钮（Small 档，square 形态）：引导页的主要 / 次要操作统一使用它。
 ///
 /// 尺寸与 [M3eIconButton] 同为 Small 档：40dp 可视容器 + 48dp 触控目标；
-/// 形态沿用同一套规则：
-/// - 静止 = 圆（胶囊，半径取容器半高 20dp）；[selected] 为真时换成方形档
-///   12dp ——「未选中圆 → 选中方」；
-/// - 按下统一形变到 8dp 圆角，松开弹回静止形状；
+/// 形态统一使用 M3E square 档：
+/// - 静止 = 方形圆角 12dp；
+/// - 按下形变到 8dp 圆角，松开弹回 12dp；
 /// - 形状动效用 expressive fast spatial 弹簧，系统要求少动效时直接跳变。
 ///
 /// 配色按 [style] 取 M3E 按钮角色（filled / tonal / elevated / outlined /
@@ -1996,7 +1995,6 @@ class M3eButton extends StatefulWidget {
     required this.label,
     required this.onPressed,
     this.style = core.M3EButtonStyle.filled,
-    this.selected = false,
   });
 
   /// 按钮文案；同时作为读屏名称。
@@ -2008,9 +2006,6 @@ class M3eButton extends StatefulWidget {
   /// 配色与强调层级。
   final core.M3EButtonStyle style;
 
-  /// 开关型按钮的选中态：静止形状从胶囊变方形（`selected` 由调用方控制）。
-  final bool selected;
-
   @override
   State<M3eButton> createState() => _M3eButtonState();
 }
@@ -2020,22 +2015,12 @@ class _M3eButtonState extends State<M3eButton> with TickerProviderStateMixin {
   static const double _containerHeight = 40;
   static const double _targetHeight = 48;
 
-  /// 静止：圆 = CornerFull（半径取容器一半）；选中：方形档 12dp；
-  /// 按下：两种形状统一 8dp（M3E 按钮尺寸表，S 档）。
-  static const double _circleRadius = _containerHeight / 2;
-  static const double _squareRadius = 12;
+  /// 静止：方形档 12dp；按下：8dp（M3E 按钮尺寸表，S 档）。
+  static const double _restingRadius = 12;
   static const double _pressedRadius = 8;
 
-  /// 按下形变（0 = 静止，1 = 按下）与选中形变（0 = 圆，1 = 方）。
+  /// 按下形变（0 = 静止方形，1 = 按下方形）。
   late final M3eShapeMorph _press = M3eShapeMorph(vsync: this);
-  late final M3eShapeMorph _selection = M3eShapeMorph(
-    vsync: this,
-    morphed: widget.selected,
-  );
-  late final Listenable _repaint = Listenable.merge([
-    _press.controller,
-    _selection.controller,
-  ]);
 
   @override
   void didUpdateWidget(covariant M3eButton oldWidget) {
@@ -2043,15 +2028,11 @@ class _M3eButtonState extends State<M3eButton> with TickerProviderStateMixin {
     if (widget.onPressed == null) {
       _press.controller.value = 0;
     }
-    if (widget.selected != oldWidget.selected) {
-      _selection.setMorphed(context, widget.selected);
-    }
   }
 
   @override
   void dispose() {
     _press.dispose();
-    _selection.dispose();
     super.dispose();
   }
 
@@ -2070,17 +2051,11 @@ class _M3eButtonState extends State<M3eButton> with TickerProviderStateMixin {
         height: _targetHeight,
         child: Center(
           child: AnimatedBuilder(
-            animation: _repaint,
+            animation: _press.controller,
             builder: (BuildContext context, _) {
-              // 先算当前静止形状（胶囊 ↔ 方形），再叠按下那层
-              final double rest = m3eLerpRadius(
-                _circleRadius,
-                _squareRadius,
-                _selection.value,
-              );
               final shape = RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(
-                  m3eLerpRadius(rest, _pressedRadius, _press.value),
+                  m3eLerpRadius(_restingRadius, _pressedRadius, _press.value),
                 ),
                 side: palette.border ?? BorderSide.none,
               );
