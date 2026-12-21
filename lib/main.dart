@@ -68,7 +68,11 @@ void _initializeForegroundService() {
 }
 
 /// 传输、收藏检测和备份都依赖主 Flutter 引擎；引擎或任务消失后不能留下
-/// 由插件空引擎重启的幽灵通知，因此关闭自动/粘性重启并随任务移除停止。
+/// 由插件空引擎重启的幽灵通知。
+///
+/// 注意：`stopWithTask` 必须保持 null，由清单的 `android:stopWithTask` 控制。
+/// 插件 11.0.3 收到 Dart 选项 true 时会安装 Activity 可见性监听器，应用一退
+/// 后台就停止服务；保持 null 才会走真正的最近任务移除回调。
 @visibleForTesting
 ForegroundTaskOptions buildForegroundTaskOptions() => ForegroundTaskOptions(
   eventAction: ForegroundTaskEventAction.nothing(),
@@ -77,7 +81,6 @@ ForegroundTaskOptions buildForegroundTaskOptions() => ForegroundTaskOptions(
   allowWakeLock: true,
   allowWifiLock: false,
   allowAutoRestart: false,
-  stopWithTask: true,
 );
 
 Future<void> main() async {

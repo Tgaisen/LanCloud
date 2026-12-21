@@ -45,7 +45,7 @@ void main() {
       expect(options.autoRunOnBoot, isFalse);
       expect(options.autoRunOnMyPackageReplaced, isFalse);
       expect(options.allowAutoRestart, isFalse);
-      expect(options.stopWithTask, isTrue);
+      expect(options.stopWithTask, isNull);
       expect(options.allowWakeLock, isTrue);
       expect(options.allowWifiLock, isFalse);
     });

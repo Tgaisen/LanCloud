@@ -120,6 +120,7 @@ class ForegroundTaskCoordinator {
   bool _syncing = false;
   bool _syncRequested = false;
   bool _verifyRequested = false;
+  bool _appInForeground = true;
   ({String title, String text})? _shownDetails;
   Future<void>? _drainFuture;
   Timer? _watchdog;
@@ -149,6 +150,17 @@ class ForegroundTaskCoordinator {
   void enableWatchdog([Duration interval = const Duration(seconds: 30)]) {
     watchdogInterval = interval;
     _syncWatchdog(_active.isNotEmpty);
+  }
+
+  /// 同步应用前后台；Android 12+ 禁止从后台启动 FGS，后台巡检只诊断，
+  /// 回到前台后才允许重新启动服务。这里不会因退后台而主动停止服务。
+  void setAppInForeground(bool foreground) {
+    if (_appInForeground == foreground) return;
+    _appInForeground = foreground;
+    if (foreground && _active.isNotEmpty) {
+      _verifyRequested = true;
+      _scheduleSync();
+    }
   }
 
   void acquire(
@@ -261,6 +273,10 @@ class ForegroundTaskCoordinator {
     }
 
     if (!_serviceRunning) {
+      if (!_appInForeground) {
+        _shownDetails = null;
+        return;
+      }
       if (await _attempt(
         '启动',
         () => _backend.start(title: desired.title, text: desired.text),
@@ -286,6 +302,8 @@ class ForegroundTaskCoordinator {
     _serviceRunning = await _queryRunning();
     _shownDetails = null;
     if (_serviceRunning) return;
+
+    if (!_appInForeground) return;
 
     // 服务在更新前已经消失，立即用同一份期望状态尝试恢复一次。
     if (await _attempt(

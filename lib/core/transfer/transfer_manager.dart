@@ -1105,6 +1105,7 @@ class TransferManager extends ChangeNotifier {
 
   /// 由应用根生命周期观察器同步前后台，供 Android 15+ 六小时计时使用。
   void setAppInForeground(bool foreground) {
+    _foregroundTasks.setAppInForeground(foreground);
     timeLimitMonitor?.setAppInForeground(foreground);
     final wasForeground = _appInForeground;
     _appInForeground = foreground;
