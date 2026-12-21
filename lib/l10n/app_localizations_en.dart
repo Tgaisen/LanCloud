@@ -3395,15 +3395,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'Keeps the local MCP listener running in the background';
 
   @override
-  String mcpAndroidServiceHint(int port) {
-    return 'On Android, the server listens only on 127.0.0.1 by default. For same-device access, run adb forward tcp:$port tcp:$port. To let devices on the same LAN connect, enable Allow LAN access below and grant the system Local network permission. A persistent notification appears in the background; removing the app task or the system ending the process stops the service, and it resumes on the next launch.';
-  }
-
-  @override
   String get mcpEndpoint => 'Endpoint';
 
   @override
   String get mcpEndpointUnavailable => 'Shown after the service starts';
+
+  @override
+  String get mcpEndpointLocal => 'Local';
+
+  @override
+  String get mcpEndpointLan => 'LAN';
 
   @override
   String get mcpCopyConfig => 'Copy connection config';

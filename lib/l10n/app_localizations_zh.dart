@@ -3247,15 +3247,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpForegroundServiceChannelDescription => 'MCP 本机服务运行期间保持后台监听';
 
   @override
-  String mcpAndroidServiceHint(int port) {
-    return 'Android 默认只监听 127.0.0.1；仅本机使用时可执行 adb forward tcp:$port tcp:$port。需要同一局域网设备连接时，可在下方开启“允许局域网访问”并授予系统“本地网络”权限。应用退到后台时会显示常驻通知；划掉任务或系统结束进程会停止服务，下次启动时恢复。';
-  }
-
-  @override
   String get mcpEndpoint => '连接地址';
 
   @override
   String get mcpEndpointUnavailable => '启动服务后显示';
+
+  @override
+  String get mcpEndpointLocal => '本机';
+
+  @override
+  String get mcpEndpointLan => '局域网';
 
   @override
   String get mcpCopyConfig => '复制连接配置';

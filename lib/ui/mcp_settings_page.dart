@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../core/mcp/mcp_access_mode.dart';
+import '../core/mcp/mcp_network.dart';
 import '../core/mcp/mcp_server_controller.dart';
 import '../l10n/l10n.dart';
 import 'app_icons.dart';
@@ -13,6 +14,73 @@ import 'common.dart';
 import 'm3e.dart';
 
 enum _AccessModeTarget { write, shareLink, downloadLink }
+
+typedef _McpEndpointOption = ({String address, bool isLocal});
+
+List<_McpEndpointOption> _orderedMcpEndpoints(Iterable<String> endpoints) {
+  final local = <_McpEndpointOption>[];
+  final lan = <_McpEndpointOption>[];
+  for (final address in endpoints) {
+    final option = (
+      address: address,
+      isLocal: Uri.tryParse(address)?.host == mcpLoopbackBindAddress,
+    );
+    (option.isLocal ? local : lan).add(option);
+  }
+  return [...local, ...lan];
+}
+
+String _mcpEndpointTypeLabel(AppLocalizations l10n, bool isLocal) =>
+    isLocal ? l10n.mcpEndpointLocal : l10n.mcpEndpointLan;
+
+String _mcpEndpointSummary(
+  AppLocalizations l10n,
+  List<_McpEndpointOption> endpoints,
+) {
+  if (endpoints.isEmpty) return l10n.mcpEndpointUnavailable;
+  if (endpoints.length == 1) return endpoints.single.address;
+  return endpoints
+      .map(
+        (endpoint) =>
+            '${endpoint.address}·${_mcpEndpointTypeLabel(l10n, endpoint.isLocal)}',
+      )
+      .join('\n');
+}
+
+Future<String?> _showMcpEndpointPicker(
+  BuildContext context, {
+  required List<_McpEndpointOption> endpoints,
+}) {
+  final l10n = context.l10n;
+  return showDialog<String>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(l10n.mcpEndpoint),
+      contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+      content: SingleChildScrollView(
+        child: DialogListGroup(
+          children: [
+            for (final endpoint in endpoints)
+              ListTile(
+                title: Text(endpoint.address),
+                subtitle: Text(_mcpEndpointTypeLabel(l10n, endpoint.isLocal)),
+                onTap: () => Navigator.of(dialogContext).pop(endpoint.address),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+Future<String?> _selectMcpEndpoint(
+  BuildContext context,
+  List<_McpEndpointOption> endpoints,
+) async {
+  if (endpoints.isEmpty) return null;
+  if (endpoints.length == 1) return endpoints.single.address;
+  return _showMcpEndpointPicker(context, endpoints: endpoints);
+}
 
 String _accessModeLabel(AppLocalizations l10n, McpAccessMode mode) =>
     switch (mode) {
@@ -219,8 +287,7 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
       listenable: controller,
       builder: (context, _) {
         final l10n = context.l10n;
-        final endpoints = controller.endpoints;
-        final endpoint = controller.endpoint;
+        final endpoints = _orderedMcpEndpoints(controller.endpoints);
         final token = controller.token;
         final isError = controller.status == McpServerStatus.error;
         final canEditStopped = controller.canEditStoppedSettings;
@@ -232,13 +299,6 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
               padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
               child: InfoHintCard(text: l10n.mcpServiceHint),
             ),
-            if (controller.usesForegroundService)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-                child: InfoHintCard(
-                  text: l10n.mcpAndroidServiceHint(controller.port),
-                ),
-              ),
             if (isError && controller.usesForegroundService)
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
@@ -260,20 +320,18 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
                 ListTile(
                   leading: const Icon(Icons.link),
                   title: Text(l10n.mcpEndpoint),
-                  subtitle: Text(
-                    endpoints.isEmpty
-                        ? l10n.mcpEndpointUnavailable
-                        : endpoints.join('\n'),
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  trailing: endpoint == null
+                  subtitle: Text(_mcpEndpointSummary(l10n, endpoints)),
+                  trailing: endpoints.isEmpty
                       ? null
                       : IconButton(
                           tooltip: l10n.copy,
                           icon: const Icon(Icons.copy),
                           onPressed: () => unawaited(
-                            _copy(context, endpoint, l10n.copiedToClipboard),
+                            _copyEndpoint(
+                              context,
+                              endpoints,
+                              l10n.copiedToClipboard,
+                            ),
                           ),
                         ),
                 ),
@@ -332,13 +390,16 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
                   leading: const Icon(Icons.copy),
                   title: Text(l10n.mcpCopyConfig),
                   enabled:
-                      endpoint != null && token.isNotEmpty && !controller.busy,
-                  onTap: endpoint == null || token.isEmpty || controller.busy
+                      endpoints.isNotEmpty &&
+                      token.isNotEmpty &&
+                      !controller.busy,
+                  onTap: endpoints.isEmpty || token.isEmpty || controller.busy
                       ? null
                       : () => unawaited(
-                          _copy(
+                          _copyConnectionConfig(
                             context,
-                            _connectionConfig(endpoint, token),
+                            endpoints,
+                            token,
                             l10n.copiedToClipboard,
                           ),
                         ),
@@ -499,6 +560,27 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
   Future<void> _rotateToken(McpServerController controller) async {
     final confirmed = await showMcpRotateTokenDialog(context);
     if (confirmed) await controller.rotateToken();
+  }
+
+  Future<void> _copyEndpoint(
+    BuildContext context,
+    List<_McpEndpointOption> endpoints,
+    String successMessage,
+  ) async {
+    final endpoint = await _selectMcpEndpoint(context, endpoints);
+    if (endpoint == null || !context.mounted) return;
+    await _copy(context, endpoint, successMessage);
+  }
+
+  Future<void> _copyConnectionConfig(
+    BuildContext context,
+    List<_McpEndpointOption> endpoints,
+    String token,
+    String successMessage,
+  ) async {
+    final endpoint = await _selectMcpEndpoint(context, endpoints);
+    if (endpoint == null || !context.mounted) return;
+    await _copy(context, _connectionConfig(endpoint, token), successMessage);
   }
 
   Future<void> _copy(

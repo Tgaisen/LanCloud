@@ -6053,12 +6053,6 @@ abstract class AppLocalizations {
   /// **'MCP 本机服务运行期间保持后台监听'**
   String get mcpForegroundServiceChannelDescription;
 
-  /// No description provided for @mcpAndroidServiceHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'Android 默认只监听 127.0.0.1；仅本机使用时可执行 adb forward tcp:{port} tcp:{port}。需要同一局域网设备连接时，可在下方开启“允许局域网访问”并授予系统“本地网络”权限。应用退到后台时会显示常驻通知；划掉任务或系统结束进程会停止服务，下次启动时恢复。'**
-  String mcpAndroidServiceHint(int port);
-
   /// No description provided for @mcpEndpoint.
   ///
   /// In zh, this message translates to:
@@ -6070,6 +6064,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'启动服务后显示'**
   String get mcpEndpointUnavailable;
+
+  /// No description provided for @mcpEndpointLocal.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机'**
+  String get mcpEndpointLocal;
+
+  /// No description provided for @mcpEndpointLan.
+  ///
+  /// In zh, this message translates to:
+  /// **'局域网'**
+  String get mcpEndpointLan;
 
   /// No description provided for @mcpCopyConfig.
   ///

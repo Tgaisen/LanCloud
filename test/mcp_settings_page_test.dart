@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/core/mcp/mcp_access_mode.dart';
@@ -58,6 +61,24 @@ void main() {
     addTearDown(controller.dispose);
     addTearDown(writes.dispose);
     addTearDown(sensitive.dispose);
+    final clipboard = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          clipboard.add(
+            (call.arguments as Map<Object?, Object?>)['text'] as String,
+          );
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 800);
     addTearDown(tester.view.reset);
@@ -273,6 +294,34 @@ void main() {
       isTrue,
     );
 
+    await tester.ensureVisible(find.text('连接地址'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.widgetWithText(ListTile, '连接地址'),
+        matching: find.byTooltip('复制'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(clipboard.last, 'http://127.0.0.1:19001/mcp');
+
+    await tester.ensureVisible(find.text('复制连接配置'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('复制连接配置'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(clipboard, hasLength(2));
+    final singleConfig = jsonDecode(clipboard.last) as Map<String, Object?>;
+    final singleServer =
+        (singleConfig['mcpServers'] as Map<String, Object?>)['lancloud']
+            as Map<String, Object?>;
+    expect(singleServer['url'], 'http://127.0.0.1:19001/mcp');
+    expect(
+      (singleServer['headers'] as Map<String, Object?>)['Authorization'],
+      'Bearer ${controller.token}',
+    );
+
     await tester.ensureVisible(find.text('工具调用记录'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('工具调用记录'));
@@ -428,10 +477,9 @@ void main() {
 
     expect(find.text('允许局域网访问'), findsOneWidget);
     expect(find.byIcon(app_icons.Icons.lan), findsOneWidget);
-    expect(
-      find.textContaining('adb forward tcp:19002 tcp:19002'),
-      findsOneWidget,
-    );
+    expect(find.byType(InfoHintCard), findsOneWidget);
+    expect(find.textContaining('Android 默认只监听 127.0.0.1'), findsNothing);
+    expect(find.textContaining('adb forward tcp:19002'), findsNothing);
 
     await tester.tap(find.text('启用 MCP 服务'));
     await tester.pumpAndSettle();
@@ -509,6 +557,24 @@ void main() {
     addTearDown(controller.dispose);
     addTearDown(writes.dispose);
     addTearDown(sensitive.dispose);
+    final clipboard = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          clipboard.add(
+            (call.arguments as Map<Object?, Object?>)['text'] as String,
+          );
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 900);
     addTearDown(tester.view.reset);
@@ -577,10 +643,111 @@ void main() {
     expect(controller.status, McpServerStatus.running);
     expect(hosts.single.allowLanAccess, isTrue);
     expect(foreground.running, isTrue);
-    expect(
-      find.textContaining('http://192.168.1.20:19003/mcp'),
-      findsOneWidget,
+    final endpointTile = tester.widget<ListTile>(
+      find.widgetWithText(ListTile, '连接地址'),
     );
-    expect(find.textContaining('http://127.0.0.1:19003/mcp'), findsOneWidget);
+    expect(
+      (endpointTile.subtitle! as Text).data,
+      'http://127.0.0.1:19003/mcp·本机\n'
+      'http://192.168.1.20:19003/mcp·局域网',
+    );
+
+    Future<void> openEndpointDialog() async {
+      await tester.ensureVisible(find.widgetWithText(ListTile, '连接地址'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.widgetWithText(ListTile, '连接地址'),
+          matching: find.byTooltip('复制'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final dialog = find.byType(AlertDialog);
+      expect(dialog, findsOneWidget);
+      expect(
+        find.descendant(of: dialog, matching: find.text('连接地址')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: dialog, matching: find.byType(DialogListGroup)),
+        findsOneWidget,
+      );
+      final options = tester
+          .widgetList<ListTile>(
+            find.descendant(of: dialog, matching: find.byType(ListTile)),
+          )
+          .toList();
+      expect(options, hasLength(2));
+      expect(options.map((tile) => (tile.title! as Text).data), [
+        'http://127.0.0.1:19003/mcp',
+        'http://192.168.1.20:19003/mcp',
+      ]);
+      expect(options.map((tile) => (tile.subtitle! as Text).data), [
+        '本机',
+        '局域网',
+      ]);
+      expect(options.every((tile) => tile.trailing == null), isTrue);
+      expect(
+        find.descendant(
+          of: dialog,
+          matching: find.byIcon(app_icons.Icons.chevron_right),
+        ),
+        findsNothing,
+      );
+    }
+
+    await openEndpointDialog();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('http://127.0.0.1:19003/mcp'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(clipboard, ['http://127.0.0.1:19003/mcp']);
+
+    await openEndpointDialog();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('http://192.168.1.20:19003/mcp'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(clipboard.last, 'http://192.168.1.20:19003/mcp');
+
+    await tester.ensureVisible(find.text('复制连接配置'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('复制连接配置'));
+    await tester.pumpAndSettle();
+    final configDialog = find.byType(AlertDialog);
+    expect(configDialog, findsOneWidget);
+    final configOptions = tester
+        .widgetList<ListTile>(
+          find.descendant(of: configDialog, matching: find.byType(ListTile)),
+        )
+        .toList();
+    expect(configOptions.map((tile) => (tile.title! as Text).data), [
+      'http://127.0.0.1:19003/mcp',
+      'http://192.168.1.20:19003/mcp',
+    ]);
+    await tester.tap(
+      find.descendant(
+        of: configDialog,
+        matching: find.text('http://192.168.1.20:19003/mcp'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    final multiConfig = jsonDecode(clipboard.last) as Map<String, Object?>;
+    final multiServer =
+        (multiConfig['mcpServers'] as Map<String, Object?>)['lancloud']
+            as Map<String, Object?>;
+    expect(multiServer['url'], 'http://192.168.1.20:19003/mcp');
+    expect(
+      (multiServer['headers'] as Map<String, Object?>)['Authorization'],
+      'Bearer ${controller.token}',
+    );
   });
 }
