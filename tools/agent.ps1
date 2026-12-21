@@ -527,7 +527,8 @@ switch ($Verb) {
     }
   }
   'integration-test' {
-    $device = if ($Rest.Count -gt 0) { $Rest[0] } else { 'windows' }
+    $device = ($Rest | Where-Object { $_ -and $_.Trim() } | Select-Object -First 1)
+    if ([string]::IsNullOrWhiteSpace($device)) { $device = 'windows' }
     Invoke-Flutter `
       -FlutterArgs @('test', '--no-pub', 'integration_test', '-d', $device) `
       -Tail 20 `

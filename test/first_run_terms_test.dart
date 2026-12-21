@@ -75,6 +75,45 @@ void main() {
     expect(find.byType(Image), findsNothing);
   });
 
+  testWidgets('窄屏英文大字号下协议行仍整体居中且可正常勾选', (tester) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('en'),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(2)),
+          child: child!,
+        ),
+        home: FirstRunTerms(onAccepted: () {}),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    final checkbox = find.byType(Checkbox);
+    final consentRow = find
+        .ancestor(of: checkbox, matching: find.byType(Row))
+        .first;
+    final next = find.widgetWithText(M3eButton, 'Next');
+    expect(
+      tester.getCenter(consentRow).dx,
+      closeTo(tester.getCenter(next).dx, 1),
+    );
+    expect(tester.getSize(consentRow).width, lessThanOrEqualTo(288));
+    expect(tester.widget<M3eButton>(next).onPressed, isNull);
+
+    await tester.ensureVisible(checkbox);
+    await tester.tap(checkbox);
+    await tester.pumpAndSettle();
+    expect(tester.widget<M3eButton>(next).onPressed, isNotNull);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('欢迎页的导航栏也沉浸：透明、不加系统遮罩、图标随主题', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
