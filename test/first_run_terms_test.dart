@@ -61,6 +61,7 @@ void main() {
       tester.getSize(find.byType(SingleChildScrollView)),
       const Size(400, 800),
     );
+    expect(find.byKey(const ValueKey('onboarding-main-card')), findsNothing);
     final iconBox = tester.widget<M3eShapedIcon>(find.byType(M3eShapedIcon));
     expect(
       tester.getTopLeft(find.byType(M3eShapedIcon)).dy,
@@ -137,6 +138,28 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+
+    final cardFinder = find.byKey(const ValueKey('onboarding-main-card'));
+    expect(cardFinder, findsOneWidget);
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+      Theme.of(tester.element(find.byType(FirstRunTerms)))
+          .colorScheme
+          .surfaceContainer,
+    );
+    expect(
+      tester.widget<Material>(cardFinder).color,
+      Theme.of(tester.element(cardFinder)).scaffoldBackgroundColor,
+    );
+    final cardRect = tester.getRect(cardFinder);
+    expect(cardRect.left, moreOrLessEquals(336, epsilon: 0.01));
+    expect(cardRect.top, 8);
+    expect(cardRect.right, 1192);
+    expect(cardRect.bottom, 792);
+    expect(
+      tester.getRect(find.byType(M3eShapedIcon)).right,
+      lessThan(cardRect.left),
+    );
 
     final next = find.widgetWithText(M3eButton, '下一步');
     final exit = find.widgetWithText(M3eButton, '不同意并退出');

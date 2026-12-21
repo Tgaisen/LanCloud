@@ -8,6 +8,7 @@ import '../l10n/l10n.dart';
 import 'app_icons.dart';
 import 'legal_dialog.dart';
 import 'm3e.dart';
+import 'onboarding_layout.dart';
 import 'system_ui.dart';
 
 /// 首次启动（或条款更新后）的同意页。
@@ -28,7 +29,6 @@ class FirstRunTerms extends StatefulWidget {
 }
 
 class _FirstRunTermsState extends State<FirstRunTerms> {
-  static const double _wideBreakpoint = 840;
   static const double _contentMaxWidth = 480;
   static const double _buttonMaxWidth = 360;
 
@@ -61,16 +61,27 @@ class _FirstRunTermsState extends State<FirstRunTerms> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       // 沉浸式系统栏：欢迎页在第一帧就显示，导航栏没有主界面那一层兜底。
       value: systemUiOverlayStyleFor(theme.brightness),
-      child: Scaffold(
-        body: LayoutBuilder(
-          builder: (context, constraints) {
-            final wide = constraints.maxWidth >= _wideBreakpoint;
-            final pagePadding = constraints.maxWidth < 600 ? 16.0 : 24.0;
-            final contentHeight = math.max(
-              0.0,
-              constraints.maxHeight - safeInsets.vertical,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth >= kOnboardingWideBreakpoint) {
+            final l10n = context.l10n;
+            return OnboardingWideFrame(
+              brand: OnboardingBrand(
+                icon: Icons.waving_hand,
+                title: l10n.firstRunWelcome,
+                subtitle: l10n.firstRunMessage,
+                wide: true,
+              ),
+              child: _buildWideConsentPane(context),
             );
-            return SingleChildScrollView(
+          }
+          final pagePadding = constraints.maxWidth < 600 ? 16.0 : 24.0;
+          final contentHeight = math.max(
+            0.0,
+            constraints.maxHeight - safeInsets.vertical,
+          );
+          return Scaffold(
+            body: SingleChildScrollView(
               // 视口铺满全屏，系统安全区放进滚动内容。回弹时可进入透明
               // 状态栏 / 导航栏区域，而不会被安全区边界提前裁断。
               child: Padding(
@@ -81,80 +92,63 @@ class _FirstRunTermsState extends State<FirstRunTerms> {
                     padding: EdgeInsets.all(pagePadding),
                     child: Center(
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 1120),
-                        child: wide
-                            ? Row(
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  Expanded(
-                                    flex: 5,
-                                    child: _brand(context, wide: true),
-                                  ),
-                                  const SizedBox(width: 48),
-                                  SizedBox(
-                                    width: _contentMaxWidth,
-                                    child: _consent(context, wide: true),
-                                  ),
-                                ],
-                              )
-                            : ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: _contentMaxWidth,
-                                ),
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    _brand(context, wide: false),
-                                    const SizedBox(height: 32),
-                                    _consent(context, wide: false),
-                                  ],
-                                ),
-                              ),
+                        constraints: const BoxConstraints(
+                          maxWidth: _contentMaxWidth,
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            _brand(context, wide: false),
+                            const SizedBox(height: 32),
+                            _consent(context, wide: false),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            );
-          },
-        ),
+            ),
+          );
+        },
       ),
     );
   }
 
   Widget _brand(BuildContext context, {required bool wide}) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final align = wide ? CrossAxisAlignment.start : CrossAxisAlignment.center;
-    final textAlign = wide ? TextAlign.start : TextAlign.center;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: align,
-      children: [
-        // 与「开始使用」页同一套主视觉：MD3E 形状图标框 + 标题 + 副标题。
-        const M3eShapedIcon(
-          icon: Icons.waving_hand,
-          size: 88,
-          iconSize: 44,
-          shape: Shapes.c4SidedCookie,
-        ),
-        const SizedBox(height: 20),
-        Text(
-          l10n.firstRunWelcome,
-          textAlign: textAlign,
-          style: context.m3eEmphasizedTheme.headlineMedium,
-        ),
-        const SizedBox(height: 12),
-        Text(
-          l10n.firstRunMessage,
-          textAlign: textAlign,
-          style: theme.textTheme.bodyLarge?.copyWith(
-            color: scheme.onSurfaceVariant,
-            height: 1.55,
+    return OnboardingBrand(
+      icon: Icons.waving_hand,
+      title: l10n.firstRunWelcome,
+      subtitle: l10n.firstRunMessage,
+      wide: wide,
+    );
+  }
+
+  Widget _buildWideConsentPane(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const verticalPadding = 32.0;
+        final viewportHeight = math.max(
+          0.0,
+          constraints.maxHeight - verticalPadding * 2,
+        );
+        return SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 32,
+            vertical: verticalPadding,
           ),
-        ),
-      ],
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: viewportHeight),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: _contentMaxWidth),
+                child: _consent(context, wide: true),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 

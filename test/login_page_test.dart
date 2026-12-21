@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +11,8 @@ import 'package:lancloud/core/app_environment.dart';
 import 'package:lancloud/core/backup/backup_dependencies.dart';
 import 'package:lancloud/core/backup/backup_service.dart';
 import 'package:lancloud/core/backup/backup_service_provider.dart';
+import 'package:lancloud/core/backup/webdav_client.dart';
+import 'package:lancloud/core/backup/webdav_store.dart';
 import 'package:lancloud/core/drive_state.dart';
 import 'package:lancloud/core/navigation_appearance_settings_state.dart';
 import 'package:lancloud/core/navigation_state.dart';
@@ -16,6 +21,7 @@ import 'package:lancloud/ui/app_icons.dart' as app_icons;
 import 'package:lancloud/ui/common.dart';
 import 'package:lancloud/ui/login_page.dart';
 import 'package:lancloud/ui/m3e.dart';
+import 'package:lancloud/ui/restore_page.dart';
 
 import 'package:lancloud/l10n/delegates.dart';
 
@@ -29,7 +35,65 @@ BackupDependencies backupDependenciesFor(AppEnvironment environment) =>
       reloadCallback: _noopReload,
     );
 
-Widget host(Widget home, {AppEnvironment? environment}) {
+class _NoopWebdavStore extends WebdavStore {
+  @override
+  Future<void> saveServer({
+    required String url,
+    required String username,
+    required String password,
+    required String path,
+    String backupPassphrase = '',
+  }) async {}
+}
+
+class _FakeOnboardingBackupService extends BackupService {
+  _FakeOnboardingBackupService(AppEnvironment environment)
+    : super(backupDependenciesFor(environment), webdav: _NoopWebdavStore());
+
+  bool restored = false;
+
+  @override
+  Future<void> restoreFromString(
+    String content, {
+    String? passphrase,
+    bool mergeFavorites = false,
+    bool restoreAccounts = true,
+  }) async {
+    restored = true;
+  }
+
+  @override
+  Future<List<WebdavEntry>> remoteBackupsWithConnection({
+    required String url,
+    required String username,
+    required String password,
+    required String path,
+    CancelToken? cancelToken,
+  }) async => const [
+    WebdavEntry(name: 'lancloud-latest.json', href: '', size: 64),
+  ];
+
+  @override
+  Future<String> webdavDownloadWithConnection(
+    String name, {
+    required String url,
+    required String username,
+    required String password,
+    required String path,
+    CancelToken? cancelToken,
+  }) async => jsonEncode({
+    'app': 'lancloud',
+    'format': 3,
+    'sections': <String>[],
+    'tables': <String, Object?>{},
+  });
+}
+
+Widget host(
+  Widget home, {
+  AppEnvironment? environment,
+  BackupService? backupService,
+}) {
   final current = environment ?? AppEnvironment();
   addTearDown(current.dispose);
   return ProviderScope(
@@ -38,7 +102,7 @@ Widget host(Widget home, {AppEnvironment? environment}) {
       lanzouClientRegistryProvider.overrideWithValue(current.clientRegistry),
       driveStateProvider.overrideWithValue(current.drive),
       backupServiceProvider.overrideWithValue(
-        BackupService(backupDependenciesFor(current)),
+        backupService ?? BackupService(backupDependenciesFor(current)),
       ),
       navigationAppearanceSettingsStateProvider.overrideWithValue(
         current.navigationAppearanceSettings,
@@ -129,6 +193,26 @@ void main() {
     await tester.pumpWidget(host(const LoginPage(firstRun: true)));
     await tester.pumpAndSettle();
 
+    final scheme = Theme.of(tester.element(find.byType(LoginPage))).colorScheme;
+    final cardFinder = find.byKey(const ValueKey('onboarding-main-card'));
+    expect(cardFinder, findsOneWidget);
+    final cardRect = tester.getRect(cardFinder);
+    expect(cardRect.left, moreOrLessEquals(336, epsilon: 0.01));
+    expect(cardRect.top, 8);
+    expect(cardRect.right, 1192);
+    expect(cardRect.bottom, 792);
+    expect(
+      tester.widget<Material>(cardFinder).color,
+      Theme.of(tester.element(cardFinder)).scaffoldBackgroundColor,
+    );
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+      scheme.surfaceContainer,
+    );
+    expect(
+      tester.getRect(find.byType(M3eShapedIcon)).right,
+      lessThan(cardRect.left),
+    );
     expect(find.text('登录'), findsOneWidget);
     expect(find.text('恢复'), findsOneWidget);
     final restore = find.widgetWithText(ListTile, '从已有备份恢复');
@@ -139,14 +223,15 @@ void main() {
 
     await tester.tap(restore);
     await tester.pumpAndSettle();
-    expect(find.text('请选择备份来源'), findsOneWidget);
-    expect(find.byType(Md3eBodyCard), findsOneWidget);
+    expect(find.byType(RestorePage), findsOneWidget);
+    expect(find.text('开始使用'), findsOneWidget);
     expect(
-      tester.widget<Scaffold>(find.byType(Scaffold).last).backgroundColor,
-      Theme.of(tester.element(find.byType(Md3eBodyCard)))
-          .colorScheme
-          .surfaceContainer,
+      tester.state<NavigatorState>(find.byType(Navigator)).canPop(),
+      isFalse,
     );
+    expect(tester.getRect(cardFinder), cardRect);
+    expect(find.byType(Md3eBodyCard), findsNothing);
+    expect(find.text('请选择备份来源'), findsOneWidget);
     expect(find.text('本地备份文件'), findsOneWidget);
     expect(find.text('WebDAV 云端'), findsOneWidget);
     expect(
@@ -175,6 +260,120 @@ void main() {
       M3EButtonStyle.filled,
     );
     expect(find.text('建议使用 HTTPS，避免 WebDAV 密码在不安全连接中传输。'), findsNothing);
+  });
+
+  testWidgets('低于 840dp 时仍推入独立的恢复页', (tester) async {
+    tester.view.physicalSize = const Size(839, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(host(const LoginPage(firstRun: true)));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('onboarding-main-card')), findsNothing);
+    await tester.tap(find.widgetWithText(ListTile, '从已有备份恢复'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(RestorePage), findsOneWidget);
+    expect(
+      tester.state<NavigatorState>(find.byType(Navigator)).canPop(),
+      isTrue,
+    );
+    expect(find.byType(Md3eBodyCard), findsOneWidget);
+  });
+
+  testWidgets('宽屏内嵌恢复在缩窄后保留填写状态并可返回入口', (tester) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(host(const LoginPage(firstRun: true)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(ListTile, '从已有备份恢复'));
+    await tester.pumpAndSettle();
+    final restoreState = tester.state(find.byType(RestorePage));
+    await tester.tap(find.text('WebDAV 云端'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextField).at(0),
+      'https://dav.example.com/dav/',
+    );
+    await tester.enterText(find.byType(TextField).at(1), 'user');
+    await tester.enterText(find.byType(TextField).at(2), 'password');
+
+    tester.view.physicalSize = const Size(700, 800);
+    await tester.pumpAndSettle();
+    expect(tester.state(find.byType(RestorePage)), same(restoreState));
+    expect(
+      tester.state<NavigatorState>(find.byType(Navigator)).canPop(),
+      isFalse,
+    );
+    expect(find.byType(Md3eBodyCard), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byType(TextField).at(0)).controller!.text,
+      'https://dav.example.com/dav/',
+    );
+
+    tester.view.physicalSize = const Size(1200, 800);
+    await tester.pumpAndSettle();
+    expect(tester.state(find.byType(RestorePage)), same(restoreState));
+    expect(find.byKey(const ValueKey('onboarding-main-card')), findsOneWidget);
+    expect(find.byType(Md3eBodyCard), findsNothing);
+    expect(
+      tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
+      'user',
+    );
+
+    await tester.tap(find.byIcon(app_icons.Icons.arrow_back));
+    await tester.pumpAndSettle();
+    expect(find.text('请选择备份来源'), findsOneWidget);
+    await tester.tap(find.byIcon(app_icons.Icons.arrow_back));
+    await tester.pumpAndSettle();
+    expect(find.byType(RestorePage), findsNothing);
+    expect(find.widgetWithText(ListTile, '从已有备份恢复'), findsOneWidget);
+    expect(find.text('数据已恢复，请继续登录'), findsNothing);
+  });
+
+  testWidgets('宽屏内嵌仅恢复数据后回到入口并提示继续登录', (tester) async {
+    final environment = AppEnvironment();
+    final service = _FakeOnboardingBackupService(environment);
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      host(
+        const LoginPage(firstRun: true),
+        environment: environment,
+        backupService: service,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(ListTile, '从已有备份恢复'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('WebDAV 云端'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextField).at(0),
+      'https://dav.example.com/dav/',
+    );
+    await tester.enterText(find.byType(TextField).at(1), 'user');
+    await tester.enterText(find.byType(TextField).at(2), 'password');
+    await tester.tap(find.text('连接并查找备份'));
+    await tester.pumpAndSettle();
+    expect(find.text('lancloud-latest.json'), findsOneWidget);
+    await tester.tap(find.text('lancloud-latest.json'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(M3eButton, '恢复数据'));
+    await tester.pumpAndSettle();
+    expect(service.restored, isTrue);
+    expect(find.byType(RestorePage), findsNothing);
+    expect(find.widgetWithText(ListTile, '从已有备份恢复'), findsOneWidget);
+    expect(find.text('数据已恢复，请继续登录'), findsOneWidget);
+    expect(
+      tester.state<NavigatorState>(find.byType(Navigator)).canPop(),
+      isFalse,
+    );
   });
 
   testWidgets('HTTP WebDAV 继续连接前弹出不安全连接提醒', (tester) async {
@@ -235,8 +434,8 @@ void main() {
     expect(scrolledBar.background, isNot(initialBar.background));
     expect(tester.getTopLeft(find.byType(AppBar)).dy, lessThan(initialTop));
 
-    // 回到顶部后切到大屏（折叠屏 / 平板）宽度并略微上滑：正文必须像二级
-    // 设置页一样裁进圆角卡片，不能滚进顶栏所在的 navigation area。
+    // 回到顶部后切到大屏宽度并略微上滑：已推入的恢复页切换为左品牌、右卡片，
+    // 正文必须随顶栏收起被裁剪，不能画进顶栏区域。
     await tester.drag(
       find.byType(SingleChildScrollView).last,
       const Offset(0, 400),
@@ -250,23 +449,21 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final cardTop = tester
-        .getTopLeft(find.byKey(const ValueKey('md3e-card-background')))
-        .dy;
-    final clipFinder = find.byKey(const ValueKey('restore-body-content-clip'));
+    final cardFinder = find.byKey(const ValueKey('onboarding-main-card'));
+    expect(cardFinder, findsOneWidget);
+    expect(find.byType(Md3eBodyCard), findsNothing);
+    final cardRect = tester.getRect(cardFinder);
+    final clipFinder = find.byKey(const ValueKey('restore-pane-content-clip'));
     expect(clipFinder, findsOneWidget);
     final clip = tester.widget<ClipPath>(clipFinder);
     final clipBounds = clip.clipper!
         .getClip(tester.getSize(clipFinder))
         .getBounds();
     final clipTop = tester.getTopLeft(clipFinder).dy + clipBounds.top;
-    expect(clipTop, closeTo(cardTop, 0.01));
-    expect(
-      clipTop,
-      greaterThanOrEqualTo(
-        tester.getBottomLeft(find.byType(AppBar).last).dy - 0.01,
-      ),
-    );
+    final appBarBottom = tester.getBottomLeft(find.byType(AppBar).last).dy;
+    expect(clipTop, closeTo(appBarBottom, 0.01));
+    expect(clipTop, greaterThan(cardRect.top - 0.01));
+    expect(clipTop, lessThan(cardRect.top + kToolbarHeight));
   });
 
   testWidgets('从恢复页直接返回时不会误报数据已恢复', (tester) async {

@@ -18,6 +18,7 @@ import 'backup_unlock_dialog.dart';
 import 'backup_preview_view.dart';
 import 'common.dart';
 import 'm3e.dart';
+import 'onboarding_layout.dart';
 import 'reduce_motion.dart';
 import 'scroll_tint.dart';
 import 'system_ui.dart';
@@ -34,7 +35,18 @@ enum _RestoreSource { local, cloud }
 /// 向导只读取和检查备份，用户确认后才调用 [BackupService.restoreFromString]。
 /// 如果 Cookie 失效、蓝奏云不可达或备份本来就不含 Cookie，仍可只恢复数据。
 class RestorePage extends ConsumerStatefulWidget {
-  const RestorePage({super.key});
+  const RestorePage({
+    super.key,
+    this.embedded = false,
+    this.onClose,
+    this.onRestored,
+  }) : assert(!embedded || onClose != null),
+       assert(!embedded || onRestored != null);
+
+  /// 由大屏「开始使用」页托管时，不推新路由；返回和完成都交还给宿主。
+  final bool embedded;
+  final VoidCallback? onClose;
+  final ValueChanged<RestorePageResult>? onRestored;
 
   @override
   ConsumerState<RestorePage> createState() => _RestorePageState();
@@ -88,7 +100,11 @@ class _RestorePageState extends ConsumerState<RestorePage> {
     _topBarHide.value = 0;
     switch (_stage) {
       case _RestoreStage.source:
-        Navigator.of(context).pop();
+        if (widget.embedded) {
+          widget.onClose!();
+        } else {
+          Navigator.of(context).pop();
+        }
         return;
       case _RestoreStage.credentials:
         setState(() {
@@ -334,7 +350,13 @@ class _RestorePageState extends ConsumerState<RestorePage> {
               : _path.text.trim(),
         );
       }
-      if (mounted) Navigator.of(context).pop(RestorePageResult.restored);
+      if (mounted) {
+        if (widget.embedded) {
+          widget.onRestored!(RestorePageResult.restored);
+        } else {
+          Navigator.of(context).pop(RestorePageResult.restored);
+        }
+      }
     });
   }
 
@@ -348,139 +370,225 @@ class _RestorePageState extends ConsumerState<RestorePage> {
   }
 
   Widget _buildPage(BuildContext context, bool hideTopBar) {
+    final wide = MediaQuery.sizeOf(context).width >= kOnboardingWideBreakpoint;
+    final Widget body;
+    if (wide) {
+      final pane = _buildWideBody(context, hideTopBar);
+      if (widget.embedded) {
+        body = pane;
+      } else {
+        final l10n = context.l10n;
+        body = OnboardingWideFrame(
+          brand: OnboardingBrand(
+            icon: Icons.login,
+            title: l10n.startUsingTitle,
+            subtitle: l10n.startUsingSubtitle,
+            wide: true,
+          ),
+          child: pane,
+        );
+      }
+    } else {
+      body = _buildStandardBody(context, hideTopBar);
+    }
+    return PopScope(
+      canPop: !widget.embedded && !_busy && _stage == _RestoreStage.source,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !_busy) _goBack();
+      },
+      child: Actions(
+        actions: {
+          DismissIntent: CallbackAction<DismissIntent>(
+            onInvoke: (_) {
+              if (!_busy) _goBack();
+              return null;
+            },
+          ),
+        },
+        child: body,
+      ),
+    );
+  }
+
+  AppBar _buildAppBar(BuildContext context, CancelToken? cancelToken) {
     final l10n = context.l10n;
-    final safeInsets = systemUiSafeInsets(context);
-    final large = isLargeLayout(context);
-    // 大屏时 Md3eBodyCard 已经让开窗口边缘与系统导航栏，内容内不再重复加。
-    final contentInsets = large ? EdgeInsets.zero : safeInsets;
     final title = switch (_stage) {
       _RestoreStage.source => l10n.restoreExistingBackup,
       _RestoreStage.credentials => l10n.webdavAccount,
       _RestoreStage.versions => l10n.restoreChooseCopy,
       _RestoreStage.preview => l10n.restorePreviewTitle,
     };
-    return PopScope(
-      canPop: !_busy && _stage == _RestoreStage.source,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !_busy) _goBack();
+    return AppBar(
+      backgroundColor: Colors.transparent,
+      scrolledUnderElevation: 0,
+      title: Semantics(liveRegion: true, child: Text(title)),
+      leading: AppBarBackButton(onPressed: _busy ? () {} : _goBack),
+      actions: [
+        if (_busy && cancelToken != null)
+          IconButton(
+            tooltip: l10n.cancel,
+            onPressed: () => cancelToken.cancel('用户取消'),
+            icon: const Icon(Icons.close),
+          ),
+      ],
+      bottom: _showProgress
+          ? const PreferredSize(
+              preferredSize: Size.fromHeight(4),
+              child: M3eLinearProgressIndicator(height: 4),
+            )
+          : null,
+    );
+  }
+
+  Widget _buildAnimatedStages(
+    BuildContext context,
+    double topInset,
+    EdgeInsets contentInsets,
+  ) {
+    return AnimatedSwitcher(
+      duration: reduceMotionOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 300),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      // 每个步骤都占满同一个视口。旧内容和新内容在固定尺寸的
+      // Stack 中沿 X 轴交接，不会因为高度不同先掉到下面。
+      layoutBuilder: (currentChild, previousChildren) => Stack(
+        fit: StackFit.expand,
+        children: [...previousChildren, ?currentChild],
+      ),
+      transitionBuilder: (child, animation) {
+        final incoming = child.key == ValueKey(_stage);
+        const distance = 0.06;
+        final slide = Offset(_forward ? distance : -distance, 0);
+        return SlideTransition(
+          position: Tween<Offset>(
+            begin: incoming ? slide : -slide,
+            end: Offset.zero,
+          ).animate(animation),
+          child: FadeTransition(opacity: animation, child: child),
+        );
       },
-      child: ScrollTint(
-        hideDistance: safeInsets.top + kToolbarHeight + 4,
-        readBarsHidden: () => _topBarHide.value,
-        onBarsHidden: hideTopBar ? (value) => _topBarHide.value = value : null,
-        child: Builder(
-          builder: (context) {
-            final scheme = Theme.of(context).colorScheme;
-            final cancelToken = _networkCancel;
-            final appBar = AppBar(
-              backgroundColor: Colors.transparent,
-              scrolledUnderElevation: 0,
-              title: Text(title),
-              leading: AppBarBackButton(onPressed: _busy ? () {} : _goBack),
-              actions: [
-                if (_busy && cancelToken != null)
-                  IconButton(
-                    tooltip: l10n.cancel,
-                    onPressed: () => cancelToken.cancel('用户取消'),
-                    icon: const Icon(Icons.close),
-                  ),
-              ],
-              bottom: _showProgress
-                  ? const PreferredSize(
-                      preferredSize: Size.fromHeight(4),
-                      child: M3eLinearProgressIndicator(height: 4),
-                    )
-                  : null,
-            );
-            final topInset = safeInsets.top + appBar.preferredSize.height;
-            return Scaffold(
-              backgroundColor: large
-                  ? Theme.of(context).colorScheme.surfaceContainer
-                  : null,
-              body: Stack(
-                children: [
-                  Md3eBodyCard(
-                    topBarHeight: topInset,
-                    hide: _topBarHide,
-                    // 大屏：navigation area 用 surfaceContainer，正文进入统一的
-                    // 16dp 圆角 surface 卡片；小屏原样铺满。
-                    child: ValueListenableBuilder<double>(
-                      valueListenable: _topBarHide,
-                      // 步骤切换内容与顶栏收起进度无关，作为 child 缓存。
-                      child: AnimatedSwitcher(
-                        duration: reduceMotionOf(context)
-                            ? Duration.zero
-                            : const Duration(milliseconds: 300),
-                        switchInCurve: Curves.easeOutCubic,
-                        switchOutCurve: Curves.easeInCubic,
-                        // 每个步骤都占满同一个视口。旧内容和新内容在固定尺寸的
-                        // Stack 中沿 X 轴交接，不会因为高度不同先掉到下面。
-                        layoutBuilder: (currentChild, previousChildren) =>
-                            Stack(
-                              fit: StackFit.expand,
-                              children: [...previousChildren, ?currentChild],
-                            ),
-                        transitionBuilder: (child, animation) {
-                          final incoming = child.key == ValueKey(_stage);
-                          const distance = 0.06;
-                          final slide = Offset(
-                            _forward ? distance : -distance,
-                            0,
-                          );
-                          return SlideTransition(
-                            position: Tween<Offset>(
-                              begin: incoming ? slide : -slide,
-                              end: Offset.zero,
-                            ).animate(animation),
-                            child: FadeTransition(
-                              opacity: animation,
-                              child: child,
-                            ),
-                          );
-                        },
-                        child: KeyedSubtree(
-                          key: ValueKey(_stage),
-                          child: _buildStageViewport(
-                            context,
-                            topInset,
-                            contentInsets,
-                          ),
+      child: KeyedSubtree(
+        key: ValueKey(_stage),
+        child: _buildStageViewport(context, topInset, contentInsets),
+      ),
+    );
+  }
+
+  Widget _buildStandardBody(BuildContext context, bool hideTopBar) {
+    final safeInsets = systemUiSafeInsets(context);
+    final large = isLargeLayout(context);
+    // 大屏时 Md3eBodyCard 已经让开窗口边缘与系统导航栏，内容内不再重复加。
+    final contentInsets = large ? EdgeInsets.zero : safeInsets;
+    return ScrollTint(
+      hideDistance: safeInsets.top + kToolbarHeight + 4,
+      readBarsHidden: () => _topBarHide.value,
+      onBarsHidden: hideTopBar ? (value) => _topBarHide.value = value : null,
+      child: Builder(
+        builder: (context) {
+          final scheme = Theme.of(context).colorScheme;
+          final appBar = _buildAppBar(context, _networkCancel);
+          final topInset = safeInsets.top + appBar.preferredSize.height;
+          return Scaffold(
+            backgroundColor: large
+                ? Theme.of(context).colorScheme.surfaceContainer
+                : null,
+            body: Stack(
+              children: [
+                Md3eBodyCard(
+                  topBarHeight: topInset,
+                  hide: _topBarHide,
+                  // 640–839dp 的大屏兜底：navigation area 用 surfaceContainer，
+                  // 正文仍进入统一圆角 surface 卡片；更宽的首次启动页改走两栏外框。
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: _topBarHide,
+                    // 步骤切换内容与顶栏收起进度无关，作为 child 缓存。
+                    child: _buildAnimatedStages(
+                      context,
+                      topInset,
+                      contentInsets,
+                    ),
+                    builder: (context, value, child) {
+                      final t = hideTopBar ? value.clamp(0.0, 1.0) : 0.0;
+                      // 与二级设置页 / Md3eBodyCard 同一套裁剪：大屏时正文
+                      // 只能出现在卡片圆角范围内，并随顶栏收起同步上移，
+                      // 不能滚进顶栏所在的 navigation area。
+                      return ClipPath(
+                        key: const ValueKey('restore-body-content-clip'),
+                        clipper: _RestoreBodyContentClipper(
+                          top: topInset * (1 - t),
+                          clip: large,
                         ),
-                      ),
-                      builder: (context, value, child) {
-                        final t = hideTopBar ? value.clamp(0.0, 1.0) : 0.0;
-                        // 与二级设置页 / Md3eBodyCard 同一套裁剪：大屏时正文
-                        // 只能出现在卡片圆角范围内，并随顶栏收起同步上移，
-                        // 不能滚进顶栏所在的 navigation area。
-                        return ClipPath(
-                          key: const ValueKey('restore-body-content-clip'),
-                          clipper: _RestoreBodyContentClipper(
-                            top: topInset * (1 - t),
-                            clip: large,
-                          ),
-                          child: child,
-                        );
-                      },
-                    ),
+                        child: child,
+                      );
+                    },
                   ),
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    top: 0,
-                    child: TopBarOverlay(
-                      height: topInset,
-                      progress: _topBarHide,
-                      // 小屏顶栏背景随滚动从 surface 渐变到 surfaceContainer；
-                      // 大屏透明并使用下层导航区色。内容随收起进度滑出。
-                      background: topBarBackgroundColor(context, scheme),
-                      builder: (context) => appBar,
-                    ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  child: TopBarOverlay(
+                    height: topInset,
+                    progress: _topBarHide,
+                    // 小屏顶栏背景随滚动从 surface 渐变到 surfaceContainer；
+                    // 大屏透明并使用下层导航区色。内容随收起进度滑出。
+                    background: topBarBackgroundColor(context, scheme),
+                    builder: (context) => appBar,
                   ),
-                ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  /// 宽屏右栏：外框已经提供主区域圆角卡片，这里只铺顶栏与可滚动阶段内容。
+  Widget _buildWideBody(BuildContext context, bool hideTopBar) {
+    return ScrollTint(
+      hideDistance: kToolbarHeight + 4,
+      readBarsHidden: () => _topBarHide.value,
+      onBarsHidden: hideTopBar ? (value) => _topBarHide.value = value : null,
+      child: Builder(
+        builder: (context) {
+          final appBar = _buildAppBar(context, _networkCancel);
+          final topInset = appBar.preferredSize.height;
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              ValueListenableBuilder<double>(
+                valueListenable: _topBarHide,
+                child: _buildAnimatedStages(context, topInset, EdgeInsets.zero),
+                builder: (context, value, child) {
+                  final t = hideTopBar ? value.clamp(0.0, 1.0) : 0.0;
+                  return ClipPath(
+                    key: const ValueKey('restore-pane-content-clip'),
+                    clipper: _RestoreBodyContentClipper(
+                      top: topInset * (1 - t),
+                      clip: true,
+                    ),
+                    child: child,
+                  );
+                },
               ),
-            );
-          },
-        ),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                child: TopBarOverlay(
+                  height: topInset,
+                  progress: _topBarHide,
+                  // 透明顶栏让右卡片的主区域底色直接透出，与卡片保持一体。
+                  background: Colors.transparent,
+                  builder: (context) => appBar,
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

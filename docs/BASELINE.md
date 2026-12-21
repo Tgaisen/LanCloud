@@ -7,14 +7,14 @@
 
 | 命令 | 范围 | 结果 | 耗时 |
 | --- | --- | --- | --- |
-| `tools\agent.cmd format` | 全部 Dart 文件 | 467 files，1 changed | 3.68 s |
-| `tools\agent.cmd analyze` | 增量（3 个文件） | No issues found | 20.2 s |
-| `tools\agent.cmd test` | 增量（34 个受影响测试文件） | 233 tests，全部通过 | 52 s |
-| `tools\agent.cmd coverage` | 全量（含 Windows golden） | 1273 tests，全部通过 | 7 min 52 s |
+| `tools\agent.cmd format` | 全部 Dart 文件 | 468 files，0 changed | 3.76 s |
+| `tools\agent.cmd analyze` | 增量（4 个文件） | No issues found | 8.1 s |
+| `tools\agent.cmd test` | 增量（5 个受影响测试文件） | 26 tests，全部通过 | 7 s |
+| `tools\agent.cmd coverage` | 全量（含 Windows golden） | 1276 tests，全部通过 | 6 min 03 s |
 
 全量分析 0 issue 是硬基线（2026-12-20 全量实测）。增量通过不能替代全量
 结论；若测试红灯只在本次改动后出现，先修本次问题，再判断是否需要更新基线。
-`integration_test` 需要设备或桌面环境，单独运行，不计入上表的 1238 项。
+`integration_test` 需要设备或桌面环境，单独运行，不计入上表的 1276 项。
 
 测试入口在改动无法映射到测试文件时会自动跑全量；共享测试基座的修改会带上所有
 导入它的测试。用例总数发生变化时，用同口径的全量运行结果更新本文，并写明日期和
