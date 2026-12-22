@@ -9,6 +9,7 @@ import 'package:lancloud/ui/common.dart';
 import 'package:lancloud/ui/m3e.dart';
 import 'package:lancloud/ui/predictive_back_transitions.dart';
 import 'package:lancloud/ui/profile_page.dart';
+import 'package:lancloud/ui/scroll_tint.dart';
 
 import 'package:lancloud/l10n/delegates.dart';
 
@@ -227,7 +228,39 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 150));
     expect(find.byType(SharedAxisTransition), findsWidgets);
-    expect(find.byType(CupertinoPageTransition), findsNothing);
+    expect(
+      find.ancestor(
+        of: find.text('网页版'),
+        matching: find.byType(SharedAxisTransition),
+      ),
+      findsWidgets,
+    );
+    expect(
+      find.ancestor(
+        of: find.text('下载目录'),
+        matching: find.byType(SharedAxisTransition),
+      ),
+      findsWidgets,
+    );
+    expect(
+      find.ancestor(
+        of: find.text('下载目录'),
+        matching: find.byType(CupertinoPageTransition),
+      ),
+      findsNothing,
+    );
+    final scaffoldColor = Theme.of(
+      tester.element(find.byType(SharedAxisTransition).first),
+    ).scaffoldBackgroundColor;
+    expect(
+      find.ancestor(
+        of: find.text('网页版'),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is ColoredBox && widget.color == scaffoldColor,
+        ),
+      ),
+      findsWidgets,
+    );
     expect(
       find.descendant(
         of: find.byType(SharedAxisTransition),
@@ -237,6 +270,165 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('下载目录'), findsOneWidget);
+
+    final advancedTile = find.widgetWithText(ListTile, '高级覆盖项');
+    await tester.ensureVisible(advancedTile);
+    await tester.pumpAndSettle();
+    await tester.tap(advancedTile);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(find.byType(SharedAxisTransition), findsWidgets);
+    expect(find.byType(CupertinoPageTransition), findsNothing);
+    expect(
+      find.ancestor(
+        of: find.text('下载目录'),
+        matching: find.byType(SharedAxisTransition),
+      ),
+      findsWidgets,
+    );
+    expect(
+      find.ancestor(
+        of: find.text('高级覆盖项'),
+        matching: find.byType(SharedAxisTransition),
+      ),
+      findsWidgets,
+    );
+    expect(
+      find.ancestor(
+        of: find.text('下载目录'),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is ColoredBox && widget.color == scaffoldColor,
+        ),
+      ),
+      findsWidgets,
+    );
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('窄屏 macOS：按 PC 端使用 Shared Axis 而非 Cupertino', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final app = AppEnvironment();
+    addTearDown(app.dispose);
+    await tester.pumpWidget(
+      ProfileTestProviders.value(
+        value: app,
+        child: MaterialApp(
+          theme: ThemeData(
+            platform: TargetPlatform.macOS,
+            pageTransitionsTheme: kLanCloudPageTransitionsTheme,
+          ),
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('zh'),
+          home: const ProfilePage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('传输与连接'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(find.byType(SharedAxisTransition), findsWidgets);
+    expect(
+      find.ancestor(
+        of: find.text('网页版'),
+        matching: find.byType(SharedAxisTransition),
+      ),
+      findsWidgets,
+    );
+    expect(
+      find.ancestor(
+        of: find.text('下载目录'),
+        matching: find.byType(SharedAxisTransition),
+      ),
+      findsWidgets,
+    );
+    // 旧页原有的 Cupertino 包装仍可在被代理停用的子层中，不能作为驱动层。
+    expect(
+      find.ancestor(
+        of: find.text('下载目录'),
+        matching: find.byType(CupertinoPageTransition),
+      ),
+      findsNothing,
+    );
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('窄屏逐级进出时，新页面不继承上一页的顶栏收起位置', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final app = AppEnvironment();
+    app.settingsState.store.hideTopBar = true;
+    addTearDown(app.dispose);
+    await tester.pumpWidget(
+      ProfileTestProviders.value(
+        value: app,
+        child: MaterialApp(
+          theme: ThemeData(
+            platform: TargetPlatform.windows,
+            pageTransitionsTheme: kLanCloudPageTransitionsTheme,
+          ),
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('zh'),
+          home: const ProfilePage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Finder appBarWithTitle(String title) => find.ancestor(
+      of: find.descendant(of: find.byType(AppBar), matching: find.text(title)),
+      matching: find.byType(AppBar),
+    );
+    // 仅驱动页面自己的收起进度回调，避免把用例绑定到滚动惯性细节。
+    final rootProgress = tester.widget<ScrollTint>(
+      find.byType(ScrollTint).hitTestable(),
+    );
+    expect(rootProgress.onBarsHidden, isNotNull);
+    rootProgress.onBarsHidden!(1);
+    await tester.pumpAndSettle();
+    expect(app.navigation.topBarHide.value, closeTo(1, 0.01));
+    expect(tester.getTopLeft(appBarWithTitle('我的')).dy, lessThan(0));
+    await tester.ensureVisible(find.text('传输与连接'));
+    await tester.pumpAndSettle();
+    expect(app.navigation.topBarHide.value, greaterThan(0));
+
+    await tester.tap(find.text('传输与连接'));
+    await tester.pumpAndSettle();
+    expect(appBarWithTitle('传输与连接'), findsOneWidget);
+    expect(tester.getTopLeft(appBarWithTitle('传输与连接')).dy, closeTo(0, 0.5));
+
+    // 收起二级页顶栏，再从搜索结果之外进入第三级页面。
+    final detailProgress = tester.widget<ScrollTint>(
+      find.byType(ScrollTint).hitTestable(),
+    );
+    expect(detailProgress.onBarsHidden, isNotNull);
+    detailProgress.onBarsHidden!(1);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(appBarWithTitle('传输与连接')).dy, lessThan(0));
+    final advancedTile = find.widgetWithText(ListTile, '高级覆盖项');
+    await tester.ensureVisible(advancedTile);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(appBarWithTitle('传输与连接')).dy, lessThan(0));
+    await tester.tap(advancedTile);
+    await tester.pumpAndSettle();
+    expect(appBarWithTitle('高级覆盖项'), findsOneWidget);
+    expect(tester.getTopLeft(appBarWithTitle('高级覆盖项')).dy, closeTo(0, 0.5));
+
+    await tester.tap(find.byTooltip('返回'));
+    await tester.pumpAndSettle();
+    expect(appBarWithTitle('传输与连接'), findsOneWidget);
+    expect(tester.getTopLeft(appBarWithTitle('传输与连接')).dy, closeTo(0, 0.5));
+
+    await tester.tap(find.byTooltip('返回'));
+    await tester.pumpAndSettle();
+    expect(appBarWithTitle('我的'), findsOneWidget);
+    expect(tester.getTopLeft(appBarWithTitle('我的')).dy, closeTo(0, 0.5));
   });
 
   testWidgets('独立打开的「我的」页：返回键先退详情层，再关闭页面', (tester) async {

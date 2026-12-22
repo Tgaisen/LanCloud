@@ -1,4 +1,5 @@
 import 'package:animations/animations.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransition;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -372,6 +373,7 @@ void main() {
       ProfileTestProviders.value(
         value: app,
         child: MaterialApp(
+          theme: ThemeData(platform: TargetPlatform.windows),
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('zh'),
@@ -520,6 +522,22 @@ void main() {
     await tester.pump();
     expect(find.byType(BackupOptionsPage), findsOneWidget);
     expect(find.text('本地备份'), findsOneWidget);
+    final cardFinder = find.byKey(const ValueKey('profile-detail-card'));
+    expect(cardFinder, findsNWidgets(2));
+    expect(
+      find.descendant(
+        of: find.byType(SharedAxisTransition),
+        matching: cardFinder,
+      ),
+      findsNWidgets(2),
+    );
+    expect(
+      find.descendant(
+        of: find.byType(SharedAxisTransition),
+        matching: find.byType(AppBar),
+      ),
+      findsNWidgets(2),
+    );
     final entering = horizontalTransitions();
     expect(entering.length, greaterThanOrEqualTo(2));
     expect(
@@ -537,6 +555,21 @@ void main() {
     await tester.pump();
     expect(find.byType(BackupOptionsPage), findsOneWidget);
     expect(find.text('本地备份'), findsOneWidget);
+    expect(cardFinder, findsNWidgets(2));
+    expect(
+      find.descendant(
+        of: find.byType(SharedAxisTransition),
+        matching: cardFinder,
+      ),
+      findsNWidgets(2),
+    );
+    expect(
+      find.descendant(
+        of: find.byType(SharedAxisTransition),
+        matching: find.byType(AppBar),
+      ),
+      findsNWidgets(2),
+    );
     expect(horizontalTransitions().length, greaterThanOrEqualTo(2));
     await tester.pumpAndSettle();
     expect(find.byType(BackupOptionsPage), findsNothing);
@@ -552,5 +585,36 @@ void main() {
     await tester.tap(find.byTooltip('返回'));
     await tester.pumpAndSettle();
     expect(find.byType(BackupOptionsPage), findsNothing);
+  });
+
+  testWidgets('大屏移动端：右栏下级页面使用 Cupertino，类别切换仍用 Top level', (tester) async {
+    await pumpTwoPane(tester, platform: TargetPlatform.android);
+
+    await tester.tap(find.text('传输与连接'));
+    await tester.pump();
+    expect(find.byType(TopLevelTransition), findsNWidgets(2));
+    await tester.pumpAndSettle();
+
+    final advancedTile = find.widgetWithText(ListTile, '高级覆盖项');
+    await tester.ensureVisible(advancedTile);
+    await tester.pumpAndSettle();
+    await tester.tap(advancedTile);
+    await tester.pump();
+    expect(find.byType(CupertinoPageTransition), findsWidgets);
+    expect(find.byType(SharedAxisTransition), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(CupertinoPageTransition),
+        matching: find.byType(AppBar),
+      ),
+      findsWidgets,
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('返回'));
+    await tester.pump();
+    expect(find.byType(CupertinoPageTransition), findsWidgets);
+    expect(find.byType(SharedAxisTransition), findsNothing);
+    await tester.pumpAndSettle();
   });
 }

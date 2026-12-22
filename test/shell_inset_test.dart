@@ -1,3 +1,5 @@
+import 'package:animations/animations.dart' show SharedAxisTransition;
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransition;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -50,8 +52,9 @@ Future<void> _pumpProfileMotion(WidgetTester tester) async {
 
 Widget _rootShellHost(
   AppEnvironment environment,
-  TransferManager transfers,
-) => ProviderScope(
+  TransferManager transfers, {
+  ThemeData? theme,
+}) => ProviderScope(
   overrides: [
     settingsStoreProvider.overrideWithValue(environment.settingsState.store),
     accountStateProvider.overrideWithValue(environment.accountState),
@@ -78,6 +81,7 @@ Widget _rootShellHost(
     mcpServerControllerProvider.overrideWithValue(environment.mcpServer),
   ],
   child: MaterialApp(
+    theme: theme,
     localizationsDelegates: appLocalizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     locale: const Locale('zh'),
@@ -802,7 +806,8 @@ void main() {
       '下载',
     );
 
-    // 单栏仍由完整路由承载；到 840dp 才撤掉路由并投影成左侧选中项。
+    // 839dp 已进入侧栏内单栏：路由撤下、由 ProfilePage 页内承载详情；
+    // 到 840dp 才进一步投影成左右双栏。
     tester.view.physicalSize = const Size(839, 800);
     await _pumpProfileMotion(tester);
     expect(
@@ -847,6 +852,196 @@ void main() {
     expect(find.text('网页版'), findsOneWidget);
     expect(find.text('首页').hitTestable(), findsOneWidget);
     expect(environment.navigation.profileDetailActive, isFalse);
+  });
+
+  testWidgets('PC 中宽屏：侧栏内单栏详情保留卡片、裁剪和顶栏变色', (tester) async {
+    tester.view.physicalSize = const Size(760, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final environment = AppEnvironment();
+    addTearDown(environment.dispose);
+    environment.runtimeState.ready.value = true;
+    environment.accountState.store.accounts.add(
+      Account(uid: '100002', cookie: 'c', nickname: '示例'),
+    );
+    environment.accountState.store.activeUid = '100002';
+    final transfers = buildTransferManagerForEnvironment(environment);
+    addTearDown(transfers.dispose);
+
+    await tester.pumpWidget(
+      _rootShellHost(
+        environment,
+        transfers,
+        theme: ThemeData(
+          platform: TargetPlatform.windows,
+          pageTransitionsTheme: kLanCloudPageTransitionsTheme,
+        ),
+      ),
+    );
+    await _pumpProfileMotion(tester);
+    expect(find.byType(NavigationRail), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('我的'),
+      ),
+    );
+    await _pumpProfileMotion(tester);
+
+    final profileFinder = find.byType(ProfilePage);
+    expect(profileFinder, findsOneWidget);
+    final profileState = tester.state<State<ProfilePage>>(profileFinder);
+    expect(find.byKey(const ValueKey('shell-body-card')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: profileFinder,
+        matching: find.byType(CustomScrollView),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('传输与连接'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(find.byType(SharedAxisTransition), findsWidgets);
+    expect(find.byType(CupertinoPageTransition), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(SharedAxisTransition),
+        matching: find.byType(AppBar),
+      ),
+      findsWidgets,
+    );
+    await _pumpProfileMotion(tester);
+
+    // 详情仍在同一个外壳正文卡片和同一个 ProfilePage State 中。
+    expect(tester.state<State<ProfilePage>>(profileFinder), same(profileState));
+    expect(find.byKey(const ValueKey('shell-body-card')), findsOneWidget);
+    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(
+      find.descendant(
+        of: profileFinder,
+        matching: find.byType(CustomScrollView),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: profileFinder, matching: find.byType(AppBar)),
+      findsOneWidget,
+    );
+
+    final clipFinder = find.descendant(
+      of: profileFinder,
+      matching: find.byKey(const ValueKey('shell-body-content-clip')),
+    );
+    expect(clipFinder, findsOneWidget);
+    final clip = tester.widget<ClipPath>(clipFinder);
+    expect(
+      clip.clipper!.getClip(tester.getSize(clipFinder)).getBounds().top,
+      closeTo(tester.getBottomLeft(find.byType(AppBar)).dy, 0.01),
+    );
+
+    final profileElement = tester.element(profileFinder);
+    final scheme = Theme.of(profileElement).colorScheme;
+    Color barBackground() => tester
+        .widget<TopBarOverlay>(
+          find.descendant(
+            of: profileFinder,
+            matching: find.byType(TopBarOverlay),
+          ),
+        )
+        .background;
+    expect(barBackground(), scheme.surface);
+    final scroll = tester
+        .state<ScrollableState>(
+          find
+              .descendant(
+                of: find
+                    .descendant(
+                      of: profileFinder,
+                      matching: find.byType(CustomScrollView),
+                    )
+                    .hitTestable()
+                    .first,
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        )
+        .position;
+    scroll.jumpTo(120);
+    await _pumpProfileMotion(tester);
+    expect(scroll.pixels, greaterThan(0));
+    expect(barBackground(), scheme.surfaceContainer);
+
+    await tester.tap(find.byTooltip('返回'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(find.byType(SharedAxisTransition), findsWidgets);
+    await _pumpProfileMotion(tester);
+    expect(find.text('网页版'), findsOneWidget);
+    // 让外壳首页初始化的数据库锁计时器结束，避免测试尾部遗留 FakeTimer。
+    await tester.pump(const Duration(seconds: 11));
+    await _pumpProfileMotion(tester);
+  });
+
+  testWidgets('移动端中宽屏：单栏详情使用 Cupertino，并保留外壳卡片', (tester) async {
+    tester.view.physicalSize = const Size(760, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final environment = AppEnvironment();
+    addTearDown(environment.dispose);
+    environment.runtimeState.ready.value = true;
+    environment.accountState.store.accounts.add(
+      Account(uid: '100002', cookie: 'c', nickname: '示例'),
+    );
+    environment.accountState.store.activeUid = '100002';
+    final transfers = buildTransferManagerForEnvironment(environment);
+    addTearDown(transfers.dispose);
+
+    await tester.pumpWidget(
+      _rootShellHost(
+        environment,
+        transfers,
+        theme: ThemeData(
+          platform: TargetPlatform.android,
+          pageTransitionsTheme: kLanCloudPageTransitionsTheme,
+        ),
+      ),
+    );
+    await _pumpProfileMotion(tester);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('我的'),
+      ),
+    );
+    await _pumpProfileMotion(tester);
+
+    await tester.ensureVisible(find.text('传输与连接'));
+    await _pumpProfileMotion(tester);
+    await tester.tap(find.text('传输与连接'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(find.byType(CupertinoPageTransition), findsWidgets);
+    expect(find.byType(SharedAxisTransition), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(CupertinoPageTransition),
+        matching: find.byType(AppBar),
+      ),
+      findsWidgets,
+    );
+    await _pumpProfileMotion(tester);
+    expect(find.byKey(const ValueKey('shell-body-card')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ProfilePage),
+        matching: find.byType(CustomScrollView),
+      ),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(seconds: 11));
+    await _pumpProfileMotion(tester);
   });
 
   testWidgets('「我的」宽屏进入二级页后缩窄保留层级，返回逐级生效', (tester) async {
