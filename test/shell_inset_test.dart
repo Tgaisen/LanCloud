@@ -37,7 +37,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:lancloud/l10n/delegates.dart';
 
 import 'support/transfer_test_support.dart'
-    show buildTransferManagerForEnvironment;
+    show EmptyTransferStore, buildTransferManagerForEnvironment;
 import 'support/profile_page_test_support.dart' show ProfileTestProviders;
 
 /// 固定推进若干帧，避免首页的加载指示器让无关用例在 `pumpAndSettle` 上超时。
@@ -268,7 +268,10 @@ void main() {
       Account(uid: '100002', cookie: 'c', nickname: '示例'),
     );
     environment.accountState.store.activeUid = '100002';
-    final transfers = buildTransferManagerForEnvironment(environment);
+    final transfers = buildTransferManagerForEnvironment(
+      environment,
+      store: const EmptyTransferStore(),
+    );
     addTearDown(transfers.dispose);
     await tester.pumpWidget(_rootShellHost(environment, transfers));
     await tester.pumpAndSettle();
@@ -309,7 +312,10 @@ void main() {
       Account(uid: '100002', cookie: 'c', nickname: '示例'),
     );
     environment.accountState.store.activeUid = '100002';
-    final transfers = buildTransferManagerForEnvironment(environment);
+    final transfers = buildTransferManagerForEnvironment(
+      environment,
+      store: const EmptyTransferStore(),
+    );
     addTearDown(transfers.dispose);
 
     await tester.pumpWidget(_rootShellHost(environment, transfers));
@@ -382,7 +388,10 @@ void main() {
       Account(uid: '100002', cookie: 'c', nickname: '示例'),
     );
     environment.accountState.store.activeUid = '100002';
-    final transfers = buildTransferManagerForEnvironment(environment);
+    final transfers = buildTransferManagerForEnvironment(
+      environment,
+      store: const EmptyTransferStore(),
+    );
     addTearDown(transfers.dispose);
 
     await tester.pumpWidget(_rootShellHost(environment, transfers));
@@ -423,7 +432,10 @@ void main() {
       Account(uid: '100002', cookie: 'c', nickname: '示例'),
     );
     environment.accountState.store.activeUid = '100002';
-    final transfers = buildTransferManagerForEnvironment(environment);
+    final transfers = buildTransferManagerForEnvironment(
+      environment,
+      store: const EmptyTransferStore(),
+    );
     addTearDown(transfers.dispose);
     transfers.tasks.add(
       TransferTask(
@@ -462,7 +474,10 @@ void main() {
       Account(uid: '100002', cookie: 'c', nickname: '示例'),
     );
     environment.accountState.store.activeUid = '100002';
-    final transfers = buildTransferManagerForEnvironment(environment);
+    final transfers = buildTransferManagerForEnvironment(
+      environment,
+      store: const EmptyTransferStore(),
+    );
     addTearDown(transfers.dispose);
 
     await tester.pumpWidget(_rootShellHost(environment, transfers));
@@ -519,7 +534,10 @@ void main() {
       Account(uid: '100002', cookie: 'c', nickname: '示例'),
     );
     environment.accountState.store.activeUid = '100002';
-    final transfers = buildTransferManagerForEnvironment(environment);
+    final transfers = buildTransferManagerForEnvironment(
+      environment,
+      store: const EmptyTransferStore(),
+    );
     addTearDown(transfers.dispose);
 
     await tester.pumpWidget(_rootShellHost(environment, transfers));
@@ -648,7 +666,10 @@ void main() {
       Account(uid: '100002', cookie: 'c', nickname: '示例'),
     );
     environment.accountState.store.activeUid = '100002';
-    final transfers = buildTransferManagerForEnvironment(environment);
+    final transfers = buildTransferManagerForEnvironment(
+      environment,
+      store: const EmptyTransferStore(),
+    );
     addTearDown(transfers.dispose);
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
@@ -776,7 +797,10 @@ void main() {
       Account(uid: '100002', cookie: 'c', nickname: '示例'),
     );
     environment.accountState.store.activeUid = '100002';
-    final transfers = buildTransferManagerForEnvironment(environment);
+    final transfers = buildTransferManagerForEnvironment(
+      environment,
+      store: const EmptyTransferStore(),
+    );
     addTearDown(transfers.dispose);
 
     await tester.pumpWidget(_profileShellHost(environment, transfers));
@@ -865,7 +889,10 @@ void main() {
       Account(uid: '100002', cookie: 'c', nickname: '示例'),
     );
     environment.accountState.store.activeUid = '100002';
-    final transfers = buildTransferManagerForEnvironment(environment);
+    final transfers = buildTransferManagerForEnvironment(
+      environment,
+      store: const EmptyTransferStore(),
+    );
     addTearDown(transfers.dispose);
 
     await tester.pumpWidget(
@@ -1004,7 +1031,10 @@ void main() {
       Account(uid: '100002', cookie: 'c', nickname: '示例'),
     );
     environment.accountState.store.activeUid = '100002';
-    final transfers = buildTransferManagerForEnvironment(environment);
+    final transfers = buildTransferManagerForEnvironment(
+      environment,
+      store: const EmptyTransferStore(),
+    );
     addTearDown(transfers.dispose);
 
     await tester.pumpWidget(
@@ -1064,7 +1094,10 @@ void main() {
       Account(uid: '100002', cookie: 'c', nickname: '示例'),
     );
     environment.accountState.store.activeUid = '100002';
-    final transfers = buildTransferManagerForEnvironment(environment);
+    final transfers = buildTransferManagerForEnvironment(
+      environment,
+      store: const EmptyTransferStore(),
+    );
     addTearDown(transfers.dispose);
 
     await tester.pumpWidget(_profileShellHost(environment, transfers));
@@ -1119,7 +1152,10 @@ void main() {
       Account(uid: '100002', cookie: 'c', nickname: '示例'),
     );
     environment.accountState.store.activeUid = '100002';
-    final transfers = buildTransferManagerForEnvironment(environment);
+    final transfers = buildTransferManagerForEnvironment(
+      environment,
+      store: const EmptyTransferStore(),
+    );
     addTearDown(transfers.dispose);
 
     await tester.pumpWidget(
@@ -1202,7 +1238,10 @@ void main() {
       Account(uid: '100002', cookie: 'c', nickname: '示例'),
     );
     environment.accountState.store.activeUid = '100002';
-    final transfers = buildTransferManagerForEnvironment(environment);
+    final transfers = buildTransferManagerForEnvironment(
+      environment,
+      store: const EmptyTransferStore(),
+    );
     addTearDown(transfers.dispose);
 
     await tester.pumpWidget(_profileShellHost(environment, transfers));
@@ -1291,7 +1330,10 @@ void main() {
       Account(uid: '100002', cookie: 'c', nickname: '示例'),
     );
     environment.accountState.store.activeUid = '100002';
-    final transfers = buildTransferManagerForEnvironment(environment);
+    final transfers = buildTransferManagerForEnvironment(
+      environment,
+      store: const EmptyTransferStore(),
+    );
     addTearDown(transfers.dispose);
 
     await tester.pumpWidget(
