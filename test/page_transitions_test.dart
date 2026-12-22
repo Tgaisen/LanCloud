@@ -1,8 +1,5 @@
 import 'package:animations/animations.dart'
-    show
-        SharedAxisPageTransitionsBuilder,
-        SharedAxisTransition,
-        SharedAxisTransitionType;
+    show SharedAxisTransition, SharedAxisTransitionType;
 import 'package:cupertino_ui/cupertino_ui.dart'
     show CupertinoPageTransitionsBuilder;
 import 'package:material_ui/material_ui.dart';
@@ -65,9 +62,9 @@ void main() {
   test('转场表：PC 使用横向 Shared Axis，移动端使用 iOS 视差', () {
     void expectSharedAxis(TargetPlatform platform) {
       final builder = kLanCloudPageTransitionBuilders[platform];
-      expect(builder, isA<SharedAxisPageTransitionsBuilder>());
+      expect(builder, isA<LanCloudSharedAxisPageTransitionsBuilder>());
       expect(
-        (builder! as SharedAxisPageTransitionsBuilder).transitionType,
+        (builder! as LanCloudSharedAxisPageTransitionsBuilder).transitionType,
         SharedAxisTransitionType.horizontal,
       );
     }
@@ -124,6 +121,54 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(_secondPage), findsNothing);
     expect(pageDx(tester, _firstPage), 0);
+  });
+
+  testWidgets('PC Shared Axis 的渐隐底色跟随浅色与深色 surfaceContainer', (tester) async {
+    tester.view.physicalSize = const Size(800, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final brightness in Brightness.values) {
+      final navigatorKey = GlobalKey<NavigatorState>();
+      final scheme = ColorScheme.fromSeed(
+        seedColor: const Color(0xFF2E6BE6),
+        brightness: brightness,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: navigatorKey,
+          theme: ThemeData(
+            colorScheme: scheme,
+            platform: TargetPlatform.windows,
+            pageTransitionsTheme: kLanCloudPageTransitionsTheme,
+          ),
+          home: const Scaffold(body: SizedBox.expand(key: _firstPage)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      navigatorKey.currentState!.push(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              const Scaffold(body: SizedBox.expand(key: _secondPage)),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      final transitions = tester
+          .widgetList<SharedAxisTransition>(find.byType(SharedAxisTransition))
+          .toList();
+      expect(transitions, isNotEmpty);
+      expect(
+        transitions.every(
+          (transition) => transition.fillColor == scheme.surfaceContainer,
+        ),
+        isTrue,
+        reason: '$brightness 模式不应使用纯白或纯黑 canvasColor',
+      );
+      expect(scheme.surfaceContainer, isNot(Colors.white));
+      expect(scheme.surfaceContainer, isNot(Colors.black));
+      await tester.pumpAndSettle();
+    }
   });
 
   testWidgets('Android：侧滑返回跟手滑动，上一页按 1/3 视差让位', (tester) async {
