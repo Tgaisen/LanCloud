@@ -131,6 +131,7 @@ class SettingsCategoryPage extends ConsumerStatefulWidget {
     this.onSwitchCategory,
     this.onOpenSubPage,
     this.scrollController,
+    this.contentMaxWidth,
   });
 
   /// 本页展示哪个大类。
@@ -156,6 +157,9 @@ class SettingsCategoryPage extends ConsumerStatefulWidget {
   /// 滚动控制器；不传时页面自建。嵌入窗格时由外层持有，
   /// 切换类别再切回来滚动位置不丢。
   final ScrollController? scrollController;
+
+  /// 嵌入大屏右窗格时的正文最大宽度；为空时正文铺满可用宽度。
+  final double? contentMaxWidth;
 
   @override
   ConsumerState<SettingsCategoryPage> createState() =>
@@ -913,11 +917,19 @@ class _SettingsCategoryPageState extends ConsumerState<SettingsCategoryPage>
         controller: _list,
         slivers: [
           SliverToBoxAdapter(child: SizedBox(height: headerHeight)),
-          SliverPadding(
-            padding: kM3eSectionPagePadding,
-            // 整块布局：避免懒布局估算导致滚动条滑块抖动（见 SliverColumn）
-            sliver: SliverColumn(children: children),
-          ),
+          if (widget.contentMaxWidth case final contentMaxWidth?)
+            M3eReadingSliverPadding(
+              maxWidth: contentMaxWidth,
+              padding: kM3eSectionPagePadding,
+              // 整块布局：避免懒布局估算导致滚动条滑块抖动（见 SliverColumn）
+              sliver: SliverColumn(children: children),
+            )
+          else
+            SliverPadding(
+              padding: kM3eSectionPagePadding,
+              // 整块布局：避免懒布局估算导致滚动条滑块抖动（见 SliverColumn）
+              sliver: SliverColumn(children: children),
+            ),
         ],
       ),
     );

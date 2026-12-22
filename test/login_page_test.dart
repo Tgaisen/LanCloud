@@ -226,12 +226,12 @@ void main() {
     expect(find.text('恢复'), findsOneWidget);
     final loginHeader = find.widgetWithText(M3eSectionHeader, '登录');
     expect(loginHeader, findsOneWidget);
-    expect(tester.getSize(loginHeader).width, 640);
+    expect(tester.getSize(loginHeader).width, 808);
     final restore = find.widgetWithText(ListTile, '从已有备份恢复');
     expect(restore, findsOneWidget);
     expect(tester.widget<ListTile>(restore).subtitle, isNull);
     expect(find.widgetWithText(OutlinedButton, '从已有备份恢复'), findsNothing);
-    expect(tester.getSize(restore).width, moreOrLessEquals(632, epsilon: 0.01));
+    expect(tester.getSize(restore).width, moreOrLessEquals(800, epsilon: 0.01));
 
     await tester.tap(restore);
     await tester.pumpAndSettle();
@@ -250,7 +250,9 @@ void main() {
     expect(restoreCardRect.top, closeTo(appBarRect.bottom, 0.01));
     expect(find.byType(Md3eBodyCard), findsNothing);
     expect(find.text('请选择备份来源'), findsOneWidget);
-    expect(find.widgetWithText(M3eSectionHeader, '请选择备份来源'), findsOneWidget);
+    final restoreHeader = find.widgetWithText(M3eSectionHeader, '请选择备份来源');
+    expect(restoreHeader, findsOneWidget);
+    expect(tester.getSize(restoreHeader).width, 808);
     expect(find.text('本地备份文件'), findsOneWidget);
     expect(find.text('WebDAV 云端'), findsOneWidget);
     expect(

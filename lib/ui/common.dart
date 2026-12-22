@@ -203,6 +203,9 @@ double shellBodyCardGap(BuildContext context) =>
 /// [shellBodyCardGap]）。
 const double kProfileTwoPaneBreakpoint = 840;
 
+/// 大屏「我的」右窗格的正文最大宽度：窗格铺满剩余空间，正文在窗格内居中。
+const double kProfileDetailPaneContentMaxWidth = 1000;
+
 /// 大屏（横屏 / 平板）下的 MD3E 正文卡片：body area 用 surface 底色、
 /// 四周 16dp 圆角，外圈留 8dp + 系统导航栏 inset；卡片外面（navigation area）
 /// 由页面 Scaffold 的 surfaceContainer 底色负责。

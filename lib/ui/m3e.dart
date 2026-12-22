@@ -1157,10 +1157,14 @@ class M3eReadingSliverPadding extends StatelessWidget {
     super.key,
     required this.sliver,
     this.padding = kM3eSectionPagePadding,
+    this.maxWidth = kM3eReadingMaxWidth,
   });
 
   final Widget sliver;
   final EdgeInsetsGeometry padding;
+
+  /// 正文列最大宽度；默认使用应用级整页阅读宽度，嵌入窗格时可传更窄的值。
+  final double maxWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -1169,10 +1173,7 @@ class M3eReadingSliverPadding extends StatelessWidget {
         final resolved = padding.resolve(Directionality.of(context));
         final extra = math.max(
           0.0,
-          (constraints.crossAxisExtent -
-                  resolved.horizontal -
-                  kM3eReadingMaxWidth) /
-              2,
+          (constraints.crossAxisExtent - resolved.horizontal - maxWidth) / 2,
         );
         return SliverPadding(
           padding: resolved.copyWith(

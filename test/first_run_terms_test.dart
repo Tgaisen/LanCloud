@@ -264,17 +264,16 @@ void main() {
     // 两个按钮统一尺寸，只通过颜色区分主次。
     expect(tester.getSize(next), const Size(360, 48));
     expect(tester.getSize(exit), const Size(360, 48));
-    expect(
-      find.ancestor(
-        of: next,
-        matching: find.byWidgetPredicate(
-          (widget) =>
-              widget is ConstrainedBox &&
-              widget.constraints.maxWidth == kOnboardingContentMaxWidth,
-        ),
+    final contentBox = find.ancestor(
+      of: next,
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is ConstrainedBox &&
+            widget.constraints.maxWidth == kOnboardingContentMaxWidth,
       ),
-      findsOneWidget,
     );
+    expect(contentBox, findsOneWidget);
+    expect(tester.getSize(contentBox).width, 808);
     expect(tester.widget<M3eButton>(next).onPressed, isNull);
     expect(tester.widget<M3eButton>(exit).onPressed, isNotNull);
     expect(tester.widget<M3eButton>(next).style, M3EButtonStyle.filled);

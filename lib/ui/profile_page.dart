@@ -1791,7 +1791,13 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
     required _ProfileTopBarProgress progress,
     required _ProfileLayout layout,
   }) {
-    final Widget detail = _buildDetailPane(context, snapshot);
+    final Widget detail = _buildDetailPane(
+      context,
+      snapshot,
+      contentMaxWidth: layout == _ProfileLayout.large
+          ? kProfileDetailPaneContentMaxWidth
+          : null,
+    );
     final Widget content = layout == _ProfileLayout.large
         ? _ProfileDetailPaneSurface(
             hide: progress,
@@ -1900,6 +1906,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
     bool routeMode = false,
     bool? searchingOverride,
     String? queryOverride,
+    double? contentMaxWidth,
   }) {
     final sub = snapshot.subPage;
     final deep = snapshot.deepPage;
@@ -1909,6 +1916,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
         ? _paneScrollView(
             context,
             controller: _scrollFor(snapshot, routeMode: routeMode),
+            contentMaxWidth: contentMaxWidth,
             children: [
               BackupOptionsPage(
                 initialSections: _backupInitialSections,
@@ -1924,7 +1932,11 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
         : null;
     if (sub == ProfileSubPage.backup) {
       if (options != null) return options;
-      return _buildBackupContentPane(context, scrollKey: snapshot.scrollKey);
+      return _buildBackupContentPane(
+        context,
+        scrollKey: snapshot.scrollKey,
+        contentMaxWidth: contentMaxWidth,
+      );
     }
     if (deep == _ProfileDeepPage.licenseDetail) {
       final package = snapshot.licensePackage;
@@ -1932,6 +1944,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
       return _paneScrollView(
         context,
         controller: _scrollFor(snapshot, routeMode: routeMode),
+        contentMaxWidth: contentMaxWidth,
         children: [LicenseDetailContent(package: package)],
         topPadding: 16,
       );
@@ -1949,12 +1962,14 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
       return _paneScrollView(
         context,
         controller: _scrollFor(snapshot, routeMode: routeMode),
+        contentMaxWidth: contentMaxWidth,
         children: [
           switch (sub) {
             ProfileSubPage.advanced => const AdvancedContent(),
             ProfileSubPage.backup => _buildBackupContentPane(
               context,
               scrollKey: snapshot.scrollKey,
+              contentMaxWidth: contentMaxWidth,
             ),
             ProfileSubPage.mcp => const McpSettingsContent(),
             ProfileSubPage.licenses => LicensesContent(
@@ -1974,6 +1989,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
         searching: searchingOverride ?? _searching,
         query: queryOverride ?? _search.text,
         scrollController: _scrollFor(snapshot, routeMode: routeMode),
+        contentMaxWidth: contentMaxWidth,
         onSwitchCategory: (target) =>
             _select(_ProfileDetail.ofCategory(target)),
         onOpenSubPage: _openSubPage,
@@ -1983,6 +1999,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
       return _paneScrollView(
         context,
         controller: _scrollFor(snapshot, routeMode: routeMode),
+        contentMaxWidth: contentMaxWidth,
         children: [
           AboutContent(
             onOpenLicenses: () => _openSubPage(ProfileSubPage.licenses),
@@ -1994,12 +2011,14 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
       return _paneScrollView(
         context,
         controller: _scrollFor(snapshot, routeMode: routeMode),
+        contentMaxWidth: contentMaxWidth,
         children: [const UpdateContent()],
       );
     }
     return _paneScrollView(
       context,
       controller: _scrollFor(snapshot, routeMode: routeMode),
+      contentMaxWidth: contentMaxWidth,
       children: [
         SegmentedList(
           children: [
@@ -2017,10 +2036,12 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
   Widget _buildBackupContentPane(
     BuildContext context, {
     required Object scrollKey,
+    double? contentMaxWidth,
   }) {
     return _paneScrollView(
       context,
       controller: _paneScroll(scrollKey),
+      contentMaxWidth: contentMaxWidth,
       children: [
         BackupContent(
           progress: _subPageProgress,
@@ -2036,11 +2057,14 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
     BuildContext context, {
     required ScrollController controller,
     required List<Widget> children,
+    double? contentMaxWidth,
     double topPadding = 8,
   }) {
     // 顶栏是「我的」页的浮层：正文顶上留出等高占位（与其它页一致），
     // 顶栏收起时随内容滚走；滑块也不要从顶栏下面露头。
     final headerHeight = MediaQuery.paddingOf(context).top + kToolbarHeight;
+    final contentPadding = kM3eSectionPagePadding.copyWith(top: topPadding);
+    final contentSliver = SliverColumn(children: children);
     return FastScrollbar(
       controller: controller,
       padding: EdgeInsets.only(
@@ -2051,11 +2075,19 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
         controller: controller,
         slivers: [
           SliverToBoxAdapter(child: SizedBox(height: headerHeight)),
-          SliverPadding(
-            padding: kM3eSectionPagePadding.copyWith(top: topPadding),
-            // 整块布局：避免懒布局估算导致滚动条滑块抖动（见 SliverColumn）
-            sliver: SliverColumn(children: children),
-          ),
+          if (contentMaxWidth == null)
+            SliverPadding(
+              padding: contentPadding,
+              // 整块布局：避免懒布局估算导致滚动条滑块抖动（见 SliverColumn）
+              sliver: contentSliver,
+            )
+          else
+            M3eReadingSliverPadding(
+              maxWidth: contentMaxWidth,
+              padding: contentPadding,
+              // 整块布局：避免懒布局估算导致滚动条滑块抖动（见 SliverColumn）
+              sliver: contentSliver,
+            ),
         ],
       ),
     );

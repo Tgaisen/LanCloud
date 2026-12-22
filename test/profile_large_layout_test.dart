@@ -8,6 +8,7 @@ import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/ui/backup_options_page.dart';
 import 'package:lancloud/ui/common.dart';
 import 'package:lancloud/ui/licenses_page.dart';
+import 'package:lancloud/ui/m3e.dart';
 import 'package:lancloud/ui/profile_page.dart';
 import 'package:lancloud/ui/top_level_transition.dart';
 
@@ -15,9 +16,20 @@ import 'package:lancloud/l10n/delegates.dart';
 
 import 'support/profile_page_test_support.dart';
 
+double centeredContentWidth(Rect pane) {
+  final available = pane.width - kM3eSectionPagePadding.horizontal;
+  return available < kProfileDetailPaneContentMaxWidth
+      ? available
+      : kProfileDetailPaneContentMaxWidth;
+}
+
+double centeredContentLeft(Rect pane) {
+  return pane.left + (pane.width - centeredContentWidth(pane)) / 2;
+}
+
 void main() {
   testWidgets('大屏「我的」：两栏列表-详情，切换类别换详情', (tester) async {
-    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     final app = AppEnvironment();
@@ -60,8 +72,25 @@ void main() {
     final panes = find.byType(CustomScrollView);
     expect(panes, findsNWidgets(2));
     final paneRight = tester.getRect(panes.at(0)).right;
-    expect(tester.getRect(panes.at(1)).left, moreOrLessEquals(paneRight));
+    final detailPaneRect = tester.getRect(panes.at(1));
+    expect(detailPaneRect.left, moreOrLessEquals(paneRight));
+    expect(detailPaneRect.right, 1280);
     expect(tester.getTopLeft(find.byType(TopBarOverlay)).dx, paneRight);
+    expect(
+      tester.getSize(find.byType(TopBarOverlay)).width,
+      detailPaneRect.width,
+    );
+    // 右窗格本身铺满剩余空间，正文列最多 1000dp 并在窗格内居中。
+    final accountTile = find.widgetWithText(ListTile, '未登录');
+    final accountRect = tester.getRect(accountTile);
+    expect(
+      accountRect.width,
+      moreOrLessEquals(centeredContentWidth(detailPaneRect) - 8, epsilon: 0.01),
+    );
+    expect(
+      accountRect.center.dx,
+      moreOrLessEquals(detailPaneRect.center.dx, epsilon: 0.01),
+    );
     // 左窗格（导航区）通到窗口底边，不再跟着右卡片让开底部那 8dp；
     // 右卡片照旧留 8dp
     final screenBottom =
@@ -74,6 +103,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('下载目录'), findsOneWidget);
     expect(find.text('切换'), findsNothing);
+    final categoryTile = find.widgetWithText(ListTile, '下载目录');
+    final categoryRect = tester.getRect(categoryTile);
+    expect(
+      categoryRect.width,
+      moreOrLessEquals(centeredContentWidth(detailPaneRect) - 8, epsilon: 0.01),
+    );
+    expect(
+      categoryRect.center.dx,
+      moreOrLessEquals(detailPaneRect.center.dx, epsilon: 0.01),
+    );
     // 两栏标题用类别名（与单栏态 push 出来的类别页一致）
     expect(appBarTitle('传输与连接'), findsOneWidget);
     expect(find.byTooltip('搜索设置项'), findsOneWidget);
@@ -199,7 +238,7 @@ void main() {
         find.descendant(of: find.byType(AppBar), matching: find.text(text));
     double listLeftInset(Finder tile) {
       final pane = tester.getRect(find.byType(CustomScrollView).last);
-      return tester.getRect(tile).left - pane.left;
+      return tester.getRect(tile).left - centeredContentLeft(pane);
     }
 
     double listTopInset(Finder tile) {
@@ -208,7 +247,8 @@ void main() {
     }
 
     final accountTile = find.widgetWithText(ListTile, '未登录');
-    expect(listLeftInset(accountTile), 20);
+    // 正文列按 1000dp 上限居中；组自身的 4dp 外边距仍在列内，顶部留白不变。
+    expect(listLeftInset(accountTile), 4);
     expect(listTopInset(accountTile), 20);
 
     // 传输与连接 → 高级覆盖项：在右窗格内打开（左窗格还在 == 不是整页 push）
@@ -247,8 +287,12 @@ void main() {
     expect(find.byType(BackupOptionsPage), findsOneWidget);
     final optionsRect = tester.getRect(find.byType(BackupOptionsPage));
     final paneRect = tester.getRect(find.byType(CustomScrollView).last);
-    expect(optionsRect.left, closeTo(paneRect.left + 16, 0.01));
-    expect(optionsRect.right, closeTo(paneRect.right - 16, 0.01));
+    final contentLeft = centeredContentLeft(paneRect);
+    expect(optionsRect.left, closeTo(contentLeft, 0.01));
+    expect(
+      optionsRect.right,
+      closeTo(contentLeft + centeredContentWidth(paneRect), 0.01),
+    );
     expect(
       tester
           .widget<TextButton>(find.widgetWithText(TextButton, '保存'))
@@ -309,7 +353,7 @@ void main() {
         (tester.widget<ListTile>(packageTile).title! as Text).data!;
     final packageLeft = tester.getRect(packageTile).left;
     final packageTop = tester.getRect(packageTile).top;
-    expect(listLeftInset(packageTile), 20);
+    expect(listLeftInset(packageTile), 4);
     expect(listTopInset(packageTile), 20);
     await tester.tap(packageTile);
     await tester.pumpAndSettle();

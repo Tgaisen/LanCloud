@@ -13,8 +13,8 @@ import 'reduce_motion.dart';
 /// 手机、折叠屏小窗和窄分屏继续使用单栏。
 const double kOnboardingWideBreakpoint = 840;
 
-/// 引导流程正文单列的最大宽度（应用设计值，不是 M3 固定 token）。
-const double kOnboardingContentMaxWidth = 640;
+/// 引导与恢复流程正文单列的最大宽度（应用设计值，不是 M3 固定 token）。
+const double kOnboardingContentMaxWidth = 1000;
 
 /// 引导流程操作按钮的统一最大宽度；窄于该宽度时随可用空间收缩。
 const double kOnboardingButtonMaxWidth = 360;
