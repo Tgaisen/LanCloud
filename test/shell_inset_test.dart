@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/app.dart';
@@ -25,6 +26,7 @@ import 'package:lancloud/ui/app_icons.dart' as app_icons;
 import 'package:lancloud/ui/common.dart';
 import 'package:lancloud/ui/favorites_page.dart';
 import 'package:lancloud/ui/profile_page.dart';
+import 'package:lancloud/ui/predictive_back_transitions.dart';
 import 'package:lancloud/ui/scroll_tint.dart';
 import 'package:lancloud/ui/top_level_transition.dart';
 import 'package:lancloud/ui/transfers_page.dart';
@@ -34,11 +36,14 @@ import 'package:lancloud/l10n/delegates.dart';
 
 import 'support/transfer_test_support.dart'
     show buildTransferManagerForEnvironment;
+import 'support/profile_page_test_support.dart' show ProfileTestProviders;
 
 /// 固定推进若干帧，避免首页的加载指示器让无关用例在 `pumpAndSettle` 上超时。
 Future<void> _pumpProfileMotion(WidgetTester tester) async {
   await tester.pump();
-  await tester.pump(const Duration(seconds: 2));
+  for (var i = 0; i < 8; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
   // PageTransitionSwitcher 在动画完成后下一帧才卸载退场内容。
   await tester.pump();
 }
@@ -77,6 +82,64 @@ Widget _rootShellHost(
     supportedLocales: AppLocalizations.supportedLocales,
     locale: const Locale('zh'),
     home: const RootShell(),
+  ),
+);
+
+Future<void> _profileBackGesture(
+  WidgetTester tester,
+  String method, [
+  Map<String, Object?>? args,
+]) async {
+  await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+    SystemChannels.backGesture.name,
+    SystemChannels.backGesture.codec.encodeMethodCall(MethodCall(method, args)),
+    (ByteData? _) {},
+  );
+  await tester.pump();
+}
+
+Map<String, Object?> _profileBackEvent(double progress) => <String, Object?>{
+  'progress': progress,
+  'swipeEdge': 0,
+  'touchOffset': <double>[10 + progress * 400, 300],
+};
+
+/// 「我的」专项用例的轻量外壳：保留底栏参与路由视差，但不构建首页和真实数据库。
+class _ProfileShellHarness extends StatelessWidget {
+  const _ProfileShellHarness();
+
+  @override
+  Widget build(BuildContext context) {
+    final large = MediaQuery.sizeOf(context).width >= kProfileTwoPaneBreakpoint;
+    return Scaffold(
+      extendBody: !large,
+      body: const ProfilePage(tabIndex: 4),
+      bottomNavigationBar: large
+          ? null
+          : SizedBox(
+              height: 80,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: const [Text('首页'), Text('我的')],
+              ),
+            ),
+    );
+  }
+}
+
+Widget _profileShellHost(
+  AppEnvironment environment,
+  TransferManager transfers, {
+  ThemeData? theme,
+}) => ProfileTestProviders.value(
+  value: environment,
+  transferManager: transfers,
+  child: MaterialApp(
+    theme: theme,
+    localizationsDelegates: appLocalizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    locale: const Locale('zh'),
+    home: const _ProfileShellHarness(),
   ),
 );
 
@@ -712,20 +775,13 @@ void main() {
     final transfers = buildTransferManagerForEnvironment(environment);
     addTearDown(transfers.dispose);
 
-    await tester.pumpWidget(_rootShellHost(environment, transfers));
-    // 首页加载态可能持续调度帧；这里只等外壳首帧可交互，随后直接切到
-    // 「我的」，避免把无关的首页动画算进本用例的等待条件。
-    await tester.pump();
-    await tester.tap(find.text('我的').hitTestable());
+    await tester.pumpWidget(_profileShellHost(environment, transfers));
     await _pumpProfileMotion(tester);
     expect(find.text('首页').hitTestable(), findsOneWidget);
 
     Finder appBarTitle(String text) =>
         find.descendant(of: find.byType(AppBar), matching: find.text(text));
-    Finder profileScrolls() => find.descendant(
-      of: find.byType(ProfilePage),
-      matching: find.byType(CustomScrollView),
-    );
+    Finder profileScrolls() => find.byType(CustomScrollView);
 
     await tester.tap(find.text('传输与连接'));
     await _pumpProfileMotion(tester);
@@ -746,7 +802,7 @@ void main() {
       '下载',
     );
 
-    // 窄屏打开的类别不是独立的顶层路由：跨过 840dp 后直接投影成左侧选中项。
+    // 单栏仍由完整路由承载；到 840dp 才撤掉路由并投影成左侧选中项。
     tester.view.physicalSize = const Size(839, 800);
     await _pumpProfileMotion(tester);
     expect(
@@ -756,7 +812,6 @@ void main() {
     expect(find.text('下载目录'), findsWidgets);
     expect(find.text('网页版'), findsNothing);
     expect(profileScrolls(), findsOneWidget);
-    expect(find.byType(NavigationRail), findsOneWidget);
 
     tester.view.physicalSize = const Size(840, 800);
     await _pumpProfileMotion(tester);
@@ -767,7 +822,6 @@ void main() {
     expect(find.text('下载目录'), findsWidgets);
     expect(find.text('网页版'), findsNothing);
     expect(profileScrolls(), findsNWidgets(2));
-    expect(find.byType(NavigationRail), findsOneWidget);
 
     // 再缩回窄屏仍停在同一类别，不回到「我的」列表；系统返回才回到列表。
     tester.view.physicalSize = const Size(400, 800);
@@ -809,9 +863,7 @@ void main() {
     final transfers = buildTransferManagerForEnvironment(environment);
     addTearDown(transfers.dispose);
 
-    await tester.pumpWidget(_rootShellHost(environment, transfers));
-    await tester.pump();
-    await tester.tap(find.text('我的').hitTestable());
+    await tester.pumpWidget(_profileShellHost(environment, transfers));
     await _pumpProfileMotion(tester);
     await tester.tap(find.text('传输与连接'));
     await _pumpProfileMotion(tester);
@@ -830,7 +882,7 @@ void main() {
     await _pumpProfileMotion(tester);
     expect(appBarTitle('高级覆盖项'), findsOneWidget);
     expect(find.text('网盘接口域名'), findsOneWidget);
-    expect(find.text('传输与连接'), findsNothing);
+    expect(find.text('传输与连接').hitTestable(), findsNothing);
 
     // 第一次返回只退到类别层；此时再展宽就恢复双栏并选中该类别。
     await tester.tap(find.byTooltip('返回'));
@@ -869,21 +921,30 @@ void main() {
     final transfers = buildTransferManagerForEnvironment(environment);
     addTearDown(transfers.dispose);
 
-    await tester.pumpWidget(_rootShellHost(environment, transfers));
-    await tester.pump();
-    await tester.tap(find.text('我的').hitTestable());
+    await tester.pumpWidget(_profileShellHost(environment, transfers));
     await _pumpProfileMotion(tester);
 
     final profile = find.byType(ProfilePage);
     final scheme = Theme.of(tester.element(profile)).colorScheme;
-    Color barBackground() => tester
+    Color barBackgroundFor(String title) => tester
         .widget<TopBarOverlay>(
-          find.descendant(of: profile, matching: find.byType(TopBarOverlay)),
+          find.ancestor(
+            of: find.descendant(
+              of: find.byType(AppBar),
+              matching: find.text(title),
+            ),
+            matching: find.byType(TopBarOverlay),
+          ),
         )
         .background;
     ScrollPosition scrollPosition() => tester
         .state<ScrollableState>(
-          find.descendant(of: profile, matching: find.byType(Scrollable)).first,
+          find
+              .descendant(
+                of: find.byType(CustomScrollView).hitTestable().first,
+                matching: find.byType(Scrollable),
+              )
+              .first,
         )
         .position;
     Future<void> pumpTint() async {
@@ -895,40 +956,113 @@ void main() {
     // 列表离开顶部：顶栏变为容器色，随后进入位于顶部的新页面应立即恢复。
     expect(scrollPosition().maxScrollExtent, greaterThan(0));
     await tester.drag(
-      find.descendant(of: profile, matching: find.byType(CustomScrollView)),
+      find.byType(CustomScrollView).hitTestable().first,
       const Offset(0, -160),
     );
     await pumpTint();
     expect(scrollPosition().pixels, greaterThan(0));
-    expect(barBackground(), isNot(scheme.surface));
+    expect(barBackgroundFor('我的'), isNot(scheme.surface));
     await tester.tap(find.text('传输与连接'));
     await _pumpProfileMotion(tester);
     expect(scrollPosition().pixels, 0);
-    expect(barBackground(), scheme.surface);
+    expect(barBackgroundFor('传输与连接'), scheme.surface);
 
-    // 返回的列表页位于顶部，应同步恢复；再进入另一个详情页并滚离顶部。
+    // 返回时原列表仍保留滚动位置，底色也应继续正确；滚回顶部后恢复。
     await tester.tap(find.byTooltip('返回'));
     await _pumpProfileMotion(tester);
-    expect(scrollPosition().pixels, 0);
-    expect(barBackground(), scheme.surface);
+    expect(scrollPosition().pixels, greaterThan(0));
+    expect(barBackgroundFor('我的'), isNot(scheme.surface));
+    scrollPosition().jumpTo(0);
+    await pumpTint();
+    expect(barBackgroundFor('我的'), scheme.surface);
 
+    // 从顶部列表进入另一个详情页并滚离顶部，返回时列表仍在顶部。
     await tester.tap(find.text('行为与权限'));
     await _pumpProfileMotion(tester);
     expect(scrollPosition().pixels, 0);
     expect(scrollPosition().maxScrollExtent, greaterThan(0));
     await tester.drag(
-      find.descendant(of: profile, matching: find.byType(CustomScrollView)),
+      find.byType(CustomScrollView).hitTestable().first,
       const Offset(0, -160),
     );
     await pumpTint();
     expect(scrollPosition().pixels, greaterThan(0));
-    expect(barBackground(), isNot(scheme.surface));
+    expect(barBackgroundFor('行为与权限'), isNot(scheme.surface));
 
     // 返回仍位于顶部的列表页时，顶栏必须按新页面位置恢复为 surface。
     await tester.tap(find.byTooltip('返回'));
     await _pumpProfileMotion(tester);
     expect(scrollPosition().pixels, 0);
-    expect(barBackground(), scheme.surface);
+    expect(barBackgroundFor('我的'), scheme.surface);
+  });
+
+  testWidgets('Android 预测性返回：我的详情整页跟手，底栏随上一页让位', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final environment = AppEnvironment();
+    addTearDown(environment.dispose);
+    environment.runtimeState.ready.value = true;
+    environment.accountState.store.accounts.add(
+      Account(uid: '100002', cookie: 'c', nickname: '示例'),
+    );
+    environment.accountState.store.activeUid = '100002';
+    final transfers = buildTransferManagerForEnvironment(environment);
+    addTearDown(transfers.dispose);
+
+    await tester.pumpWidget(
+      _profileShellHost(
+        environment,
+        transfers,
+        theme: ThemeData(
+          platform: TargetPlatform.android,
+          pageTransitionsTheme: kLanCloudPageTransitionsTheme,
+        ),
+      ),
+    );
+    await _pumpProfileMotion(tester);
+    final homeLabel = find.text('首页', skipOffstage: false);
+    final initialHomeLeft = tester.getTopLeft(homeLabel.last).dx;
+
+    await tester.tap(find.text('传输与连接'));
+    await _pumpProfileMotion(tester);
+    final detailTitle = find.descendant(
+      of: find.byType(AppBar),
+      matching: find.text('传输与连接'),
+    );
+    final initialDetailLeft = tester.getTopLeft(detailTitle).dx;
+
+    await _profileBackGesture(tester, 'startBackGesture', _profileBackEvent(0));
+    await _profileBackGesture(
+      tester,
+      'updateBackGestureProgress',
+      _profileBackEvent(0.4),
+    );
+    expect(
+      tester.getTopLeft(detailTitle).dx,
+      greaterThan(initialDetailLeft + 100),
+    );
+    expect(
+      tester.getTopLeft(homeLabel.last).dx,
+      lessThan(initialHomeLeft - 40),
+    );
+
+    await _profileBackGesture(tester, 'cancelBackGesture');
+    await _pumpProfileMotion(tester);
+    expect(detailTitle, findsOneWidget);
+    expect(tester.getTopLeft(detailTitle).dx, closeTo(initialDetailLeft, 0.5));
+
+    await _profileBackGesture(tester, 'startBackGesture', _profileBackEvent(0));
+    await _profileBackGesture(
+      tester,
+      'updateBackGestureProgress',
+      _profileBackEvent(0.4),
+    );
+    await _profileBackGesture(tester, 'commitBackGesture');
+    await _pumpProfileMotion(tester);
+    expect(find.text('网页版'), findsOneWidget);
+    expect(find.text('首页').hitTestable(), findsOneWidget);
+    expect(environment.navigation.profileDetailActive, isFalse);
   });
 
   testWidgets('外壳 + 小屏底栏：留白 = 底栏总高度（含系统导航栏）', (tester) async {

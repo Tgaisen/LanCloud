@@ -1,4 +1,5 @@
-import 'package:animations/animations.dart';
+import 'package:animations/animations.dart' show SharedAxisTransition;
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransition;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/core/app_environment.dart';
@@ -6,6 +7,7 @@ import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/ui/app_icons.dart' as app_icons;
 import 'package:lancloud/ui/common.dart';
 import 'package:lancloud/ui/m3e.dart';
+import 'package:lancloud/ui/predictive_back_transitions.dart';
 import 'package:lancloud/ui/profile_page.dart';
 
 import 'package:lancloud/l10n/delegates.dart';
@@ -148,7 +150,7 @@ void main() {
     expect(await tailSpacerCount(floating: false), 0);
   });
 
-  testWidgets('窄屏「我的」：列表进入详情与返回都有水平 Shared Axis 过渡', (tester) async {
+  testWidgets('窄屏「我的」：整页连同 AppBar 使用 iOS 视差进出', (tester) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -158,6 +160,10 @@ void main() {
       ProfileTestProviders.value(
         value: app,
         child: MaterialApp(
+          theme: ThemeData(
+            platform: TargetPlatform.iOS,
+            pageTransitionsTheme: kLanCloudPageTransitionsTheme,
+          ),
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('zh'),
@@ -166,46 +172,71 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final flowSwitcher = find.byKey(
-      const ValueKey('profile-single-flow-switcher'),
-    );
-    expect(
-      tester.widget<PageTransitionSwitcher>(flowSwitcher).reverse,
-      isFalse,
-    );
+    Finder appBarTitle(String text) =>
+        find.descendant(of: find.byType(AppBar), matching: find.text(text));
 
     await tester.tap(find.text('传输与连接'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(find.byType(CupertinoPageTransition), findsWidgets);
     expect(find.text('网页版'), findsOneWidget);
     expect(find.text('下载目录'), findsOneWidget);
-    expect(
-      tester.widget<PageTransitionSwitcher>(flowSwitcher).reverse,
-      isFalse,
-    );
-    final entering = tester
-        .widgetList<SharedAxisTransition>(find.byType(SharedAxisTransition))
-        .toList();
-    expect(entering.length, greaterThanOrEqualTo(2));
-    expect(
-      entering.every(
-        (transition) =>
-            transition.transitionType == SharedAxisTransitionType.horizontal &&
-            transition.fillColor == Colors.transparent,
-      ),
-      isTrue,
-    );
+    // 新页面的 AppBar 随整页从右侧进入。
+    expect(tester.getTopLeft(appBarTitle('传输与连接')).dx, greaterThan(0));
     await tester.pumpAndSettle();
     expect(find.text('网页版'), findsNothing);
     expect(find.text('下载目录'), findsOneWidget);
+    expect(appBarTitle('传输与连接'), findsOneWidget);
 
     await tester.tap(find.byTooltip('返回'));
     await tester.pump();
-    expect(tester.widget<PageTransitionSwitcher>(flowSwitcher).reverse, isTrue);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(find.byType(CupertinoPageTransition), findsWidgets);
     expect(find.text('网页版'), findsOneWidget);
     expect(find.text('下载目录'), findsOneWidget);
+    expect(tester.getTopLeft(appBarTitle('传输与连接')).dx, greaterThan(0));
     await tester.pumpAndSettle();
     expect(find.text('网页版'), findsOneWidget);
     expect(find.text('下载目录'), findsNothing);
+  });
+
+  testWidgets('窄屏桌面窗口：「我的」详情沿用水平 Shared Axis 整页转场', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final app = AppEnvironment();
+    addTearDown(app.dispose);
+    await tester.pumpWidget(
+      ProfileTestProviders.value(
+        value: app,
+        child: MaterialApp(
+          theme: ThemeData(
+            platform: TargetPlatform.windows,
+            pageTransitionsTheme: kLanCloudPageTransitionsTheme,
+          ),
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('zh'),
+          home: const ProfilePage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('传输与连接'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(find.byType(SharedAxisTransition), findsWidgets);
+    expect(find.byType(CupertinoPageTransition), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(SharedAxisTransition),
+        matching: find.byType(AppBar),
+      ),
+      findsWidgets,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('下载目录'), findsOneWidget);
   });
 
   testWidgets('独立打开的「我的」页：返回键先退详情层，再关闭页面', (tester) async {
@@ -241,7 +272,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('传输与连接'));
     await tester.pumpAndSettle();
-    expect(find.byType(ProfilePage), findsOneWidget);
+    expect(find.byType(ProfilePage, skipOffstage: false), findsOneWidget);
     expect(find.text('下载目录'), findsOneWidget);
 
     await tester.binding.handlePopRoute();
