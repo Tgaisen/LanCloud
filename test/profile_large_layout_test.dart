@@ -540,11 +540,13 @@ void main() {
     );
     final entering = horizontalTransitions();
     expect(entering.length, greaterThanOrEqualTo(2));
+    // 最外层路由也使用全局 SharedAxis（默认 fillColor），这里只约束
+    // 「我的」窗格内部的整页交接必须保持透明，让外层卡片背景连续可见。
     expect(
-      entering.every(
-        (transition) => transition.fillColor == Colors.transparent,
-      ),
-      isTrue,
+      entering
+          .where((transition) => transition.fillColor == Colors.transparent)
+          .length,
+      greaterThanOrEqualTo(2),
     );
     await tester.pumpAndSettle();
     expect(find.byType(BackupOptionsPage), findsOneWidget);
