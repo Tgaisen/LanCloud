@@ -1,3 +1,4 @@
+import 'package:animations/animations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/core/app_environment.dart';
@@ -145,6 +146,66 @@ void main() {
     // shellBottomBarInset（= 外壳 extendBody 补进来的 padding.bottom）承担
     expect(await tailSpacerCount(floating: true), 0);
     expect(await tailSpacerCount(floating: false), 0);
+  });
+
+  testWidgets('窄屏「我的」：列表进入详情与返回都有水平 Shared Axis 过渡', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final app = AppEnvironment();
+    addTearDown(app.dispose);
+    await tester.pumpWidget(
+      ProfileTestProviders.value(
+        value: app,
+        child: MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('zh'),
+          home: const ProfilePage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final flowSwitcher = find.byKey(
+      const ValueKey('profile-single-flow-switcher'),
+    );
+    expect(
+      tester.widget<PageTransitionSwitcher>(flowSwitcher).reverse,
+      isFalse,
+    );
+
+    await tester.tap(find.text('传输与连接'));
+    await tester.pump();
+    expect(find.text('网页版'), findsOneWidget);
+    expect(find.text('下载目录'), findsOneWidget);
+    expect(
+      tester.widget<PageTransitionSwitcher>(flowSwitcher).reverse,
+      isFalse,
+    );
+    final entering = tester
+        .widgetList<SharedAxisTransition>(find.byType(SharedAxisTransition))
+        .toList();
+    expect(entering.length, greaterThanOrEqualTo(2));
+    expect(
+      entering.every(
+        (transition) =>
+            transition.transitionType == SharedAxisTransitionType.horizontal &&
+            transition.fillColor == Colors.transparent,
+      ),
+      isTrue,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('网页版'), findsNothing);
+    expect(find.text('下载目录'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('返回'));
+    await tester.pump();
+    expect(tester.widget<PageTransitionSwitcher>(flowSwitcher).reverse, isTrue);
+    expect(find.text('网页版'), findsOneWidget);
+    expect(find.text('下载目录'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('网页版'), findsOneWidget);
+    expect(find.text('下载目录'), findsNothing);
   });
 
   testWidgets('独立打开的「我的」页：返回键先退详情层，再关闭页面', (tester) async {

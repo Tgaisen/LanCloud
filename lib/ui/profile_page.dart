@@ -302,12 +302,18 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
 
   void _select(_ProfileDetail detail) {
     if (_detail == detail) return;
+    final narrow = MediaQuery.sizeOf(context).width < kProfileTwoPaneBreakpoint;
+    final transition = narrow && detail == _ProfileDetail.account
+        ? _ProfilePaneTransition.backward
+        : narrow && !_hasActiveDetail
+        ? _ProfilePaneTransition.forward
+        : _ProfilePaneTransition.topLevel;
     _discardDeepPage();
     setState(() {
       _detail = detail;
       // 换类别 = 回到类别层（关掉可能开着的二级页）
       _subPage = null;
-      _paneTransition = _ProfilePaneTransition.topLevel;
+      _paneTransition = transition;
       // 切换窗格内容时收掉搜索：搜索只服务于「当前设置类别」
       _searching = false;
       _search.clear();
@@ -614,15 +620,8 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
                 paneWidth,
                 hideTopBar,
               )
-            else if (_hasActiveDetail)
-              _buildSingleDetailPane(
-                context,
-                navigation,
-                headerHeight,
-                hideTopBar,
-              )
             else
-              _buildSinglePane(context, navigation, headerHeight, hideTopBar),
+              _buildSingleFlow(context, navigation, headerHeight, hideTopBar),
             // 顶栏浮层：与底栏共用收起进度
             Positioned(
               // 两栏时顶栏只盖在右卡片那一列上（内容 + 底色）：
@@ -787,6 +786,35 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
 
   /// 窄屏的类别 / 二级页 / 三级页：与宽屏右窗格共用同一份位置状态和内容，
   /// 只是不再画圆角卡片，也不保留左窗格。
+  Widget _buildSingleFlow(
+    BuildContext context,
+    NavigationState navigation,
+    double headerHeight,
+    bool hideTopBar,
+  ) {
+    final child = _hasActiveDetail
+        ? _buildSingleDetailPane(context, navigation, headerHeight, hideTopBar)
+        : _buildSinglePane(context, navigation, headerHeight, hideTopBar);
+    return PageTransitionSwitcher(
+      key: const ValueKey('profile-single-flow-switcher'),
+      duration: reduceMotionOf(context)
+          ? Duration.zero
+          : _paneTransition == _ProfilePaneTransition.topLevel
+          ? kTopLevelTransitionDuration
+          : _kSharedAxisPaneTransitionDuration,
+      reverse: _paneTransition == _ProfilePaneTransition.backward,
+      layoutBuilder: (entries) =>
+          Stack(fit: StackFit.expand, children: entries),
+      transitionBuilder: _paneTransitionBuilders[_paneTransition]!,
+      child: KeyedSubtree(
+        key: ValueKey(
+          _hasActiveDetail ? 'profile-single-detail' : 'profile-single-root',
+        ),
+        child: child,
+      ),
+    );
+  }
+
   Widget _buildSingleDetailPane(
     BuildContext context,
     NavigationState navigation,
