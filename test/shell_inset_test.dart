@@ -855,6 +855,82 @@ void main() {
     expect(environment.navigation.profileDetailActive, isFalse);
   });
 
+  testWidgets('「我的」小屏换页后顶栏底色按当前页面滚动位置重新对齐', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final environment = AppEnvironment();
+    addTearDown(environment.dispose);
+    environment.runtimeState.ready.value = true;
+    environment.accountState.store.accounts.add(
+      Account(uid: '100002', cookie: 'c', nickname: '示例'),
+    );
+    environment.accountState.store.activeUid = '100002';
+    final transfers = buildTransferManagerForEnvironment(environment);
+    addTearDown(transfers.dispose);
+
+    await tester.pumpWidget(_rootShellHost(environment, transfers));
+    await tester.pump();
+    await tester.tap(find.text('我的').hitTestable());
+    await _pumpProfileMotion(tester);
+
+    final profile = find.byType(ProfilePage);
+    final scheme = Theme.of(tester.element(profile)).colorScheme;
+    Color barBackground() => tester
+        .widget<TopBarOverlay>(
+          find.descendant(of: profile, matching: find.byType(TopBarOverlay)),
+        )
+        .background;
+    ScrollPosition scrollPosition() => tester
+        .state<ScrollableState>(
+          find.descendant(of: profile, matching: find.byType(Scrollable)).first,
+        )
+        .position;
+    Future<void> pumpTint() async {
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    // 列表离开顶部：顶栏变为容器色，随后进入位于顶部的新页面应立即恢复。
+    expect(scrollPosition().maxScrollExtent, greaterThan(0));
+    await tester.drag(
+      find.descendant(of: profile, matching: find.byType(CustomScrollView)),
+      const Offset(0, -160),
+    );
+    await pumpTint();
+    expect(scrollPosition().pixels, greaterThan(0));
+    expect(barBackground(), isNot(scheme.surface));
+    await tester.tap(find.text('传输与连接'));
+    await _pumpProfileMotion(tester);
+    expect(scrollPosition().pixels, 0);
+    expect(barBackground(), scheme.surface);
+
+    // 返回的列表页位于顶部，应同步恢复；再进入另一个详情页并滚离顶部。
+    await tester.tap(find.byTooltip('返回'));
+    await _pumpProfileMotion(tester);
+    expect(scrollPosition().pixels, 0);
+    expect(barBackground(), scheme.surface);
+
+    await tester.tap(find.text('行为与权限'));
+    await _pumpProfileMotion(tester);
+    expect(scrollPosition().pixels, 0);
+    expect(scrollPosition().maxScrollExtent, greaterThan(0));
+    await tester.drag(
+      find.descendant(of: profile, matching: find.byType(CustomScrollView)),
+      const Offset(0, -160),
+    );
+    await pumpTint();
+    expect(scrollPosition().pixels, greaterThan(0));
+    expect(barBackground(), isNot(scheme.surface));
+
+    // 返回仍位于顶部的列表页时，顶栏必须按新页面位置恢复为 surface。
+    await tester.tap(find.byTooltip('返回'));
+    await _pumpProfileMotion(tester);
+    expect(scrollPosition().pixels, 0);
+    expect(barBackground(), scheme.surface);
+  });
+
   testWidgets('外壳 + 小屏底栏：留白 = 底栏总高度（含系统导航栏）', (tester) async {
     tester.view.physicalSize = const Size(400, 600);
     tester.view.devicePixelRatio = 1;

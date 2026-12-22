@@ -9,6 +9,7 @@ class ScrollTint extends StatefulWidget {
     this.onBarsHidden,
     this.readBarsHidden,
     this.hideDistance = 80,
+    this.onTintChanged,
   });
 
   final Widget child;
@@ -22,6 +23,9 @@ class ScrollTint extends StatefulWidget {
 
   /// 完全收起所需的滚动距离，与底栏高度一致可实现 1:1 跟随。
   final double hideDistance;
+
+  /// 顶栏底色目标状态变化（0 在顶部 / 1 离开顶部）；宿主自行合成背景时使用。
+  final ValueChanged<double>? onTintChanged;
 
   static double of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_TintScope>()?.value ?? 0;
@@ -38,6 +42,14 @@ class _ScrollTintState extends State<ScrollTint>
     vsync: this,
     duration: const Duration(milliseconds: 50),
   );
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onTintChanged?.call(_controller.value);
+    });
+  }
 
   @override
   void dispose() {
@@ -74,18 +86,41 @@ class _ScrollTintState extends State<ScrollTint>
     } else {
       _controller.reverse();
     }
+    // 新挂载的滚动视图可能正好为 0：控制器没有动画可播，也要让宿主知道
+    // 当前页面已回到顶部。
+    widget.onTintChanged?.call(notification.metrics.pixels > 0 ? 1 : 0);
+    return false;
+  }
+
+  /// 页面内部换成另一份滚动视图时，不一定产生 ScrollNotification。
+  /// 新视图挂载或恢复滚动位置会先派发 [ScrollMetricsNotification]，据此
+  /// 对齐顶栏进度，避免新页面已经在顶部却沿用上一页的变色状态。
+  bool _onMetricsNotification(ScrollMetricsNotification notification) {
+    final axis = notification.metrics.axisDirection;
+    if (axis != AxisDirection.down && axis != AxisDirection.up) {
+      return false;
+    }
+    if (notification.metrics.pixels > 0) {
+      _controller.forward();
+    } else {
+      _controller.reverse();
+    }
+    widget.onTintChanged?.call(notification.metrics.pixels > 0 ? 1 : 0);
     return false;
   }
 
   @override
   Widget build(BuildContext context) {
-    return NotificationListener<ScrollNotification>(
-      onNotification: _onNotification,
-      child: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, child) =>
-            _TintScope(value: _controller.value, child: child!),
-        child: widget.child,
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: _onMetricsNotification,
+      child: NotificationListener<ScrollNotification>(
+        onNotification: _onNotification,
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, child) =>
+              _TintScope(value: _controller.value, child: child!),
+          child: widget.child,
+        ),
       ),
     );
   }

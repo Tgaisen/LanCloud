@@ -138,12 +138,16 @@ bool transparentPageBackground(BuildContext context) =>
 /// 顶栏底色：大屏布局保持透明，让外壳 / 页面 Scaffold 的 surfaceContainer
 /// 导航区底色直接透上来，避免整页过渡缩放时再叠一层同步缩放的灰底；
 /// 手机布局保持随滚动在 surface → surfaceContainer 之间过渡。
-Color topBarBackgroundColor(BuildContext context, ColorScheme scheme) {
+Color topBarBackgroundColor(
+  BuildContext context,
+  ColorScheme scheme, {
+  double? progress,
+}) {
   if (isLargeLayout(context)) return Colors.transparent;
   return Color.lerp(
         scheme.surface,
         scheme.surfaceContainer,
-        ScrollTint.of(context),
+        progress ?? ScrollTint.of(context),
       ) ??
       scheme.surface;
 }

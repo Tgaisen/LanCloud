@@ -138,6 +138,9 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
   /// 列表滚动位置：切到别的视图再切回来时保留（和首页 / 网盘等页面一致）。
   final ScrollController _scroll = ScrollController();
 
+  /// 窄屏当前页面的顶栏变色进度，由该页自己的 ScrollTint 回报。
+  final ValueNotifier<double> _singlePaneTint = ValueNotifier<double>(0);
+
   /// 两栏时左窗格宽度的下限 / 上限；实际宽度按最长条目实测，见
   /// [_listPaneWidthFor]。
   static const double _listPaneWidthMin = 180;
@@ -199,6 +202,15 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
       _detail != _ProfileDetail.account ||
       _subPage != null ||
       _deepPage != null;
+
+  /// 窄屏当前页面的滚动身份；转场期间旧页面仍挂载，晚到的进度必须忽略。
+  Object get _singlePaneTintOwner =>
+      _hasActiveDetail ? ('detail', _paneKey) : 'root';
+
+  void _handleSinglePaneTint(Object owner, double value) {
+    if (owner != _singlePaneTintOwner || _singlePaneTint.value == value) return;
+    _singlePaneTint.value = value;
+  }
 
   /// 右窗格切换身份。备份选项是备份内容发起的异步子页，进入后要保留
   /// [BackupContent] 的 State，否则确认选项后的保存/落盘 continuation 会
@@ -267,6 +279,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
     }
     _search.dispose();
     _scroll.dispose();
+    _singlePaneTint.dispose();
     super.dispose();
   }
 
@@ -300,6 +313,10 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
     );
   }
 
+  void _resetSinglePaneTint() {
+    if (_singlePaneTint.value != 0) _singlePaneTint.value = 0;
+  }
+
   void _select(_ProfileDetail detail) {
     if (_detail == detail) return;
     final narrow = MediaQuery.sizeOf(context).width < kProfileTwoPaneBreakpoint;
@@ -309,6 +326,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
         ? _ProfilePaneTransition.forward
         : _ProfilePaneTransition.topLevel;
     _discardDeepPage();
+    _resetSinglePaneTint();
     setState(() {
       _detail = detail;
       // 换类别 = 回到类别层（关掉可能开着的二级页）
@@ -326,6 +344,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
   /// 打开设置二级页（高级覆盖项 / 备份与恢复），内容进右窗格。
   void _openSubPage(ProfileSubPage sub) {
     _discardDeepPage();
+    _resetSinglePaneTint();
     setState(() {
       _subPage = sub;
       _paneTransition = _ProfilePaneTransition.forward;
@@ -343,6 +362,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
       return;
     }
     if (_subPage == null) return;
+    _resetSinglePaneTint();
     setState(() {
       _subPage = null;
       _paneTransition = _ProfilePaneTransition.backward;
@@ -357,6 +377,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
   void _popDetailToAccount() {
     if (_detail == _ProfileDetail.account && _subPage == null) return;
     _discardDeepPage();
+    _resetSinglePaneTint();
     setState(() {
       _detail = _ProfileDetail.account;
       _subPage = null;
@@ -401,6 +422,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
     if (_deepPage == null) return;
     final completer = _backupOptionsCompleter;
     final controller = _backupOptionsController;
+    _resetSinglePaneTint();
     setState(() {
       _clearDeepPageFields();
       _paneTransition = _ProfilePaneTransition.backward;
@@ -423,6 +445,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
     Future<bool> Function()? verifySensitive,
   }) {
     _discardDeepPage();
+    _resetSinglePaneTint();
     final completer = Completer<BackupOptionsResult?>();
     final controller = BackupOptionsController();
     setState(() {
@@ -447,6 +470,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
     final completer = _backupOptionsCompleter;
     final controller = _backupOptionsController;
     if (completer == null) return;
+    _resetSinglePaneTint();
     setState(() {
       _clearDeepPageFields();
       _paneTransition = _ProfilePaneTransition.backward;
@@ -459,6 +483,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
   }
 
   void _openLicensePackage(LicensePackageGroup package) {
+    _resetSinglePaneTint();
     setState(() {
       _deepPage = _ProfileDeepPage.licenseDetail;
       _deepTitle = package.name;
@@ -629,64 +654,71 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
               left: paneWidth,
               right: 0,
               top: 0,
-              child: TopBarOverlay(
-                height: headerHeight,
-                background: topBarBackgroundColor(context, scheme),
-                // 点顶栏空白处回到列表顶部（按钮自行响应，不会误触）
-                builder: (context) {
-                  final bar = AppBar(
-                    backgroundColor: Colors.transparent,
-                    scrolledUnderElevation: 0,
-                    // 优先级：搜索时「关闭搜索」> 二级页返回 > 独立页返回
-                    leading: _searching
-                        ? IconButton(
-                            tooltip: l10n.closeSearch,
-                            icon: const Icon(Icons.close),
-                            onPressed: _exitSearch,
-                          )
-                        : _hasActiveDetail
-                        ? AppBarBackButton(
-                            onPressed: () => unawaited(_handleProfileBack()),
-                          )
-                        : (standalone ? const AppBarBackButton() : null),
-                    // 详情层由顶栏显示当前类别 / 二级页 / 关于，搜索框顶替标题；
-                    // 窄屏默认列表才显示「我的」。
-                    title: showPane
-                        ? AppBarSearchSwitcher(
-                            searching: _searching,
-                            // 读屏：标题自己就是 live region——右窗格换内容时
-                            // 标题跟着换，TalkBack 按它那一版的逻辑念标题
-                            //（不自己发 announcement、也不加「右侧内容」这类
-                            // 自造文案；引擎也提示过 Android 上应改用语义属性）。
-                            title: Semantics(
-                              liveRegion: true,
-                              child: Text(_paneTitle(l10n)),
-                            ),
-                            searchField: TextField(
-                              controller: _search,
-                              autofocus: true,
-                              decoration: InputDecoration(
-                                hintText: l10n.searchSettings,
-                                border: InputBorder.none,
+              child: ValueListenableBuilder<double>(
+                valueListenable: _singlePaneTint,
+                builder: (context, singlePaneTint, _) => TopBarOverlay(
+                  height: headerHeight,
+                  background: topBarBackgroundColor(
+                    context,
+                    scheme,
+                    progress: wide ? null : singlePaneTint,
+                  ),
+                  // 点顶栏空白处回到列表顶部（按钮自行响应，不会误触）
+                  builder: (context) {
+                    final bar = AppBar(
+                      backgroundColor: Colors.transparent,
+                      scrolledUnderElevation: 0,
+                      // 优先级：搜索时「关闭搜索」> 二级页返回 > 独立页返回
+                      leading: _searching
+                          ? IconButton(
+                              tooltip: l10n.closeSearch,
+                              icon: const Icon(Icons.close),
+                              onPressed: _exitSearch,
+                            )
+                          : _hasActiveDetail
+                          ? AppBarBackButton(
+                              onPressed: () => unawaited(_handleProfileBack()),
+                            )
+                          : (standalone ? const AppBarBackButton() : null),
+                      // 详情层由顶栏显示当前类别 / 二级页 / 关于，搜索框顶替标题；
+                      // 窄屏默认列表才显示「我的」。
+                      title: showPane
+                          ? AppBarSearchSwitcher(
+                              searching: _searching,
+                              // 读屏：标题自己就是 live region——右窗格换内容时
+                              // 标题跟着换，TalkBack 按它那一版的逻辑念标题
+                              //（不自己发 announcement、也不加「右侧内容」这类
+                              // 自造文案；引擎也提示过 Android 上应改用语义属性）。
+                              title: Semantics(
+                                liveRegion: true,
+                                child: Text(_paneTitle(l10n)),
                               ),
-                              onChanged: (_) => setState(() {}),
-                            ),
-                          )
-                        : Text(l10n.tabProfile),
-                    actions: _paneActions(l10n),
-                    // 备份与恢复（窗格内）网络操作时，顶栏底下显示进度线
-                    bottom:
-                        _subPage == ProfileSubPage.backup &&
-                            _subPageProgress.value
-                        ? kBackupProgressBar
-                        : null,
-                  );
-                  return GestureDetector(
-                    behavior: HitTestBehavior.translucent,
-                    onTap: () => _scrollToTop(topScroll),
-                    child: bar,
-                  );
-                },
+                              searchField: TextField(
+                                controller: _search,
+                                autofocus: true,
+                                decoration: InputDecoration(
+                                  hintText: l10n.searchSettings,
+                                  border: InputBorder.none,
+                                ),
+                                onChanged: (_) => setState(() {}),
+                              ),
+                            )
+                          : Text(l10n.tabProfile),
+                      actions: _paneActions(l10n),
+                      // 备份与恢复（窗格内）网络操作时，顶栏底下显示进度线
+                      bottom:
+                          _subPage == ProfileSubPage.backup &&
+                              _subPageProgress.value
+                          ? kBackupProgressBar
+                          : null,
+                    );
+                    return GestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      onTap: () => _scrollToTop(topScroll),
+                      child: bar,
+                    );
+                  },
+                ),
               ),
             ),
           ],
@@ -754,6 +786,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
         hideDistance: headerHeight,
         readBarsHidden: () => navigation.topBarHide.value,
         onBarsHidden: hideTopBar ? navigation.setTopBarHideFromScroll : null,
+        onTintChanged: (value) => _handleSinglePaneTint('root', value),
         // 列表快速滑动条（可拖拽）
         child: FastScrollbar(
           controller: _scroll,
@@ -821,11 +854,13 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
     double headerHeight,
     bool hideTopBar,
   ) {
+    final tintOwner = _singlePaneTintOwner;
     return BodySideInset(
       child: ScrollTint(
         hideDistance: headerHeight,
         readBarsHidden: () => navigation.topBarHide.value,
         onBarsHidden: hideTopBar ? navigation.setTopBarHideFromScroll : null,
+        onTintChanged: (value) => _handleSinglePaneTint(tintOwner, value),
         child: Focus(
           focusNode: _paneFocus,
           skipTraversal: true,
