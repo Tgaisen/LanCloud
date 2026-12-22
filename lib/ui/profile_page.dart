@@ -104,11 +104,20 @@ Widget _cupertinoPaneTransitionBuilder(
 class _ProfileDetailRoute extends MaterialPageRoute<void> {
   _ProfileDetailRoute({
     required this.usesDesktopMotion,
+    this.instant = false,
     required super.builder,
     super.settings,
   });
 
   final bool usesDesktopMotion;
+
+  /// 仅用于宽度变化后重建现有路由栈：入场直接到位，避免宽度动画叠加
+  /// 页间转场；之后用户主动返回仍使用正常反向时长。
+  final bool instant;
+
+  @override
+  Duration get transitionDuration =>
+      instant ? Duration.zero : super.transitionDuration;
 
   @override
   Widget buildTransitions(
@@ -642,7 +651,10 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
         : _kProfilePaneTransitionDuration;
   }
 
-  MaterialPageRoute<void> _createNarrowRoute(_ProfilePaneSnapshot snapshot) {
+  MaterialPageRoute<void> _createNarrowRoute(
+    _ProfilePaneSnapshot snapshot, {
+    bool instant = false,
+  }) {
     final name = [
       'profile-detail',
       snapshot.detail.name,
@@ -651,6 +663,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
     ].join('/');
     return _ProfileDetailRoute(
       usesDesktopMotion: _usesDesktopMotion(context),
+      instant: instant,
       settings: RouteSettings(name: name),
       builder: (_) => _ProfileRoutePage(
         host: this,
@@ -675,10 +688,14 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
     );
   }
 
-  void _pushNarrowRoute(_ProfilePaneSnapshot snapshot, {bool replace = false}) {
+  void _pushNarrowRoute(
+    _ProfilePaneSnapshot snapshot, {
+    bool replace = false,
+    bool instant = false,
+  }) {
     final navigator = Navigator.of(context);
     final replacing = replace && _narrowRoutes.isNotEmpty;
-    final route = _createNarrowRoute(snapshot);
+    final route = _createNarrowRoute(snapshot, instant: instant);
     _narrowRouteSnapshots[route] = snapshot;
     _watchNarrowRoute(route, snapshot);
     if (replacing) {
@@ -759,7 +776,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
   Future<void> _restoreNarrowRoutes() async {
     for (final snapshot in _snapshotStack()) {
       if (!mounted || _layoutFor(context) != _ProfileLayout.compact) return;
-      _pushNarrowRoute(snapshot);
+      _pushNarrowRoute(snapshot, instant: true);
       // 同一帧连续压入多个 MaterialPageRoute 会让 Navigator 的路由安装与
       // Hero/Semantics 清理交错；每层等下一帧再压入，宽窄恢复更稳定。
       final nextFrame = Completer<void>();

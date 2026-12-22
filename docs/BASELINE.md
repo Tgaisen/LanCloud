@@ -7,9 +7,9 @@
 
 | 命令 | 范围 | 结果 | 耗时 |
 | --- | --- | --- | --- |
-| `tools\agent.cmd format` | 全部 Dart 文件 | 468 files，0 changed | 4.0 s |
-| `tools\agent.cmd analyze` | 全量 | No issues found | 17.1 s |
-| `tools\agent.cmd test` | 增量（18 个受影响测试文件） | 153 tests，全部通过 | 34 s |
+| `tools\agent.cmd format` | 全部 Dart 文件 | 468 files，0 changed | 3.2 s |
+| `tools\agent.cmd analyze` | 增量（1 个文件） | No issues found | 6.2 s |
+| `tools\agent.cmd test` | 增量（7 个受影响测试文件） | 50 tests，全部通过 | 23 s |
 | `tools\agent.cmd coverage` | 全量（含 Windows golden） | 1296 tests，全部通过 | 6 min 04 s |
 
 全量分析 0 issue 是硬基线（2026-12-20 全量实测）。增量通过不能替代全量

@@ -1100,7 +1100,16 @@ void main() {
     );
     addTearDown(transfers.dispose);
 
-    await tester.pumpWidget(_profileShellHost(environment, transfers));
+    await tester.pumpWidget(
+      _profileShellHost(
+        environment,
+        transfers,
+        theme: ThemeData(
+          platform: TargetPlatform.windows,
+          pageTransitionsTheme: kLanCloudPageTransitionsTheme,
+        ),
+      ),
+    );
     await _pumpProfileMotion(tester);
     await tester.tap(find.text('传输与连接'));
     await _pumpProfileMotion(tester);
@@ -1116,13 +1125,24 @@ void main() {
 
     // 宽屏二级页缩成窄屏后，直接显示同一二级页而不是类别页或列表页。
     tester.view.physicalSize = const Size(400, 800);
-    await _pumpProfileMotion(tester);
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
     expect(appBarTitle('高级覆盖项'), findsOneWidget);
     expect(find.text('网盘接口域名'), findsOneWidget);
     expect(find.text('传输与连接').hitTestable(), findsNothing);
+    final restoredRoute = ModalRoute.of(tester.element(appBarTitle('高级覆盖项')))!;
+    expect(
+      restoredRoute.animation!.value,
+      closeTo(1, 0.001),
+      reason: '宽度变化恢复路由时应直接到位，不重播纵向/横向转场',
+    );
 
     // 第一次返回只退到类别层；此时再展宽就恢复双栏并选中该类别。
     await tester.tap(find.byTooltip('返回'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(restoredRoute.animation!.value, inExclusiveRange(0, 1));
     await _pumpProfileMotion(tester);
     expect(appBarTitle('传输与连接'), findsOneWidget);
     expect(find.text('下载目录'), findsOneWidget);
