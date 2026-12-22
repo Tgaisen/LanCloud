@@ -186,6 +186,7 @@ void main() {
     final iconBox = tester.widget<M3eShapedIcon>(find.byType(M3eShapedIcon));
     expect(iconBox.size, 88);
     expect(iconBox.iconSize, 44);
+    expect(iconBox.icon, app_icons.Icons.person);
     expect(find.byType(Image), findsNothing);
   });
 
@@ -223,11 +224,14 @@ void main() {
     );
     expect(find.text('登录'), findsOneWidget);
     expect(find.text('恢复'), findsOneWidget);
+    final loginHeader = find.widgetWithText(M3eSectionHeader, '登录');
+    expect(loginHeader, findsOneWidget);
+    expect(tester.getSize(loginHeader).width, 640);
     final restore = find.widgetWithText(ListTile, '从已有备份恢复');
     expect(restore, findsOneWidget);
     expect(tester.widget<ListTile>(restore).subtitle, isNull);
     expect(find.widgetWithText(OutlinedButton, '从已有备份恢复'), findsNothing);
-    expect(tester.getSize(restore).width, lessThanOrEqualTo(480));
+    expect(tester.getSize(restore).width, moreOrLessEquals(632, epsilon: 0.01));
 
     await tester.tap(restore);
     await tester.pumpAndSettle();
@@ -246,6 +250,7 @@ void main() {
     expect(restoreCardRect.top, closeTo(appBarRect.bottom, 0.01));
     expect(find.byType(Md3eBodyCard), findsNothing);
     expect(find.text('请选择备份来源'), findsOneWidget);
+    expect(find.widgetWithText(M3eSectionHeader, '请选择备份来源'), findsOneWidget);
     expect(find.text('本地备份文件'), findsOneWidget);
     expect(find.text('WebDAV 云端'), findsOneWidget);
     expect(
@@ -300,6 +305,14 @@ void main() {
     expect(find.byType(TextField), findsNWidgets(4));
     expect(find.text('备份密码'), findsNothing);
     expect(find.text('连接并查找备份'), findsOneWidget);
+    expect(
+      find.widgetWithText(M3eSectionHeader, '请填写存放备份的 WebDAV 服务器信息'),
+      findsOneWidget,
+    );
+    expect(
+      tester.getSize(find.widgetWithText(M3eButton, '连接并查找备份')),
+      const Size(360, 48),
+    );
     // 后续引导页的主要操作也使用统一的 MD3E 按钮组件。
     expect(
       tester.widget<M3eButton>(find.widgetWithText(M3eButton, '连接并查找备份')).style,

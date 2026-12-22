@@ -29,9 +29,6 @@ class FirstRunTerms extends StatefulWidget {
 }
 
 class _FirstRunTermsState extends State<FirstRunTerms> {
-  static const double _contentMaxWidth = 480;
-  static const double _buttonMaxWidth = 360;
-
   bool _agreed = false;
   bool _busy = false;
 
@@ -67,7 +64,7 @@ class _FirstRunTermsState extends State<FirstRunTerms> {
             final l10n = context.l10n;
             return OnboardingWideFrame(
               brand: OnboardingBrand(
-                icon: Icons.waving_hand,
+                icon: Icons.login,
                 title: l10n.firstRunWelcome,
                 subtitle: l10n.firstRunMessage,
                 wide: true,
@@ -75,7 +72,7 @@ class _FirstRunTermsState extends State<FirstRunTerms> {
               child: _buildWideConsentPane(context),
             );
           }
-          final pagePadding = constraints.maxWidth < 600 ? 16.0 : 24.0;
+          final pagePadding = onboardingHorizontalPadding(constraints.maxWidth);
           final contentHeight = math.max(
             0.0,
             constraints.maxHeight - safeInsets.vertical,
@@ -93,7 +90,7 @@ class _FirstRunTermsState extends State<FirstRunTerms> {
                     child: Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(
-                          maxWidth: _contentMaxWidth,
+                          maxWidth: kOnboardingContentMaxWidth,
                         ),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
@@ -118,7 +115,7 @@ class _FirstRunTermsState extends State<FirstRunTerms> {
   Widget _brand(BuildContext context, {required bool wide}) {
     final l10n = context.l10n;
     return OnboardingBrand(
-      icon: Icons.waving_hand,
+      icon: Icons.login,
       title: l10n.firstRunWelcome,
       subtitle: l10n.firstRunMessage,
       wide: wide,
@@ -133,16 +130,21 @@ class _FirstRunTermsState extends State<FirstRunTerms> {
           0.0,
           constraints.maxHeight - verticalPadding * 2,
         );
+        final horizontalPadding = onboardingHorizontalPadding(
+          constraints.maxWidth,
+        );
         return SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 32,
+          padding: EdgeInsets.symmetric(
+            horizontal: horizontalPadding,
             vertical: verticalPadding,
           ),
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: viewportHeight),
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: _contentMaxWidth),
+                constraints: const BoxConstraints(
+                  maxWidth: kOnboardingContentMaxWidth,
+                ),
                 child: _consent(context, wide: true),
               ),
             ),
@@ -168,7 +170,7 @@ class _FirstRunTermsState extends State<FirstRunTerms> {
         Align(
           alignment: Alignment.center,
           child: ConstrainedBox(
-            // 双栏态下协议行跟随主要操作居中，不横向铺满 480dp 分栏。
+            // 双栏态下协议行跟随主要操作居中，不横向铺满正文分栏。
             constraints: wide
                 ? const BoxConstraints(maxWidth: 400)
                 : const BoxConstraints(),
@@ -238,33 +240,19 @@ class _FirstRunTermsState extends State<FirstRunTerms> {
           ),
         ),
         const SizedBox(height: 12),
-        Align(
-          alignment: Alignment.center,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: _buttonMaxWidth),
-            child: SizedBox(
-              width: double.infinity,
-              child: M3eButton(
-                label: l10n.agreeAndContinue,
-                style: M3EButtonStyle.filled,
-                onPressed: _agreed && !_busy ? _continue : null,
-              ),
-            ),
+        OnboardingButtonSlot(
+          child: M3eButton(
+            label: l10n.agreeAndContinue,
+            style: M3EButtonStyle.filled,
+            onPressed: _agreed && !_busy ? _continue : null,
           ),
         ),
         const SizedBox(height: 4),
-        Align(
-          alignment: Alignment.center,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: _buttonMaxWidth),
-            child: SizedBox(
-              width: double.infinity,
-              child: M3eButton(
-                label: l10n.disagreeAndExit,
-                style: M3EButtonStyle.text,
-                onPressed: _busy ? null : (widget.onExit ?? exitApplication),
-              ),
-            ),
+        OnboardingButtonSlot(
+          child: M3eButton(
+            label: l10n.disagreeAndExit,
+            style: M3EButtonStyle.text,
+            onPressed: _busy ? null : (widget.onExit ?? exitApplication),
           ),
         ),
       ],

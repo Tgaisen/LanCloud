@@ -382,7 +382,7 @@ class _RestorePageState extends ConsumerState<RestorePage> {
         final l10n = context.l10n;
         body = OnboardingWideCanvas(
           brand: OnboardingBrand(
-            icon: Icons.login,
+            icon: Icons.person,
             title: l10n.startUsingTitle,
             subtitle: l10n.startUsingSubtitle,
             wide: true,
@@ -595,20 +595,27 @@ class _RestorePageState extends ConsumerState<RestorePage> {
     EdgeInsets safeInsets,
   ) {
     return LayoutBuilder(
-      builder: (context, constraints) => SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          safeInsets.left + (constraints.maxWidth < 600 ? 16 : 24),
-          topInset + 16,
-          safeInsets.right + (constraints.maxWidth < 600 ? 16 : 24),
-          safeInsets.bottom + 24,
-        ),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
-            child: _buildStage(context),
+      builder: (context, constraints) {
+        final horizontalPadding = onboardingHorizontalPadding(
+          constraints.maxWidth,
+        );
+        return SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            safeInsets.left + horizontalPadding,
+            topInset + 16,
+            safeInsets.right + horizontalPadding,
+            safeInsets.bottom + 24,
           ),
-        ),
-      ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: kOnboardingContentMaxWidth,
+              ),
+              child: _buildStage(context),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -632,16 +639,10 @@ class _RestorePageState extends ConsumerState<RestorePage> {
 
   Widget _buildSource(BuildContext context) {
     final l10n = context.l10n;
-    final scheme = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          l10n.restoreIntro,
-          style: Theme.of(context).textTheme.bodyLarge
-              ?.copyWith(color: scheme.onSurfaceVariant, height: 1.5),
-        ),
-        const SizedBox(height: 20),
+        M3eSectionHeader(l10n.restoreIntro),
         SegmentedList(
           children: [
             ListTile(
@@ -671,84 +672,82 @@ class _RestorePageState extends ConsumerState<RestorePage> {
 
   Widget _buildCredentials(BuildContext context) {
     final l10n = context.l10n;
-    final scheme = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          l10n.webdavRestoreIntro,
-          style: Theme.of(context).textTheme.bodyLarge
-              ?.copyWith(color: scheme.onSurfaceVariant, height: 1.5),
+        M3eSectionHeader(l10n.webdavRestoreIntro),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: _url,
+                autocorrect: false,
+                keyboardType: TextInputType.url,
+                textInputAction: TextInputAction.next,
+                decoration: InputDecoration(
+                  border: const OutlineInputBorder(),
+                  labelText: l10n.webdavServer,
+                  hintText: l10n.webdavServerHint,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _username,
+                autocorrect: false,
+                textInputAction: TextInputAction.next,
+                decoration: InputDecoration(
+                  border: const OutlineInputBorder(),
+                  labelText: l10n.webdavUsername,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _password,
+                obscureText: !_showPassword,
+                autocorrect: false,
+                enableSuggestions: false,
+                textInputAction: TextInputAction.next,
+                decoration: InputDecoration(
+                  border: const OutlineInputBorder(),
+                  labelText: l10n.webdavPassword,
+                  suffixIcon: IconButton(
+                    tooltip: _showPassword
+                        ? l10n.hidePassword
+                        : l10n.showPassword,
+                    onPressed: () =>
+                        setState(() => _showPassword = !_showPassword),
+                    icon: Icon(
+                      _showPassword ? Icons.visibility_off : Icons.visibility,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _path,
+                autocorrect: false,
+                keyboardType: TextInputType.url,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) {
+                  if (!_busy) _connectCloud();
+                },
+                decoration: InputDecoration(
+                  border: const OutlineInputBorder(),
+                  labelText: l10n.webdavPath,
+                  hintText: l10n.webdavPathHint,
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 20),
-        TextField(
-          controller: _url,
-          autocorrect: false,
-          keyboardType: TextInputType.url,
-          textInputAction: TextInputAction.next,
-          decoration: InputDecoration(
-            border: const OutlineInputBorder(),
-            labelText: l10n.webdavServer,
-            hintText: l10n.webdavServerHint,
-          ),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _username,
-          autocorrect: false,
-          textInputAction: TextInputAction.next,
-          decoration: InputDecoration(
-            border: const OutlineInputBorder(),
-            labelText: l10n.webdavUsername,
-          ),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _password,
-          obscureText: !_showPassword,
-          autocorrect: false,
-          enableSuggestions: false,
-          textInputAction: TextInputAction.next,
-          decoration: InputDecoration(
-            border: const OutlineInputBorder(),
-            labelText: l10n.webdavPassword,
-            suffixIcon: IconButton(
-              tooltip: _showPassword ? l10n.hidePassword : l10n.showPassword,
-              onPressed: () => setState(() => _showPassword = !_showPassword),
-              icon: Icon(
-                _showPassword ? Icons.visibility_off : Icons.visibility,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _path,
-          autocorrect: false,
-          keyboardType: TextInputType.url,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) {
-            if (!_busy) _connectCloud();
-          },
-          decoration: InputDecoration(
-            border: const OutlineInputBorder(),
-            labelText: l10n.webdavPath,
-            hintText: l10n.webdavPathHint,
-          ),
-        ),
-        const SizedBox(height: 20),
-        Align(
-          alignment: Alignment.center,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 360),
-            child: SizedBox(
-              width: double.infinity,
-              child: M3eButton(
-                label: l10n.restoreConnect,
-                style: M3EButtonStyle.filled,
-                onPressed: _busy ? null : _connectCloud,
-              ),
-            ),
+        OnboardingButtonSlot(
+          child: M3eButton(
+            label: l10n.restoreConnect,
+            style: M3EButtonStyle.filled,
+            onPressed: _busy ? null : _connectCloud,
           ),
         ),
       ],
@@ -791,22 +790,28 @@ class _RestorePageState extends ConsumerState<RestorePage> {
         ),
         const SizedBox(height: 20),
         if (preview.hasSensitiveData) ...[
-          M3eButton(
-            label: l10n.restoreCredentialsAndData,
-            style: M3EButtonStyle.filled,
-            onPressed: _busy ? null : () => _restore(includeAccounts: true),
+          OnboardingButtonSlot(
+            child: M3eButton(
+              label: l10n.restoreCredentialsAndData,
+              style: M3EButtonStyle.filled,
+              onPressed: _busy ? null : () => _restore(includeAccounts: true),
+            ),
           ),
           const SizedBox(height: 8),
-          M3eButton(
-            label: l10n.restoreOnlyData,
-            style: M3EButtonStyle.tonal,
-            onPressed: _busy ? null : () => _restore(includeAccounts: false),
+          OnboardingButtonSlot(
+            child: M3eButton(
+              label: l10n.restoreOnlyData,
+              style: M3EButtonStyle.tonal,
+              onPressed: _busy ? null : () => _restore(includeAccounts: false),
+            ),
           ),
         ] else
-          M3eButton(
-            label: l10n.restoreData,
-            style: M3EButtonStyle.filled,
-            onPressed: _busy ? null : () => _restore(includeAccounts: false),
+          OnboardingButtonSlot(
+            child: M3eButton(
+              label: l10n.restoreData,
+              style: M3EButtonStyle.filled,
+              onPressed: _busy ? null : () => _restore(includeAccounts: false),
+            ),
           ),
       ],
     );

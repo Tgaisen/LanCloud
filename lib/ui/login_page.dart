@@ -349,7 +349,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   Widget _brand(BuildContext context, {required bool wide}) {
     final l10n = context.l10n;
     return OnboardingBrand(
-      icon: Icons.login,
+      icon: Icons.person,
       title: l10n.startUsingTitle,
       subtitle: l10n.startUsingSubtitle,
       wide: wide,
@@ -414,16 +414,21 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               0.0,
               constraints.maxHeight - verticalPadding * 2,
             );
+            final horizontalPadding = onboardingHorizontalPadding(
+              constraints.maxWidth,
+            );
             return SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 32,
+              padding: EdgeInsets.symmetric(
+                horizontal: horizontalPadding,
                 vertical: verticalPadding,
               ),
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: viewportHeight),
                 child: Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 480),
+                    constraints: const BoxConstraints(
+                      maxWidth: kOnboardingContentMaxWidth,
+                    ),
                     child: _actions(context),
                   ),
                 ),
@@ -480,7 +485,11 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= kOnboardingWideBreakpoint;
-        final pagePadding = constraints.maxWidth < 600 ? 16.0 : 24.0;
+        final pagePadding = onboardingHorizontalPadding(constraints.maxWidth);
+        // 非首次启动的添加账号页保持原宽度；引导流程与恢复页共用正文上限。
+        final contentMaxWidth = widget.firstRun
+            ? kOnboardingContentMaxWidth
+            : 480.0;
         final contentHeight = math.max(
           0.0,
           constraints.maxHeight - systemInsets.vertical,
@@ -505,11 +514,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                 child: _brand(context, wide: true),
                               ),
                               const SizedBox(width: 48),
-                              SizedBox(width: 480, child: actions),
+                              SizedBox(width: contentMaxWidth, child: actions),
                             ],
                           )
                         : ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 480),
+                            constraints: BoxConstraints(
+                              maxWidth: contentMaxWidth,
+                            ),
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [

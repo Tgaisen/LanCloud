@@ -69,10 +69,10 @@ void main() {
       tester.getTopLeft(find.byType(M3eShapedIcon)).dy,
       greaterThanOrEqualTo(120),
     );
-    // 与「开始使用」页同一套 MD3E 主视觉，图标换成 Waving Hand。
+    // 与「开始使用」页同一套 MD3E 主视觉，图标使用 Login。
     expect(iconBox.size, 88);
     expect(iconBox.iconSize, 44);
-    expect(iconBox.icon, app_icons.Icons.waving_hand);
+    expect(iconBox.icon, app_icons.Icons.login);
     expect(iconBox.shape, Shapes.c4SidedCookie);
     expect(find.byType(Image), findsNothing);
   });
@@ -264,6 +264,17 @@ void main() {
     // 两个按钮统一尺寸，只通过颜色区分主次。
     expect(tester.getSize(next), const Size(360, 48));
     expect(tester.getSize(exit), const Size(360, 48));
+    expect(
+      find.ancestor(
+        of: next,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is ConstrainedBox &&
+              widget.constraints.maxWidth == kOnboardingContentMaxWidth,
+        ),
+      ),
+      findsOneWidget,
+    );
     expect(tester.widget<M3eButton>(next).onPressed, isNull);
     expect(tester.widget<M3eButton>(exit).onPressed, isNotNull);
     expect(tester.widget<M3eButton>(next).style, M3EButtonStyle.filled);

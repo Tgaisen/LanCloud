@@ -13,6 +13,16 @@ import 'reduce_motion.dart';
 /// 手机、折叠屏小窗和窄分屏继续使用单栏。
 const double kOnboardingWideBreakpoint = 840;
 
+/// 引导流程正文单列的最大宽度（应用设计值，不是 M3 固定 token）。
+const double kOnboardingContentMaxWidth = 640;
+
+/// 引导流程操作按钮的统一最大宽度；窄于该宽度时随可用空间收缩。
+const double kOnboardingButtonMaxWidth = 360;
+
+/// 引导流程页面的水平留白：紧凑窗口 16dp，其余 24dp。
+double onboardingHorizontalPadding(double availableWidth) =>
+    availableWidth < 600 ? 16 : 24;
+
 bool _usesDesktopOnboardingMotion(BuildContext context) {
   final platform = Theme.of(context).platform;
   return platform == TargetPlatform.windows ||
@@ -214,6 +224,24 @@ class OnboardingMainCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(OnboardingWideFrame.cardRadius),
       clipBehavior: Clip.antiAlias,
       child: child,
+    );
+  }
+}
+
+/// 引导流程操作按钮的统一槽位：最大 360dp 居中，窄屏随可用宽度收缩。
+class OnboardingButtonSlot extends StatelessWidget {
+  const OnboardingButtonSlot({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.center,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: kOnboardingButtonMaxWidth),
+        child: SizedBox(width: double.infinity, child: child),
+      ),
     );
   }
 }
