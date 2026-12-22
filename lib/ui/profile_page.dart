@@ -63,9 +63,6 @@ class _ProfilePaneSnapshot {
   final LicensePackageGroup? licensePackage;
   final Object scrollKey;
   final Object switcherKey;
-
-  bool get hasBackButton =>
-      detail != _ProfileDetail.account || subPage != null || deepPage != null;
 }
 
 bool _usesDesktopMotion(BuildContext context) {
@@ -73,21 +70,6 @@ bool _usesDesktopMotion(BuildContext context) {
   return platform == TargetPlatform.windows ||
       platform == TargetPlatform.linux ||
       platform == TargetPlatform.macOS;
-}
-
-/// 中宽屏「我的」仍在外壳正文卡片内，但单栏详情需要像窄屏一样让顶栏随滚动
-/// 从 surface 过渡到 surfaceContainer。
-Color _profileTopBarBackground(
-  BuildContext context,
-  ColorScheme scheme, {
-  required double progress,
-  required bool tintInLargeLayout,
-}) {
-  if (!tintInLargeLayout) {
-    return topBarBackgroundColor(context, scheme, progress: progress);
-  }
-  return Color.lerp(scheme.surface, scheme.surfaceContainer, progress) ??
-      scheme.surface;
 }
 
 Widget _sharedAxisPaneTransitionBuilder(
@@ -1095,10 +1077,22 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
       return true;
     }
     if (_detail != _ProfileDetail.account) {
+      // 大宽屏左栏的顶层条目是并列目的地；再按返回交给外壳回启动页，
+      // 不把“账号管理”当作这些页面的父级。
+      if (_layoutFor(context) == _ProfileLayout.large) return false;
       _popDetailToAccount();
       return true;
     }
     return false;
+  }
+
+  bool _showsPaneBackButton(
+    _ProfilePaneSnapshot snapshot,
+    _ProfileLayout layout,
+  ) {
+    if (snapshot.subPage != null || snapshot.deepPage != null) return true;
+    if (snapshot.detail == _ProfileDetail.account) return false;
+    return layout != _ProfileLayout.large;
   }
 
   /// 右窗格当前内容的标题（顶栏标题，也是读屏朗读的文案）：
@@ -1158,7 +1152,9 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
         actions: {
           DismissIntent: CallbackAction<DismissIntent>(
             onInvoke: (_) {
-              unawaited(_handleProfileBack());
+              // 桌面 Esc 与系统返回走同一条路由返回链；顶层是否离开
+              // 「我的」由外壳 PopScope 决定。
+              unawaited(Navigator.of(context).maybePop());
               return null;
             },
           ),
@@ -1219,8 +1215,12 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
     // 外壳标签页的返回由 RootShell 统一接管；独立打开的「我的」页没有
     // RootShell PopScope 在上面，因此在页面内自己处理同一份详情返回链。
     if (!standalone && widget.tabIndex != null) return page;
+    final largePaneRoot =
+        embeddedLayout == _ProfileLayout.large &&
+        _subPage == null &&
+        _deepPage == null;
     return PopScope(
-      canPop: !_searching && !_hasActiveDetail,
+      canPop: !_searching && (!_hasActiveDetail || largePaneRoot),
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
         await _handleProfileBack();
@@ -1242,18 +1242,16 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
     required ScrollController topScroll,
     ValueListenable<double>? hideProgress,
     double tintProgress = 0,
-    bool tintLargeLayout = false,
   }) {
     final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
     return TopBarOverlay(
       height: headerHeight,
       progress: hideProgress,
-      background: _profileTopBarBackground(
+      background: topBarBackgroundColor(
         context,
         scheme,
         progress: tintProgress,
-        tintInLargeLayout: tintLargeLayout,
       ),
       builder: (context) {
         final bar = AppBar(
@@ -1692,11 +1690,10 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
               builder: (context, tint, _) => TopBarOverlay(
                 height: headerHeight,
                 progress: progress,
-                background: _profileTopBarBackground(
+                background: topBarBackgroundColor(
                   context,
                   scheme,
                   progress: tint,
-                  tintInLargeLayout: true,
                 ),
                 builder: (context) {
                   final bar = AppBar(
@@ -1833,13 +1830,12 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
                 onStartSearch: _startSearch,
                 onExitSearch: _exitSearch,
                 onSearchChanged: (_) => setState(() {}),
-                onBack: snapshot.hasBackButton
+                onBack: _showsPaneBackButton(snapshot, layout)
                     ? () => unawaited(_handleProfileBack())
                     : null,
                 topScroll: _paneScroll(snapshot.scrollKey),
                 hideProgress: progress,
                 tintProgress: tint,
-                tintLargeLayout: layout == _ProfileLayout.medium,
               ),
             ),
           ),

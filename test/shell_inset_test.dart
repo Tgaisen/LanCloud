@@ -854,7 +854,7 @@ void main() {
     expect(environment.navigation.profileDetailActive, isFalse);
   });
 
-  testWidgets('PC 中宽屏：侧栏内单栏详情保留卡片、裁剪和顶栏变色', (tester) async {
+  testWidgets('PC 中宽屏：侧栏内单栏详情保留卡片、裁剪和透明顶栏', (tester) async {
     tester.view.physicalSize = const Size(760, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -899,6 +899,17 @@ void main() {
       ),
       findsOneWidget,
     );
+    expect(
+      tester
+          .widget<TopBarOverlay>(
+            find.descendant(
+              of: profileFinder,
+              matching: find.byType(TopBarOverlay),
+            ),
+          )
+          .background,
+      Colors.transparent,
+    );
 
     await tester.tap(find.text('传输与连接'));
     await tester.pump();
@@ -941,8 +952,6 @@ void main() {
       closeTo(tester.getBottomLeft(find.byType(AppBar)).dy, 0.01),
     );
 
-    final profileElement = tester.element(profileFinder);
-    final scheme = Theme.of(profileElement).colorScheme;
     Color barBackground() => tester
         .widget<TopBarOverlay>(
           find.descendant(
@@ -951,7 +960,7 @@ void main() {
           ),
         )
         .background;
-    expect(barBackground(), scheme.surface);
+    expect(barBackground(), Colors.transparent);
     final scroll = tester
         .state<ScrollableState>(
           find
@@ -971,7 +980,7 @@ void main() {
     scroll.jumpTo(120);
     await _pumpProfileMotion(tester);
     expect(scroll.pixels, greaterThan(0));
-    expect(barBackground(), scheme.surfaceContainer);
+    expect(barBackground(), Colors.transparent);
 
     await tester.tap(find.byTooltip('返回'));
     await tester.pump();
@@ -1094,12 +1103,92 @@ void main() {
     );
     expect(profileScrolls, findsNWidgets(2));
     expect(find.text('下载目录'), findsOneWidget);
+    // 大宽屏顶层类别没有返回按钮；它的返回语义由外壳统一处理。
+    expect(find.byTooltip('返回'), findsNothing);
+    expect(environment.navigation.profileDetailActive, isTrue);
+  });
 
+  testWidgets('大宽屏顶层类别无返回按钮，返回键回启动页，缩成中宽屏恢复层级返回', (tester) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final environment = AppEnvironment();
+    addTearDown(environment.dispose);
+    environment.runtimeState.ready.value = true;
+    environment.accountState.store.accounts.add(
+      Account(uid: '100002', cookie: 'c', nickname: '示例'),
+    );
+    environment.accountState.store.activeUid = '100002';
+    final transfers = buildTransferManagerForEnvironment(environment);
+    addTearDown(transfers.dispose);
+
+    await tester.pumpWidget(
+      _rootShellHost(
+        environment,
+        transfers,
+        theme: ThemeData(
+          platform: TargetPlatform.windows,
+          pageTransitionsTheme: kLanCloudPageTransitionsTheme,
+        ),
+      ),
+    );
+    await _pumpProfileMotion(tester);
+
+    Finder railProfile() => find.descendant(
+      of: find.byType(NavigationRail),
+      matching: find.text('我的'),
+    );
+    Finder appBarTitle(String text) =>
+        find.descendant(of: find.byType(AppBar), matching: find.text(text));
+
+    await tester.tap(railProfile());
+    await _pumpProfileMotion(tester);
+    await tester.tap(find.text('传输与连接'));
+    await _pumpProfileMotion(tester);
+    expect(appBarTitle('传输与连接'), findsOneWidget);
+    expect(find.byTooltip('返回'), findsNothing);
+
+    // 右栏二级页仍可返回类别；退到类别后不再出现返回按钮。
+    final advancedTile = find.widgetWithText(ListTile, '高级覆盖项');
+    await tester.ensureVisible(advancedTile);
+    await _pumpProfileMotion(tester);
+    await tester.tap(advancedTile);
+    await _pumpProfileMotion(tester);
+    expect(appBarTitle('高级覆盖项'), findsOneWidget);
+    expect(find.byTooltip('返回'), findsOneWidget);
     await tester.tap(find.byTooltip('返回'));
     await _pumpProfileMotion(tester);
-    expect(appBarTitle('账号管理'), findsOneWidget);
-    expect(find.text('切换'), findsOneWidget);
-    expect(environment.navigation.profileDetailActive, isFalse);
+    expect(appBarTitle('传输与连接'), findsOneWidget);
+    expect(find.byTooltip('返回'), findsNothing);
+
+    // 顶层类别按系统返回直接交给外壳回启动页，不经过“账号管理”。
+    await tester.binding.handlePopRoute();
+    await _pumpProfileMotion(tester);
+    expect(environment.navigation.activeTab.value, 0);
+
+    // 再进“我的”保留所选类别；缩为中宽屏后恢复返回按钮。
+    await tester.tap(railProfile());
+    await _pumpProfileMotion(tester);
+    expect(appBarTitle('传输与连接'), findsOneWidget);
+    expect(find.byTooltip('返回'), findsNothing);
+
+    tester.view.physicalSize = const Size(760, 800);
+    await _pumpProfileMotion(tester);
+    expect(find.byTooltip('返回'), findsOneWidget);
+    await tester.tap(find.byTooltip('返回'));
+    await _pumpProfileMotion(tester);
+    expect(environment.navigation.activeTab.value, 4);
+    expect(appBarTitle('我的'), findsOneWidget);
+    expect(find.text('网页版'), findsOneWidget);
+
+    // 中宽屏先退到“我的”首页，再按返回才离开到启动页。
+    await tester.binding.handlePopRoute();
+    await _pumpProfileMotion(tester);
+    expect(environment.navigation.activeTab.value, 0);
+
+    // 外壳首页初始化会挂 10 秒数据库锁计时器，结束时推进假时钟清理。
+    await tester.pump(const Duration(seconds: 11));
+    await _pumpProfileMotion(tester);
   });
 
   testWidgets('「我的」小屏换页后顶栏底色按当前页面滚动位置重新对齐', (tester) async {
