@@ -143,6 +143,7 @@ class Icons {
   static const IconData save = Symbols.save;
   static const IconData security = Symbols.security;
   static const IconData select_all = Symbols.select_all;
+  static const IconData service_toolbox = Symbols.service_toolbox;
   static const IconData draft = Symbols.draft;
   static const IconData settings_outlined = Symbols.settings;
   static const IconData shield = Symbols.shield;

@@ -2402,8 +2402,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get authVerifyHint => 'Use your fingerprint or screen lock';
 
   @override
-  String get cookieAuthFailed =>
-      'Verification failed; the cookie will not be shown';
+  String get cookieAuthFailed => 'Verification failed; operation cancelled';
 
   @override
   String get cookieAuthUnavailable =>

@@ -117,6 +117,8 @@ final updateStatusProvider = Provider<UpdateStatus>((ref) {
 /// 规则（与需求一致）：
 /// - **更新信息有效期 12 小时**：检测成功那一刻起算，超过就当作没检测过；
 /// - **启动时自动检测**：只有「开着自动检查、不在有效期内」才请求；
+/// - **每次启动提醒**：有效期内缓存已确认有新版本时，不重复请求，但会重新
+///   发出一次提醒；本次会话消费后不再弹，下次启动仍会提醒；
 /// - **失败不占有效期**：失败只影响本次会话的显示（[UpdateStatus.failed]），
 ///   但会记下尝试时间做冷却，避免 GitHub 不可达时每次启动都打请求；
 /// - 缓存与冷却记录进 SharedPreferences，重启后仍生效。
@@ -221,16 +223,25 @@ class UpdateService extends Notifier<UpdateState> {
     if (!supported) return;
     final settings = _settings;
     if (!settings.updateAutoCheck) return;
-    if (inValidity) return;
+    if (inValidity) {
+      _announceAvailableUpdate();
+      return;
+    }
     final lastAttempt = state.lastAttemptAt;
     if (lastAttempt != null && _now.difference(lastAttempt) < retryCooldown) {
       return;
     }
     final ok = await check();
     // 自动检测到新版本：留一个一次性标记，界面在任意页面提醒一次
-    if (ok && status == UpdateStatus.available) {
-      state = state.copyWith(autoUpdateNotice: remoteVersion);
-    }
+    if (ok) _announceAvailableUpdate();
+  }
+
+  /// 已确认有可用更新时发出提醒标记；由 UI 消费后本次会话不再重复弹。
+  void _announceAvailableUpdate() {
+    if (status != UpdateStatus.available) return;
+    final version = remoteVersion;
+    if (version == null) return;
+    state = state.copyWith(autoUpdateNotice: version);
   }
 
   /// 执行一次检测（手动 / 自动共用）。返回是否成功——手动检测失败时页面

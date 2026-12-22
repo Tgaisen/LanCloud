@@ -1016,7 +1016,7 @@
   "cookieAuthReason": "Verify your identity to continue",
   "authVerifyTitle": "Verify identity",
   "authVerifyHint": "Use your fingerprint or screen lock",
-  "cookieAuthFailed": "Verification failed; the cookie will not be shown",
+  "cookieAuthFailed": "Verification failed; operation cancelled",
   "cookieAuthUnavailable": "System identity verification is unavailable on this platform or device",
   "cookieSheetTitle": "Account cookie",
   "cookieExport": "Export",

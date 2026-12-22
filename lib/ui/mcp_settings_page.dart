@@ -33,20 +33,6 @@ List<_McpEndpointOption> _orderedMcpEndpoints(Iterable<String> endpoints) {
 String _mcpEndpointTypeLabel(AppLocalizations l10n, bool isLocal) =>
     isLocal ? l10n.mcpEndpointLocal : l10n.mcpEndpointLan;
 
-String _mcpEndpointSummary(
-  AppLocalizations l10n,
-  List<_McpEndpointOption> endpoints,
-) {
-  if (endpoints.isEmpty) return l10n.mcpEndpointUnavailable;
-  if (endpoints.length == 1) return endpoints.single.address;
-  return endpoints
-      .map(
-        (endpoint) =>
-            '${endpoint.address} · ${_mcpEndpointTypeLabel(l10n, endpoint.isLocal)}',
-      )
-      .join('\n');
-}
-
 Future<String?> _showMcpEndpointPicker(
   BuildContext context, {
   required List<_McpEndpointOption> endpoints,
@@ -75,10 +61,11 @@ Future<String?> _showMcpEndpointPicker(
 
 Future<String?> _selectMcpEndpoint(
   BuildContext context,
-  List<_McpEndpointOption> endpoints,
-) async {
+  List<_McpEndpointOption> endpoints, {
+  bool showSingle = false,
+}) async {
   if (endpoints.isEmpty) return null;
-  if (endpoints.length == 1) return endpoints.single.address;
+  if (endpoints.length == 1 && !showSingle) return endpoints.single.address;
   return _showMcpEndpointPicker(context, endpoints: endpoints);
 }
 
@@ -145,60 +132,75 @@ Future<McpAccessMode?> _showMcpAccessModePicker(
   );
 }
 
-Future<int?> showMcpPortDialog(
-  BuildContext context, {
-  required int current,
-}) async {
-  final l10n = context.l10n;
-  final controller = TextEditingController(text: '$current');
-  String? errorText;
-  final result = await showDialog<int>(
+Future<int?> showMcpPortDialog(BuildContext context, {required int current}) {
+  return showDialog<int>(
     context: context,
-    builder: (dialogContext) => StatefulBuilder(
-      builder: (context, setDialogState) {
-        void validate(String value) {
-          final port = int.tryParse(value);
-          setDialogState(() {
-            errorText = port == null || !isValidMcpServerPort(port)
-                ? l10n.mcpPortInvalid
-                : null;
-          });
-        }
-
-        final port = int.tryParse(controller.text);
-        final canSave = port != null && isValidMcpServerPort(port);
-        return formDialog(
-          dialogContext,
-          title: Text(l10n.mcpPortDialogTitle),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            onChanged: validate,
-            decoration: InputDecoration(
-              labelText: l10n.mcpPort,
-              errorText: errorText,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(l10n.cancel),
-            ),
-            FilledButton(
-              onPressed: canSave
-                  ? () => Navigator.of(dialogContext).pop(port)
-                  : null,
-              child: Text(l10n.save),
-            ),
-          ],
-        );
-      },
-    ),
+    builder: (_) => _McpPortDialog(current: current),
   );
-  controller.dispose();
-  return result;
+}
+
+class _McpPortDialog extends StatefulWidget {
+  const _McpPortDialog({required this.current});
+
+  final int current;
+
+  @override
+  State<_McpPortDialog> createState() => _McpPortDialogState();
+}
+
+class _McpPortDialogState extends State<_McpPortDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: '${widget.current}',
+  );
+  String? _errorText;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _validate(String value) {
+    final port = int.tryParse(value);
+    setState(() {
+      _errorText = port == null || !isValidMcpServerPort(port)
+          ? context.l10n.mcpPortInvalid
+          : null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final port = int.tryParse(_controller.text);
+    final canSave = port != null && isValidMcpServerPort(port);
+    return formDialog(
+      context,
+      title: Text(l10n.mcpPortDialogTitle),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        onChanged: _validate,
+        decoration: errorState(
+          context,
+          InputDecoration(labelText: l10n.mcpPort),
+          _errorText,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(
+          onPressed: canSave ? () => Navigator.of(context).pop(port) : null,
+          child: Text(l10n.save),
+        ),
+      ],
+    );
+  }
 }
 
 Future<bool> showMcpRotateTokenDialog(BuildContext context) async {
@@ -320,7 +322,6 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
                 ListTile(
                   leading: const Icon(Icons.link),
                   title: Text(l10n.mcpEndpoint),
-                  subtitle: Text(_mcpEndpointSummary(l10n, endpoints)),
                   enabled: endpoints.isNotEmpty,
                   onTap: endpoints.isEmpty
                       ? null
@@ -475,7 +476,7 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
             SegmentedList(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.checklist),
+                  leading: const Icon(Icons.service_toolbox),
                   title: Text(l10n.mcpToolList),
                   subtitle: Text(l10n.mcpToolListCount(controller.toolCount)),
                   onTap: () => unawaited(showMcpToolListSheet(context)),
@@ -564,7 +565,11 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
     List<_McpEndpointOption> endpoints,
     String successMessage,
   ) async {
-    final endpoint = await _selectMcpEndpoint(context, endpoints);
+    final endpoint = await _selectMcpEndpoint(
+      context,
+      endpoints,
+      showSingle: true,
+    );
     if (endpoint == null || !context.mounted) return;
     await _copy(context, endpoint, successMessage);
   }

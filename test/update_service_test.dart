@@ -567,14 +567,29 @@ void main() {
       expect(restarted.lastCheckAt, isNull);
     });
 
-    test('跨重启恢复缓存：有效期内不用重新检测', () async {
-      _fetchReleases = () async => [rel('99.0.0')];
+    test('跨重启恢复缓存：有效期内不重新请求，但每次启动都会提醒更新', () async {
+      var calls = 0;
+      _fetchReleases = () async {
+        calls++;
+        return [rel('99.0.0')];
+      };
       final service = await boundService();
-      await service.check();
+      expect(await service.check(), isTrue);
+      expect(calls, 1);
+      expect(service.autoUpdateNotice, isNull, reason: '手动检测只更新状态');
 
       final restarted = await boundService();
       expect(restarted.status, UpdateStatus.available);
       expect(restarted.remoteVersion, '99.0.0');
+      await restarted.maybeAutoCheck();
+      expect(calls, 1, reason: '有效期内不重复请求');
+      expect(restarted.autoUpdateNotice, '99.0.0');
+
+      restarted.clearAutoUpdateNotice();
+      final nextLaunch = await boundService();
+      await nextLaunch.maybeAutoCheck();
+      expect(calls, 1);
+      expect(nextLaunch.autoUpdateNotice, '99.0.0');
     });
 
     test('自动检测：有效期内不请求，超过 12 小时才请求', () async {

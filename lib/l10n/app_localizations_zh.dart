@@ -2315,7 +2315,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get authVerifyHint => '请使用指纹或锁屏密码';
 
   @override
-  String get cookieAuthFailed => '身份验证未通过，已取消显示';
+  String get cookieAuthFailed => '身份验证未通过，已取消操作';
 
   @override
   String get cookieAuthUnavailable => '当前平台或设备没有可用的系统身份验证，无法继续';

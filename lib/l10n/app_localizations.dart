@@ -4322,7 +4322,7 @@ abstract class AppLocalizations {
   /// No description provided for @cookieAuthFailed.
   ///
   /// In zh, this message translates to:
-  /// **'身份验证未通过，已取消显示'**
+  /// **'身份验证未通过，已取消操作'**
   String get cookieAuthFailed;
 
   /// No description provided for @cookieAuthUnavailable.

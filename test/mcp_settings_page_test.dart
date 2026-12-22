@@ -101,10 +101,11 @@ void main() {
     );
 
     expect(find.text('连接地址'), findsOneWidget);
-    expect(find.text('启动服务后显示'), findsOneWidget);
+    expect(find.text('启动服务后显示'), findsNothing);
     final stoppedEndpointTile = tester.widget<ListTile>(
       find.widgetWithText(ListTile, '连接地址'),
     );
+    expect(stoppedEndpointTile.subtitle, isNull);
     expect(stoppedEndpointTile.enabled, isFalse);
     expect(stoppedEndpointTile.onTap, isNull);
     expect(stoppedEndpointTile.trailing, isNull);
@@ -119,6 +120,14 @@ void main() {
     );
     expect(find.byIcon(app_icons.Icons.electrical_services), findsOneWidget);
     expect(find.byIcon(app_icons.Icons.lan), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.widgetWithText(ListTile, '工具列表'),
+        matching: find.byIcon(app_icons.Icons.service_toolbox),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byIcon(app_icons.Icons.checklist), findsNothing);
     expect(find.text('list_accounts'), findsNothing);
     final enableTile = tester.widget<SwitchListTile>(
       find.widgetWithText(SwitchListTile, '启用 MCP 服务'),
@@ -245,10 +254,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(controller.status, McpServerStatus.running);
-    expect(find.text('http://127.0.0.1:19001/mcp'), findsOneWidget);
+    expect(find.text('http://127.0.0.1:19001/mcp'), findsNothing);
     final runningEndpointTile = tester.widget<ListTile>(
       find.widgetWithText(ListTile, '连接地址'),
     );
+    expect(runningEndpointTile.subtitle, isNull);
     expect(runningEndpointTile.enabled, isTrue);
     expect(runningEndpointTile.onTap, isNotNull);
     expect(runningEndpointTile.trailing, isNull);
@@ -312,6 +322,25 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ListTile, '连接地址'));
     await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('http://127.0.0.1:19001/mcp'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: find.byType(AlertDialog), matching: find.text('本机')),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('http://127.0.0.1:19001/mcp'),
+      ),
+    );
+    await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
     expect(clipboard.last, 'http://127.0.0.1:19001/mcp');
 
@@ -347,10 +376,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(controller.status, McpServerStatus.stopped);
-    expect(find.text('启动服务后显示'), findsOneWidget);
+    expect(find.text('启动服务后显示'), findsNothing);
     final reStoppedEndpointTile = tester.widget<ListTile>(
       find.widgetWithText(ListTile, '连接地址'),
     );
+    expect(reStoppedEndpointTile.subtitle, isNull);
     expect(reStoppedEndpointTile.enabled, isFalse);
     expect(reStoppedEndpointTile.onTap, isNull);
     expect(hosts.single.stopCalls, 1);
@@ -369,6 +399,29 @@ void main() {
       expect(tile.enabled, isTrue, reason: title);
       expect(tile.onTap, isNotNull, reason: title);
     }
+
+    final portTileFinder = find.widgetWithText(ListTile, '监听端口');
+    await tester.ensureVisible(portTileFinder);
+    await tester.pumpAndSettle();
+    await tester.tap(portTileFinder);
+    await tester.pumpAndSettle();
+    expect(find.text('修改 MCP 监听端口'), findsOneWidget);
+    expect(find.byIcon(app_icons.Icons.error), findsNothing);
+    await tester.enterText(find.byType(TextField), '80');
+    await tester.pump();
+    expect(find.text('请输入 1024 到 65535 之间的端口'), findsOneWidget);
+    final portErrorIcon = tester.widget<Icon>(
+      find.byIcon(app_icons.Icons.error),
+    );
+    expect(
+      portErrorIcon.color,
+      Theme.of(tester.element(find.byType(AlertDialog))).colorScheme.error,
+    );
+    await tester.enterText(find.byType(TextField), '19001');
+    await tester.pump();
+    expect(find.byIcon(app_icons.Icons.error), findsNothing);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('工具列表底部弹窗在顶部继续下滑可关闭', (tester) async {
@@ -660,14 +713,12 @@ void main() {
     final endpointTile = tester.widget<ListTile>(
       find.widgetWithText(ListTile, '连接地址'),
     );
+    expect(endpointTile.subtitle, isNull);
     expect(endpointTile.enabled, isTrue);
     expect(endpointTile.onTap, isNotNull);
     expect(endpointTile.trailing, isNull);
-    expect(
-      (endpointTile.subtitle! as Text).data,
-      'http://127.0.0.1:19003/mcp · 本机\n'
-      'http://192.168.1.20:19003/mcp · 局域网',
-    );
+    expect(find.text('http://127.0.0.1:19003/mcp'), findsNothing);
+    expect(find.text('http://192.168.1.20:19003/mcp'), findsNothing);
 
     Future<void> openEndpointDialog() async {
       final endpointEntry = find.widgetWithText(ListTile, '连接地址');
