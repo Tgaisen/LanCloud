@@ -4874,6 +4874,13 @@ class SliverColumn extends StatelessWidget {
   }
 }
 
+/// 包装 [SegmentedSliverList] 已绘制好底色与圆角外框的单个条目。
+typedef SegmentedSliverItemWrapperBuilder = Widget Function(
+  BuildContext context,
+  int index,
+  Widget itemBox,
+);
+
 /// [SegmentedList] 的 sliver 版本：条目按需构建（懒加载），只构建 / 布局 /
 /// 绘制可见部分，适合可能很长的列表（分享浏览、收藏、传输）。
 ///
@@ -4891,6 +4898,7 @@ class SegmentedSliverList extends StatefulWidget {
     super.key,
     required this.itemCount,
     required this.itemBuilder,
+    this.itemWrapperBuilder,
     this.findChildIndexCallback,
     this.trailing,
     this.margin = const EdgeInsets.all(4),
@@ -4913,6 +4921,10 @@ class SegmentedSliverList extends StatefulWidget {
   /// 条目构建器：只对可见区间调用，返回条目内容本身；
   /// 背景、圆角与按下动效由本组件包在外层。
   final Widget Function(BuildContext context, int index) itemBuilder;
+
+  /// 可选：包装已带背景外框的条目，例如让底色、圆角与内容一起参与入场动画。
+  /// 只包装实际条目，不包装 [trailing]。
+  final SegmentedSliverItemWrapperBuilder? itemWrapperBuilder;
 
   /// 数据增删后按 key 找条目的新下标（[SliverChildBuilderDelegate.findChildIndexCallback]）。
   /// 传了它，幸存的条目会复用原来的元素而不是被重建，
@@ -5028,7 +5040,7 @@ class _SegmentedSliverListState extends State<SegmentedSliverList> {
     required Widget child,
   }) {
     final selected = _isSelected(index);
-    return AnimatedContainer(
+    final itemBox = AnimatedContainer(
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
       decoration: BoxDecoration(
@@ -5050,6 +5062,8 @@ class _SegmentedSliverListState extends State<SegmentedSliverList> {
         ),
       ),
     );
+    final wrap = widget.itemWrapperBuilder;
+    return wrap == null ? itemBox : wrap(context, index, itemBox);
   }
 
   Widget _singleColumnSliver(

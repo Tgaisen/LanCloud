@@ -353,6 +353,7 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final client = _MixedDirectoryClient();
     final app = _FakeApp();
+    app.environment.settingsState.store.recentLimit = 0;
     app.environment.cachePageSettings.store.gridView = false;
     final manager = buildTransferManagerForEnvironment(app.environment);
     addTearDown(app.dispose);
@@ -381,6 +382,18 @@ void main() {
         )
         .map((widget) => widget.opacity)
         .reduce((a, b) => a < b ? a : b);
+    double backgroundOpacity(Finder item) {
+      final box = find
+          .descendant(of: item, matching: find.byType(AnimatedContainer))
+          .first;
+      return tester
+          .widgetList<Opacity>(
+            find.ancestor(of: box, matching: find.byType(Opacity)),
+          )
+          .map((widget) => widget.opacity)
+          .reduce((a, b) => a < b ? a : b);
+    }
+
     final folder = find.byKey(const ValueKey('-1-f-folder-a'));
     final file = find.byKey(const ValueKey('-1-l-file-a'));
     expect(folder, findsOneWidget);
@@ -390,10 +403,30 @@ void main() {
     expect(folderOpacity, lessThan(1));
     // 文件夹与文件共用同一套错峰索引：文件排在文件夹之后，不从 0 重新开始。
     expect(fileOpacity, lessThan(folderOpacity));
+    // 列表背景外框与行内容共用同一条入场进度，不能先于内容整块显示。
+    final folderBackgroundOpacity = backgroundOpacity(folder);
+    final fileBackgroundOpacity = backgroundOpacity(file);
+    expect(folderBackgroundOpacity, lessThan(1));
+    expect(fileBackgroundOpacity, lessThan(folderBackgroundOpacity));
 
     await tester.pumpAndSettle();
     expect(minOpacity(folder), 1);
     expect(minOpacity(file), 1);
+    expect(backgroundOpacity(folder), 1);
+    expect(backgroundOpacity(file), 1);
+
+    // 进入新目录时，新列表行背景也必须随内容一起入场，而不是提前整块出现。
+    await tester.tap(find.text('folder-a'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 180));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    final enteredFile = find.byKey(const ValueKey('folder-a-l-f0'));
+    expect(enteredFile, findsOneWidget);
+    expect(minOpacity(enteredFile), lessThan(1));
+    expect(backgroundOpacity(enteredFile), lessThan(1));
+    await tester.pumpAndSettle();
+    expect(backgroundOpacity(enteredFile), 1);
   });
 
   Future<void> openLoadAllRemaining(WidgetTester tester) async {

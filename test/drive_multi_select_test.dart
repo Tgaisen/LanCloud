@@ -393,7 +393,9 @@ void main() {
 
     BorderRadius rowRadius(Finder item) {
       final frame = tester.widget<AnimatedContainer>(
-        find.ancestor(of: item, matching: find.byType(AnimatedContainer)).first,
+        find
+            .descendant(of: item, matching: find.byType(AnimatedContainer))
+            .first,
       );
       return (frame.decoration! as BoxDecoration).borderRadius! as BorderRadius;
     }

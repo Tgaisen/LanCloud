@@ -98,6 +98,11 @@ void main() {
               SegmentedSliverList(
                 itemCount: 3,
                 isSelected: (index) => index == 1,
+                itemWrapperBuilder: (context, index, itemBox) => Opacity(
+                  key: ValueKey('sliver-wrapped-$index'),
+                  opacity: 0.5,
+                  child: itemBox,
+                ),
                 itemBuilder: (context, index) =>
                     ListTile(title: Text(String.fromCharCode(65 + index))),
               ),
@@ -109,6 +114,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(radiusOf(tester, 1), BorderRadius.circular(16));
     expect(radiusOf(tester, 0).bottomLeft, const Radius.circular(4));
+    // 包装器拿到的是已绘制底色和圆角的外框，而不是只有行内容。
+    final wrapped = find.byKey(const ValueKey('sliver-wrapped-0'));
+    expect(wrapped, findsOneWidget);
+    expect(
+      find.descendant(of: wrapped, matching: find.byType(AnimatedContainer)),
+      findsOneWidget,
+    );
   });
 
   testWidgets('按下条目做 shape morphing，相邻条目相邻角同步收圆', (tester) async {
