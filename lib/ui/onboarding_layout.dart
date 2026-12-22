@@ -1,14 +1,93 @@
 import 'dart:math' as math;
 
+import 'package:animations/animations.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransition;
 import 'package:material_ui/material_ui.dart' hide Icons;
 
 import 'm3e.dart';
+import 'reduce_motion.dart';
 
 /// 首次启动页进入两栏布局的宽度断点。
 ///
 /// 与「我的」页一致，只在可用宽度达到 M3 expanded 档时把导航区与主区域并排；
 /// 手机、折叠屏小窗和窄分屏继续使用单栏。
 const double kOnboardingWideBreakpoint = 840;
+
+bool _usesDesktopOnboardingMotion(BuildContext context) {
+  final platform = Theme.of(context).platform;
+  return platform == TargetPlatform.windows ||
+      platform == TargetPlatform.linux ||
+      platform == TargetPlatform.macOS;
+}
+
+Widget _sharedAxisTransition(
+  Widget child,
+  Animation<double> primaryAnimation,
+  Animation<double> secondaryAnimation,
+) {
+  return SharedAxisTransition(
+    animation: primaryAnimation,
+    secondaryAnimation: secondaryAnimation,
+    transitionType: SharedAxisTransitionType.horizontal,
+    fillColor: Colors.transparent,
+    child: child,
+  );
+}
+
+Widget _cupertinoTransition(
+  Widget child,
+  Animation<double> primaryAnimation,
+  Animation<double> secondaryAnimation,
+) {
+  return CupertinoPageTransition(
+    primaryRouteAnimation: primaryAnimation,
+    secondaryRouteAnimation: secondaryAnimation,
+    linearTransition: false,
+    child: child,
+  );
+}
+
+/// 引导流程的页间转场宿主。
+///
+/// 与「我的」页一致：PC 使用横向 Shared Axis，移动端使用 Cupertino。
+/// 切换器下面固定一层不透明背景，避免新旧页面同时淡出时露出黑色底层。
+class OnboardingPageTransitionSwitcher extends StatelessWidget {
+  const OnboardingPageTransitionSwitcher({
+    super.key,
+    required this.child,
+    this.reverse = false,
+    this.duration = const Duration(milliseconds: 300),
+    this.backdropColor,
+  });
+
+  final Widget child;
+  final bool reverse;
+  final Duration duration;
+  final Color? backdropColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final wide = MediaQuery.sizeOf(context).width >= kOnboardingWideBreakpoint;
+    final backgroundColor =
+        backdropColor ??
+        (wide ? scheme.surfaceContainer : theme.scaffoldBackgroundColor);
+    return ColoredBox(
+      color: backgroundColor,
+      child: PageTransitionSwitcher(
+        duration: reduceMotionOf(context) ? Duration.zero : duration,
+        reverse: reverse,
+        layoutBuilder: (entries) =>
+            Stack(fit: StackFit.expand, children: entries),
+        transitionBuilder: _usesDesktopOnboardingMotion(context)
+            ? _sharedAxisTransition
+            : _cupertinoTransition,
+        child: child,
+      ),
+    );
+  }
+}
 
 /// 大屏引导页的共用画布：左侧品牌区使用 navigation area 背景，右侧交给页面
 /// 自己排布顶栏、圆角主区域卡片与转场。

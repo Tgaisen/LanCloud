@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:animations/animations.dart' show SharedAxisTransition;
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -93,6 +94,7 @@ Widget host(
   Widget home, {
   AppEnvironment? environment,
   BackupService? backupService,
+  ThemeData? theme,
 }) {
   final current = environment ?? AppEnvironment();
   addTearDown(current.dispose);
@@ -110,6 +112,7 @@ Widget host(
       navigationStateProvider.overrideWithValue(current.navigation),
     ],
     child: MaterialApp(
+      theme: theme,
       localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       locale: const Locale('zh'),
@@ -190,7 +193,12 @@ void main() {
     tester.view.physicalSize = const Size(1200, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(host(const LoginPage(firstRun: true)));
+    await tester.pumpWidget(
+      host(
+        const LoginPage(firstRun: true),
+        theme: ThemeData(platform: TargetPlatform.windows),
+      ),
+    );
     await tester.pumpAndSettle();
 
     final scheme = Theme.of(tester.element(find.byType(LoginPage))).colorScheme;
@@ -256,8 +264,37 @@ void main() {
     );
 
     await tester.tap(find.text('WebDAV 云端'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+
+    // 阶段切换时，右卡片、AppBar 与正文属于同一整页视觉，一起位移。
+    expect(find.byType(SharedAxisTransition), findsWidgets);
+    expect(cardFinder, findsNWidgets(2));
+    final stageAppBars = find.byType(AppBar);
+    expect(stageAppBars, findsNWidgets(2));
+    expect(
+      find.descendant(
+        of: find.byType(SharedAxisTransition),
+        matching: stageAppBars,
+      ),
+      findsNWidgets(2),
+    );
+    // 逐个读取两个卡片矩形，再与 AppBar 左缘配对比较。
+    final cardLefts = <double>[];
+    for (var i = 0; i < 2; i++) {
+      cardLefts.add(tester.getRect(cardFinder.at(i)).left);
+    }
+    final appBarLefts = <double>[];
+    for (var i = 0; i < 2; i++) {
+      appBarLefts.add(tester.getRect(stageAppBars.at(i)).left);
+    }
+    cardLefts.sort();
+    appBarLefts.sort();
+    for (var i = 0; i < 2; i++) {
+      expect(cardLefts[i], closeTo(appBarLefts[i], 0.01));
+    }
+
     await tester.pumpAndSettle();
-    // 恢复向导内部换阶段只替换卡片里的内容，顶栏与卡片位置不再参与转场。
     expect(tester.getRect(cardFinder), restoreCardRect);
     expect(tester.getRect(find.byType(AppBar)).bottom, restoreCardRect.top);
     expect(find.byType(TextField), findsNWidgets(4));
@@ -395,6 +432,41 @@ void main() {
     expect(find.byType(RestorePage), findsNothing);
     expect(find.widgetWithText(ListTile, '从已有备份恢复'), findsOneWidget);
     expect(find.text('数据已恢复，请继续登录'), findsNothing);
+  });
+
+  testWidgets('宽屏内嵌恢复缩窄后返回入口仍按整页转场', (tester) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      host(
+        const LoginPage(firstRun: true),
+        theme: ThemeData(platform: TargetPlatform.windows),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(ListTile, '从已有备份恢复'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RestorePage), findsOneWidget);
+
+    // 宽屏内嵌向导缩窄后继续由同一宿主保留恢复页，但改为整页承载。
+    tester.view.physicalSize = const Size(700, 800);
+    await tester.pumpAndSettle();
+    expect(find.byType(RestorePage), findsOneWidget);
+    expect(find.byType(Md3eBodyCard), findsOneWidget);
+
+    await tester.tap(find.byIcon(app_icons.Icons.arrow_back));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    // 退场恢复页与进场的开始使用入口同时存在，且由 SharedAxis 驱动。
+    expect(find.byType(RestorePage), findsOneWidget);
+    expect(find.widgetWithText(ListTile, '从已有备份恢复'), findsOneWidget);
+    expect(find.byType(SharedAxisTransition), findsWidgets);
+
+    await tester.pumpAndSettle();
+    expect(find.byType(RestorePage), findsNothing);
+    expect(find.widgetWithText(ListTile, '从已有备份恢复'), findsOneWidget);
   });
 
   testWidgets('宽屏内嵌仅恢复数据后回到入口并提示继续登录', (tester) async {

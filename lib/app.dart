@@ -47,6 +47,7 @@ import 'ui/login_page.dart';
 import 'ui/m3e.dart';
 import 'ui/mcp_plan_approval_host.dart';
 import 'ui/mcp_foreground_lifecycle_observer.dart';
+import 'ui/onboarding_layout.dart';
 import 'ui/predictive_back_transitions.dart';
 import 'ui/profile_page.dart';
 import 'ui/reduce_motion.dart';
@@ -339,31 +340,7 @@ class _AgreementGateState extends State<AgreementGate> {
               child: SharedTopBarRouteReveal(child: RootShell()),
             ),
     );
-    return AnimatedSwitcher(
-      duration: reduceMotionOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 300),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
-      layoutBuilder: (currentChild, previousChildren) => Stack(
-        fit: StackFit.expand,
-        children: [...previousChildren, ?currentChild],
-      ),
-      transitionBuilder: (child, animation) {
-        final incoming = child.key == ValueKey(phase);
-        const distance = 0.04;
-        return SlideTransition(
-          position: Tween<Offset>(
-            begin: incoming
-                ? const Offset(distance, 0)
-                : const Offset(-distance, 0),
-            end: Offset.zero,
-          ).animate(animation),
-          child: FadeTransition(opacity: animation, child: child),
-        );
-      },
-      child: child,
-    );
+    return OnboardingPageTransitionSwitcher(child: child);
   }
 }
 

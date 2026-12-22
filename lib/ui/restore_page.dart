@@ -19,7 +19,6 @@ import 'backup_preview_view.dart';
 import 'common.dart';
 import 'm3e.dart';
 import 'onboarding_layout.dart';
-import 'reduce_motion.dart';
 import 'scroll_tint.dart';
 import 'system_ui.dart';
 
@@ -373,7 +372,10 @@ class _RestorePageState extends ConsumerState<RestorePage> {
     final wide = MediaQuery.sizeOf(context).width >= kOnboardingWideBreakpoint;
     final Widget body;
     if (wide) {
-      final pane = _buildWideBody(context, hideTopBar);
+      final pane = _buildStageTransition(
+        context,
+        () => _buildWideBody(context, hideTopBar),
+      );
       if (widget.embedded) {
         body = pane;
       } else {
@@ -389,7 +391,10 @@ class _RestorePageState extends ConsumerState<RestorePage> {
         );
       }
     } else {
-      body = _buildStandardBody(context, hideTopBar);
+      body = _buildStageTransition(
+        context,
+        () => _buildStandardBody(context, hideTopBar),
+      );
     }
     return PopScope(
       canPop: !widget.embedded && !_busy && _stage == _RestoreStage.source,
@@ -407,6 +412,18 @@ class _RestorePageState extends ConsumerState<RestorePage> {
         },
         child: body,
       ),
+    );
+  }
+
+  Widget _buildStageTransition(
+    BuildContext context,
+    Widget Function() buildVisual,
+  ) {
+    // 每个阶段按完整页面视觉切换：宽屏是卡片 + AppBar + 正文，小屏则是
+    // 当前整页。反向时由同一个切换器交还前一步，避免只动卡片内部内容。
+    return OnboardingPageTransitionSwitcher(
+      reverse: !_forward,
+      child: KeyedSubtree(key: ValueKey(_stage), child: buildVisual()),
     );
   }
 
@@ -440,42 +457,6 @@ class _RestorePageState extends ConsumerState<RestorePage> {
     );
   }
 
-  Widget _buildAnimatedStages(
-    BuildContext context,
-    double topInset,
-    EdgeInsets contentInsets,
-  ) {
-    return AnimatedSwitcher(
-      duration: reduceMotionOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 300),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
-      // 每个步骤都占满同一个视口。旧内容和新内容在固定尺寸的
-      // Stack 中沿 X 轴交接，不会因为高度不同先掉到下面。
-      layoutBuilder: (currentChild, previousChildren) => Stack(
-        fit: StackFit.expand,
-        children: [...previousChildren, ?currentChild],
-      ),
-      transitionBuilder: (child, animation) {
-        final incoming = child.key == ValueKey(_stage);
-        const distance = 0.06;
-        final slide = Offset(_forward ? distance : -distance, 0);
-        return SlideTransition(
-          position: Tween<Offset>(
-            begin: incoming ? slide : -slide,
-            end: Offset.zero,
-          ).animate(animation),
-          child: FadeTransition(opacity: animation, child: child),
-        );
-      },
-      child: KeyedSubtree(
-        key: ValueKey(_stage),
-        child: _buildStageViewport(context, topInset, contentInsets),
-      ),
-    );
-  }
-
   Widget _buildStandardBody(BuildContext context, bool hideTopBar) {
     final safeInsets = systemUiSafeInsets(context);
     final large = isLargeLayout(context);
@@ -503,8 +484,8 @@ class _RestorePageState extends ConsumerState<RestorePage> {
                   // 正文仍进入统一圆角 surface 卡片；更宽的首次启动页改走两栏外框。
                   child: ValueListenableBuilder<double>(
                     valueListenable: _topBarHide,
-                    // 步骤切换内容与顶栏收起进度无关，作为 child 缓存。
-                    child: _buildAnimatedStages(
+                    // 当前步骤正文与顶栏收起进度无关，作为 child 缓存。
+                    child: _buildStageViewport(
                       context,
                       topInset,
                       contentInsets,
@@ -548,7 +529,7 @@ class _RestorePageState extends ConsumerState<RestorePage> {
 
   /// 宽屏右栏：顶栏坐在 navigation area，圆角主区域卡片从顶栏下沿开始。
   ///
-  /// 卡片底与正文使用同一份收起进度；阶段切换只替换卡片内的滚动内容。
+  /// 卡片底与正文使用同一份收起进度；阶段切换时卡片、顶栏和正文一起转场。
   Widget _buildWideBody(BuildContext context, bool hideTopBar) {
     final topInset = MediaQuery.paddingOf(context).top;
     final headerHeight = topInset + kToolbarHeight;
@@ -562,7 +543,7 @@ class _RestorePageState extends ConsumerState<RestorePage> {
           final topBarHeight = topInset + appBar.preferredSize.height;
           return ValueListenableBuilder<double>(
             valueListenable: _topBarHide,
-            child: _buildAnimatedStages(context, headerHeight, EdgeInsets.zero),
+            child: _buildStageViewport(context, headerHeight, EdgeInsets.zero),
             builder: (context, value, child) {
               final t = hideTopBar ? value.clamp(0.0, 1.0) : 0.0;
               final cardTop = headerHeight * (1 - t);

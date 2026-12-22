@@ -1,3 +1,4 @@
+import 'package:animations/animations.dart' show SharedAxisTransition;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +6,7 @@ import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/ui/app_icons.dart' as app_icons;
 import 'package:lancloud/ui/first_run_terms.dart';
 import 'package:lancloud/ui/m3e.dart';
+import 'package:lancloud/ui/onboarding_layout.dart';
 import 'package:lancloud/ui/system_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -73,6 +75,61 @@ void main() {
     expect(iconBox.icon, app_icons.Icons.waving_hand);
     expect(iconBox.shape, Shapes.c4SidedCookie);
     expect(find.byType(Image), findsNothing);
+  });
+
+  testWidgets('引导页切换宿主用不透明背景承接双页 Shared Axis 转场', (tester) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final showStart = ValueNotifier(false);
+    addTearDown(showStart.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.windows),
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('zh'),
+        home: ValueListenableBuilder<bool>(
+          valueListenable: showStart,
+          builder: (context, start, _) {
+            final scheme = Theme.of(context).colorScheme;
+            return OnboardingPageTransitionSwitcher(
+              child: KeyedSubtree(
+                key: ValueKey(start),
+                child: Scaffold(
+                  backgroundColor: scheme.surfaceContainer,
+                  body: Center(child: Text(start ? '开始使用' : '欢迎使用')),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    showStart.value = true;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(find.byType(SharedAxisTransition), findsWidgets);
+    expect(find.text('欢迎使用'), findsOneWidget);
+    expect(find.text('开始使用'), findsOneWidget);
+    final scheme = Theme.of(tester.element(find.text('欢迎使用'))).colorScheme;
+    expect(
+      find.ancestor(
+        of: find.text('欢迎使用'),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is ColoredBox && widget.color == scheme.surfaceContainer,
+        ),
+      ),
+      findsWidgets,
+    );
+
+    await tester.pumpAndSettle();
+    expect(find.text('欢迎使用'), findsNothing);
+    expect(find.text('开始使用'), findsOneWidget);
   });
 
   testWidgets('窄屏英文大字号下协议行仍整体居中且可正常勾选', (tester) async {

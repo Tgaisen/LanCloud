@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:animations/animations.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,7 +12,6 @@ import 'app_icons.dart';
 import 'common.dart';
 import 'm3e.dart';
 import 'onboarding_layout.dart';
-import 'reduce_motion.dart';
 import 'restore_page.dart';
 import 'system_ui.dart';
 import 'web_login_page.dart';
@@ -445,27 +443,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     } else {
       pane = _buildWideLandingPane(context);
     }
-    final duration = reduceMotionOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 300);
     return OnboardingWideCanvas(
       brand: _brand(context, wide: true),
       child: Focus(
         focusNode: _paneFocus,
         skipTraversal: true,
-        child: PageTransitionSwitcher(
-          duration: duration,
+        child: OnboardingPageTransitionSwitcher(
           reverse: !_restoreForward,
-          layoutBuilder: (entries) =>
-              Stack(fit: StackFit.expand, children: entries),
-          transitionBuilder: (child, primaryAnimation, secondaryAnimation) =>
-              SharedAxisTransition(
-                animation: primaryAnimation,
-                secondaryAnimation: secondaryAnimation,
-                transitionType: SharedAxisTransitionType.horizontal,
-                fillColor: Colors.transparent,
-                child: child,
-              ),
           child: KeyedSubtree(
             key: _restoreOpen
                 ? ValueKey('onboarding-restore-$_restoreGeneration')
@@ -473,6 +457,21 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             child: pane,
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildCompactFirstRun(BuildContext context, EdgeInsets systemInsets) {
+    final Widget page = _restoreOpen
+        ? _buildHostedRestore()
+        : Scaffold(body: _responsiveBody(systemInsets: systemInsets));
+    return OnboardingPageTransitionSwitcher(
+      reverse: !_restoreForward,
+      child: KeyedSubtree(
+        key: _restoreOpen
+            ? ValueKey('onboarding-compact-restore-$_restoreGeneration')
+            : const ValueKey('onboarding-compact-landing'),
+        child: page,
       ),
     );
   }
@@ -538,11 +537,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     final Widget page;
     if (widget.firstRun && wide) {
       page = _buildWideFirstRun(context);
-    } else if (widget.firstRun && _restoreOpen) {
-      // 宽屏内嵌向导后缩窄窗口：保留同一份流程状态，以整页形态继续。
-      page = _buildHostedRestore();
     } else if (widget.firstRun) {
-      page = Scaffold(body: _responsiveBody(systemInsets: safeInsets));
+      // 宽屏内嵌向导后缩窄窗口时，仍由同一转场宿主保留流程状态。
+      page = _buildCompactFirstRun(context, safeInsets);
     } else {
       // 添加账号等非首次启动场景仍沿用原页面结构。
       page = TopBarOverlayScaffold(
