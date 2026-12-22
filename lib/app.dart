@@ -408,6 +408,7 @@ typedef _ShellStateSnapshot = ({
   bool hideTopBar,
   bool hideBottomBar,
   bool selectionMode,
+  bool profileDetailActive,
 });
 
 class _ShellStateBuilder extends StatefulWidget {
@@ -445,6 +446,7 @@ class _ShellStateBuilderState extends State<_ShellStateBuilder> {
     hideTopBar: widget.appearance.hideTopBar,
     hideBottomBar: widget.appearance.hideBottomBar,
     selectionMode: widget.navigation.selectionMode,
+    profileDetailActive: widget.navigation.profileDetailActive,
   );
 
   @override
@@ -1283,6 +1285,14 @@ class _RootShellState extends ConsumerState<RootShell>
         (shell.floatingNavBar ? floatingBarHeight : 80.0) + bottomInset;
     final width = MediaQuery.sizeOf(context).width;
     final bodyColor = Theme.of(context).scaffoldBackgroundColor;
+    // 窄屏的「我的」详情沿用同一份页内路由状态：占满正文时收起外壳底栏，
+    // 避免详情页上仍显示底栏或横向滑动误切到其他标签。宽屏双栏仍保留
+    // 外壳侧栏和横向切页。
+    final profileDetailFullscreen =
+        shell.profileDetailActive &&
+        width < kProfileTwoPaneBreakpoint &&
+        _ids.isNotEmpty &&
+        _ids[_index] == _viewProfile;
     final keyed = KeyedSubtree(
       key: ValueKey('shell-${shell.activeUid}'),
       // 横向滑动切换视图；设置里可关闭手势，关闭后由 Top level
@@ -1290,7 +1300,7 @@ class _RootShellState extends ConsumerState<RootShell>
       child: PageView(
         key: _pageViewKey,
         controller: _pageController,
-        physics: shell.swipeTabs
+        physics: shell.swipeTabs && !profileDetailFullscreen
             ? const PageScrollPhysics()
             : const NeverScrollableScrollPhysics(),
         onPageChanged: (i) {
@@ -1519,7 +1529,7 @@ class _RootShellState extends ConsumerState<RootShell>
           ],
         ),
         // 底栏跟随滚动按比例下沉；完全收起后腾出布局空间
-        bottomNavigationBar: largeLayout
+        bottomNavigationBar: largeLayout || profileDetailFullscreen
             ? null
             : ValueListenableBuilder<double>(
                 valueListenable: _navigation.barsHide,

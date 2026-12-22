@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// 统一承载多选、返回处理器、当前 Tab 和顶/底栏动画进度。
 class NavigationState extends ChangeNotifier {
   bool _selectionMode = false;
+  bool _profileDetailActive = false;
 
   VoidCallback? onRequestExitSelection;
 
@@ -42,9 +43,22 @@ class NavigationState extends ChangeNotifier {
 
   bool get selectionMode => _selectionMode;
 
+  /// 「我的」页是否正在显示类别、二级页或更深层内容。
+  ///
+  /// 宽屏由页面自己的双栏布局处理；窄屏由「我的」页在页内展示同一份
+  /// 详情状态，外壳据此暂时收起底栏和横向切页，避免用户停留在详情层时
+  /// 看到两套导航并误触切到别的标签。
+  bool get profileDetailActive => _profileDetailActive;
+
   void setSelectionMode(bool value) {
     if (_selectionMode == value) return;
     _selectionMode = value;
+    notifyListeners();
+  }
+
+  void setProfileDetailActive(bool value) {
+    if (_profileDetailActive == value) return;
+    _profileDetailActive = value;
     notifyListeners();
   }
 

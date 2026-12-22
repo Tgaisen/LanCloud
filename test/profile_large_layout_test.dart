@@ -362,7 +362,7 @@ void main() {
     expect(app.navigation.topBarHide.value, 0);
   });
 
-  testWidgets('大屏右窗格：同级切换用 TopLevel，层级进出用 SharedAxis', (tester) async {
+  testWidgets('大屏右窗格：只切换内容，层级转场期间卡片保持固定', (tester) async {
     tester.view.physicalSize = const Size(1200, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -385,7 +385,9 @@ void main() {
       find.byType(PageTransitionSwitcher),
     );
     expect(switcher.duration, kTopLevelTransitionDuration);
-    expect(find.byKey(const ValueKey('profile-detail-card')), findsOneWidget);
+    final cardFinder = find.byKey(const ValueKey('profile-detail-card'));
+    expect(cardFinder, findsOneWidget);
+    final cardRect = tester.getRect(cardFinder);
     final contentClipFinder = find.byKey(
       const ValueKey('profile-detail-content-clip'),
     );
@@ -410,12 +412,16 @@ void main() {
     await tester.tap(find.text('行为与权限'));
     await tester.pump();
     expect(find.byType(TopLevelTransition), findsNWidgets(2));
+    // 卡片底已经移到转场外：新旧内容可以同时存在，但始终只有一张卡片，
+    // 且它不参与淡入淡出或位移。
+    expect(cardFinder, findsOneWidget);
+    expect(tester.getRect(cardFinder), cardRect);
     expect(
       find.descendant(
         of: find.byType(TopLevelTransition),
-        matching: find.byKey(const ValueKey('profile-detail-card')),
+        matching: cardFinder,
       ),
-      findsNWidgets(2),
+      findsNothing,
     );
     expect(
       find.descendant(
@@ -446,12 +452,14 @@ void main() {
     )) {
       expect(transition.fillColor, Colors.transparent);
     }
+    expect(cardFinder, findsOneWidget);
+    expect(tester.getRect(cardFinder), cardRect);
     expect(
       find.descendant(
         of: find.byType(SharedAxisTransition),
-        matching: find.byKey(const ValueKey('profile-detail-card')),
+        matching: cardFinder,
       ),
-      findsNWidgets(2),
+      findsNothing,
     );
     expect(
       tester
@@ -465,6 +473,8 @@ void main() {
     await tester.tap(find.byTooltip('返回'));
     await tester.pump();
     expect(find.byType(SharedAxisTransition), findsNWidgets(2));
+    expect(cardFinder, findsOneWidget);
+    expect(tester.getRect(cardFinder), cardRect);
     expect(
       tester
           .widget<PageTransitionSwitcher>(find.byType(PageTransitionSwitcher))

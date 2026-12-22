@@ -193,6 +193,13 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
   /// 当前右窗格内容的滚动控制器键（类别 + 二级页）。
   Object get _paneKey => (_detail, _subPage, _deepPage, _licensePackage?.name);
 
+  /// 当前是否位于「我的」的详情层。宽度变化只改变它的呈现方式，不再把
+  /// 同一层级在“页内状态”和顶层 Navigator 路由之间来回迁移。
+  bool get _hasActiveDetail =>
+      _detail != _ProfileDetail.account ||
+      _subPage != null ||
+      _deepPage != null;
+
   /// 右窗格切换身份。备份选项是备份内容发起的异步子页，进入后要保留
   /// [BackupContent] 的 State，否则确认选项后的保存/落盘 continuation 会
   /// 因原 State 已卸载而直接返回；因此备份内的深层切换由
@@ -216,6 +223,11 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
     };
     _navigation = ref.read(navigationStateProvider);
     _subPageProgress.addListener(_onSubPageProgress);
+    // 账号切换或独立打开的页面销毁后，下一份「我的」页从默认账号层开始。
+    // 放到首帧后同步，避免在父级构建期间通知外壳重建。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _publishProfileBack();
+    });
   }
 
   Widget _buildSharedAxisPaneTransition(
@@ -328,6 +340,23 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
     setState(() {
       _subPage = null;
       _paneTransition = _ProfilePaneTransition.backward;
+    });
+    _publishProfileBack();
+    _showTopBar();
+    _focusDetailPane();
+  }
+
+  /// 从单个类别 / 关于 / 更新退回默认账号层。窄屏表现为回到「我的」列表，
+  /// 宽屏表现为左窗格回到「账号管理」。
+  void _popDetailToAccount() {
+    if (_detail == _ProfileDetail.account && _subPage == null) return;
+    _discardDeepPage();
+    setState(() {
+      _detail = _ProfileDetail.account;
+      _subPage = null;
+      _paneTransition = _ProfilePaneTransition.backward;
+      _searching = false;
+      _search.clear();
     });
     _publishProfileBack();
     _showTopBar();
@@ -452,7 +481,9 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
   /// 入站的 SemanticsAction.focus / didGainAccessibilityFocus），所以读屏焦点
   /// 只能由用户自己滑过去。
   void _focusDetailPane() {
-    _paneFocus.requestFocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _paneFocus.requestFocus();
+    });
   }
 
   /// 详情（账号管理 / 设置某类别 / 关于）的条目文案。
@@ -488,9 +519,8 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
   /// 与网盘页处理「返回上一级 / 退出搜索」是同一套机制
   ///（见 NavigationState.onProfileBack）。
   void _publishProfileBack() {
-    final active =
-        widget.tabIndex != null &&
-        (_searching || _subPage != null || _deepPage != null);
+    _navigation.setProfileDetailActive(_hasActiveDetail);
+    final active = widget.tabIndex != null && (_searching || _hasActiveDetail);
     _navigation.onProfileBack = active ? _handleProfileBack : null;
   }
 
@@ -506,6 +536,10 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
     }
     if (_subPage != null) {
       _closeSubPage();
+      return true;
+    }
+    if (_detail != _ProfileDetail.account) {
+      _popDetailToAccount();
       return true;
     }
     return false;
@@ -545,17 +579,13 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
     final headerHeight = MediaQuery.paddingOf(context).top + kToolbarHeight;
     final standalone = !(ModalRoute.of(context)?.isFirst ?? true);
     final wide = MediaQuery.sizeOf(context).width >= kProfileTwoPaneBreakpoint;
-    // 单栏没有搜索入口（各二级页自带）：从两栏缩到单栏时把残留状态清掉
-    if (!wide && _searching) {
-      _searching = false;
-      _search.clear();
-    }
+    final showPane = wide || _hasActiveDetail;
     // 顶栏空白处点击：滚动当前布局正在用的那个滚动视图
-    final topScroll = wide ? _paneScroll(_paneKey) : _scroll;
+    final topScroll = showPane ? _paneScroll(_paneKey) : _scroll;
     // 两栏时左窗格宽度按当前语言的实测最长条目算（单栏用不到，给 0）
     final paneWidth = wide ? _listPaneWidthFor(context) : 0.0;
 
-    return Scaffold(
+    final page = Scaffold(
       // 大屏外壳里的页面：背景交给外壳的圆角卡片；
       // 独立打开的大屏页面（非外壳）铺导航区色，与两窗格之间的底色一致
       backgroundColor: transparentPageBackground(context)
@@ -584,6 +614,13 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
                 paneWidth,
                 hideTopBar,
               )
+            else if (_hasActiveDetail)
+              _buildSingleDetailPane(
+                context,
+                navigation,
+                headerHeight,
+                hideTopBar,
+              )
             else
               _buildSinglePane(context, navigation, headerHeight, hideTopBar),
             // 顶栏浮层：与底栏共用收起进度
@@ -608,12 +645,14 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
                             icon: const Icon(Icons.close),
                             onPressed: _exitSearch,
                           )
-                        : (_subPage != null || _deepPage != null)
-                        ? AppBarBackButton(onPressed: _closeSubPage)
+                        : _hasActiveDetail
+                        ? AppBarBackButton(
+                            onPressed: () => unawaited(_handleProfileBack()),
+                          )
                         : (standalone ? const AppBarBackButton() : null),
-                    // 两栏：标题跟随右窗格（账号 / 设置 / 二级页 / 关于），
-                    // 搜索框顶替标题；单栏：保持「我的」（搜索入口在各二级页里）
-                    title: wide
+                    // 详情层由顶栏显示当前类别 / 二级页 / 关于，搜索框顶替标题；
+                    // 窄屏默认列表才显示「我的」。
+                    title: showPane
                         ? AppBarSearchSwitcher(
                             searching: _searching,
                             // 读屏：标题自己就是 live region——右窗格换内容时
@@ -635,7 +674,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
                             ),
                           )
                         : Text(l10n.tabProfile),
-                    actions: _paneActions(l10n, wide),
+                    actions: _paneActions(l10n),
                     // 备份与恢复（窗格内）网络操作时，顶栏底下显示进度线
                     bottom:
                         _subPage == ProfileSubPage.backup &&
@@ -655,10 +694,21 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
         ),
       ),
     );
+    // 外壳标签页的返回由 RootShell 统一接管；独立打开的「我的」页没有
+    // RootShell PopScope 在上面，因此在页面内自己处理同一份详情返回链。
+    if (!standalone && widget.tabIndex != null) return page;
+    return PopScope(
+      canPop: !_searching && !_hasActiveDetail,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+        await _handleProfileBack();
+      },
+      child: page,
+    );
   }
 
-  List<Widget> _paneActions(AppLocalizations l10n, bool wide) {
-    if (!wide) return const <Widget>[];
+  List<Widget> _paneActions(AppLocalizations l10n) {
+    if (!_hasActiveDetail) return const <Widget>[];
     final backupController = _backupOptionsController;
     if (_deepPage == _ProfileDeepPage.backupOptions &&
         backupController != null) {
@@ -692,7 +742,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
     return const <Widget>[];
   }
 
-  /// 单栏（手机 / 窄窗）：账号 + 设置各大类 + 关于；点类别进入二级页
+  /// 单栏默认层（手机 / 窄窗）：账号 + 设置各大类 + 关于；点类别进入页内详情。
   /// （与 M3 一致：单栏下选中项离开列表、以页面承载详情）。
   Widget _buildSinglePane(
     BuildContext context,
@@ -735,6 +785,42 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
     );
   }
 
+  /// 窄屏的类别 / 二级页 / 三级页：与宽屏右窗格共用同一份位置状态和内容，
+  /// 只是不再画圆角卡片，也不保留左窗格。
+  Widget _buildSingleDetailPane(
+    BuildContext context,
+    NavigationState navigation,
+    double headerHeight,
+    bool hideTopBar,
+  ) {
+    return BodySideInset(
+      child: ScrollTint(
+        hideDistance: headerHeight,
+        readBarsHidden: () => navigation.topBarHide.value,
+        onBarsHidden: hideTopBar ? navigation.setTopBarHideFromScroll : null,
+        child: Focus(
+          focusNode: _paneFocus,
+          skipTraversal: true,
+          child: PageTransitionSwitcher(
+            duration: reduceMotionOf(context)
+                ? Duration.zero
+                : _paneTransition == _ProfilePaneTransition.topLevel
+                ? kTopLevelTransitionDuration
+                : _kSharedAxisPaneTransitionDuration,
+            reverse: _paneTransition == _ProfilePaneTransition.backward,
+            layoutBuilder: (entries) =>
+                Stack(fit: StackFit.expand, children: entries),
+            transitionBuilder: _paneTransitionBuilders[_paneTransition]!,
+            child: KeyedSubtree(
+              key: ValueKey(_paneSwitcherKey),
+              child: _buildDetailPane(context),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   List<Widget> _singlePaneChildren(BuildContext context) {
     final l10n = context.l10n;
     return [
@@ -757,11 +843,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
               leading: Icon(category.icon),
               title: Text(category.label(l10n)),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => SettingsCategoryPage(category: category),
-                ),
-              ),
+              onTap: () => _select(_ProfileDetail.ofCategory(category)),
             ),
         ],
       ),
@@ -781,9 +863,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
                 title: Text(l10n.update),
                 subtitle: subtitle == null ? null : Text(subtitle),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const UpdatePage()),
-                ),
+                onTap: () => _select(_ProfileDetail.update),
               );
             },
           ),
@@ -791,9 +871,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
             leading: const Icon(Icons.info_outline),
             title: Text(l10n.about),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(
-              context,
-            ).push(MaterialPageRoute<void>(builder: (_) => const AboutPage())),
+            onTap: () => _select(_ProfileDetail.about),
           ),
         ],
       ),
@@ -933,24 +1011,26 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
                     child: Focus(
                       focusNode: _paneFocus,
                       skipTraversal: true,
-                      child: PageTransitionSwitcher(
-                        duration: reduceMotionOf(context)
-                            ? Duration.zero
-                            : _paneTransition == _ProfilePaneTransition.topLevel
-                            ? kTopLevelTransitionDuration
-                            : _kSharedAxisPaneTransitionDuration,
-                        reverse:
-                            _paneTransition == _ProfilePaneTransition.backward,
-                        layoutBuilder: (entries) =>
-                            Stack(fit: StackFit.expand, children: entries),
-                        transitionBuilder:
-                            _paneTransitionBuilders[_paneTransition]!,
-                        child: KeyedSubtree(
-                          key: switcherKey,
-                          child: _ProfileDetailPaneSurface(
-                            hide: navigation.topBarHide,
-                            hideTopBar: hideTopBar,
-                            headerHeight: headerHeight,
+                      child: _ProfileDetailPaneSurface(
+                        hide: navigation.topBarHide,
+                        hideTopBar: hideTopBar,
+                        headerHeight: headerHeight,
+                        child: PageTransitionSwitcher(
+                          duration: reduceMotionOf(context)
+                              ? Duration.zero
+                              : _paneTransition ==
+                                    _ProfilePaneTransition.topLevel
+                              ? kTopLevelTransitionDuration
+                              : _kSharedAxisPaneTransitionDuration,
+                          reverse:
+                              _paneTransition ==
+                              _ProfilePaneTransition.backward,
+                          layoutBuilder: (entries) =>
+                              Stack(fit: StackFit.expand, children: entries),
+                          transitionBuilder:
+                              _paneTransitionBuilders[_paneTransition]!,
+                          child: KeyedSubtree(
+                            key: switcherKey,
                             child: _buildDetailPane(context),
                           ),
                         ),

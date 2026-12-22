@@ -147,6 +147,54 @@ void main() {
     expect(await tailSpacerCount(floating: false), 0);
   });
 
+  testWidgets('独立打开的「我的」页：返回键先退详情层，再关闭页面', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final app = AppEnvironment();
+    addTearDown(app.dispose);
+    final navigatorKey = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      ProfileTestProviders.value(
+        value: app,
+        child: MaterialApp(
+          navigatorKey: navigatorKey,
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('zh'),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const ProfilePage()),
+                ),
+                child: const Text('打开我的'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('打开我的'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('传输与连接'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfilePage), findsOneWidget);
+    expect(find.text('下载目录'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfilePage), findsOneWidget);
+    expect(find.text('网页版'), findsOneWidget);
+    expect(app.navigation.profileDetailActive, isFalse);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfilePage), findsNothing);
+    expect(find.text('打开我的'), findsOneWidget);
+  });
+
   testWidgets('「我的」切到别的标签页再切回来，滚动位置保留', (tester) async {
     final app = AppEnvironment();
     addTearDown(app.dispose);

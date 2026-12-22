@@ -14,6 +14,7 @@ import 'package:lancloud/core/data/settings_store_provider.dart';
 import 'package:lancloud/core/drive_state.dart';
 import 'package:lancloud/core/language_clipboard_settings_state.dart';
 import 'package:lancloud/core/list_home_settings_state.dart';
+import 'package:lancloud/core/mcp/mcp_server_controller.dart';
 import 'package:lancloud/core/navigation_appearance_settings_state.dart';
 import 'package:lancloud/core/navigation_state.dart';
 import 'package:lancloud/core/search_settings_state.dart';
@@ -33,6 +34,14 @@ import 'package:lancloud/l10n/delegates.dart';
 
 import 'support/transfer_test_support.dart'
     show buildTransferManagerForEnvironment;
+
+/// 固定推进若干帧，避免首页的加载指示器让无关用例在 `pumpAndSettle` 上超时。
+Future<void> _pumpProfileMotion(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 2));
+  // PageTransitionSwitcher 在动画完成后下一帧才卸载退场内容。
+  await tester.pump();
+}
 
 Widget _rootShellHost(
   AppEnvironment environment,
@@ -61,6 +70,7 @@ Widget _rootShellHost(
     ),
     navigationStateProvider.overrideWithValue(environment.navigation),
     searchSettingsStateProvider.overrideWithValue(environment.searchSettings),
+    mcpServerControllerProvider.overrideWithValue(environment.mcpServer),
   ],
   child: MaterialApp(
     localizationsDelegates: appLocalizationsDelegates,
@@ -686,6 +696,163 @@ void main() {
     );
     await tester.tap(find.byTooltip('退出多选'));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('「我的」窄屏进入类别后变宽进入双栏，再缩窄仍停留在原类别', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final environment = AppEnvironment();
+    addTearDown(environment.dispose);
+    environment.runtimeState.ready.value = true;
+    environment.accountState.store.accounts.add(
+      Account(uid: '100002', cookie: 'c', nickname: '示例'),
+    );
+    environment.accountState.store.activeUid = '100002';
+    final transfers = buildTransferManagerForEnvironment(environment);
+    addTearDown(transfers.dispose);
+
+    await tester.pumpWidget(_rootShellHost(environment, transfers));
+    // 首页加载态可能持续调度帧；这里只等外壳首帧可交互，随后直接切到
+    // 「我的」，避免把无关的首页动画算进本用例的等待条件。
+    await tester.pump();
+    await tester.tap(find.text('我的').hitTestable());
+    await _pumpProfileMotion(tester);
+    expect(find.text('首页').hitTestable(), findsOneWidget);
+
+    Finder appBarTitle(String text) =>
+        find.descendant(of: find.byType(AppBar), matching: find.text(text));
+    Finder profileScrolls() => find.descendant(
+      of: find.byType(ProfilePage),
+      matching: find.byType(CustomScrollView),
+    );
+
+    await tester.tap(find.text('传输与连接'));
+    await _pumpProfileMotion(tester);
+    expect(appBarTitle('传输与连接'), findsOneWidget);
+    expect(find.text('下载目录'), findsOneWidget);
+    expect(find.text('网页版'), findsNothing);
+    expect(find.text('首页').hitTestable(), findsNothing);
+    expect(profileScrolls(), findsOneWidget);
+    expect(environment.navigation.profileDetailActive, isTrue);
+
+    // 搜索词属于当前类别路由：跨断点不丢失，也不因单栏分支而被清空。
+    await tester.tap(find.byTooltip('搜索设置项'));
+    await _pumpProfileMotion(tester);
+    await tester.enterText(find.byType(TextField), '下载');
+    await _pumpProfileMotion(tester);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      '下载',
+    );
+
+    // 窄屏打开的类别不是独立的顶层路由：跨过 840dp 后直接投影成左侧选中项。
+    tester.view.physicalSize = const Size(839, 800);
+    await _pumpProfileMotion(tester);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      '下载',
+    );
+    expect(find.text('下载目录'), findsWidgets);
+    expect(find.text('网页版'), findsNothing);
+    expect(profileScrolls(), findsOneWidget);
+    expect(find.byType(NavigationRail), findsOneWidget);
+
+    tester.view.physicalSize = const Size(840, 800);
+    await _pumpProfileMotion(tester);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      '下载',
+    );
+    expect(find.text('下载目录'), findsWidgets);
+    expect(find.text('网页版'), findsNothing);
+    expect(profileScrolls(), findsNWidgets(2));
+    expect(find.byType(NavigationRail), findsOneWidget);
+
+    // 再缩回窄屏仍停在同一类别，不回到「我的」列表；系统返回才回到列表。
+    tester.view.physicalSize = const Size(400, 800);
+    await _pumpProfileMotion(tester);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      '下载',
+    );
+    expect(find.text('下载目录'), findsWidgets);
+    expect(find.text('网页版'), findsNothing);
+    expect(profileScrolls(), findsOneWidget);
+
+    // 第一次返回退出搜索，第二次才离开类别回到「我的」列表。
+    await tester.binding.handlePopRoute();
+    await _pumpProfileMotion(tester);
+    expect(appBarTitle('传输与连接'), findsOneWidget);
+    expect(find.text('下载目录'), findsOneWidget);
+    expect(find.text('首页').hitTestable(), findsNothing);
+
+    await tester.binding.handlePopRoute();
+    await _pumpProfileMotion(tester);
+    expect(appBarTitle('我的'), findsOneWidget);
+    expect(find.text('网页版'), findsOneWidget);
+    expect(find.text('首页').hitTestable(), findsOneWidget);
+    expect(environment.navigation.profileDetailActive, isFalse);
+  });
+
+  testWidgets('「我的」宽屏进入二级页后缩窄保留层级，返回逐级生效', (tester) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final environment = AppEnvironment();
+    addTearDown(environment.dispose);
+    environment.runtimeState.ready.value = true;
+    environment.accountState.store.accounts.add(
+      Account(uid: '100002', cookie: 'c', nickname: '示例'),
+    );
+    environment.accountState.store.activeUid = '100002';
+    final transfers = buildTransferManagerForEnvironment(environment);
+    addTearDown(transfers.dispose);
+
+    await tester.pumpWidget(_rootShellHost(environment, transfers));
+    await tester.pump();
+    await tester.tap(find.text('我的').hitTestable());
+    await _pumpProfileMotion(tester);
+    await tester.tap(find.text('传输与连接'));
+    await _pumpProfileMotion(tester);
+
+    final advancedTile = find.widgetWithText(ListTile, '高级覆盖项');
+    await tester.ensureVisible(advancedTile);
+    await _pumpProfileMotion(tester);
+    await tester.tap(advancedTile);
+    await _pumpProfileMotion(tester);
+    Finder appBarTitle(String text) =>
+        find.descendant(of: find.byType(AppBar), matching: find.text(text));
+    expect(appBarTitle('高级覆盖项'), findsOneWidget);
+
+    // 宽屏二级页缩成窄屏后，直接显示同一二级页而不是类别页或列表页。
+    tester.view.physicalSize = const Size(400, 800);
+    await _pumpProfileMotion(tester);
+    expect(appBarTitle('高级覆盖项'), findsOneWidget);
+    expect(find.text('网盘接口域名'), findsOneWidget);
+    expect(find.text('传输与连接'), findsNothing);
+
+    // 第一次返回只退到类别层；此时再展宽就恢复双栏并选中该类别。
+    await tester.tap(find.byTooltip('返回'));
+    await _pumpProfileMotion(tester);
+    expect(appBarTitle('传输与连接'), findsOneWidget);
+    expect(find.text('下载目录'), findsOneWidget);
+    expect(find.text('正常情况下不宜更改这些选项，否则可能导致相关功能故障'), findsNothing);
+
+    tester.view.physicalSize = const Size(1200, 800);
+    await _pumpProfileMotion(tester);
+    final profileScrolls = find.descendant(
+      of: find.byType(ProfilePage),
+      matching: find.byType(CustomScrollView),
+    );
+    expect(profileScrolls, findsNWidgets(2));
+    expect(find.text('下载目录'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('返回'));
+    await _pumpProfileMotion(tester);
+    expect(appBarTitle('账号管理'), findsOneWidget);
+    expect(find.text('切换'), findsOneWidget);
+    expect(environment.navigation.profileDetailActive, isFalse);
   });
 
   testWidgets('外壳 + 小屏底栏：留白 = 底栏总高度（含系统导航栏）', (tester) async {

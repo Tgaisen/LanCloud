@@ -32,6 +32,23 @@ void main() {
     expect(state.activeTab.value, 0);
   });
 
+  test('NavigationState 只在「我的」详情层切换时通知外壳', () {
+    final state = NavigationState();
+    addTearDown(state.dispose);
+    var changes = 0;
+    state.addListener(() => changes += 1);
+
+    expect(state.profileDetailActive, isFalse);
+    state.setProfileDetailActive(true);
+    state.setProfileDetailActive(true);
+    expect(state.profileDetailActive, isTrue);
+    expect(changes, 1);
+
+    state.setProfileDetailActive(false);
+    expect(state.profileDetailActive, isFalse);
+    expect(changes, 2);
+  });
+
   test('navigationStateProvider 可以被入口共享实例覆盖', () {
     final navigation = NavigationState();
     final container = ProviderContainer(
