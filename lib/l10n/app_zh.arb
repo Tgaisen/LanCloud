@@ -2021,7 +2021,7 @@
   "mcpNoCalls": "本次运行还没有工具调用",
   "mcpCallSuccess": "成功",
   "mcpCallFailed": "失败",
-  "mcpHistoryHint": "调用记录只保存在本次运行中，不记录参数、文件名或文件内容",
+  "mcpHistoryHint": "仅显示本次运行中的调用记录",
   "mcpRetry": "重试启动",
   "mcpNotificationTitle": "MCP 操作待确认",
   "mcpPlanNotificationBody": "{count} 项写入操作等待确认，请在 10 分钟内打开应用处理",

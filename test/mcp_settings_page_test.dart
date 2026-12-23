@@ -177,6 +177,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(EmptyHint), findsOneWidget);
     expect(find.text('本次运行还没有工具调用'), findsOneWidget);
+    expect(find.text('仅显示本次运行中的调用记录'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(MeasuredSheet),
+        matching: find.byType(InfoHintCard),
+      ),
+      findsNothing,
+    );
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
@@ -502,17 +510,36 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('工具列表底部弹窗在顶部继续下滑可关闭', (tester) async {
+  testWidgets('MCP 工具列表与调用记录底部弹窗在顶部继续下滑可关闭', (tester) async {
     final gateway = FakeMcpDriveGateway();
     final reads = McpDriveService(gateway);
     final writes = McpDriveWriteService(gateway: gateway, reads: reads);
     final sensitive = McpSensitiveAccessService(gateway: gateway, reads: reads);
+    late FakeMcpHost host;
     final controller = McpServerController(
       drive: reads,
       writes: writes,
       sensitive: sensitive,
       preferences: MemoryMcpPreferencesStore(port: 19001),
       tokens: MemoryMcpTokenStore(),
+      hostFactory:
+          ({
+            required port,
+            required token,
+            required drive,
+            required writes,
+            required sensitive,
+            required access,
+            required language,
+            required onCall,
+          }) {
+            host = FakeMcpHost(
+              requestedPort: port,
+              token: token,
+              onCall: onCall,
+            );
+            return host;
+          },
     );
     addTearDown(controller.dispose);
     addTearDown(writes.dispose);
@@ -521,6 +548,10 @@ void main() {
     tester.view.physicalSize = const Size(360, 800);
     addTearDown(tester.view.reset);
     await controller.restore();
+    await controller.setEnabled(true);
+    host.onCall(
+      const McpToolInvocation(toolName: 'list_accounts', succeeded: true),
+    );
     await tester.pumpWidget(
       ProviderScope(
         overrides: [mcpServerControllerProvider.overrideWithValue(controller)],
@@ -531,9 +562,22 @@ void main() {
           home: Scaffold(
             body: Builder(
               builder: (context) => Center(
-                child: ElevatedButton(
-                  onPressed: () => showMcpToolListSheet(context),
-                  child: const Text('打开工具列表'),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ElevatedButton(
+                      onPressed: () => showMcpToolListSheet(context),
+                      child: const Text('打开工具列表'),
+                    ),
+                    const SizedBox(height: 8),
+                    ElevatedButton(
+                      onPressed: () => showMcpCallHistorySheet(
+                        context,
+                        hasHistory: controller.history.isNotEmpty,
+                      ),
+                      child: const Text('打开调用记录'),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -558,6 +602,34 @@ void main() {
 
     expect(find.byType(MeasuredSheet), findsNothing);
     expect(find.text('打开工具列表'), findsOneWidget);
+
+    await tester.tap(find.text('打开调用记录'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SheetNestedScrollView), findsOneWidget);
+    expect(find.text('仅显示本次运行中的调用记录'), findsOneWidget);
+    expect(find.byType(InfoHintCard), findsOneWidget);
+    expect(find.text('list_accounts'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.byType(InfoHintCard)).dy,
+      lessThan(tester.getTopLeft(find.text('list_accounts')).dy),
+    );
+    expect(
+      tester.widget<SheetListGroup>(find.byType(SheetListGroup)).margin,
+      SheetListGroup.endMargin,
+    );
+
+    final historyGesture = await tester.startGesture(
+      tester.getCenter(find.byType(MeasuredSheet)),
+    );
+    for (var i = 0; i < 20; i++) {
+      await historyGesture.moveBy(const Offset(0, 20));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await historyGesture.up();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(MeasuredSheet), findsNothing);
+    expect(find.text('打开调用记录'), findsOneWidget);
   });
 
   testWidgets('Android 设置页展示局域网开关、通知权限与前台服务错误', (tester) async {

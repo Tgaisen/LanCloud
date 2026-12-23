@@ -3482,7 +3482,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpCallFailed => '失败';
 
   @override
-  String get mcpHistoryHint => '调用记录只保存在本次运行中，不记录参数、文件名或文件内容';
+  String get mcpHistoryHint => '仅显示本次运行中的调用记录';
 
   @override
   String get mcpRetry => '重试启动';
