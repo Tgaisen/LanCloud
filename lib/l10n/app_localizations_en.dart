@@ -273,7 +273,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cookiePrivacy =>
-      'The cookie is stored only on this device (encrypted system storage) and is never uploaded to any third-party server.';
+      'The cookie is stored only on this device (encrypted system storage) and is never uploaded to any third-party server';
 
   @override
   String get pleasePasteCookie => 'Paste your cookie first';
@@ -297,7 +297,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get webLoginGuide =>
-      'Log in with your LanZou Cloud account and complete the slider check if prompted. The account is saved automatically once you reach the drive page.';
+      'Log in with your LanZou Cloud account and complete the slider check if prompted. The account is saved automatically once you reach the drive page';
 
   @override
   String get noLoginDetected =>
@@ -389,7 +389,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String removeAccountMessage(String uid) {
-    return 'This removes account $uid and its login info from this device. Files in the cloud are unaffected.';
+    return 'This removes account $uid and its login info from this device. Files in the cloud are unaffected';
   }
 
   @override
@@ -3008,7 +3008,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restoreConfirmMessage =>
-      'Content in the backup overwrites the matching data on this device; anything not in the backup is left untouched, and your sign-in is kept.';
+      'Content in the backup overwrites the matching data on this device, your sign-in is kept.';
 
   @override
   String get restoreKeepFavorites => 'Keep current favorites';
@@ -3673,11 +3673,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpShareLinkApprovalWarning =>
-      'If approved, the public share link and extraction code for this item will be handed to the requesting MCP client.';
+      'If approved, the public share link and extraction code for this item will be handed to the requesting MCP client';
 
   @override
   String get mcpDownloadLinkApprovalWarning =>
-      'If approved, a temporary direct download link for this file will be handed to the requesting MCP client. The link is short-lived and can download the file directly; LanCloud will not store it.';
+      'If approved, a temporary direct download link for this file will be handed to the requesting MCP client';
 
   @override
   String get mcpSensitiveShareLinkAction => 'Read share link';

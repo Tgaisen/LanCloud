@@ -554,7 +554,7 @@ abstract class AppLocalizations {
   /// No description provided for @cookiePrivacy.
   ///
   /// In zh, this message translates to:
-  /// **'Cookie 只保存在本地（系统加密存储），不会上传到任何第三方服务器。'**
+  /// **'Cookie 只保存在本地（系统加密存储），不会上传到任何第三方服务器'**
   String get cookiePrivacy;
 
   /// No description provided for @pleasePasteCookie.
@@ -596,7 +596,7 @@ abstract class AppLocalizations {
   /// No description provided for @webLoginGuide.
   ///
   /// In zh, this message translates to:
-  /// **'请在网页中登录蓝奏云账号；登录完成后会自动跳到网盘页面，或点按右上角“完成登录”进行手动检测。'**
+  /// **'请在网页中登录蓝奏云账号；登录完成后会自动跳到网盘页面，或点按右上角“完成登录”进行手动检测'**
   String get webLoginGuide;
 
   /// No description provided for @noLoginDetected.
@@ -758,7 +758,7 @@ abstract class AppLocalizations {
   /// No description provided for @removeAccountMessage.
   ///
   /// In zh, this message translates to:
-  /// **'将从本机移除账号 {uid} 及其登录信息，云端文件不受影响。'**
+  /// **'将从本机移除账号 {uid} 及其登录信息，云端文件不受影响'**
   String removeAccountMessage(String uid);
 
   /// No description provided for @clearUsageData.
@@ -914,7 +914,7 @@ abstract class AppLocalizations {
   /// No description provided for @resumeAllPartialFailed.
   ///
   /// In zh, this message translates to:
-  /// **'{count} 个下载任务恢复失败，请稍后重试。'**
+  /// **'{count} 个下载任务恢复失败，请稍后重试'**
   String resumeAllPartialFailed(int count);
 
   /// No description provided for @upload.
@@ -2060,13 +2060,13 @@ abstract class AppLocalizations {
   /// No description provided for @clearDataDeleteAllBody.
   ///
   /// In zh, this message translates to:
-  /// **'将永久删除本机上的账号、设置、收藏、传输记录、运行日志、缓存和系统集成数据。已下载到其他目录的文件不会被删除。清理完成后应用自动退出。'**
+  /// **'将永久删除本机上的账号、设置、收藏、传输记录、运行日志、缓存和系统集成数据，已下载到其他目录的文件不会被删除。清理完成后应用自动退出'**
   String get clearDataDeleteAllBody;
 
   /// No description provided for @clearDataDeleteAllTransferWarning.
   ///
   /// In zh, this message translates to:
-  /// **'当前有正在运行的传输任务。确认后将全部取消。'**
+  /// **'当前有正在运行的传输任务，确认后将全部取消'**
   String get clearDataDeleteAllTransferWarning;
 
   /// No description provided for @clearDataClearingAll.
@@ -2138,13 +2138,13 @@ abstract class AppLocalizations {
   /// No description provided for @clearCacheBody.
   ///
   /// In zh, this message translates to:
-  /// **'当前占用 {size}。将删除临时文件、图片缓存和目录列表缓存，账号、设置与已下载的文件不受影响。'**
+  /// **'当前占用 {size}。将删除临时文件、图片缓存和目录列表缓存，账号、设置与已下载的文件不受影响'**
   String clearCacheBody(String size);
 
   /// No description provided for @clearCacheBodyUnknown.
   ///
   /// In zh, this message translates to:
-  /// **'将删除临时文件、图片缓存和目录列表缓存，账号、设置与已下载的文件不受影响。'**
+  /// **'将删除临时文件、图片缓存和目录列表缓存，账号、设置与已下载的文件不受影响'**
   String get clearCacheBodyUnknown;
 
   /// No description provided for @clean.
@@ -2180,7 +2180,7 @@ abstract class AppLocalizations {
   /// No description provided for @aboutText.
   ///
   /// In zh, this message translates to:
-  /// **'自用的蓝奏云第三方客户端，基于非官方接口实现，请勿传播或用于商业用途。'**
+  /// **'自用的蓝奏云第三方客户端，基于非官方接口实现，请勿传播或用于商业用途'**
   String get aboutText;
 
   /// No description provided for @searchSettings.
@@ -2276,7 +2276,7 @@ abstract class AppLocalizations {
   /// No description provided for @downloadDirHint.
   ///
   /// In zh, this message translates to:
-  /// **'Android 10 及以上默认下载到公共目录 Download/LanCloud，无需存储权限或目录授权；Android 9 及以下受系统限制，默认下载到应用私有目录。'**
+  /// **'Android 10 及以上默认下载到公共目录 Download/LanCloud，无需存储权限或目录授权；Android 9 及以下受系统限制，默认下载到应用私有目录'**
   String get downloadDirHint;
 
   /// No description provided for @safDirPermissionLost.
@@ -4298,7 +4298,7 @@ abstract class AppLocalizations {
   /// No description provided for @cookieRiskMessage.
   ///
   /// In zh, this message translates to:
-  /// **'Cookie 等同于账号登录凭据，任何拿到它的人都能直接登录并操作你的网盘。请勿截图、转发或粘贴到不可信的设备与应用中。'**
+  /// **'Cookie 等同于账号登录凭据，任何拿到它的人都能直接登录并操作你的网盘，请勿截图、转发或粘贴到不可信的设备与应用中'**
   String get cookieRiskMessage;
 
   /// No description provided for @cookieAuthReason.
@@ -4562,7 +4562,7 @@ abstract class AppLocalizations {
   /// No description provided for @startUsingSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'登录账号，或从已有备份恢复应用数据。'**
+  /// **'登录账号，或从已有备份恢复应用数据'**
   String get startUsingSubtitle;
 
   /// No description provided for @agreementConsentPrefix.
@@ -4682,43 +4682,43 @@ abstract class AppLocalizations {
   /// No description provided for @restoreLoginReady.
   ///
   /// In zh, this message translates to:
-  /// **'登录状态有效，可以恢复并登录。'**
+  /// **'登录状态有效，可以恢复并登录'**
   String get restoreLoginReady;
 
   /// No description provided for @restoreNoLoginCookie.
   ///
   /// In zh, this message translates to:
-  /// **'此备份不含登录凭据，恢复后可继续选择登录方式。'**
+  /// **'此备份不含登录凭据，恢复后可继续选择登录方式'**
   String get restoreNoLoginCookie;
 
   /// No description provided for @restoreLoginInvalid.
   ///
   /// In zh, this message translates to:
-  /// **'备份中的登录状态已失效，仍可恢复其他数据。'**
+  /// **'备份中的登录状态已失效，仍可恢复其他数据'**
   String get restoreLoginInvalid;
 
   /// No description provided for @restoreLoginNetwork.
   ///
   /// In zh, this message translates to:
-  /// **'暂时无法连接蓝奏云验证登录状态，可重试或仅恢复数据。'**
+  /// **'暂时无法连接蓝奏云验证登录状态，可重试或仅恢复数据'**
   String get restoreLoginNetwork;
 
   /// No description provided for @restoreLoginServer.
   ///
   /// In zh, this message translates to:
-  /// **'蓝奏云服务暂时异常，可重试或仅恢复数据。'**
+  /// **'蓝奏云服务暂时异常，可重试或仅恢复数据'**
   String get restoreLoginServer;
 
   /// No description provided for @restoreContainsCredentials.
   ///
   /// In zh, this message translates to:
-  /// **'此备份包含账号登录凭据，恢复时会保留本机已有登录态。'**
+  /// **'此备份包含账号登录凭据，恢复时会保留本机已有登录态'**
   String get restoreContainsCredentials;
 
   /// No description provided for @restoreNoCredentials.
   ///
   /// In zh, this message translates to:
-  /// **'此备份不含账号登录凭据，只恢复备份中的数据。'**
+  /// **'此备份不含账号登录凭据，只恢复备份中的数据'**
   String get restoreNoCredentials;
 
   /// No description provided for @restoreAccountsToggle.
@@ -5156,7 +5156,7 @@ abstract class AppLocalizations {
   /// No description provided for @backupUnlockMessage.
   ///
   /// In zh, this message translates to:
-  /// **'请输入创建此备份时设置的备份密码。'**
+  /// **'请输入创建此备份时设置的备份密码'**
   String get backupUnlockMessage;
 
   /// No description provided for @backupUnlockAction.
@@ -5390,7 +5390,7 @@ abstract class AppLocalizations {
   /// No description provided for @secureStorageResetMessage.
   ///
   /// In zh, this message translates to:
-  /// **'系统安全存储当前不可用、被锁定，或旧版数据无法迁移，因此账号和 WebDAV 密码未能加载。收藏、设置和本地文件仍会保留；请解锁系统密钥环并重启应用；如凭据确认已丢失，请重新登录并重新填写 WebDAV 密码。'**
+  /// **'系统安全存储当前不可用、被锁定，或旧版数据无法迁移，因此账号和 WebDAV 密码未能加载。收藏、设置和本地文件仍会保留；请解锁系统密钥环并重启应用；如凭据确认已丢失，请重新登录并重新填写 WebDAV 密码'**
   String get secureStorageResetMessage;
 
   /// No description provided for @lastBackupAt.
@@ -5420,7 +5420,7 @@ abstract class AppLocalizations {
   /// No description provided for @restoreConfirmMessage.
   ///
   /// In zh, this message translates to:
-  /// **'将用备份里的内容覆盖本机对应数据；备份里没有的部分保持不动，账号登录态会保留。'**
+  /// **'将用备份里的内容覆盖本机对应数据，账号登录态会保留'**
   String get restoreConfirmMessage;
 
   /// No description provided for @restoreKeepFavorites.
@@ -5930,7 +5930,7 @@ abstract class AppLocalizations {
   /// No description provided for @a11yFeedbackDialogBody.
   ///
   /// In zh, this message translates to:
-  /// **'如遇到无障碍相关问题，但不便在 GitHub 上反馈，可在此处通过电子邮件反馈。'**
+  /// **'如遇到无障碍相关问题，但不便在 GitHub 上反馈，可在此处通过电子邮件反馈'**
   String get a11yFeedbackDialogBody;
 
   /// No description provided for @feedback.
@@ -6494,7 +6494,7 @@ abstract class AppLocalizations {
   /// No description provided for @mcpHistoryHint.
   ///
   /// In zh, this message translates to:
-  /// **'调用记录只保存在本次运行中，不记录参数、文件名或文件内容。'**
+  /// **'调用记录只保存在本次运行中，不记录参数、文件名或文件内容'**
   String get mcpHistoryHint;
 
   /// No description provided for @mcpRetry.
@@ -6536,13 +6536,13 @@ abstract class AppLocalizations {
   /// No description provided for @mcpShareLinkApprovalWarning.
   ///
   /// In zh, this message translates to:
-  /// **'确认后会把该项目的公开分享链接和提取码交给发起请求的 MCP 客户端。'**
+  /// **'确认后会把该项目的公开分享链接和提取码交给发起请求的 MCP 客户端'**
   String get mcpShareLinkApprovalWarning;
 
   /// No description provided for @mcpDownloadLinkApprovalWarning.
   ///
   /// In zh, this message translates to:
-  /// **'确认后会把该文件的临时下载直链交给发起请求的 MCP 客户端。直链短时有效，可直接下载文件；应用不会保存它。'**
+  /// **'确认后会把该文件的临时下载直链交给发起请求的 MCP 客户端'**
   String get mcpDownloadLinkApprovalWarning;
 
   /// No description provided for @mcpSensitiveShareLinkAction.
@@ -6572,7 +6572,7 @@ abstract class AppLocalizations {
   /// No description provided for @mcpPlanApprovalWarning.
   ///
   /// In zh, this message translates to:
-  /// **'确认后会依次执行以下写入操作。请核对账号、项目名称和目标位置'**
+  /// **'确认后会依次执行以下写入操作，请核对账号、项目名称和目标位置'**
   String get mcpPlanApprovalWarning;
 
   /// No description provided for @mcpPlanApprove.
@@ -6674,7 +6674,7 @@ abstract class AppLocalizations {
   /// No description provided for @mcpPlanMembershipHint.
   ///
   /// In zh, this message translates to:
-  /// **'重命名文件或关闭提取码需要蓝奏云会员；若账号不支持，对应项目会失败。'**
+  /// **'重命名文件或关闭提取码需要蓝奏云会员；若账号不支持，对应项目会失败'**
   String get mcpPlanMembershipHint;
 
   /// No description provided for @mcpPlanFolderId.

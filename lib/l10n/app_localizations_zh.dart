@@ -259,7 +259,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get saveAndLogin => '保存并登录';
 
   @override
-  String get cookiePrivacy => 'Cookie 只保存在本地（系统加密存储），不会上传到任何第三方服务器。';
+  String get cookiePrivacy => 'Cookie 只保存在本地（系统加密存储），不会上传到任何第三方服务器';
 
   @override
   String get pleasePasteCookie => '请输入 Cookie';
@@ -280,7 +280,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get finishLogin => '完成登录';
 
   @override
-  String get webLoginGuide => '请在网页中登录蓝奏云账号；登录完成后会自动跳到网盘页面，或点按右上角“完成登录”进行手动检测。';
+  String get webLoginGuide => '请在网页中登录蓝奏云账号；登录完成后会自动跳到网盘页面，或点按右上角“完成登录”进行手动检测';
 
   @override
   String get noLoginDetected => '还没有检测到登录状态，请先在网页完成登录';
@@ -367,7 +367,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String removeAccountMessage(String uid) {
-    return '将从本机移除账号 $uid 及其登录信息，云端文件不受影响。';
+    return '将从本机移除账号 $uid 及其登录信息，云端文件不受影响';
   }
 
   @override
@@ -461,7 +461,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String resumeAllPartialFailed(int count) {
-    return '$count 个下载任务恢复失败，请稍后重试。';
+    return '$count 个下载任务恢复失败，请稍后重试';
   }
 
   @override
@@ -1062,10 +1062,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get clearDataDeleteAllBody =>
-      '将永久删除本机上的账号、设置、收藏、传输记录、运行日志、缓存和系统集成数据。已下载到其他目录的文件不会被删除。清理完成后应用自动退出。';
+      '将永久删除本机上的账号、设置、收藏、传输记录、运行日志、缓存和系统集成数据，已下载到其他目录的文件不会被删除。清理完成后应用自动退出';
 
   @override
-  String get clearDataDeleteAllTransferWarning => '当前有正在运行的传输任务。确认后将全部取消。';
+  String get clearDataDeleteAllTransferWarning => '当前有正在运行的传输任务，确认后将全部取消';
 
   @override
   String get clearDataClearingAll => '正在清理所有数据…';
@@ -1102,11 +1102,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String clearCacheBody(String size) {
-    return '当前占用 $size。将删除临时文件、图片缓存和目录列表缓存，账号、设置与已下载的文件不受影响。';
+    return '当前占用 $size。将删除临时文件、图片缓存和目录列表缓存，账号、设置与已下载的文件不受影响';
   }
 
   @override
-  String get clearCacheBodyUnknown => '将删除临时文件、图片缓存和目录列表缓存，账号、设置与已下载的文件不受影响。';
+  String get clearCacheBodyUnknown => '将删除临时文件、图片缓存和目录列表缓存，账号、设置与已下载的文件不受影响';
 
   @override
   String get clean => '清理';
@@ -1126,7 +1126,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aboutKeywords => '版本 关于 开源 协议';
 
   @override
-  String get aboutText => '自用的蓝奏云第三方客户端，基于非官方接口实现，请勿传播或用于商业用途。';
+  String get aboutText => '自用的蓝奏云第三方客户端，基于非官方接口实现，请勿传播或用于商业用途';
 
   @override
   String get searchSettings => '搜索设置项';
@@ -1185,7 +1185,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get downloadDirHint =>
-      'Android 10 及以上默认下载到公共目录 Download/LanCloud，无需存储权限或目录授权；Android 9 及以下受系统限制，默认下载到应用私有目录。';
+      'Android 10 及以上默认下载到公共目录 Download/LanCloud，无需存储权限或目录授权；Android 9 及以下受系统限制，默认下载到应用私有目录';
 
   @override
   String get safDirPermissionLost => '下载目录授权已失效，请在设置里重新选择下载目录';
@@ -2303,7 +2303,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cookieRiskMessage =>
-      'Cookie 等同于账号登录凭据，任何拿到它的人都能直接登录并操作你的网盘。请勿截图、转发或粘贴到不可信的设备与应用中。';
+      'Cookie 等同于账号登录凭据，任何拿到它的人都能直接登录并操作你的网盘，请勿截图、转发或粘贴到不可信的设备与应用中';
 
   @override
   String get cookieAuthReason => '此操作需要验证身份';
@@ -2437,7 +2437,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get startUsingTitle => '开始使用';
 
   @override
-  String get startUsingSubtitle => '登录账号，或从已有备份恢复应用数据。';
+  String get startUsingSubtitle => '登录账号，或从已有备份恢复应用数据';
 
   @override
   String get agreementConsentPrefix => '我已阅读并同意';
@@ -2505,25 +2505,25 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get restoreLoginReady => '登录状态有效，可以恢复并登录。';
+  String get restoreLoginReady => '登录状态有效，可以恢复并登录';
 
   @override
-  String get restoreNoLoginCookie => '此备份不含登录凭据，恢复后可继续选择登录方式。';
+  String get restoreNoLoginCookie => '此备份不含登录凭据，恢复后可继续选择登录方式';
 
   @override
-  String get restoreLoginInvalid => '备份中的登录状态已失效，仍可恢复其他数据。';
+  String get restoreLoginInvalid => '备份中的登录状态已失效，仍可恢复其他数据';
 
   @override
-  String get restoreLoginNetwork => '暂时无法连接蓝奏云验证登录状态，可重试或仅恢复数据。';
+  String get restoreLoginNetwork => '暂时无法连接蓝奏云验证登录状态，可重试或仅恢复数据';
 
   @override
-  String get restoreLoginServer => '蓝奏云服务暂时异常，可重试或仅恢复数据。';
+  String get restoreLoginServer => '蓝奏云服务暂时异常，可重试或仅恢复数据';
 
   @override
-  String get restoreContainsCredentials => '此备份包含账号登录凭据，恢复时会保留本机已有登录态。';
+  String get restoreContainsCredentials => '此备份包含账号登录凭据，恢复时会保留本机已有登录态';
 
   @override
-  String get restoreNoCredentials => '此备份不含账号登录凭据，只恢复备份中的数据。';
+  String get restoreNoCredentials => '此备份不含账号登录凭据，只恢复备份中的数据';
 
   @override
   String get restoreAccountsToggle => '同时恢复账号凭据';
@@ -2746,7 +2746,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backupUnlockTitle => '解锁加密备份';
 
   @override
-  String get backupUnlockMessage => '请输入创建此备份时设置的备份密码。';
+  String get backupUnlockMessage => '请输入创建此备份时设置的备份密码';
 
   @override
   String get backupUnlockAction => '解锁';
@@ -2866,7 +2866,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get secureStorageResetMessage =>
-      '系统安全存储当前不可用、被锁定，或旧版数据无法迁移，因此账号和 WebDAV 密码未能加载。收藏、设置和本地文件仍会保留；请解锁系统密钥环并重启应用；如凭据确认已丢失，请重新登录并重新填写 WebDAV 密码。';
+      '系统安全存储当前不可用、被锁定，或旧版数据无法迁移，因此账号和 WebDAV 密码未能加载。收藏、设置和本地文件仍会保留；请解锁系统密钥环并重启应用；如凭据确认已丢失，请重新登录并重新填写 WebDAV 密码';
 
   @override
   String lastBackupAt(String time) {
@@ -2885,7 +2885,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get restoreConfirmTitle => '从备份恢复？';
 
   @override
-  String get restoreConfirmMessage => '将用备份里的内容覆盖本机对应数据；备份里没有的部分保持不动，账号登录态会保留。';
+  String get restoreConfirmMessage => '将用备份里的内容覆盖本机对应数据，账号登录态会保留';
 
   @override
   String get restoreKeepFavorites => '保留原收藏夹内容';
@@ -3182,7 +3182,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get a11yFeedbackDialogBody =>
-      '如遇到无障碍相关问题，但不便在 GitHub 上反馈，可在此处通过电子邮件反馈。';
+      '如遇到无障碍相关问题，但不便在 GitHub 上反馈，可在此处通过电子邮件反馈';
 
   @override
   String get feedback => '反馈';
@@ -3482,7 +3482,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpCallFailed => '失败';
 
   @override
-  String get mcpHistoryHint => '调用记录只保存在本次运行中，不记录参数、文件名或文件内容。';
+  String get mcpHistoryHint => '调用记录只保存在本次运行中，不记录参数、文件名或文件内容';
 
   @override
   String get mcpRetry => '重试启动';
@@ -3506,11 +3506,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mcpShareLinkApprovalWarning =>
-      '确认后会把该项目的公开分享链接和提取码交给发起请求的 MCP 客户端。';
+      '确认后会把该项目的公开分享链接和提取码交给发起请求的 MCP 客户端';
 
   @override
-  String get mcpDownloadLinkApprovalWarning =>
-      '确认后会把该文件的临时下载直链交给发起请求的 MCP 客户端。直链短时有效，可直接下载文件；应用不会保存它。';
+  String get mcpDownloadLinkApprovalWarning => '确认后会把该文件的临时下载直链交给发起请求的 MCP 客户端';
 
   @override
   String get mcpSensitiveShareLinkAction => '读取分享链接';
@@ -3527,7 +3526,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get mcpPlanApprovalWarning => '确认后会依次执行以下写入操作。请核对账号、项目名称和目标位置';
+  String get mcpPlanApprovalWarning => '确认后会依次执行以下写入操作，请核对账号、项目名称和目标位置';
 
   @override
   String get mcpPlanApprove => '确认执行';
@@ -3600,7 +3599,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpPlanEmptyDescription => '（空）';
 
   @override
-  String get mcpPlanMembershipHint => '重命名文件或关闭提取码需要蓝奏云会员；若账号不支持，对应项目会失败。';
+  String get mcpPlanMembershipHint => '重命名文件或关闭提取码需要蓝奏云会员；若账号不支持，对应项目会失败';
 
   @override
   String mcpPlanFolderId(String id) {
