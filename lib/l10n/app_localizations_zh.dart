@@ -3253,6 +3253,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpEndpointUnavailable => '启动服务后显示';
 
   @override
+  String mcpEndpointCount(int count) {
+    return '$count 个地址';
+  }
+
+  @override
   String get mcpEndpointLocal => '本机';
 
   @override
@@ -3304,7 +3309,37 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpWriteAccess => '网盘写入操作';
 
   @override
-  String get mcpWriteAccessSupportingText => '允许创建网盘写入请求，包括创建文件夹、重命名、移动文件及修改简介';
+  String get mcpWriteAccessSupportingText =>
+      '允许创建网盘写入请求，包括新建/重命名文件夹、重命名/移动文件、修改简介及访问密码';
+
+  @override
+  String get mcpAllowedWriteOperations => '允许的写入操作';
+
+  @override
+  String mcpAllowedWriteOperationCount(int count) {
+    return '$count 个操作';
+  }
+
+  @override
+  String get mcpWriteOperationCreateFolder => '新建文件夹';
+
+  @override
+  String get mcpWriteOperationRenameFolder => '重命名文件夹';
+
+  @override
+  String get mcpWriteOperationRenameFile => '重命名文件';
+
+  @override
+  String get mcpWriteOperationMoveFile => '移动文件';
+
+  @override
+  String get mcpWriteOperationUpdateFileDescription => '修改文件简介';
+
+  @override
+  String get mcpWriteOperationUpdateFolderDescription => '修改文件夹简介';
+
+  @override
+  String get mcpWriteOperationUpdateItemPassword => '修改访问密码（提取码）';
 
   @override
   String get mcpShareLinkAccess => '读取网盘分享链接';
@@ -3322,7 +3357,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpAccessAllowed => '允许';
 
   @override
-  String get mcpWriteAccessAllowedWarning => 'MCP 客户端将能不受限制地修改网盘内容，无需再次确认';
+  String get mcpWriteAccessAllowedWarning =>
+      'MCP 客户端将能在已允许的写入操作范围内修改网盘内容，无需再次确认';
 
   @override
   String get mcpShareLinkAccessAllowedWarning =>
@@ -3543,6 +3579,24 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String mcpPlanUpdateFilePassword(String path) {
+    return '修改文件“$path”的访问密码';
+  }
+
+  @override
+  String mcpPlanUpdateFolderPassword(String path) {
+    return '修改文件夹“$path”的访问密码';
+  }
+
+  @override
+  String mcpPlanSetPassword(String password) {
+    return '新提取码：$password';
+  }
+
+  @override
+  String get mcpPlanClearPassword => '关闭访问密码（清空提取码）';
+
+  @override
   String mcpPlanOldDescription(String description) {
     return '原简介：$description';
   }
@@ -3651,11 +3705,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mcpToolDescPrepareDrivePlan =>
-      '校验创建文件夹、重命名、移动文件或修改文件/文件夹简介的意图并生成一次性网盘写入请求。此工具不修改网盘，但会立即在蓝云界面弹出确认请求；同一时间只能有一个未结束的写入请求。';
+      '校验创建文件夹、重命名、移动文件、修改文件/文件夹简介或访问密码的意图并生成一次性网盘写入请求。此工具不修改网盘，但会立即在蓝云界面弹出确认请求；同一时间只能有一个未结束的写入请求。';
 
   @override
   String get mcpToolDescPrepareDrivePlanNoConfirmation =>
-      '校验创建文件夹、重命名、移动文件或修改文件/文件夹简介的意图并生成一次性网盘写入请求。此工具不修改网盘；当前未开启二次确认，写入请求会直接进入可执行状态，并需另行调用 apply_drive_request。同一时间只能有一个未结束的写入请求。';
+      '校验创建文件夹、重命名、移动文件、修改文件/文件夹简介或访问密码的意图并生成一次性网盘写入请求。此工具不修改网盘；当前未开启二次确认，写入请求会直接进入可执行状态，并需另行调用 apply_drive_request。同一时间只能有一个未结束的写入请求。';
 
   @override
   String get mcpToolTitleGetDrivePlan => '查看网盘写入请求状态';
@@ -3724,6 +3778,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpArgSharePassword => '分享提取码；不需要时省略';
 
   @override
+  String get mcpArgItemPassword =>
+      '新的访问密码（提取码）；文件 2-6 位、文件夹 2-12 位；空字符串表示关闭提取码';
+
+  @override
   String get mcpArgApprovalRequestId => '已确认敏感请求的 request_id；首次申请时省略';
 
   @override
@@ -3746,6 +3804,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mcpErrorInvalidArguments => '参数无效，请检查字段、类型和取值范围。';
+
+  @override
+  String get mcpErrorWriteOperationNotAllowed => '该写入操作未在蓝云中允许。';
 
   @override
   String get mcpErrorItemNotFound => '在指定文件夹中找不到该项目；它可能已被移动或删除。';
@@ -3804,6 +3865,9 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get mcpErrorFileDescriptionCannotBeEmpty =>
       '蓝奏云不支持清空已设置的文件简介，请填写非空简介；文件夹简介可以置空。';
+
+  @override
+  String get mcpErrorPasswordUpdateFailed => '无法修改访问密码，请确认账号支持该操作并稍后重试。';
 
   @override
   String get mcpErrorUpstreamFailed => '蓝奏云拒绝了该操作，请稍后在蓝云中检查结果。';

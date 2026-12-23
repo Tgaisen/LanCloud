@@ -316,6 +316,7 @@ IconData _actionIcon(McpDriveChangeKind kind) => switch (kind) {
   McpDriveChangeKind.moveFile => Icons.drive_file_move_outline,
   McpDriveChangeKind.updateFileDescription ||
   McpDriveChangeKind.updateFolderDescription => Icons.description_outlined,
+  McpDriveChangeKind.updateItemPassword => Icons.password,
 };
 
 ({String title, String details}) _actionDescription(
@@ -349,6 +350,14 @@ IconData _actionIcon(McpDriveChangeKind kind) => switch (kind) {
       ),
       l10n.mcpPlanNewDescription(_descriptionLabel(l10n, action.description)),
     ].join('\n'),
+    McpDriveChangeKind.updateItemPassword => [
+      action.itemKind == McpDriveItemKind.file
+          ? l10n.mcpPlanFileId(_shortId(action.itemId!))
+          : l10n.mcpPlanFolderId(_shortId(action.itemId!)),
+      action.password!.isEmpty
+          ? l10n.mcpPlanClearPassword
+          : l10n.mcpPlanSetPassword(action.password!),
+    ].join('\n'),
   };
   final title = switch (action.kind) {
     McpDriveChangeKind.createFolder => l10n.mcpPlanCreateFolder(
@@ -376,6 +385,14 @@ IconData _actionIcon(McpDriveChangeKind kind) => switch (kind) {
       l10n.mcpPlanUpdateFolderDescription(
         _itemPathLabel(l10n, action.parentPath, action.currentName!),
       ),
+    McpDriveChangeKind.updateItemPassword =>
+      action.itemKind == McpDriveItemKind.file
+          ? l10n.mcpPlanUpdateFilePassword(
+              _itemPathLabel(l10n, action.parentPath, action.currentName!),
+            )
+          : l10n.mcpPlanUpdateFolderPassword(
+              _itemPathLabel(l10n, action.parentPath, action.currentName!),
+            ),
   };
   return (title: title, details: details);
 }

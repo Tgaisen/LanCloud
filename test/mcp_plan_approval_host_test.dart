@@ -144,6 +144,25 @@ void main() {
     final result = await writes.apply(approved.id);
     expect(result.plan.status, McpDrivePlanStatus.completed);
     expect(gateway.mutations, ['moveFile', '330094342:3677350']);
+
+    final passwordPlan = await writes.prepare(
+      actions: const [
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.updateItemPassword,
+          parentId: '-1',
+          itemId: '330094342',
+          itemKind: McpDriveItemKind.file,
+          password: 'a1b2',
+        ),
+      ],
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('修改文件“根目录/SHA256SUMS.txt”的访问密码'), findsOneWidget);
+    expect(find.text('文件 ID：…094342\n新提取码：a1b2'), findsOneWidget);
+    await tester.tap(find.text('拒绝'));
+    await tester.pumpAndSettle();
+    expect(writes.getPlan(passwordPlan.id).status, McpDrivePlanStatus.rejected);
+    expect(gateway.mutations, ['moveFile', '330094342:3677350']);
   });
 
   testWidgets('MCP 敏感读取也在应用内确认并通知', (tester) async {

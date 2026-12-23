@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../core/mcp/mcp_access_mode.dart';
+import '../core/mcp/mcp_drive_write_service.dart';
 import '../core/mcp/mcp_network.dart';
 import '../core/mcp/mcp_server_controller.dart';
 import '../l10n/l10n.dart';
@@ -32,6 +33,15 @@ List<_McpEndpointOption> _orderedMcpEndpoints(Iterable<String> endpoints) {
 
 String _mcpEndpointTypeLabel(AppLocalizations l10n, bool isLocal) =>
     isLocal ? l10n.mcpEndpointLocal : l10n.mcpEndpointLan;
+
+String _mcpEndpointSubtitle(
+  AppLocalizations l10n,
+  List<_McpEndpointOption> endpoints,
+) {
+  if (endpoints.isEmpty) return l10n.mcpEndpointUnavailable;
+  if (endpoints.length == 1) return endpoints.single.address;
+  return l10n.mcpEndpointCount(endpoints.length);
+}
 
 Future<String?> _showMcpEndpointPicker(
   BuildContext context, {
@@ -61,11 +71,10 @@ Future<String?> _showMcpEndpointPicker(
 
 Future<String?> _selectMcpEndpoint(
   BuildContext context,
-  List<_McpEndpointOption> endpoints, {
-  bool showSingle = false,
-}) async {
+  List<_McpEndpointOption> endpoints,
+) async {
   if (endpoints.isEmpty) return null;
-  if (endpoints.length == 1 && !showSingle) return endpoints.single.address;
+  if (endpoints.length == 1) return endpoints.single.address;
   return _showMcpEndpointPicker(context, endpoints: endpoints);
 }
 
@@ -75,6 +84,68 @@ String _accessModeLabel(AppLocalizations l10n, McpAccessMode mode) =>
       McpAccessMode.askEveryTime => l10n.mcpAccessAskEveryTime,
       McpAccessMode.allowed => l10n.mcpAccessAllowed,
     };
+
+String _writeOperationLabel(AppLocalizations l10n, McpDriveChangeKind kind) =>
+    switch (kind) {
+      McpDriveChangeKind.createFolder => l10n.mcpWriteOperationCreateFolder,
+      McpDriveChangeKind.renameFolder => l10n.mcpWriteOperationRenameFolder,
+      McpDriveChangeKind.renameFile => l10n.mcpWriteOperationRenameFile,
+      McpDriveChangeKind.moveFile => l10n.mcpWriteOperationMoveFile,
+      McpDriveChangeKind.updateFileDescription =>
+        l10n.mcpWriteOperationUpdateFileDescription,
+      McpDriveChangeKind.updateFolderDescription =>
+        l10n.mcpWriteOperationUpdateFolderDescription,
+      McpDriveChangeKind.updateItemPassword =>
+        l10n.mcpWriteOperationUpdateItemPassword,
+    };
+
+Future<Set<McpDriveChangeKind>?> showMcpAllowedWriteOperationsDialog(
+  BuildContext context, {
+  required Set<McpDriveChangeKind> selected,
+}) {
+  final draft = Set<McpDriveChangeKind>.of(selected);
+  return showDialog<Set<McpDriveChangeKind>>(
+    context: context,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (dialogContext, setDialogState) {
+        final l10n = dialogContext.l10n;
+        return AlertDialog(
+          title: Text(l10n.mcpAllowedWriteOperations),
+          contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+          content: SingleChildScrollView(
+            child: DialogListGroup(
+              children: [
+                for (final kind in McpDriveChangeKind.values)
+                  M3ePickTile(
+                    label: _writeOperationLabel(l10n, kind),
+                    selected: draft.contains(kind),
+                    singleSelect: false,
+                    onTap: () => setDialogState(() {
+                      if (!draft.remove(kind)) draft.add(kind);
+                    }),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: draft.isEmpty
+                  ? null
+                  : () =>
+                        Navigator.of(dialogContext)
+                            .pop(Set<McpDriveChangeKind>.unmodifiable(draft)),
+              child: Text(l10n.confirm),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+}
 
 Future<McpAccessMode?> _showMcpAccessModePicker(
   BuildContext context, {
@@ -290,9 +361,12 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
       builder: (context, _) {
         final l10n = context.l10n;
         final endpoints = _orderedMcpEndpoints(controller.endpoints);
+        final endpointSubtitle = _mcpEndpointSubtitle(l10n, endpoints);
         final token = controller.token;
         final isError = controller.status == McpServerStatus.error;
         final canEditStopped = controller.canEditStoppedSettings;
+        final canEditAllowedWriteOperations =
+            canEditStopped && controller.writeMode != McpAccessMode.forbidden;
         final historyCount = controller.history.length;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -322,6 +396,7 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
                 ListTile(
                   leading: const Icon(Icons.link),
                   title: Text(l10n.mcpEndpoint),
+                  subtitle: Text(endpointSubtitle),
                   enabled: endpoints.isNotEmpty,
                   onTap: endpoints.isEmpty
                       ? null
@@ -436,6 +511,19 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
                       ? () => unawaited(
                           _pickAccessMode(controller, _AccessModeTarget.write),
                         )
+                      : null,
+                ),
+                ListTile(
+                  leading: const Icon(Icons.checklist),
+                  title: Text(l10n.mcpAllowedWriteOperations),
+                  subtitle: Text(
+                    l10n.mcpAllowedWriteOperationCount(
+                      controller.allowedWriteOperations.length,
+                    ),
+                  ),
+                  enabled: canEditAllowedWriteOperations,
+                  onTap: canEditAllowedWriteOperations
+                      ? () => unawaited(_editAllowedWriteOperations(controller))
                       : null,
                 ),
                 ListTile(
@@ -555,6 +643,18 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
     if (port != null) await controller.setPort(port);
   }
 
+  Future<void> _editAllowedWriteOperations(
+    McpServerController controller,
+  ) async {
+    final selected = await showMcpAllowedWriteOperationsDialog(
+      context,
+      selected: controller.allowedWriteOperations,
+    );
+    if (selected != null) {
+      await controller.setAllowedWriteOperations(selected);
+    }
+  }
+
   Future<void> _rotateToken(McpServerController controller) async {
     final confirmed = await showMcpRotateTokenDialog(context);
     if (confirmed) await controller.rotateToken();
@@ -565,11 +665,7 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
     List<_McpEndpointOption> endpoints,
     String successMessage,
   ) async {
-    final endpoint = await _selectMcpEndpoint(
-      context,
-      endpoints,
-      showSingle: true,
-    );
+    final endpoint = await _selectMcpEndpoint(context, endpoints);
     if (endpoint == null || !context.mounted) return;
     await _copy(context, endpoint, successMessage);
   }
@@ -701,6 +797,8 @@ class _McpToolListSheet extends ConsumerWidget {
         final writeMode = controller.writeMode;
         final allAuthorized =
             writeMode != McpAccessMode.forbidden &&
+            controller.allowedWriteOperations.length ==
+                allMcpDriveChangeKinds.length &&
             controller.shareLinkMode != McpAccessMode.forbidden &&
             controller.downloadLinkMode != McpAccessMode.forbidden;
         final hint = allAuthorized ? null : l10n.mcpToolListPartialHint;

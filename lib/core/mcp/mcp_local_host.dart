@@ -20,6 +20,7 @@ final class McpAccessPolicy {
     this.allowLanAccess = false,
     this.lanAddresses = const [],
     this.writeMode = McpAccessMode.forbidden,
+    this.allowedWriteOperations = allMcpDriveChangeKinds,
     this.shareLinkMode = McpAccessMode.forbidden,
     this.downloadLinkMode = McpAccessMode.forbidden,
   });
@@ -27,6 +28,7 @@ final class McpAccessPolicy {
   final bool allowLanAccess;
   final List<String> lanAddresses;
   final McpAccessMode writeMode;
+  final Set<McpDriveChangeKind> allowedWriteOperations;
   final McpAccessMode shareLinkMode;
   final McpAccessMode downloadLinkMode;
 }

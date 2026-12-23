@@ -3400,6 +3400,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mcpEndpointUnavailable => 'Shown after the service starts';
 
   @override
+  String mcpEndpointCount(int count) {
+    return '$count addresses';
+  }
+
+  @override
   String get mcpEndpointLocal => 'Local';
 
   @override
@@ -3454,7 +3459,39 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpWriteAccessSupportingText =>
-      'Allows creating drive write requests, including creating folders, renaming, moving files, and updating descriptions';
+      'Allows creating drive write requests, including creating or renaming folders, renaming or moving files, and updating descriptions or access passwords';
+
+  @override
+  String get mcpAllowedWriteOperations => 'Allowed write operations';
+
+  @override
+  String mcpAllowedWriteOperationCount(int count) {
+    return '$count operations';
+  }
+
+  @override
+  String get mcpWriteOperationCreateFolder => 'Create folder';
+
+  @override
+  String get mcpWriteOperationRenameFolder => 'Rename folder';
+
+  @override
+  String get mcpWriteOperationRenameFile => 'Rename file';
+
+  @override
+  String get mcpWriteOperationMoveFile => 'Move file';
+
+  @override
+  String get mcpWriteOperationUpdateFileDescription =>
+      'Update file description';
+
+  @override
+  String get mcpWriteOperationUpdateFolderDescription =>
+      'Update folder description';
+
+  @override
+  String get mcpWriteOperationUpdateItemPassword =>
+      'Update access password (extraction code)';
 
   @override
   String get mcpShareLinkAccess => 'Read drive share links';
@@ -3473,7 +3510,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpWriteAccessAllowedWarning =>
-      'The MCP client will be able to modify drive contents without restrictions and without asking again';
+      'The MCP client will be able to modify drive contents within the allowed write operations without asking again';
 
   @override
   String get mcpShareLinkAccessAllowedWarning =>
@@ -3710,6 +3747,25 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String mcpPlanUpdateFilePassword(String path) {
+    return 'Update the access password of file “$path”';
+  }
+
+  @override
+  String mcpPlanUpdateFolderPassword(String path) {
+    return 'Update the access password of folder “$path”';
+  }
+
+  @override
+  String mcpPlanSetPassword(String password) {
+    return 'New extraction code: $password';
+  }
+
+  @override
+  String get mcpPlanClearPassword =>
+      'Disable access password (clear extraction code)';
+
+  @override
   String mcpPlanOldDescription(String description) {
     return 'Previous description: $description';
   }
@@ -3822,11 +3878,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpToolDescPrepareDrivePlan =>
-      'Validate create-folder, rename, move-file, or file/folder description-update intents and create a one-use drive write request. This tool does not modify the drive, but immediately raises a confirmation request in LanCloud. Only one unfinished write request is allowed.';
+      'Validate create-folder, rename, move-file, description-update, or access-password-update intents and create a one-use drive write request. This tool does not modify the drive, but immediately raises a confirmation request in LanCloud. Only one unfinished write request is allowed.';
 
   @override
   String get mcpToolDescPrepareDrivePlanNoConfirmation =>
-      'Validate create-folder, rename, move-file, or file/folder description-update intents and create a one-use drive write request. This tool does not modify the drive. With second confirmation off, the write request becomes executable immediately and must be applied separately with apply_drive_request. Only one unfinished write request is allowed.';
+      'Validate create-folder, rename, move-file, description-update, or access-password-update intents and create a one-use drive write request. This tool does not modify the drive. With second confirmation off, the write request becomes executable immediately and must be applied separately with apply_drive_request. Only one unfinished write request is allowed.';
 
   @override
   String get mcpToolTitleGetDrivePlan => 'Get drive write request status';
@@ -3903,6 +3959,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Share extraction code; omit when not required';
 
   @override
+  String get mcpArgItemPassword =>
+      'New access password (extraction code); 2-6 characters for files and 2-12 for folders; an empty string disables the extraction code';
+
+  @override
   String get mcpArgApprovalRequestId =>
       'request_id of an approved sensitive request; omit on the first request';
 
@@ -3932,6 +3992,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get mcpErrorInvalidArguments =>
       'Invalid arguments. Check the fields, types, and allowed ranges.';
+
+  @override
+  String get mcpErrorWriteOperationNotAllowed =>
+      'This write operation is not allowed in LanCloud.';
 
   @override
   String get mcpErrorItemNotFound =>
@@ -4007,6 +4071,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get mcpErrorFileDescriptionCannotBeEmpty =>
       'LanZou does not allow clearing a file description once set. Provide a non-empty description; folder descriptions can be cleared.';
+
+  @override
+  String get mcpErrorPasswordUpdateFailed =>
+      'Could not update the access password. Check whether the account supports this operation and try again later.';
 
   @override
   String get mcpErrorUpstreamFailed =>

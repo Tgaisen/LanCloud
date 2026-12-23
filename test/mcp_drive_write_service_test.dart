@@ -514,4 +514,190 @@ void main() {
     expect(result.plan.results.first.rolledBack, isFalse);
     expect(result.plan.results.first.rollbackFailed, isTrue);
   });
+
+  test('修改文件和文件夹访问密码需确认并按类型执行', () async {
+    gateway.filesByFolder['-1'] = [
+      LzFile(id: 'file-1', name: '原文件.txt', time: '', size: '', hasPwd: true),
+      LzFile(id: 'file-2', name: '待移动.txt', time: '', size: ''),
+    ];
+
+    final plan = await writes.prepare(
+      actions: const [
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.updateItemPassword,
+          parentId: '-1',
+          itemId: 'file-1',
+          itemKind: McpDriveItemKind.file,
+          password: 'new123',
+        ),
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.updateItemPassword,
+          parentId: '-1',
+          itemId: 'folder-a',
+          itemKind: McpDriveItemKind.folder,
+          password: 'folder-code',
+        ),
+      ],
+    );
+
+    expect(plan.actions.first.itemKind, McpDriveItemKind.file);
+    expect(plan.actions.first.currentHasPassword, isTrue);
+    expect(plan.actions.first.password, 'new123');
+    expect(plan.actions.last.itemKind, McpDriveItemKind.folder);
+    expect(plan.actions.last.currentHasPassword, isFalse);
+    expect(plan.actions.last.password, 'folder-code');
+    expect(gateway.mutations, isEmpty);
+
+    writes.approve(plan.id);
+    final result = await writes.apply(plan.id);
+
+    expect(result.plan.status, McpDrivePlanStatus.completed);
+    expect(gateway.mutations, [
+      'setFilePassword',
+      'file-1:new123',
+      'setFolderPassword',
+      'folder-a:folder-code',
+    ]);
+    expect(gateway.filesByFolder['-1']?.first.hasPwd, isTrue);
+    expect(gateway.foldersByFolder['-1']?.folders.first.hasPwd, isTrue);
+
+    final clear = await writes.prepare(
+      actions: const [
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.updateItemPassword,
+          parentId: '-1',
+          itemId: 'file-1',
+          itemKind: McpDriveItemKind.file,
+          password: '',
+        ),
+      ],
+    );
+    expect(clear.actions.single.currentHasPassword, isTrue);
+    expect(clear.actions.single.password, isEmpty);
+    writes.approve(clear.id);
+    final cleared = await writes.apply(clear.id);
+
+    expect(cleared.plan.status, McpDrivePlanStatus.completed);
+    expect(gateway.filesByFolder['-1']?.first.hasPwd, isFalse);
+    expect(gateway.mutations.sublist(gateway.mutations.length - 2), [
+      'setFilePassword',
+      'file-1:',
+    ]);
+  });
+
+  test('访问密码操作校验类型、长度、空值和允许的操作集合', () async {
+    Future<void> expectError(
+      List<McpDriveActionRequest> actions,
+      String code, {
+      Set<McpDriveChangeKind> allowedOperations = allMcpDriveChangeKinds,
+    }) async {
+      await expectLater(
+        writes.prepare(actions: actions, allowedOperations: allowedOperations),
+        throwsA(
+          isA<McpDriveException>().having((error) => error.code, 'code', code),
+        ),
+      );
+    }
+
+    await expectError(const [
+      McpDriveActionRequest(
+        kind: McpDriveChangeKind.updateItemPassword,
+        parentId: '-1',
+        itemId: 'file-1',
+        password: 'a1b2',
+      ),
+    ], 'invalid_arguments');
+    await expectError(const [
+      McpDriveActionRequest(
+        kind: McpDriveChangeKind.updateItemPassword,
+        parentId: '-1',
+        itemId: 'file-1',
+        itemKind: McpDriveItemKind.file,
+        password: 'a',
+      ),
+    ], 'invalid_arguments');
+    await expectError(const [
+      McpDriveActionRequest(
+        kind: McpDriveChangeKind.updateItemPassword,
+        parentId: '-1',
+        itemId: 'file-1',
+        itemKind: McpDriveItemKind.file,
+        password: '1234567',
+      ),
+    ], 'invalid_arguments');
+    await expectError(const [
+      McpDriveActionRequest(
+        kind: McpDriveChangeKind.updateItemPassword,
+        parentId: '-1',
+        itemId: 'folder-a',
+        itemKind: McpDriveItemKind.folder,
+        password: '1234567890123',
+      ),
+    ], 'invalid_arguments');
+    await expectError(const [
+      McpDriveActionRequest(
+        kind: McpDriveChangeKind.updateItemPassword,
+        parentId: '-1',
+        itemId: 'folder-a',
+        itemKind: McpDriveItemKind.folder,
+        password: '',
+      ),
+    ], 'no_change');
+    await expectError(
+      const [
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.updateItemPassword,
+          parentId: '-1',
+          itemId: 'file-1',
+          itemKind: McpDriveItemKind.file,
+          password: 'a1b2',
+        ),
+      ],
+      'operation_not_allowed',
+      allowedOperations: const {McpDriveChangeKind.createFolder},
+    );
+    await expectError(const [
+      McpDriveActionRequest(
+        kind: McpDriveChangeKind.updateItemPassword,
+        parentId: '-1',
+        itemId: 'folder-a',
+        itemKind: McpDriveItemKind.folder,
+        password: 'a1b2',
+        newName: '不应接受',
+      ),
+    ], 'invalid_arguments');
+    expect(gateway.mutations, isEmpty);
+  });
+
+  test('执行前发现访问密码状态被外部修改会终止请求', () async {
+    final plan = await writes.prepare(
+      actions: const [
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.updateItemPassword,
+          parentId: '-1',
+          itemId: 'file-1',
+          itemKind: McpDriveItemKind.file,
+          password: 'a1b2',
+        ),
+      ],
+    );
+    gateway.filesByFolder['-1'] = [
+      LzFile(id: 'file-1', name: '原文件.txt', time: '', size: '', hasPwd: true),
+      LzFile(id: 'file-2', name: '待移动.txt', time: '', size: ''),
+    ];
+    writes.approve(plan.id);
+
+    await expectLater(
+      writes.apply(plan.id),
+      throwsA(
+        isA<McpDriveException>().having(
+          (error) => error.code,
+          'code',
+          'request_stale',
+        ),
+      ),
+    );
+    expect(writes.getPlan(plan.id).status, McpDrivePlanStatus.failed);
+    expect(gateway.mutations, isEmpty);
+  });
 }

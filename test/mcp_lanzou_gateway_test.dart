@@ -23,6 +23,8 @@ final class _StubLanzouClient extends LanzouClient {
   final List<String> shareInfoCalls = [];
   final List<String> fileDescriptions = [];
   final List<String> folderDescriptions = [];
+  final List<String> filePasswords = [];
+  final List<String> folderPasswords = [];
   final List<String> shareCalls = [];
 
   @override
@@ -57,6 +59,24 @@ final class _StubLanzouClient extends LanzouClient {
     CancelToken? cancelToken,
   }) async {
     folderDescriptions.add('$folderId:$desc');
+  }
+
+  @override
+  Future<void> setPasswd(
+    String fileId,
+    String pwd, {
+    CancelToken? cancelToken,
+  }) async {
+    filePasswords.add('$fileId:$pwd');
+  }
+
+  @override
+  Future<void> setFolderPasswd(
+    String folderId,
+    String pwd, {
+    CancelToken? cancelToken,
+  }) async {
+    folderPasswords.add('$folderId:$pwd');
   }
 
   @override
@@ -303,7 +323,7 @@ void main() {
     }
   });
 
-  test('账号分享信息、临时直链和简介修改走对应客户端接口', () async {
+  test('账号分享信息、临时直链、简介和访问密码修改走对应客户端接口', () async {
     final accountClient = _StubLanzouClient()
       ..accountShareInfo = ShareInfo(
         url: 'https://wwa.lanzoui.com/iaccount',
@@ -333,6 +353,8 @@ void main() {
     final direct = await gateway.resolveDownloadLink('uid-1', fileId: 'file-1');
     await gateway.setFileDescription('uid-1', 'file-1', '新简介');
     await gateway.setFolderDescription('uid-1', 'folder-1', '文件夹简介');
+    await gateway.setFilePassword('uid-1', 'file-1', 'a1b2');
+    await gateway.setFolderPassword('uid-1', 'folder-1', 'folder-code');
 
     expect(share.url, 'https://wwa.lanzoui.com/iaccount');
     expect(share.pwd, '1234');
@@ -343,5 +365,7 @@ void main() {
     ]);
     expect(accountClient.fileDescriptions, ['file-1:新简介']);
     expect(accountClient.folderDescriptions, ['folder-1:文件夹简介']);
+    expect(accountClient.filePasswords, ['file-1:a1b2']);
+    expect(accountClient.folderPasswords, ['folder-1:folder-code']);
   });
 }

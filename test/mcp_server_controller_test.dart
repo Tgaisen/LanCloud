@@ -6,6 +6,7 @@ import 'package:lancloud/core/mcp/mcp_drive_write_service.dart';
 import 'package:lancloud/core/mcp/mcp_local_host.dart';
 import 'package:lancloud/core/mcp/mcp_sensitive_access_service.dart';
 import 'package:lancloud/core/mcp/mcp_server_controller.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/mcp_test_support.dart';
 
@@ -56,6 +57,7 @@ void main() {
               allowLanAccess: access.allowLanAccess,
               lanAddresses: access.lanAddresses,
               writeMode: access.writeMode,
+              allowedWriteOperations: access.allowedWriteOperations,
               shareLinkMode: access.shareLinkMode,
               downloadLinkMode: access.downloadLinkMode,
               failStart: failNextStart,
@@ -100,6 +102,7 @@ void main() {
     expect(hosts.single.allowLanAccess, isFalse);
     expect(hosts.single.lanAddresses, isEmpty);
     expect(hosts.single.writeMode, McpAccessMode.forbidden);
+    expect(hosts.single.allowedWriteOperations, allMcpDriveChangeKinds);
     expect(hosts.single.shareLinkMode, McpAccessMode.forbidden);
     expect(hosts.single.downloadLinkMode, McpAccessMode.forbidden);
 
@@ -569,6 +572,115 @@ void main() {
 
     expect(localWrites.pendingConfirmation, isNull);
     expect(localWrites.getPlan(plan.id).status, McpDrivePlanStatus.rejected);
+  });
+
+  test('允许的写入操作默认全部，只在停止且写入非禁止时可修改', () async {
+    await controller.restore();
+    expect(controller.allowedWriteOperations, allMcpDriveChangeKinds);
+    expect(
+      await controller.setAllowedWriteOperations({
+        McpDriveChangeKind.createFolder,
+      }),
+      isFalse,
+    );
+    expect(await controller.setWriteMode(McpAccessMode.askEveryTime), isTrue);
+    expect(
+      await controller.setAllowedWriteOperations(<McpDriveChangeKind>{}),
+      isFalse,
+    );
+
+    await controller.setEnabled(true);
+    expect(
+      await controller.setAllowedWriteOperations({
+        McpDriveChangeKind.createFolder,
+      }),
+      isFalse,
+    );
+    await controller.setEnabled(false);
+
+    final subset = {
+      McpDriveChangeKind.createFolder,
+      McpDriveChangeKind.updateItemPassword,
+    };
+    expect(await controller.setAllowedWriteOperations(subset), isTrue);
+    expect(preferences.allowedWriteOperations, subset);
+    expect(controller.allowedWriteOperations, subset);
+    expect(controller.toolCount, 9);
+
+    await controller.setEnabled(true);
+    expect(hosts.last.writeMode, McpAccessMode.askEveryTime);
+    expect(hosts.last.allowedWriteOperations, subset);
+  });
+
+  test('收窄允许的写入操作会使包含被禁用操作的待确认请求失效', () async {
+    final gateway = FakeMcpDriveGateway(
+      accounts: const [
+        McpGatewayAccount(uid: 'uid-1', nickname: '测试账号', username: ''),
+      ],
+      activeUid: 'uid-1',
+    );
+    final localReads = McpDriveService(gateway);
+    final localWrites = McpDriveWriteService(
+      gateway: gateway,
+      reads: localReads,
+    );
+    final localSensitive = McpSensitiveAccessService(
+      gateway: gateway,
+      reads: localReads,
+    );
+    addTearDown(localWrites.dispose);
+    addTearDown(localSensitive.dispose);
+    final localController = McpServerController(
+      drive: localReads,
+      writes: localWrites,
+      sensitive: localSensitive,
+      preferences: MemoryMcpPreferencesStore(port: 19005),
+      tokens: MemoryMcpTokenStore(),
+    );
+    addTearDown(localController.dispose);
+    await localController.restore();
+    await localController.setWriteMode(McpAccessMode.askEveryTime);
+    final plan = await localWrites.prepare(
+      actions: const [
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.createFolder,
+          parentId: '-1',
+          newName: '待确认文件夹',
+        ),
+      ],
+    );
+    expect(localWrites.pendingConfirmation, isNotNull);
+
+    expect(
+      await localController.setAllowedWriteOperations({
+        McpDriveChangeKind.updateItemPassword,
+      }),
+      isTrue,
+    );
+
+    expect(localWrites.pendingConfirmation, isNull);
+    expect(localWrites.getPlan(plan.id).status, McpDrivePlanStatus.rejected);
+  });
+
+  test('允许的写入操作本地偏好缺省全选、保存子集并回退空值', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = SharedPreferencesMcpServerStore();
+    expect((await store.load()).allowedWriteOperations, allMcpDriveChangeKinds);
+
+    final subset = {
+      McpDriveChangeKind.createFolder,
+      McpDriveChangeKind.updateItemPassword,
+    };
+    await store.setAllowedWriteOperations(subset);
+    expect(
+      (await SharedPreferencesMcpServerStore().load()).allowedWriteOperations,
+      subset,
+    );
+
+    SharedPreferences.setMockInitialValues({
+      'mcp_server_allowed_write_operations': <String>[],
+    });
+    expect((await store.load()).allowedWriteOperations, allMcpDriveChangeKinds);
   });
 
   test('关闭分享链或直链权限会使待确认的敏感请求失效', () async {

@@ -158,6 +158,17 @@ final class LanzouMcpDriveGateway implements McpDriveGateway {
   ) => _client(uid).setFolderDesc(folderId, description);
 
   @override
+  Future<void> setFilePassword(String uid, String fileId, String password) =>
+      _client(uid).setPasswd(fileId, password);
+
+  @override
+  Future<void> setFolderPassword(
+    String uid,
+    String folderId,
+    String password,
+  ) => _client(uid).setFolderPasswd(folderId, password);
+
+  @override
   Future<ShareInfo> shareInfoOfItem(
     String uid, {
     required McpDriveItemKind kind,

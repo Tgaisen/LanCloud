@@ -1,6 +1,7 @@
 import 'package:lancloud/core/api/models.dart';
 import 'package:lancloud/core/mcp/mcp_access_mode.dart';
 import 'package:lancloud/core/mcp/mcp_drive_service.dart';
+import 'package:lancloud/core/mcp/mcp_drive_write_service.dart';
 import 'package:lancloud/core/mcp/mcp_foreground_service.dart';
 import 'package:lancloud/core/mcp/mcp_lan_permission.dart';
 import 'package:lancloud/core/mcp/mcp_local_host.dart';
@@ -182,6 +183,48 @@ final class FakeMcpDriveGateway implements McpDriveGateway {
   }
 
   @override
+  Future<void> setFilePassword(
+    String uid,
+    String fileId,
+    String password,
+  ) async {
+    _recordMutation('setFilePassword');
+    mutations.add('$fileId:$password');
+    final hasPwd = password.isNotEmpty;
+    files = _replaceFilePassword(files, fileId, hasPwd);
+    filesByFolder = {
+      for (final entry in filesByFolder.entries)
+        entry.key: _replaceFilePassword(entry.value, fileId, hasPwd),
+    };
+  }
+
+  @override
+  Future<void> setFolderPassword(
+    String uid,
+    String folderId,
+    String password,
+  ) async {
+    _recordMutation('setFolderPassword');
+    mutations.add('$folderId:$password');
+    final hasPwd = password.isNotEmpty;
+    folders = (
+      folders: _replaceFolderPassword(folders.folders, folderId, hasPwd),
+      path: folders.path,
+    );
+    foldersByFolder = {
+      for (final entry in foldersByFolder.entries)
+        entry.key: (
+          folders: _replaceFolderPassword(
+            entry.value.folders,
+            folderId,
+            hasPwd,
+          ),
+          path: entry.value.path,
+        ),
+    };
+  }
+
+  @override
   Future<ShareInfo> shareInfoOfItem(
     String uid, {
     required McpDriveItemKind kind,
@@ -231,6 +274,43 @@ final class FakeMcpDriveGateway implements McpDriveGateway {
       else
         folder,
   ];
+
+  List<LzFile> _replaceFilePassword(
+    List<LzFile> files,
+    String fileId,
+    bool hasPwd,
+  ) => [
+    for (final file in files)
+      if (file.id == fileId)
+        LzFile(
+          id: file.id,
+          name: file.name,
+          time: file.time,
+          size: file.size,
+          downs: file.downs,
+          hasPwd: hasPwd,
+          hasDes: file.hasDes,
+        )
+      else
+        file,
+  ];
+
+  List<LzFolder> _replaceFolderPassword(
+    List<LzFolder> folders,
+    String folderId,
+    bool hasPwd,
+  ) => [
+    for (final folder in folders)
+      if (folder.id == folderId)
+        LzFolder(
+          id: folder.id,
+          name: folder.name,
+          desc: folder.desc,
+          hasPwd: hasPwd,
+        )
+      else
+        folder,
+  ];
 }
 
 final class MemoryMcpPreferencesStore implements McpServerPreferencesStore {
@@ -239,6 +319,7 @@ final class MemoryMcpPreferencesStore implements McpServerPreferencesStore {
     this.port = defaultMcpServerPort,
     this.allowLanAccess = false,
     this.writeMode = McpAccessMode.forbidden,
+    this.allowedWriteOperations = allMcpDriveChangeKinds,
     this.shareLinkMode = McpAccessMode.forbidden,
     this.downloadLinkMode = McpAccessMode.forbidden,
   });
@@ -247,6 +328,7 @@ final class MemoryMcpPreferencesStore implements McpServerPreferencesStore {
   int port;
   bool allowLanAccess;
   McpAccessMode writeMode;
+  Set<McpDriveChangeKind> allowedWriteOperations;
   McpAccessMode shareLinkMode;
   McpAccessMode downloadLinkMode;
 
@@ -256,6 +338,7 @@ final class MemoryMcpPreferencesStore implements McpServerPreferencesStore {
     port: port,
     allowLanAccess: allowLanAccess,
     writeMode: writeMode,
+    allowedWriteOperations: allowedWriteOperations,
     shareLinkMode: shareLinkMode,
     downloadLinkMode: downloadLinkMode,
   );
@@ -278,6 +361,11 @@ final class MemoryMcpPreferencesStore implements McpServerPreferencesStore {
   @override
   Future<void> setWriteMode(McpAccessMode value) async {
     writeMode = value;
+  }
+
+  @override
+  Future<void> setAllowedWriteOperations(Set<McpDriveChangeKind> value) async {
+    allowedWriteOperations = Set.unmodifiable(value);
   }
 
   @override
@@ -315,6 +403,7 @@ final class FakeMcpHost implements McpLocalHost {
     this.allowLanAccess = false,
     this.lanAddresses = const [],
     this.writeMode = McpAccessMode.forbidden,
+    this.allowedWriteOperations = allMcpDriveChangeKinds,
     this.shareLinkMode = McpAccessMode.forbidden,
     this.downloadLinkMode = McpAccessMode.forbidden,
     this.failStart = false,
@@ -326,6 +415,7 @@ final class FakeMcpHost implements McpLocalHost {
   final bool allowLanAccess;
   final List<String> lanAddresses;
   final McpAccessMode writeMode;
+  final Set<McpDriveChangeKind> allowedWriteOperations;
   final McpAccessMode shareLinkMode;
   final McpAccessMode downloadLinkMode;
   bool failStart;

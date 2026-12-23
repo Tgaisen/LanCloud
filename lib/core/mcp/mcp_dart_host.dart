@@ -29,6 +29,7 @@ final class McpDartHost implements McpLocalHost {
     bool allowLanAccess = false,
     List<String> lanAddresses = const [],
     McpAccessMode writeMode = McpAccessMode.forbidden,
+    Set<McpDriveChangeKind> allowedWriteOperations = allMcpDriveChangeKinds,
     McpAccessMode shareLinkMode = McpAccessMode.forbidden,
     McpAccessMode downloadLinkMode = McpAccessMode.forbidden,
     String Function()? language,
@@ -42,6 +43,7 @@ final class McpDartHost implements McpLocalHost {
     allowLanAccess,
     lanAddresses,
     writeMode,
+    Set.unmodifiable(allowedWriteOperations),
     shareLinkMode,
     downloadLinkMode,
     language ?? () => 'zh',
@@ -57,6 +59,7 @@ final class McpDartHost implements McpLocalHost {
     this._allowLanAccess,
     List<String> lanAddresses,
     this._writeMode,
+    this._allowedWriteOperations,
     this._shareLinkMode,
     this._downloadLinkMode,
     this._language,
@@ -93,6 +96,7 @@ final class McpDartHost implements McpLocalHost {
   final McpSensitiveAccessService _sensitive;
   final bool _allowLanAccess;
   final McpAccessMode _writeMode;
+  final Set<McpDriveChangeKind> _allowedWriteOperations;
   final McpAccessMode _shareLinkMode;
   final McpAccessMode _downloadLinkMode;
   final String Function() _language;
@@ -662,7 +666,8 @@ final class McpDartHost implements McpLocalHost {
       );
     }
 
-    if (_writeMode != McpAccessMode.forbidden) {
+    if (_writeMode != McpAccessMode.forbidden &&
+        _allowedWriteOperations.isNotEmpty) {
       server.registerTool(
         'prepare_drive_request',
         title: l10n.mcpToolTitlePrepareDrivePlan,
@@ -682,22 +687,27 @@ final class McpDartHost implements McpLocalHost {
                 properties: {
                   'type': JsonSchema.string(
                     enumValues: [
-                      'create_folder',
-                      'rename_folder',
-                      'rename_file',
-                      'move_file',
-                      'update_file_description',
-                      'update_folder_description',
+                      for (final kind in McpDriveChangeKind.values)
+                        if (_allowedWriteOperations.contains(kind))
+                          _changeKindName(kind),
                     ],
                   ),
                   'parent_id': JsonSchema.string(minLength: 1, maxLength: 128),
                   'item_id': JsonSchema.string(minLength: 1, maxLength: 128),
+                  'kind': JsonSchema.string(
+                    enumValues: const ['file', 'folder'],
+                    description: l10n.mcpArgKind,
+                  ),
                   'target_folder_id': JsonSchema.string(
                     minLength: 1,
                     maxLength: 128,
                   ),
                   'new_name': JsonSchema.string(minLength: 1, maxLength: 100),
                   'description': JsonSchema.string(maxLength: 1000),
+                  'password': JsonSchema.string(
+                    maxLength: 12,
+                    description: l10n.mcpArgItemPassword,
+                  ),
                 },
                 required: const ['type'],
                 additionalProperties: false,
@@ -718,6 +728,7 @@ final class McpDartHost implements McpLocalHost {
             accountId: _optionalString(args, 'account_id'),
             actions: _parseActionRequests(args['actions']),
             requireConfirmation: _writeMode == McpAccessMode.askEveryTime,
+            allowedOperations: _allowedWriteOperations,
           );
           return _structured(_writeRequestJson(_localizations(), request));
         }),
@@ -969,25 +980,29 @@ McpDriveActionRequest _parseActionRequest(Map<Object?, Object?> action) {
     throw McpDriveException('invalid_arguments', 'action.$key 必须是字符串。');
   }
 
-  final kind = switch (type) {
+  final changeKind = switch (type) {
     'create_folder' => McpDriveChangeKind.createFolder,
     'rename_folder' => McpDriveChangeKind.renameFolder,
     'rename_file' => McpDriveChangeKind.renameFile,
     'move_file' => McpDriveChangeKind.moveFile,
     'update_file_description' => McpDriveChangeKind.updateFileDescription,
     'update_folder_description' => McpDriveChangeKind.updateFolderDescription,
+    'update_item_password' => McpDriveChangeKind.updateItemPassword,
     _ => throw McpDriveException(
       'invalid_arguments',
       '不支持的 action.type：$type。',
     ),
   };
+  final kind = optional('kind');
   return McpDriveActionRequest(
-    kind: kind,
+    kind: changeKind,
     parentId: optional('parent_id'),
     itemId: optional('item_id'),
     targetFolderId: optional('target_folder_id'),
     newName: optional('new_name'),
     description: optional('description'),
+    itemKind: kind == null ? null : _parseKind(kind),
+    password: optional('password'),
   );
 }
 
@@ -1011,10 +1026,16 @@ Map<String, dynamic> _writeRequestJson(
         'parent_name': action.parentName,
         'parent_path': _pathJson(action.parentPath),
         'item_id': action.itemId,
+        'item_kind': action.itemKind?.name,
         'current_name': action.currentName,
         'current_description': action.currentDescription,
         'new_name': action.newName,
         'description': action.description,
+        'password_action': action.password == null
+            ? null
+            : action.password!.isEmpty
+            ? 'clear'
+            : 'set',
         'target_folder_id': action.targetFolderId,
         'target_folder_name': action.targetFolderName,
         'target_folder_path': _pathJson(action.targetFolderPath),
@@ -1048,6 +1069,7 @@ String mcpErrorMessage(AppLocalizations l10n, String code) => switch (code) {
   'no_active_account' => l10n.mcpErrorNoActiveAccount,
   'account_not_found' => l10n.mcpErrorAccountNotFound,
   'invalid_arguments' => l10n.mcpErrorInvalidArguments,
+  'operation_not_allowed' => l10n.mcpErrorWriteOperationNotAllowed,
   'item_not_found' => l10n.mcpErrorItemNotFound,
   'duplicate_item' => l10n.mcpErrorDuplicateItem,
   'no_change' => l10n.mcpErrorNoChange,
@@ -1055,6 +1077,7 @@ String mcpErrorMessage(AppLocalizations l10n, String code) => switch (code) {
   'preflight_failed' => l10n.mcpErrorPreflightFailed,
   'request_stale' => l10n.mcpErrorPlanStale,
   'membership_required' => l10n.mcpErrorMembershipRequired,
+  'password_update_failed' => l10n.mcpErrorPasswordUpdateFailed,
   'approval_rejected' => l10n.mcpErrorApprovalRejected,
   'approval_expired' => l10n.mcpErrorApprovalExpired,
   'request_in_progress' => l10n.mcpErrorRequestInProgress,
@@ -1090,6 +1113,7 @@ String _changeKindName(McpDriveChangeKind kind) => switch (kind) {
   McpDriveChangeKind.moveFile => 'move_file',
   McpDriveChangeKind.updateFileDescription => 'update_file_description',
   McpDriveChangeKind.updateFolderDescription => 'update_folder_description',
+  McpDriveChangeKind.updateItemPassword => 'update_item_password',
 };
 
 List<Map<String, dynamic>> _pathJson(List<McpPathEntry> path) => [

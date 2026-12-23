@@ -37,6 +37,7 @@ final class McpServerPreferences {
     required this.port,
     this.allowLanAccess = false,
     this.writeMode = McpAccessMode.forbidden,
+    this.allowedWriteOperations = allMcpDriveChangeKinds,
     this.shareLinkMode = McpAccessMode.forbidden,
     this.downloadLinkMode = McpAccessMode.forbidden,
   });
@@ -45,6 +46,7 @@ final class McpServerPreferences {
   final int port;
   final bool allowLanAccess;
   final McpAccessMode writeMode;
+  final Set<McpDriveChangeKind> allowedWriteOperations;
   final McpAccessMode shareLinkMode;
   final McpAccessMode downloadLinkMode;
 }
@@ -60,6 +62,8 @@ abstract interface class McpServerPreferencesStore {
 
   Future<void> setWriteMode(McpAccessMode value);
 
+  Future<void> setAllowedWriteOperations(Set<McpDriveChangeKind> value);
+
   Future<void> setShareLinkMode(McpAccessMode value);
 
   Future<void> setDownloadLinkMode(McpAccessMode value);
@@ -72,6 +76,8 @@ final class SharedPreferencesMcpServerStore
   static const _portKey = 'mcp_server_port';
   static const _allowLanAccessKey = 'mcp_server_allow_lan_access';
   static const _writeModeKey = 'mcp_server_write_mode';
+  static const _allowedWriteOperationsKey =
+      'mcp_server_allowed_write_operations';
   static const _shareLinkModeKey = 'mcp_server_share_link_mode';
   static const _downloadLinkModeKey = 'mcp_server_download_link_mode';
 
@@ -86,6 +92,10 @@ final class SharedPreferencesMcpServerStore
           : defaultMcpServerPort,
       allowLanAccess: prefs.getBool(_allowLanAccessKey) ?? false,
       writeMode: _readAccessMode(prefs, _writeModeKey),
+      allowedWriteOperations: _readAllowedWriteOperations(
+        prefs,
+        _allowedWriteOperationsKey,
+      ),
       shareLinkMode: _readAccessMode(prefs, _shareLinkModeKey),
       downloadLinkMode: _readAccessMode(prefs, _downloadLinkModeKey),
     );
@@ -116,6 +126,15 @@ final class SharedPreferencesMcpServerStore
   }
 
   @override
+  Future<void> setAllowedWriteOperations(Set<McpDriveChangeKind> value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_allowedWriteOperationsKey, [
+      for (final kind in McpDriveChangeKind.values)
+        if (value.contains(kind)) kind.name,
+    ]);
+  }
+
+  @override
   Future<void> setShareLinkMode(McpAccessMode value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_shareLinkModeKey, value.name);
@@ -134,6 +153,33 @@ McpAccessMode _readAccessMode(SharedPreferences prefs, String key) =>
       'allowed' => McpAccessMode.allowed,
       _ => McpAccessMode.forbidden,
     };
+
+Set<McpDriveChangeKind> _readAllowedWriteOperations(
+  SharedPreferences prefs,
+  String key,
+) {
+  final stored = prefs.getStringList(key);
+  if (stored == null) return allMcpDriveChangeKinds;
+  final allowed = <McpDriveChangeKind>{};
+  for (final name in stored) {
+    for (final kind in McpDriveChangeKind.values) {
+      if (kind.name == name) allowed.add(kind);
+    }
+  }
+  return allowed.isEmpty ? allMcpDriveChangeKinds : Set.unmodifiable(allowed);
+}
+
+Set<McpDriveChangeKind> _normalizeAllowedWriteOperations(
+  Iterable<McpDriveChangeKind> value,
+) {
+  final allowed = {
+    for (final kind in McpDriveChangeKind.values)
+      if (value.contains(kind)) kind,
+  };
+  return allowed.isEmpty
+      ? allMcpDriveChangeKinds
+      : Set<McpDriveChangeKind>.unmodifiable(allowed);
+}
 
 abstract interface class McpTokenStore {
   Future<String?> read();
@@ -179,6 +225,7 @@ McpLocalHost _createMcpHost({
   allowLanAccess: access.allowLanAccess,
   lanAddresses: access.lanAddresses,
   writeMode: access.writeMode,
+  allowedWriteOperations: access.allowedWriteOperations,
   shareLinkMode: access.shareLinkMode,
   downloadLinkMode: access.downloadLinkMode,
   language: language,
@@ -259,6 +306,7 @@ final class McpServerController extends ChangeNotifier {
   int _port = defaultMcpServerPort;
   bool _allowLanAccess = false;
   McpAccessMode _writeMode = McpAccessMode.forbidden;
+  Set<McpDriveChangeKind> _allowedWriteOperations = allMcpDriveChangeKinds;
   McpAccessMode _shareLinkMode = McpAccessMode.forbidden;
   McpAccessMode _downloadLinkMode = McpAccessMode.forbidden;
   List<String> _lanAddresses = const [];
@@ -282,6 +330,8 @@ final class McpServerController extends ChangeNotifier {
 
   McpAccessMode get writeMode => _writeMode;
 
+  Set<McpDriveChangeKind> get allowedWriteOperations => _allowedWriteOperations;
+
   McpAccessMode get shareLinkMode => _shareLinkMode;
 
   McpAccessMode get downloadLinkMode => _downloadLinkMode;
@@ -292,7 +342,9 @@ final class McpServerController extends ChangeNotifier {
       readToolCount +
       (_shareLinkMode == McpAccessMode.forbidden ? 0 : 1) +
       (_downloadLinkMode == McpAccessMode.forbidden ? 0 : 1) +
-      (_writeMode == McpAccessMode.forbidden ? 0 : 3);
+      (_writeMode == McpAccessMode.forbidden || _allowedWriteOperations.isEmpty
+          ? 0
+          : 3);
 
   bool get canEditStoppedSettings =>
       _initialized &&
@@ -346,6 +398,9 @@ final class McpServerController extends ChangeNotifier {
       _port = preferences.port;
       _allowLanAccess = _supportsLanAccess && preferences.allowLanAccess;
       _writeMode = preferences.writeMode;
+      _allowedWriteOperations = _normalizeAllowedWriteOperations(
+        preferences.allowedWriteOperations,
+      );
       _shareLinkMode = preferences.shareLinkMode;
       _downloadLinkMode = preferences.downloadLinkMode;
       final storedToken = await _tokens.read();
@@ -482,6 +537,7 @@ final class McpServerController extends ChangeNotifier {
           allowLanAccess: useLan,
           lanAddresses: List.unmodifiable(lanAddresses),
           writeMode: _writeMode,
+          allowedWriteOperations: _allowedWriteOperations,
           shareLinkMode: _shareLinkMode,
           downloadLinkMode: _downloadLinkMode,
         ),
@@ -639,6 +695,23 @@ final class McpServerController extends ChangeNotifier {
     apply: () => _writeMode = value,
     rejectPending: true,
   );
+
+  Future<bool> setAllowedWriteOperations(Set<McpDriveChangeKind> value) async {
+    await restore();
+    if (!_supported ||
+        !canEditStoppedSettings ||
+        _writeMode == McpAccessMode.forbidden ||
+        value.isEmpty) {
+      return false;
+    }
+    final next = _normalizeAllowedWriteOperations(value);
+    if (setEquals(_allowedWriteOperations, next)) return true;
+    return _setStoppedAccessPreference(
+      persist: () => _preferences.setAllowedWriteOperations(next),
+      apply: () => _allowedWriteOperations = next,
+      rejectPending: true,
+    );
+  }
 
   Future<bool> setShareLinkMode(McpAccessMode value) =>
       _setStoppedAccessPreference(

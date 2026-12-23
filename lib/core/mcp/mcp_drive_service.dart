@@ -131,6 +131,10 @@ abstract interface class McpDriveGateway {
     String description,
   );
 
+  Future<void> setFilePassword(String uid, String fileId, String password);
+
+  Future<void> setFolderPassword(String uid, String folderId, String password);
+
   Future<ShareInfo> shareInfoOfItem(
     String uid, {
     required McpDriveItemKind kind,

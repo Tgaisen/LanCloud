@@ -6065,6 +6065,12 @@ abstract class AppLocalizations {
   /// **'启动服务后显示'**
   String get mcpEndpointUnavailable;
 
+  /// No description provided for @mcpEndpointCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 个地址'**
+  String mcpEndpointCount(int count);
+
   /// No description provided for @mcpEndpointLocal.
   ///
   /// In zh, this message translates to:
@@ -6170,8 +6176,62 @@ abstract class AppLocalizations {
   /// No description provided for @mcpWriteAccessSupportingText.
   ///
   /// In zh, this message translates to:
-  /// **'允许创建网盘写入请求，包括创建文件夹、重命名、移动文件及修改简介'**
+  /// **'允许创建网盘写入请求，包括新建/重命名文件夹、重命名/移动文件、修改简介及访问密码'**
   String get mcpWriteAccessSupportingText;
+
+  /// No description provided for @mcpAllowedWriteOperations.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许的写入操作'**
+  String get mcpAllowedWriteOperations;
+
+  /// No description provided for @mcpAllowedWriteOperationCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 个操作'**
+  String mcpAllowedWriteOperationCount(int count);
+
+  /// No description provided for @mcpWriteOperationCreateFolder.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建文件夹'**
+  String get mcpWriteOperationCreateFolder;
+
+  /// No description provided for @mcpWriteOperationRenameFolder.
+  ///
+  /// In zh, this message translates to:
+  /// **'重命名文件夹'**
+  String get mcpWriteOperationRenameFolder;
+
+  /// No description provided for @mcpWriteOperationRenameFile.
+  ///
+  /// In zh, this message translates to:
+  /// **'重命名文件'**
+  String get mcpWriteOperationRenameFile;
+
+  /// No description provided for @mcpWriteOperationMoveFile.
+  ///
+  /// In zh, this message translates to:
+  /// **'移动文件'**
+  String get mcpWriteOperationMoveFile;
+
+  /// No description provided for @mcpWriteOperationUpdateFileDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'修改文件简介'**
+  String get mcpWriteOperationUpdateFileDescription;
+
+  /// No description provided for @mcpWriteOperationUpdateFolderDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'修改文件夹简介'**
+  String get mcpWriteOperationUpdateFolderDescription;
+
+  /// No description provided for @mcpWriteOperationUpdateItemPassword.
+  ///
+  /// In zh, this message translates to:
+  /// **'修改访问密码（提取码）'**
+  String get mcpWriteOperationUpdateItemPassword;
 
   /// No description provided for @mcpShareLinkAccess.
   ///
@@ -6206,7 +6266,7 @@ abstract class AppLocalizations {
   /// No description provided for @mcpWriteAccessAllowedWarning.
   ///
   /// In zh, this message translates to:
-  /// **'MCP 客户端将能不受限制地修改网盘内容，无需再次确认'**
+  /// **'MCP 客户端将能在已允许的写入操作范围内修改网盘内容，无需再次确认'**
   String get mcpWriteAccessAllowedWarning;
 
   /// No description provided for @mcpShareLinkAccessAllowedWarning.
@@ -6581,6 +6641,30 @@ abstract class AppLocalizations {
   /// **'修改文件夹“{path}”的简介'**
   String mcpPlanUpdateFolderDescription(String path);
 
+  /// No description provided for @mcpPlanUpdateFilePassword.
+  ///
+  /// In zh, this message translates to:
+  /// **'修改文件“{path}”的访问密码'**
+  String mcpPlanUpdateFilePassword(String path);
+
+  /// No description provided for @mcpPlanUpdateFolderPassword.
+  ///
+  /// In zh, this message translates to:
+  /// **'修改文件夹“{path}”的访问密码'**
+  String mcpPlanUpdateFolderPassword(String path);
+
+  /// No description provided for @mcpPlanSetPassword.
+  ///
+  /// In zh, this message translates to:
+  /// **'新提取码：{password}'**
+  String mcpPlanSetPassword(String password);
+
+  /// No description provided for @mcpPlanClearPassword.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭访问密码（清空提取码）'**
+  String get mcpPlanClearPassword;
+
   /// No description provided for @mcpPlanOldDescription.
   ///
   /// In zh, this message translates to:
@@ -6752,13 +6836,13 @@ abstract class AppLocalizations {
   /// No description provided for @mcpToolDescPrepareDrivePlan.
   ///
   /// In zh, this message translates to:
-  /// **'校验创建文件夹、重命名、移动文件或修改文件/文件夹简介的意图并生成一次性网盘写入请求。此工具不修改网盘，但会立即在蓝云界面弹出确认请求；同一时间只能有一个未结束的写入请求。'**
+  /// **'校验创建文件夹、重命名、移动文件、修改文件/文件夹简介或访问密码的意图并生成一次性网盘写入请求。此工具不修改网盘，但会立即在蓝云界面弹出确认请求；同一时间只能有一个未结束的写入请求。'**
   String get mcpToolDescPrepareDrivePlan;
 
   /// No description provided for @mcpToolDescPrepareDrivePlanNoConfirmation.
   ///
   /// In zh, this message translates to:
-  /// **'校验创建文件夹、重命名、移动文件或修改文件/文件夹简介的意图并生成一次性网盘写入请求。此工具不修改网盘；当前未开启二次确认，写入请求会直接进入可执行状态，并需另行调用 apply_drive_request。同一时间只能有一个未结束的写入请求。'**
+  /// **'校验创建文件夹、重命名、移动文件、修改文件/文件夹简介或访问密码的意图并生成一次性网盘写入请求。此工具不修改网盘；当前未开启二次确认，写入请求会直接进入可执行状态，并需另行调用 apply_drive_request。同一时间只能有一个未结束的写入请求。'**
   String get mcpToolDescPrepareDrivePlanNoConfirmation;
 
   /// No description provided for @mcpToolTitleGetDrivePlan.
@@ -6887,6 +6971,12 @@ abstract class AppLocalizations {
   /// **'分享提取码；不需要时省略'**
   String get mcpArgSharePassword;
 
+  /// No description provided for @mcpArgItemPassword.
+  ///
+  /// In zh, this message translates to:
+  /// **'新的访问密码（提取码）；文件 2-6 位、文件夹 2-12 位；空字符串表示关闭提取码'**
+  String get mcpArgItemPassword;
+
   /// No description provided for @mcpArgApprovalRequestId.
   ///
   /// In zh, this message translates to:
@@ -6934,6 +7024,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'参数无效，请检查字段、类型和取值范围。'**
   String get mcpErrorInvalidArguments;
+
+  /// No description provided for @mcpErrorWriteOperationNotAllowed.
+  ///
+  /// In zh, this message translates to:
+  /// **'该写入操作未在蓝云中允许。'**
+  String get mcpErrorWriteOperationNotAllowed;
 
   /// No description provided for @mcpErrorItemNotFound.
   ///
@@ -7048,6 +7144,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'蓝奏云不支持清空已设置的文件简介，请填写非空简介；文件夹简介可以置空。'**
   String get mcpErrorFileDescriptionCannotBeEmpty;
+
+  /// No description provided for @mcpErrorPasswordUpdateFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法修改访问密码，请确认账号支持该操作并稍后重试。'**
+  String get mcpErrorPasswordUpdateFailed;
 
   /// No description provided for @mcpErrorUpstreamFailed.
   ///

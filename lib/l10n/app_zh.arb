@@ -1922,6 +1922,14 @@
   "mcpForegroundServiceChannelDescription": "MCP 本机服务运行期间保持后台监听",
   "mcpEndpoint": "连接地址",
   "mcpEndpointUnavailable": "启动服务后显示",
+  "mcpEndpointCount": "{count} 个地址",
+  "@mcpEndpointCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "mcpEndpointLocal": "本机",
   "mcpEndpointLan": "局域网",
   "mcpCopyConfig": "复制连接配置",
@@ -1939,13 +1947,29 @@
   "mcpAllowLan": "允许局域网访问",
   "mcpAllowLanSubtitle": "允许同一局域网内的设备通过访问令牌连接；仅接受私有和链路本地地址",
   "mcpWriteAccess": "网盘写入操作",
-  "mcpWriteAccessSupportingText": "允许创建网盘写入请求，包括创建文件夹、重命名、移动文件及修改简介",
+  "mcpWriteAccessSupportingText": "允许创建网盘写入请求，包括新建/重命名文件夹、重命名/移动文件、修改简介及访问密码",
+  "mcpAllowedWriteOperations": "允许的写入操作",
+  "mcpAllowedWriteOperationCount": "{count} 个操作",
+  "@mcpAllowedWriteOperationCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpWriteOperationCreateFolder": "新建文件夹",
+  "mcpWriteOperationRenameFolder": "重命名文件夹",
+  "mcpWriteOperationRenameFile": "重命名文件",
+  "mcpWriteOperationMoveFile": "移动文件",
+  "mcpWriteOperationUpdateFileDescription": "修改文件简介",
+  "mcpWriteOperationUpdateFolderDescription": "修改文件夹简介",
+  "mcpWriteOperationUpdateItemPassword": "修改访问密码（提取码）",
   "mcpShareLinkAccess": "读取网盘分享链接",
   "mcpDownloadLinkAccess": "获取文件下载直链",
   "mcpAccessForbidden": "禁止",
   "mcpAccessAskEveryTime": "每次使用询问",
   "mcpAccessAllowed": "允许",
-  "mcpWriteAccessAllowedWarning": "MCP 客户端将能不受限制地修改网盘内容，无需再次确认",
+  "mcpWriteAccessAllowedWarning": "MCP 客户端将能在已允许的写入操作范围内修改网盘内容，无需再次确认",
   "mcpShareLinkAccessAllowedWarning": "MCP 客户端将能不受限制地读取账号内项目的分享链接与提取码，无需再次确认",
   "mcpDownloadLinkAccessAllowedWarning": "MCP 客户端将能不受限制地解析文件临时直链，无需再次确认",
   "mcpToolListPartialHint": "当前显示 MCP 客户端允许进行的操作",
@@ -2110,6 +2134,31 @@
       }
     }
   },
+  "mcpPlanUpdateFilePassword": "修改文件“{path}”的访问密码",
+  "@mcpPlanUpdateFilePassword": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpPlanUpdateFolderPassword": "修改文件夹“{path}”的访问密码",
+  "@mcpPlanUpdateFolderPassword": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpPlanSetPassword": "新提取码：{password}",
+  "@mcpPlanSetPassword": {
+    "placeholders": {
+      "password": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpPlanClearPassword": "关闭访问密码（清空提取码）",
   "mcpPlanOldDescription": "原简介：{description}",
   "@mcpPlanOldDescription": {
     "placeholders": {
@@ -2180,8 +2229,8 @@
   "mcpToolDescResolveDownloadLink": "为指定文件创建一次性敏感读取请求，立即在蓝云界面弹出确认。用户确认后需携带 request_id 再次调用，才会返回短时有效的临时直链；结果只返回给当次调用，不记录也不持久化。",
   "mcpToolDescResolveDownloadLinkAllowed": "直接解析指定文件的短时有效临时下载直链。当前访问权限已设为“允许”，不会再弹出确认窗口；结果只返回给当次调用，不记录也不持久化。",
   "mcpToolTitlePrepareDrivePlan": "准备网盘写入请求",
-  "mcpToolDescPrepareDrivePlan": "校验创建文件夹、重命名、移动文件或修改文件/文件夹简介的意图并生成一次性网盘写入请求。此工具不修改网盘，但会立即在蓝云界面弹出确认请求；同一时间只能有一个未结束的写入请求。",
-  "mcpToolDescPrepareDrivePlanNoConfirmation": "校验创建文件夹、重命名、移动文件或修改文件/文件夹简介的意图并生成一次性网盘写入请求。此工具不修改网盘；当前未开启二次确认，写入请求会直接进入可执行状态，并需另行调用 apply_drive_request。同一时间只能有一个未结束的写入请求。",
+  "mcpToolDescPrepareDrivePlan": "校验创建文件夹、重命名、移动文件、修改文件/文件夹简介或访问密码的意图并生成一次性网盘写入请求。此工具不修改网盘，但会立即在蓝云界面弹出确认请求；同一时间只能有一个未结束的写入请求。",
+  "mcpToolDescPrepareDrivePlanNoConfirmation": "校验创建文件夹、重命名、移动文件、修改文件/文件夹简介或访问密码的意图并生成一次性网盘写入请求。此工具不修改网盘；当前未开启二次确认，写入请求会直接进入可执行状态，并需另行调用 apply_drive_request。同一时间只能有一个未结束的写入请求。",
   "mcpToolTitleGetDrivePlan": "查看网盘写入请求状态",
   "mcpToolDescGetDrivePlan": "读取当前网盘写入请求的确认状态、执行结果和失败信息；需要人工确认时可稍后再次查询。",
   "mcpToolTitleApplyDrivePlan": "执行已确认的网盘写入请求",
@@ -2203,6 +2252,7 @@
   "mcpArgMaxResults": "最多返回的匹配项目数量",
   "mcpArgShareUrl": "蓝奏云公开分享链接，仅接受 lanzou 域名的 http 或 https 地址",
   "mcpArgSharePassword": "分享提取码；不需要时省略",
+  "mcpArgItemPassword": "新的访问密码（提取码）；文件 2-6 位、文件夹 2-12 位；空字符串表示关闭提取码",
   "mcpArgApprovalRequestId": "已确认敏感请求的 request_id；首次申请时省略",
   "mcpErrorInvalidAccessToken": "访问令牌无效",
   "mcpErrorBrowserOriginNotAllowed": "不允许浏览器来源访问",
@@ -2211,6 +2261,7 @@
   "mcpErrorNoActiveAccount": "当前没有选中的账号，请先指定 account_id。",
   "mcpErrorAccountNotFound": "找不到指定账号，请重新列出账号。",
   "mcpErrorInvalidArguments": "参数无效，请检查字段、类型和取值范围。",
+  "mcpErrorWriteOperationNotAllowed": "该写入操作未在蓝云中允许。",
   "mcpErrorItemNotFound": "在指定文件夹中找不到该项目；它可能已被移动或删除。",
   "mcpErrorDuplicateItem": "同一项目在一个写入请求中只能出现一次。",
   "mcpErrorNoChange": "请求的变更已经生效，无需重复操作。",
@@ -2230,6 +2281,7 @@
   "mcpErrorShareInfoFailed": "无法获取该项目的分享链接，请确认账号状态后重试。",
   "mcpErrorDownloadLinkFailed": "无法解析该文件的临时下载直链，请稍后重试。",
   "mcpErrorFileDescriptionCannotBeEmpty": "蓝奏云不支持清空已设置的文件简介，请填写非空简介；文件夹简介可以置空。",
+  "mcpErrorPasswordUpdateFailed": "无法修改访问密码，请确认账号支持该操作并稍后重试。",
   "mcpErrorUpstreamFailed": "蓝奏云拒绝了该操作，请稍后在蓝云中检查结果。",
   "mcpErrorOperationFailed": "操作失败，请稍后重试。",
   "termsBody": "1. 本应用是蓝奏云的非官方第三方客户端，仅供个人学习与自用，与蓝奏云官方无任何关联，也未获得官方授权或认可。\n\n2. 使用本应用需要你自己的蓝奏云账号。请勿利用本应用从事违反蓝奏云服务条款、相关法律法规或侵犯他人权益的行为。\n\n3. 本应用按「现状」提供，不提供任何形式的担保。因使用本应用造成的账号受限、数据丢失、上传或下载失败等风险，由使用者自行承担。\n\n4. 应用内使用的接口来自公开渠道与非官方整理，可能随时失效；开发者不保证功能持续可用。\n\n5. 本应用以 Apache License 2.0 开源，你可以自行修改与分发代码，但请保留原始许可与版权声明，并自行承担由此产生的责任。\n\n6. 继续使用即表示你已阅读并同意本协议；如不同意，请卸载本应用。",

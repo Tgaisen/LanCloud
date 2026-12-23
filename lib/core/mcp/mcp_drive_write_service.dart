@@ -21,11 +21,23 @@ enum McpDriveChangeKind {
   renameFile,
   moveFile,
   updateFileDescription,
-  updateFolderDescription;
+  updateFolderDescription,
+  updateItemPassword;
 
   bool get updatesDescription =>
       this == updateFileDescription || this == updateFolderDescription;
 }
+
+/// 全部受支持的写入操作；访问偏好缺省时允许其中所有操作。
+const Set<McpDriveChangeKind> allMcpDriveChangeKinds = {
+  McpDriveChangeKind.createFolder,
+  McpDriveChangeKind.renameFolder,
+  McpDriveChangeKind.renameFile,
+  McpDriveChangeKind.moveFile,
+  McpDriveChangeKind.updateFileDescription,
+  McpDriveChangeKind.updateFolderDescription,
+  McpDriveChangeKind.updateItemPassword,
+};
 
 final class McpDriveActionRequest {
   const McpDriveActionRequest({
@@ -35,6 +47,8 @@ final class McpDriveActionRequest {
     this.targetFolderId,
     this.newName,
     this.description,
+    this.itemKind,
+    this.password,
   });
 
   final McpDriveChangeKind kind;
@@ -43,6 +57,8 @@ final class McpDriveActionRequest {
   final String? targetFolderId;
   final String? newName;
   final String? description;
+  final McpDriveItemKind? itemKind;
+  final String? password;
 }
 
 enum McpDrivePlanStatus {
@@ -69,6 +85,9 @@ final class McpDrivePlanAction {
     this.targetFolderId,
     this.targetFolderPath = const [],
     this.requiresMembership = false,
+    this.itemKind,
+    this.currentHasPassword = false,
+    this.password,
   });
 
   final McpDriveChangeKind kind;
@@ -82,6 +101,9 @@ final class McpDrivePlanAction {
   final String? targetFolderId;
   final List<McpPathEntry> targetFolderPath;
   final bool requiresMembership;
+  final McpDriveItemKind? itemKind;
+  final bool currentHasPassword;
+  final String? password;
 
   String? get parentName => parentPath.isEmpty ? null : parentPath.last.name;
 
@@ -256,6 +278,7 @@ final class McpDriveWriteService extends ChangeNotifier {
     String? accountId,
     required List<McpDriveActionRequest> actions,
     bool requireConfirmation = true,
+    Set<McpDriveChangeKind> allowedOperations = allMcpDriveChangeKinds,
   }) {
     return _executor.run(() async {
       _expireIfNeeded();
@@ -277,6 +300,14 @@ final class McpDriveWriteService extends ChangeNotifier {
           '写入请求必须包含 1 到 $maxActions 项操作。',
         );
       }
+      for (final request in actions) {
+        if (!allowedOperations.contains(request.kind)) {
+          throw McpDriveException(
+            'operation_not_allowed',
+            '当前访问权限不允许执行 ${request.kind.name}。',
+          );
+        }
+      }
       final account = _reads.resolveAccount(accountId);
       final cached = <String, _FolderState>{};
       Future<_FolderState> loadFolder(String folderId) async {
@@ -296,6 +327,13 @@ final class McpDriveWriteService extends ChangeNotifier {
       final prepared = <McpDrivePlanAction>[];
       final touchedItems = <String>{};
       for (final request in actions) {
+        if (request.kind != McpDriveChangeKind.updateItemPassword &&
+            (request.itemKind != null || request.password != null)) {
+          throw const McpDriveException(
+            'invalid_arguments',
+            '只有 update_item_password 接受 kind 或 password。',
+          );
+        }
         switch (request.kind) {
           case McpDriveChangeKind.createFolder:
             if (request.itemId != null || request.targetFolderId != null) {
@@ -494,6 +532,53 @@ final class McpDriveWriteService extends ChangeNotifier {
                 currentName: folder.name,
                 currentDescription: folder.desc,
                 description: description,
+              ),
+            );
+          case McpDriveChangeKind.updateItemPassword:
+            if (request.newName != null ||
+                request.targetFolderId != null ||
+                request.description != null) {
+              throw const McpDriveException(
+                'invalid_arguments',
+                'update_item_password 不接受 new_name、target_folder_id 或 description。',
+              );
+            }
+            final parentId = _requiredId(request.parentId, 'parent_id');
+            final itemId = _requiredId(request.itemId, 'item_id');
+            final itemKind = request.itemKind;
+            if (itemKind == null) {
+              throw const McpDriveException(
+                'invalid_arguments',
+                'update_item_password 必须提供 kind：file 或 folder。',
+              );
+            }
+            final password = _validatedPassword(request.password, itemKind);
+            _ensureUniqueItem(itemId, touchedItems);
+            final parent = await loadFolder(parentId);
+            final String currentName;
+            final bool currentHasPassword;
+            if (itemKind == McpDriveItemKind.file) {
+              final file = _findFile(parent, itemId);
+              currentName = file.name;
+              currentHasPassword = file.hasPwd;
+            } else {
+              final folder = _findFolder(parent, itemId);
+              currentName = folder.name;
+              currentHasPassword = folder.hasPwd;
+            }
+            if (password.isEmpty && !currentHasPassword) {
+              throw const McpDriveException('no_change', '该项目当前没有设置访问密码。');
+            }
+            prepared.add(
+              McpDrivePlanAction(
+                kind: request.kind,
+                parentId: parentId,
+                parentPath: _folderPath(parent, parentId),
+                itemId: itemId,
+                currentName: currentName,
+                itemKind: itemKind,
+                currentHasPassword: currentHasPassword,
+                password: password,
               ),
             );
         }
@@ -763,6 +848,27 @@ final class McpDriveWriteService extends ChangeNotifier {
             current.desc,
             action.currentDescription ?? '',
           );
+        case McpDriveChangeKind.updateItemPassword:
+          final parent = await load(action.parentId);
+          _ensureFolderUnchanged(parent, action.parentId, action.parentPath);
+          final String currentName;
+          final bool currentHasPassword;
+          if (action.itemKind == McpDriveItemKind.file) {
+            final current = _findFile(parent, action.itemId!);
+            currentName = current.name;
+            currentHasPassword = current.hasPwd;
+          } else {
+            final current = _findFolder(parent, action.itemId!);
+            currentName = current.name;
+            currentHasPassword = current.hasPwd;
+          }
+          _ensureUnchanged(currentName, action.currentName!);
+          if (currentHasPassword != action.currentHasPassword) {
+            throw const McpDriveException(
+              'request_stale',
+              '项目的访问密码状态已发生变化，写入请求未执行。',
+            );
+          }
       }
     }
   }
@@ -794,6 +900,16 @@ final class McpDriveWriteService extends ChangeNotifier {
           action.itemId!,
           action.description ?? '',
         );
+      case McpDriveChangeKind.updateItemPassword:
+        if (action.itemKind == McpDriveItemKind.file) {
+          await _gateway.setFilePassword(uid, action.itemId!, action.password!);
+        } else {
+          await _gateway.setFolderPassword(
+            uid,
+            action.itemId!,
+            action.password!,
+          );
+        }
     }
     return null;
   }
@@ -905,6 +1021,26 @@ final class McpDriveWriteService extends ChangeNotifier {
     return description;
   }
 
+  String _validatedPassword(Object? value, McpDriveItemKind kind) {
+    if (value is! String) {
+      throw const McpDriveException('invalid_arguments', 'password 必须是字符串。');
+    }
+    final password = value.trim();
+    if (password.isEmpty) return '';
+    final maxLength = kind == McpDriveItemKind.file ? 6 : 12;
+    if (password.length < 2 ||
+        password.length > maxLength ||
+        RegExp(r'[\x00-\x1f\x7f]').hasMatch(password)) {
+      throw McpDriveException(
+        'invalid_arguments',
+        kind == McpDriveItemKind.file
+            ? '文件访问密码必须为 2 到 6 个字符。'
+            : '文件夹访问密码必须为 2 到 12 个字符。',
+      );
+    }
+    return password;
+  }
+
   Future<String> _readFileDescription(String uid, String fileId) async {
     try {
       return (await _gateway.fileDescription(uid, fileId)).trim();
@@ -932,7 +1068,8 @@ final class McpDriveWriteService extends ChangeNotifier {
       case McpDriveChangeKind.createFolder ||
           McpDriveChangeKind.renameFolder ||
           McpDriveChangeKind.renameFile ||
-          McpDriveChangeKind.moveFile:
+          McpDriveChangeKind.moveFile ||
+          McpDriveChangeKind.updateItemPassword:
         return;
     }
   }
@@ -947,6 +1084,11 @@ final class McpDriveWriteService extends ChangeNotifier {
     if (error is LanzouException &&
         error.code == LanzouErrorCode.renameRequiresMembership) {
       return 'membership_required';
+    }
+    if (error is LanzouException &&
+        (error.code == LanzouErrorCode.updateFilePasswordFailed ||
+            error.code == LanzouErrorCode.updateFolderPasswordFailed)) {
+      return 'password_update_failed';
     }
     return 'upstream_failed';
   }

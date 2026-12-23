@@ -1,20 +1,20 @@
 # 回归基线
 
-> 最近实测：2026-12-22，Windows（增量门禁 + 全量覆盖率回归）。
+> 最近实测：2026-12-23，Windows（增量门禁 + 全量覆盖率回归）。
 >
 > 本文只保留最近一次验证结果，用于判断后续红灯是否由当前改动引入。增量结果写进
 > 当次交付说明，不再累积到仓库文档；需要旧数据时从 Git 历史查看。
 
 | 命令 | 范围 | 结果 | 耗时 |
 | --- | --- | --- | --- |
-| `tools\agent.cmd format` | 全部 Dart 文件 | 468 files，0 changed | 3.2 s |
-| `tools\agent.cmd analyze` | 增量（1 个文件） | No issues found | 6.2 s |
-| `tools\agent.cmd test` | 增量（7 个受影响测试文件） | 50 tests，全部通过 | 23 s |
-| `tools\agent.cmd coverage` | 全量（含 Windows golden） | 1296 tests，全部通过 | 6 min 04 s |
+| `tools\agent.cmd format` | 全部 Dart 文件 | 468 files，0 changed | 2.8 s |
+| `tools\agent.cmd analyze` | 增量（11 个文件） | No issues found | 4.5 s |
+| `tools\agent.cmd test` | 增量（94 个受影响测试文件，4 批） | 545 tests，全部通过 | 约 2 min |
+| `tools\agent.cmd coverage` | 全量（含 Windows golden） | 1303 tests，全部通过 | 7 min 28 s |
 
 全量分析 0 issue 是硬基线（2026-12-20 全量实测）。增量通过不能替代全量
 结论；若测试红灯只在本次改动后出现，先修本次问题，再判断是否需要更新基线。
-`integration_test` 需要设备或桌面环境，单独运行，不计入上表的 1296 项。
+`integration_test` 需要设备或桌面环境，单独运行，不计入上表的 1303 项。
 
 测试入口在改动无法映射到测试文件时会自动跑全量；共享测试基座的修改会带上所有
 导入它的测试。用例总数发生变化时，用同口径的全量运行结果更新本文，并写明日期和

@@ -1522,6 +1522,14 @@
   "mcpForegroundServiceChannelDescription": "Keeps the local MCP listener running in the background",
   "mcpEndpoint": "Endpoint",
   "mcpEndpointUnavailable": "Shown after the service starts",
+  "mcpEndpointCount": "{count} addresses",
+  "@mcpEndpointCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "mcpEndpointLocal": "Local",
   "mcpEndpointLan": "LAN",
   "mcpCopyConfig": "Copy connection config",
@@ -1539,13 +1547,29 @@
   "mcpAllowLan": "Allow LAN access",
   "mcpAllowLanSubtitle": "Allow devices on the same LAN to connect with the access token; only private and link-local addresses are accepted",
   "mcpWriteAccess": "Drive write operations",
-  "mcpWriteAccessSupportingText": "Allows creating drive write requests, including creating folders, renaming, moving files, and updating descriptions",
+  "mcpWriteAccessSupportingText": "Allows creating drive write requests, including creating or renaming folders, renaming or moving files, and updating descriptions or access passwords",
+  "mcpAllowedWriteOperations": "Allowed write operations",
+  "mcpAllowedWriteOperationCount": "{count} operations",
+  "@mcpAllowedWriteOperationCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mcpWriteOperationCreateFolder": "Create folder",
+  "mcpWriteOperationRenameFolder": "Rename folder",
+  "mcpWriteOperationRenameFile": "Rename file",
+  "mcpWriteOperationMoveFile": "Move file",
+  "mcpWriteOperationUpdateFileDescription": "Update file description",
+  "mcpWriteOperationUpdateFolderDescription": "Update folder description",
+  "mcpWriteOperationUpdateItemPassword": "Update access password (extraction code)",
   "mcpShareLinkAccess": "Read drive share links",
   "mcpDownloadLinkAccess": "Get direct download links",
   "mcpAccessForbidden": "Forbidden",
   "mcpAccessAskEveryTime": "Ask every time",
   "mcpAccessAllowed": "Allow",
-  "mcpWriteAccessAllowedWarning": "The MCP client will be able to modify drive contents without restrictions and without asking again",
+  "mcpWriteAccessAllowedWarning": "The MCP client will be able to modify drive contents within the allowed write operations without asking again",
   "mcpShareLinkAccessAllowedWarning": "The MCP client will be able to read share links and extraction codes for account items without restrictions and without asking again",
   "mcpDownloadLinkAccessAllowedWarning": "The MCP client will be able to resolve temporary file download links without restrictions and without asking again",
   "mcpToolListPartialHint": "Showing the operations currently allowed for the MCP client.",
@@ -1646,6 +1670,31 @@
       }
     }
   },
+  "mcpPlanUpdateFilePassword": "Update the access password of file “{path}”",
+  "@mcpPlanUpdateFilePassword": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpPlanUpdateFolderPassword": "Update the access password of folder “{path}”",
+  "@mcpPlanUpdateFolderPassword": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpPlanSetPassword": "New extraction code: {password}",
+  "@mcpPlanSetPassword": {
+    "placeholders": {
+      "password": {
+        "type": "String"
+      }
+    }
+  },
+  "mcpPlanClearPassword": "Disable access password (clear extraction code)",
   "mcpPlanOldDescription": "Previous description: {description}",
   "@mcpPlanOldDescription": {
     "placeholders": {
@@ -1688,8 +1737,8 @@
   "mcpToolDescResolveDownloadLink": "Create a one-time sensitive read request for a file and immediately raise a confirmation dialog in LanCloud. After the user approves it, call again with request_id to receive a short-lived temporary direct link; the link is returned only to that call and is never logged or persisted.",
   "mcpToolDescResolveDownloadLinkAllowed": "Directly resolve a short-lived temporary download link for a file. Access is currently set to Allow, so no confirmation dialog is shown; the link is returned only to this call and is never logged or persisted.",
   "mcpToolTitlePrepareDrivePlan": "Prepare a drive write request",
-  "mcpToolDescPrepareDrivePlan": "Validate create-folder, rename, move-file, or file/folder description-update intents and create a one-use drive write request. This tool does not modify the drive, but immediately raises a confirmation request in LanCloud. Only one unfinished write request is allowed.",
-  "mcpToolDescPrepareDrivePlanNoConfirmation": "Validate create-folder, rename, move-file, or file/folder description-update intents and create a one-use drive write request. This tool does not modify the drive. With second confirmation off, the write request becomes executable immediately and must be applied separately with apply_drive_request. Only one unfinished write request is allowed.",
+  "mcpToolDescPrepareDrivePlan": "Validate create-folder, rename, move-file, description-update, or access-password-update intents and create a one-use drive write request. This tool does not modify the drive, but immediately raises a confirmation request in LanCloud. Only one unfinished write request is allowed.",
+  "mcpToolDescPrepareDrivePlanNoConfirmation": "Validate create-folder, rename, move-file, description-update, or access-password-update intents and create a one-use drive write request. This tool does not modify the drive. With second confirmation off, the write request becomes executable immediately and must be applied separately with apply_drive_request. Only one unfinished write request is allowed.",
   "mcpToolTitleGetDrivePlan": "Get drive write request status",
   "mcpToolDescGetDrivePlan": "Read the current drive write request's confirmation state, execution results, and failure information. Poll again later when human confirmation is required.",
   "mcpToolTitleApplyDrivePlan": "Apply an approved drive write request",
@@ -1711,6 +1760,7 @@
   "mcpArgMaxResults": "Maximum number of matching items to return",
   "mcpArgShareUrl": "Public LanZou share URL; only http or https URLs on LanZou domains are accepted",
   "mcpArgSharePassword": "Share extraction code; omit when not required",
+  "mcpArgItemPassword": "New access password (extraction code); 2-6 characters for files and 2-12 for folders; an empty string disables the extraction code",
   "mcpArgApprovalRequestId": "request_id of an approved sensitive request; omit on the first request",
   "mcpErrorInvalidAccessToken": "Invalid access token",
   "mcpErrorBrowserOriginNotAllowed": "Browser origins are not allowed",
@@ -1719,6 +1769,7 @@
   "mcpErrorNoActiveAccount": "No account is currently selected. Specify account_id first.",
   "mcpErrorAccountNotFound": "The requested account was not found. List the accounts again.",
   "mcpErrorInvalidArguments": "Invalid arguments. Check the fields, types, and allowed ranges.",
+  "mcpErrorWriteOperationNotAllowed": "This write operation is not allowed in LanCloud.",
   "mcpErrorItemNotFound": "The item was not found in the specified folder; it may have been moved or deleted.",
   "mcpErrorDuplicateItem": "The same item can appear only once in a write request.",
   "mcpErrorNoChange": "The requested change is already in effect; no further action is needed.",
@@ -1738,6 +1789,7 @@
   "mcpErrorShareInfoFailed": "Could not read the share link for this item. Check the account state and try again.",
   "mcpErrorDownloadLinkFailed": "Could not resolve a temporary download link for this file. Try again later.",
   "mcpErrorFileDescriptionCannotBeEmpty": "LanZou does not allow clearing a file description once set. Provide a non-empty description; folder descriptions can be cleared.",
+  "mcpErrorPasswordUpdateFailed": "Could not update the access password. Check whether the account supports this operation and try again later.",
   "mcpErrorUpstreamFailed": "LanZou rejected the operation. Check the result in LanCloud later.",
   "mcpErrorOperationFailed": "The operation failed. Try again later.",
   "termsBody": "Terms of Service\n\n1. This is an unofficial third-party LanZou Cloud client for personal use. It is not affiliated with, authorized by, or endorsed by LanZou.\n\n2. You use your own LanZou account. Do not use this app to violate LanZou's terms, applicable laws, or the rights of others.\n\n3. The app is provided \"as is\", without warranty of any kind. Risks such as account restrictions, data loss, or failed uploads/downloads are yours to bear.\n\n4. The APIs used are collected from public and unofficial sources and may stop working at any time.\n\n5. The app is open source under the Apache License 2.0. You may modify and redistribute the code, keeping the original license and copyright notices.\n\n6. Continuing to use the app means you have read and accepted these terms; if not, please uninstall it.",

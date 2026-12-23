@@ -302,6 +302,11 @@ void main() {
         zh.mcpErrorInvalidArguments,
         en.mcpErrorInvalidArguments,
       ),
+      (
+        'operation_not_allowed',
+        zh.mcpErrorWriteOperationNotAllowed,
+        en.mcpErrorWriteOperationNotAllowed,
+      ),
       ('item_not_found', zh.mcpErrorItemNotFound, en.mcpErrorItemNotFound),
       (
         'request_in_progress',
@@ -380,6 +385,11 @@ void main() {
         'file_description_cannot_be_empty',
         zh.mcpErrorFileDescriptionCannotBeEmpty,
         en.mcpErrorFileDescriptionCannotBeEmpty,
+      ),
+      (
+        'password_update_failed',
+        zh.mcpErrorPasswordUpdateFailed,
+        en.mcpErrorPasswordUpdateFailed,
       ),
       ('upstream_failed', zh.mcpErrorUpstreamFailed, en.mcpErrorUpstreamFailed),
       (
@@ -805,6 +815,129 @@ void main() {
     expect(appliedJson['status'], 'completed');
     expect(gateway.descriptions['file-1'], '新文件简介');
     expect(gateway.folders.folders.single.desc, '新文件夹简介');
+  });
+
+  test('允许的写入操作会过滤协议动作，修改访问密码不回显新提取码', () async {
+    final gateway = FakeMcpDriveGateway(
+      accounts: const [
+        McpGatewayAccount(uid: 'uid-1', nickname: '测试账号', username: ''),
+      ],
+      activeUid: 'uid-1',
+    );
+    gateway.folders = (
+      folders: [LzFolder(id: 'folder-1', name: '资料', desc: '', hasPwd: true)],
+      path: const [],
+    );
+    gateway.files = [LzFile(id: 'file-1', name: '文件.txt', time: '', size: '')];
+    final reads = McpDriveService(gateway);
+    final writes = McpDriveWriteService(gateway: gateway, reads: reads);
+    final sensitive = McpSensitiveAccessService(gateway: gateway, reads: reads);
+    addTearDown(writes.dispose);
+    addTearDown(sensitive.dispose);
+    const token = 'allowed-write-token-0123456789abcdef01234567';
+    final server = McpDartHost(
+      port: 0,
+      token: token,
+      drive: reads,
+      writes: writes,
+      sensitive: sensitive,
+      writeMode: McpAccessMode.askEveryTime,
+      allowedWriteOperations: const {McpDriveChangeKind.updateItemPassword},
+      language: () => 'zh',
+      onCall: (_) {},
+    );
+    await server.start();
+    addTearDown(server.stop);
+    final client = HttpClient();
+    addTearDown(() => client.close(force: true));
+    final endpoint = Uri.parse('http://127.0.0.1:${server.port}/mcp');
+    final session = await _openSession(client, endpoint, token);
+
+    final listed = await _post(
+      client,
+      endpoint,
+      const {'jsonrpc': '2.0', 'id': 2, 'method': 'tools/list'},
+      token: token,
+      sessionId: session.sessionId,
+    );
+    final tools =
+        (_jsonObject(listed.body)['result'] as Map<dynamic, dynamic>)['tools']
+            as List<dynamic>;
+    final prepareTool = tools
+        .map((item) => (item as Map<dynamic, dynamic>).cast<String, dynamic>())
+        .singleWhere((tool) => tool['name'] == 'prepare_drive_request');
+    final inputSchema = (prepareTool['inputSchema'] as Map<dynamic, dynamic>)
+        .cast<String, dynamic>();
+    final actionSchema =
+        ((inputSchema['properties'] as Map<dynamic, dynamic>)['actions']
+                as Map<dynamic, dynamic>)['items']
+            as Map<dynamic, dynamic>;
+    final typeSchema =
+        ((actionSchema['properties'] as Map<dynamic, dynamic>)['type']
+            as Map<dynamic, dynamic>);
+    expect(typeSchema['enum'], ['update_item_password']);
+
+    final prepared = await _callTool(
+      client,
+      endpoint,
+      token,
+      session.sessionId,
+      'prepare_drive_request',
+      const {
+        'actions': [
+          {
+            'type': 'update_item_password',
+            'parent_id': '-1',
+            'item_id': 'file-1',
+            'kind': 'file',
+            'password': 'a1b2',
+          },
+          {
+            'type': 'update_item_password',
+            'parent_id': '-1',
+            'item_id': 'folder-1',
+            'kind': 'folder',
+            'password': '',
+          },
+        ],
+      },
+    );
+    expect(prepared['isError'], isNot(true));
+    final planJson = (prepared['structuredContent'] as Map<dynamic, dynamic>)
+        .cast<String, dynamic>();
+    final actions = (planJson['actions'] as List<dynamic>)
+        .map((item) => (item as Map<dynamic, dynamic>).cast<String, dynamic>())
+        .toList();
+    expect(actions.first['type'], 'update_item_password');
+    expect(actions.first['item_kind'], 'file');
+    expect(actions.first['password_action'], 'set');
+    expect(actions.first, isNot(contains('password')));
+    expect(actions.last['item_kind'], 'folder');
+    expect(actions.last['password_action'], 'clear');
+    expect(actions.last, isNot(contains('password')));
+    expect(planJson.toString(), isNot(contains('a1b2')));
+
+    final planId = planJson['request_id'] as String;
+    expect(writes.approve(planId), isTrue);
+    final applied = await _callTool(
+      client,
+      endpoint,
+      token,
+      session.sessionId,
+      'apply_drive_request',
+      {'request_id': planId},
+    );
+    expect(applied['isError'], isNot(true));
+    expect(
+      (applied['structuredContent'] as Map<dynamic, dynamic>)['status'],
+      'completed',
+    );
+    expect(gateway.mutations, [
+      'setFilePassword',
+      'file-1:a1b2',
+      'setFolderPassword',
+      'folder-1:',
+    ]);
   });
 
   test('敏感权限设为允许时直接返回结果且不创建确认请求', () async {
