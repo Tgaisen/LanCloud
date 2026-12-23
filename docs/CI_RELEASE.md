@@ -24,6 +24,10 @@ CI 构建和验证。
 4. 打开 [Releases](https://github.com/Tgaisen/LanCloud/releases)，检查六个二进制
    产物和更新日志，再发布 draft。
 
+合并到 `main` 不再重复运行普通 PR CI，`CI required` 以 PR 的 merge ref 结果为准。
+由 `pubspec.yaml` push 自动触发的 Release 不再重复执行格式、分析和全量测试，只做
+版本/tag 校验与平台构建；通过 `workflow_dispatch` 手动运行时仍保留完整校验与测试。
+
 自动与手动运行都默认创建 draft。只有确认不需要人工检查时才传
 `-f draft=false`。已经正式发布的版本会跳过构建，不能被替换；要重新发布必须递增
 版本号。同名 draft 可以直接重跑 workflow 补齐产物。

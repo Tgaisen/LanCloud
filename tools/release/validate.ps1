@@ -208,6 +208,8 @@ Add-CISummary @"
 
 if (!$shouldRelease) {
   Info '该版本不需要重新发布，后续构建与上传将跳过'
+  # gh release view 在 Release 不存在时会留下 1；显式清零，避免 CI 把正常跳过判成失败。
+  $global:LASTEXITCODE = 0
   return
 }
 
@@ -244,3 +246,4 @@ if (!$SkipTests) {
 }
 
 Info '校验完成'
+$global:LASTEXITCODE = 0
