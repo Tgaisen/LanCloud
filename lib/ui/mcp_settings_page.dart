@@ -699,7 +699,7 @@ Future<void> showMcpCallHistorySheet(
 }) => showAppSheet<void>(
   context,
   fitContent: !hasHistory,
-  maxHeightRatio: 0.72,
+  maxHeightRatio: 0.82,
   child: const _McpCallHistorySheet(),
 );
 
@@ -737,36 +737,35 @@ class _McpCallHistorySheet extends ConsumerWidget {
           children: [
             header,
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.only(bottom: 16),
-                children: [
-                  SheetListGroup(
-                    children: [
-                      for (final entry in history)
-                        ListTile(
-                          leading: Icon(
-                            entry.call.succeeded
-                                ? Icons.check_circle
-                                : Icons.error_outline,
-                            color: entry.call.succeeded
-                                ? theme.colorScheme.primary
-                                : theme.colorScheme.error,
-                          ),
-                          title: Text(entry.call.toolName),
-                          subtitle: Text(
-                            '${_clock(entry.time)} · '
-                            '${entry.call.succeeded ? l10n.mcpCallSuccess : l10n.mcpCallFailed}',
-                          ),
-                        ),
-                    ],
+              child: SheetNestedScrollView(
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    sliver: SliverToBoxAdapter(
+                      child: InfoHintCard(text: l10n.mcpHistoryHint),
+                    ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: Text(
-                      l10n.mcpHistoryHint,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                  SliverToBoxAdapter(
+                    child: SheetListGroup(
+                      margin: SheetListGroup.endMargin,
+                      children: [
+                        for (final entry in history)
+                          ListTile(
+                            leading: Icon(
+                              entry.call.succeeded
+                                  ? Icons.check_circle
+                                  : Icons.error_outline,
+                              color: entry.call.succeeded
+                                  ? theme.colorScheme.primary
+                                  : theme.colorScheme.error,
+                            ),
+                            title: Text(entry.call.toolName),
+                            subtitle: Text(
+                              '${_clock(entry.time)} · '
+                              '${entry.call.succeeded ? l10n.mcpCallSuccess : l10n.mcpCallFailed}',
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                 ],

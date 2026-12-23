@@ -6494,7 +6494,7 @@ abstract class AppLocalizations {
   /// No description provided for @mcpHistoryHint.
   ///
   /// In zh, this message translates to:
-  /// **'调用记录只保存在本次运行中，不记录参数、文件名或文件内容'**
+  /// **'仅显示本次运行中的调用记录'**
   String get mcpHistoryHint;
 
   /// No description provided for @mcpRetry.

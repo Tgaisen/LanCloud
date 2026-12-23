@@ -1607,7 +1607,7 @@
   "mcpNoCalls": "No tool calls in this run yet",
   "mcpCallSuccess": "Succeeded",
   "mcpCallFailed": "Failed",
-  "mcpHistoryHint": "Call history stays in memory for this run only. Arguments, file names, and file contents are not recorded.",
+  "mcpHistoryHint": "Shows only call records from this run",
   "mcpRetry": "Retry startup",
   "mcpNotificationTitle": "MCP operation needs confirmation",
   "mcpPlanNotificationBody": "Pending write operations: {count}. Open the app to review within 10 minutes",

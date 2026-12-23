@@ -3646,8 +3646,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mcpCallFailed => 'Failed';
 
   @override
-  String get mcpHistoryHint =>
-      'Call history stays in memory for this run only. Arguments, file names, and file contents are not recorded.';
+  String get mcpHistoryHint => 'Shows only call records from this run';
 
   @override
   String get mcpRetry => 'Retry startup';
