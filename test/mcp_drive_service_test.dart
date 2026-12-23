@@ -113,7 +113,7 @@ void main() {
     expect(gateway.filePageRequests.single, ('private-10001', 'folder-a', 1));
   });
 
-  test('项目详情按类型解析并读取文件描述', () async {
+  test('项目详情按类型解析，读取文件描述与非根文件夹统计', () async {
     gateway.folders = (
       folders: [LzFolder(id: 'folder-1', name: '相册', desc: '家庭照片')],
       path: [PathNode(id: '-1', name: '根目录')],
@@ -128,6 +128,10 @@ void main() {
       ),
     ];
     gateway.descriptions['file-1'] = '文件说明';
+    gateway.folderStatsByFolder['folder-1'] = const McpFolderStats(
+      size: '2.0 MB',
+      fileCount: 7,
+    );
 
     final folder = await service.getItem(
       itemId: 'folder-1',
@@ -139,9 +143,35 @@ void main() {
     );
 
     expect(folder.item.description, '家庭照片');
+    expect(folder.item.size, '2.0 MB');
+    expect(folder.item.fileCount, 7);
     expect(folder.parentPath.single.name, '根目录');
     expect(file.item.size, '3 KB');
+    expect(file.item.fileCount, isNull);
     expect(file.item.description, '文件说明');
+    expect(gateway.folderStatsRequests, ['folder-1']);
+
+    gateway.folderStatsError = Exception('stats unavailable');
+    final fallback = await service.getItem(
+      itemId: 'folder-1',
+      kind: McpDriveItemKind.folder,
+    );
+    expect(fallback.item.description, '家庭照片');
+    expect(fallback.item.size, isNull);
+    expect(fallback.item.fileCount, isNull);
+    expect(gateway.folderStatsRequests, ['folder-1', 'folder-1']);
+
+    await expectLater(
+      service.getItem(itemId: '-1', kind: McpDriveItemKind.folder),
+      throwsA(
+        isA<McpDriveException>().having(
+          (error) => error.code,
+          'code',
+          'item_not_found',
+        ),
+      ),
+    );
+    expect(gateway.folderStatsRequests, hasLength(2));
   });
 
   test('搜索按层级广度优先返回完整路径并支持类型与数量限制', () async {

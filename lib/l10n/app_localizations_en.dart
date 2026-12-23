@@ -3550,7 +3550,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpToolItemSubtitle =>
-      'Reads details for a file or folder by parent and item ID';
+      'Reads item details by parent and item ID; non-root folders include available size and file count';
 
   @override
   String get mcpToolSearch => 'Search drive items';
@@ -3832,7 +3832,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpToolDescGetItem =>
-      'Read details for a file or folder by item_id and kind inside a parent folder, including a file description when available. Large folders may require reading multiple upstream pages.';
+      'Read details for a file or folder by item_id and kind inside a parent folder, including a file description when available. Non-root folders also query the web folder info page for optional size and file count; a stats failure still returns the basic details. Large folders may require reading multiple upstream pages.';
 
   @override
   String get mcpToolTitleSearchItems => 'Search drive items by name';

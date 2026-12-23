@@ -110,6 +110,9 @@
   `search_items`、`resolve_share_link`。账号只暴露本地别名和截断哈希标识；
   `get_account_info` 额外返回会员等级、单文件上传上限和允许扩展名，不返回 Cookie、
   原始 uid、登录账号名或下载直链。
+- `get_item` 命中非根文件夹时，额外读取网页版目录信息页并以可选字段返回 `size` 与
+  `file_count`；根目录不查询统计，统计失败或字段为空时仍返回基础文件夹详情。
+  `list_drive_items` 和 `search_items` 不为每个文件夹批量触发额外统计请求。
 - `search_items` 从指定文件夹按名称不区分大小写做广度优先搜索，默认 `max_depth=2`、
   `max_folders=30`、`max_results=20`，硬上限分别为 5、100、50。结果返回命中项的完整
   路径、扫描文件夹数和 `truncated` 标记；`kind=folder` 时不会额外读取文件列表。

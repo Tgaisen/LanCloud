@@ -3393,7 +3393,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpToolItem => '查看项目详情';
 
   @override
-  String get mcpToolItemSubtitle => '按父文件夹和项目 ID 读取文件或文件夹详情';
+  String get mcpToolItemSubtitle => '按父文件夹和项目 ID 读取详情；非根文件夹附带可用的大小与文件数';
 
   @override
   String get mcpToolSearch => '搜索网盘项目';
@@ -3662,7 +3662,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mcpToolDescGetItem =>
-      '在指定父文件夹中按 item_id 和类型读取一个文件或文件夹的详细信息，包括可用时的文件描述。文件较多时会顺序读取父文件夹的分页。';
+      '在指定父文件夹中按 item_id 和类型读取一个文件或文件夹的详细信息，包括可用时的文件描述与非根文件夹的大小和文件数。文件夹统计需额外查询网页版目录信息，读取失败时仍返回基础详情。文件较多时会顺序读取父文件夹的分页。';
 
   @override
   String get mcpToolTitleSearchItems => '按名称搜索网盘项目';

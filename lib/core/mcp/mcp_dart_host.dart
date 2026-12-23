@@ -879,6 +879,7 @@ Map<String, dynamic> _itemJson(McpDriveItemSummary item) => {
   'name': item.name,
   if (item.description != null) 'description': item.description,
   if (item.size != null) 'size': item.size,
+  if (item.fileCount != null) 'file_count': item.fileCount,
   if (item.modifiedTime != null) 'modified_time': item.modifiedTime,
   if (item.downloads != null) 'downloads': item.downloads,
   'has_password': item.hasPassword,

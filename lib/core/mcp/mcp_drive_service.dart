@@ -81,6 +81,14 @@ typedef McpFolderSnapshot = ({List<LzFolder> folders, List<PathNode> path});
 
 typedef McpFilePageSnapshot = ({List<LzFile> files, bool hasMore});
 
+/// 非根文件夹的可选统计信息；上游页面无法解析时由网关返回 null。
+final class McpFolderStats {
+  const McpFolderStats({this.size, this.fileCount});
+
+  final String? size;
+  final int? fileCount;
+}
+
 /// MCP 能力层依赖的窄接口；生产实现复用现有账号和蓝奏云客户端，测试可替换。
 abstract interface class McpDriveGateway {
   List<McpGatewayAccount> get accounts;
@@ -88,6 +96,8 @@ abstract interface class McpDriveGateway {
   String? get activeUid;
 
   Future<McpFolderSnapshot> listFolders(String uid, String folderId);
+
+  Future<McpFolderStats?> folderStats(String uid, String folderId);
 
   Future<McpFilePageSnapshot> listFilesPage(
     String uid,
@@ -211,6 +221,7 @@ final class McpDriveItemSummary {
     this.size,
     this.modifiedTime,
     this.downloads,
+    this.fileCount,
     this.hasPassword = false,
     this.hasDescription = false,
   });
@@ -222,6 +233,7 @@ final class McpDriveItemSummary {
   final String? size;
   final String? modifiedTime;
   final int? downloads;
+  final int? fileCount;
   final bool hasPassword;
   final bool hasDescription;
 }
@@ -456,11 +468,24 @@ final class McpDriveService {
         if (kind == McpDriveItemKind.folder) {
           for (final folder in folders.folders) {
             if (folder.id == itemId) {
+              McpFolderStats? stats;
+              if (folder.id != defaultFolderId) {
+                try {
+                  stats = await _gateway.folderStats(account.uid, folder.id);
+                } on Exception {
+                  // 统计属于补充信息，失败不应阻断基础文件夹详情。
+                  stats = null;
+                }
+              }
               return McpDriveItemDetails(
                 accountId: publicAccountId(account.uid),
                 parentId: parentId,
                 parentPath: path,
-                item: _folderSummary(folder),
+                item: _folderSummary(
+                  folder,
+                  size: stats?.size,
+                  fileCount: stats?.fileCount,
+                ),
               );
             }
           }
@@ -797,11 +822,17 @@ String _accountLabel(McpGatewayAccount account, int index) {
   return '账号 ${index + 1}';
 }
 
-McpDriveItemSummary _folderSummary(LzFolder folder) => McpDriveItemSummary(
+McpDriveItemSummary _folderSummary(
+  LzFolder folder, {
+  String? size,
+  int? fileCount,
+}) => McpDriveItemSummary(
   id: folder.id,
   kind: McpDriveItemKind.folder,
   name: folder.name,
   description: folder.desc.isEmpty ? null : folder.desc,
+  size: size,
+  fileCount: fileCount,
   hasPassword: folder.hasPwd,
   hasDescription: folder.desc.isNotEmpty,
 );

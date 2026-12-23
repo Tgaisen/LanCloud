@@ -35,6 +35,17 @@ final class LanzouMcpDriveGateway implements McpDriveGateway {
   }
 
   @override
+  Future<McpFolderStats?> folderStats(String uid, String folderId) async {
+    final stats = await _client(uid).folderStats(folderId);
+    if (stats == null) return null;
+    final size = stats.size.trim();
+    return McpFolderStats(
+      size: size.isEmpty ? null : size,
+      fileCount: stats.count,
+    );
+  }
+
+  @override
   Future<McpFilePageSnapshot> listFilesPage(
     String uid,
     String folderId,

@@ -478,6 +478,10 @@ void main() {
         LzFile(id: 'file-2', name: '项目清单.txt', time: '', size: '2 KB'),
       ],
     };
+    gateway.folderStatsByFolder['folder-1'] = const McpFolderStats(
+      size: '12.5 MB',
+      fileCount: 8,
+    );
     gateway.publicShare = const McpPublicShareInfo(
       kind: McpPublicShareKind.folder,
       name: '公开资料',
@@ -555,6 +559,27 @@ void main() {
         .map((node) => (node as Map<dynamic, dynamic>)['name'])
         .toList();
     expect(nestedPath, ['项目文件夹', '项目清单.txt']);
+    expect(gateway.folderStatsRequests, isEmpty);
+
+    final folderDetails = await _callTool(
+      client,
+      endpoint,
+      token,
+      session.sessionId,
+      'get_item',
+      const {'item_id': 'folder-1', 'kind': 'folder'},
+    );
+    expect(folderDetails['isError'], isNot(true));
+    final folderDetailsJson =
+        (folderDetails['structuredContent'] as Map<dynamic, dynamic>)
+            .cast<String, dynamic>();
+    final folderItem = (folderDetailsJson['item'] as Map<dynamic, dynamic>)
+        .cast<String, dynamic>();
+    expect(folderItem['kind'], 'folder');
+    expect(folderItem['size'], '12.5 MB');
+    expect(folderItem['file_count'], 8);
+    expect(folderItem.containsKey('downloads'), isFalse);
+    expect(gateway.folderStatsRequests, ['folder-1']);
 
     final share = await _callTool(
       client,

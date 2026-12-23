@@ -24,6 +24,9 @@ final class FakeMcpDriveGateway implements McpDriveGateway {
   Map<String, List<LzFile>> filesByFolder = {};
   List<List<LzFile>> filePages = [];
   final Map<String, String> descriptions = {};
+  final Map<String, McpFolderStats> folderStatsByFolder = {};
+  final List<String> folderStatsRequests = [];
+  Object? folderStatsError;
   ShareInfo? shareInfo;
   McpDriveException? shareInfoError;
   final List<(McpDriveItemKind, String)> shareInfoRequests = [];
@@ -54,6 +57,14 @@ final class FakeMcpDriveGateway implements McpDriveGateway {
   Future<McpFolderSnapshot> listFolders(String uid, String folderId) async {
     folderRequests.add((uid, folderId));
     return foldersByFolder[folderId] ?? folders;
+  }
+
+  @override
+  Future<McpFolderStats?> folderStats(String uid, String folderId) async {
+    folderStatsRequests.add(folderId);
+    final error = folderStatsError;
+    if (error != null) throw error;
+    return folderStatsByFolder[folderId];
   }
 
   @override

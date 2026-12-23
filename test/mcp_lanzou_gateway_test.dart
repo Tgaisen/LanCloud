@@ -20,7 +20,10 @@ final class _StubLanzouClient extends LanzouClient {
   Object? fileError;
   ShareInfo? accountShareInfo;
   Object? shareInfoError;
+  ({String size, int count, String name, String desc, String url})?
+  folderStatsResult;
   final List<String> shareInfoCalls = [];
+  final List<String> folderStatsCalls = [];
   final List<String> fileDescriptions = [];
   final List<String> folderDescriptions = [];
   final List<String> filePasswords = [];
@@ -42,6 +45,13 @@ final class _StubLanzouClient extends LanzouClient {
     level: level,
     uploadPolicy: uploadPolicy,
   );
+
+  @override
+  Future<({String size, int count, String name, String desc, String url})?>
+  folderStats(String folderId, {CancelToken? cancelToken}) async {
+    folderStatsCalls.add(folderId);
+    return folderStatsResult;
+  }
 
   @override
   Future<void> setDesc(
@@ -323,7 +333,7 @@ void main() {
     }
   });
 
-  test('账号分享信息、临时直链、简介和访问密码修改走对应客户端接口', () async {
+  test('账号分享信息、临时直链、简介、访问密码修改和文件夹统计走对应客户端接口', () async {
     final accountClient = _StubLanzouClient()
       ..accountShareInfo = ShareInfo(
         url: 'https://wwa.lanzoui.com/iaccount',
@@ -336,6 +346,13 @@ void main() {
         name: '应用.apk',
         url: 'https://direct-secret.invalid/app.apk',
         size: '10 MB',
+      )
+      ..folderStatsResult = (
+        size: '2.0 MB',
+        count: 7,
+        name: '资料',
+        desc: '',
+        url: '',
       );
     final store = AccountStore()
       ..accounts = [Account(uid: 'uid-1', cookie: 'secret')]
@@ -355,6 +372,7 @@ void main() {
     await gateway.setFolderDescription('uid-1', 'folder-1', '文件夹简介');
     await gateway.setFilePassword('uid-1', 'file-1', 'a1b2');
     await gateway.setFolderPassword('uid-1', 'folder-1', 'folder-code');
+    final stats = await gateway.folderStats('uid-1', 'folder-1');
 
     expect(share.url, 'https://wwa.lanzoui.com/iaccount');
     expect(share.pwd, '1234');
@@ -367,5 +385,26 @@ void main() {
     expect(accountClient.folderDescriptions, ['folder-1:文件夹简介']);
     expect(accountClient.filePasswords, ['file-1:a1b2']);
     expect(accountClient.folderPasswords, ['folder-1:folder-code']);
+    expect(stats?.size, '2.0 MB');
+    expect(stats?.fileCount, 7);
+
+    accountClient.folderStatsResult = (
+      size: '',
+      count: 0,
+      name: '',
+      desc: '',
+      url: '',
+    );
+    final emptyStats = await gateway.folderStats('uid-1', 'folder-1');
+    expect(emptyStats?.size, isNull);
+    expect(emptyStats?.fileCount, 0);
+
+    accountClient.folderStatsResult = null;
+    expect(await gateway.folderStats('uid-1', 'folder-missing'), isNull);
+    expect(accountClient.folderStatsCalls, [
+      'folder-1',
+      'folder-1',
+      'folder-missing',
+    ]);
   });
 }
