@@ -166,7 +166,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('重命名文件或关闭提取码需要蓝奏云会员；若账号不支持，对应项目会失败。'), findsNothing);
+    expect(find.text('重命名文件或关闭提取码需要蓝奏云会员；若账号不支持，对应项目会失败'), findsNothing);
     await tester.tap(find.text('拒绝'));
     await tester.pumpAndSettle();
     expect(writes.getPlan(passwordPlan.id).status, McpDrivePlanStatus.rejected);
@@ -194,7 +194,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('修改文件“根目录/SHA256SUMS.txt”的提取码'), findsOneWidget);
     expect(find.text('文件 ID：…094342\n关闭提取码'), findsOneWidget);
-    expect(find.text('重命名文件或关闭提取码需要蓝奏云会员；若账号不支持，对应项目会失败。'), findsOneWidget);
+    expect(find.text('重命名文件或关闭提取码需要蓝奏云会员；若账号不支持，对应项目会失败'), findsOneWidget);
     await tester.tap(find.text('拒绝'));
     await tester.pumpAndSettle();
     expect(
@@ -221,7 +221,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('重命名文件或关闭提取码需要蓝奏云会员；若账号不支持，对应项目会失败。'), findsOneWidget);
+    expect(find.text('重命名文件或关闭提取码需要蓝奏云会员；若账号不支持，对应项目会失败'), findsOneWidget);
     await tester.tap(find.text('拒绝'));
     await tester.pumpAndSettle();
     expect(writes.getPlan(renamePlan.id).status, McpDrivePlanStatus.rejected);
@@ -279,7 +279,10 @@ void main() {
     expect(attention.pendingSensitive.single.id, rejected.id);
     expect(find.text('确认敏感读取？'), findsOneWidget);
     expect(find.text('解析临时下载直链'), findsOneWidget);
-    expect(find.textContaining('短时有效'), findsOneWidget);
+    expect(
+      find.textContaining('确认后会把该文件的临时下载直链交给发起请求的 MCP 客户端'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('拒绝'));
     await tester.pumpAndSettle();
     expect(
