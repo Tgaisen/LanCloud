@@ -1815,10 +1815,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gridView => 'Grid view';
 
   @override
-  String get showPreviewPane => 'Show preview pane';
+  String get showPreviewPane => 'Show properties pane';
 
   @override
-  String get hidePreviewPane => 'Hide preview pane';
+  String get hidePreviewPane => 'Hide properties pane';
 
   @override
   String get previewPaneEmpty => 'Select an item to view details';

@@ -23,8 +23,8 @@ void main() {
     final app = FakeDriveApp(FakeDriveClient());
     await pumpDrive(tester, app, viewSize: const Size(887, 800));
 
-    expect(find.byTooltip('隐藏预览窗格'), findsNothing);
-    expect(find.byTooltip('显示预览窗格'), findsNothing);
+    expect(find.byTooltip('隐藏属性窗格'), findsNothing);
+    expect(find.byTooltip('显示属性窗格'), findsNothing);
     expect(_previewPane, findsNothing);
     expect(
       tester.getCenter(find.byTooltip('网格视图')).dx,
@@ -69,7 +69,7 @@ void main() {
       scheme.surface,
     );
     expect(_inPane('选择一项内容即可查看详情'), findsOneWidget);
-    expect(find.byTooltip('隐藏预览窗格'), findsOneWidget);
+    expect(find.byTooltip('隐藏属性窗格'), findsOneWidget);
     final toggle = tester.widget<M3eIconButton>(
       find.byKey(const ValueKey('drive-preview-pane-toggle')),
     );
@@ -98,7 +98,7 @@ void main() {
       scheme.onSecondary,
     );
     expect(
-      tester.getCenter(find.byTooltip('隐藏预览窗格')).dx,
+      tester.getCenter(find.byTooltip('隐藏属性窗格')).dx,
       tester.getCenter(find.byTooltip('菜单')).dx,
     );
     expect(
@@ -122,7 +122,7 @@ void main() {
     expect(_inPane('ZIP 文件'), findsOneWidget);
     final scheme = Theme.of(tester.element(find.byType(DrivePage))).colorScheme;
 
-    await tester.tap(find.byTooltip('隐藏预览窗格'));
+    await tester.tap(find.byTooltip('隐藏属性窗格'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(app.environment.cachePageSettings.drivePreviewPane, isFalse);
@@ -178,7 +178,7 @@ void main() {
     Navigator.of(tester.element(find.byType(M3EBottomSheet))).pop();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    await tester.tap(find.byTooltip('显示预览窗格'));
+    await tester.tap(find.byTooltip('显示属性窗格'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
@@ -264,7 +264,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(tester.getRect(_previewPane).left, 640);
 
-    await tester.tap(find.byTooltip('隐藏预览窗格'));
+    await tester.tap(find.byTooltip('隐藏属性窗格'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     expect(app.environment.cachePageSettings.drivePreviewPane, isFalse);
@@ -282,7 +282,7 @@ void main() {
     );
 
     // 退场中途反向打开：从当前位置和速度继续，不跳回起点，也不丢目标。
-    await tester.tap(find.byTooltip('显示预览窗格'));
+    await tester.tap(find.byTooltip('显示属性窗格'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     expect(app.environment.cachePageSettings.drivePreviewPane, isTrue);
@@ -299,7 +299,7 @@ void main() {
     expect(tester.getRect(_previewPane).left, closeTo(640, 0.01));
     expect(_inPane('文件简介'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('隐藏预览窗格'));
+    await tester.tap(find.byTooltip('隐藏属性窗格'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     expect(_inPane('文件简介'), findsOneWidget);
@@ -307,7 +307,7 @@ void main() {
     await tester.pump();
     expect(_previewPane, findsNothing);
 
-    await tester.tap(find.byTooltip('显示预览窗格'));
+    await tester.tap(find.byTooltip('显示属性窗格'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 2));
     await tester.pump();
@@ -336,11 +336,11 @@ void main() {
     await tester.tap(find.text('a.zip'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    await tester.tap(find.byTooltip('隐藏预览窗格'));
+    await tester.tap(find.byTooltip('隐藏属性窗格'));
     await tester.pump();
     expect(_previewPane, findsNothing);
 
-    await tester.tap(find.byTooltip('显示预览窗格'));
+    await tester.tap(find.byTooltip('显示属性窗格'));
     await tester.pump();
     expect(_previewPane, findsOneWidget);
     expect(_inPane('选择一项内容即可查看详情'), findsOneWidget);
@@ -453,7 +453,7 @@ void main() {
     expect(_inPane('选择一项内容即可查看详情'), findsOneWidget);
   });
 
-  testWidgets('文件菜单的“属性”路由到预览窗格', (tester) async {
+  testWidgets('文件菜单的“属性”路由到属性窗格', (tester) async {
     final app = FakeDriveApp(FakeDriveClient());
     await pumpDrive(tester, app, viewSize: const Size(1000, 800));
 
@@ -631,7 +631,7 @@ void main() {
     );
   });
 
-  testWidgets('预览窗格内容切换复用 TopLevelTransition，同级对象之间淡出后淡入', (tester) async {
+  testWidgets('属性窗格内容切换复用 TopLevelTransition，同级对象之间淡出后淡入', (tester) async {
     final app = FakeDriveApp(ManyFilesClient());
     await pumpDrive(tester, app, viewSize: const Size(1000, 800));
 

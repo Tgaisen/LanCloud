@@ -3290,13 +3290,13 @@ abstract class AppLocalizations {
   /// No description provided for @showPreviewPane.
   ///
   /// In zh, this message translates to:
-  /// **'显示预览窗格'**
+  /// **'显示属性窗格'**
   String get showPreviewPane;
 
   /// No description provided for @hidePreviewPane.
   ///
   /// In zh, this message translates to:
-  /// **'隐藏预览窗格'**
+  /// **'隐藏属性窗格'**
   String get hidePreviewPane;
 
   /// No description provided for @previewPaneEmpty.
