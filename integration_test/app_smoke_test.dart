@@ -165,9 +165,10 @@ void main() {
         ),
       );
       await _pumpUntilFound(tester, find.byType(LanCloudWebView));
+      // Windows CI 首次拉起 WebView2 可能明显慢于本机，给冷启动留足时间。
       for (
         var attempt = 0;
-        attempt < 100 && receivedCookie == null;
+        attempt < 300 && receivedCookie == null;
         attempt++
       ) {
         await tester.pump(const Duration(milliseconds: 100));
