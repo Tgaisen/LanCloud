@@ -204,6 +204,30 @@ void main() {
       McpDrivePlanStatus.rejected,
     );
     expect(gateway.mutations, ['moveFile', '330094342:3677350']);
+
+    final renamePlan = await writes.prepare(
+      actions: const [
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.renameFile,
+          parentId: '-1',
+          itemId: '330094342',
+          newName: 'RENAMED.txt',
+        ),
+      ],
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byIcon(app_icons.Icons.input_field),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('重命名文件或关闭提取码需要蓝奏云会员；若账号不支持，对应项目会失败。'), findsOneWidget);
+    await tester.tap(find.text('拒绝'));
+    await tester.pumpAndSettle();
+    expect(writes.getPlan(renamePlan.id).status, McpDrivePlanStatus.rejected);
+    expect(gateway.mutations, ['moveFile', '330094342:3677350']);
   });
 
   testWidgets('MCP 敏感读取也在应用内确认并通知', (tester) async {

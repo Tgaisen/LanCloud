@@ -312,7 +312,7 @@ Future<bool> showMcpSensitiveApprovalDialog(
 IconData _actionIcon(McpDriveChangeKind kind) => switch (kind) {
   McpDriveChangeKind.createFolder => Icons.create_new_folder_outlined,
   McpDriveChangeKind.renameFolder ||
-  McpDriveChangeKind.renameFile => Icons.edit,
+  McpDriveChangeKind.renameFile => Icons.input_field,
   McpDriveChangeKind.moveFile => Icons.drive_file_move_outline,
   McpDriveChangeKind.updateFileDescription ||
   McpDriveChangeKind.updateFolderDescription => Icons.description_outlined,

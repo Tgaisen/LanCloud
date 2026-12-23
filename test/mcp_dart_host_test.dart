@@ -121,7 +121,6 @@ void main() {
       'get_account_info',
       'list_drive_items',
       'get_item',
-      'search_items',
       'resolve_share_link',
       'prepare_drive_request',
       'get_drive_request',
@@ -443,12 +442,11 @@ void main() {
       'get_account_info',
       'list_drive_items',
       'get_item',
-      'search_items',
       'resolve_share_link',
     ]);
   });
 
-  test('新增只读工具返回账号能力、搜索结果与公开分享元信息', () async {
+  test('只读工具返回账号能力、文件夹详情与公开分享元信息', () async {
     final gateway = FakeMcpDriveGateway(
       accounts: const [
         McpGatewayAccount(uid: 'uid-1', nickname: '测试账号', username: ''),
@@ -532,34 +530,6 @@ void main() {
     expect(accountJson['allowed_upload_extensions'], ['txt', 'zip']);
     expect(accountJson['account_id'], matches(RegExp(r'^acct_')));
     expect(accountJson['account_id'], isNot(contains('uid-1')));
-
-    final search = await _callTool(
-      client,
-      endpoint,
-      token,
-      session.sessionId,
-      'search_items',
-      const {'query': '项目', 'max_depth': 1, 'max_folders': 5},
-    );
-    final searchJson = (search['structuredContent'] as Map<dynamic, dynamic>)
-        .cast<String, dynamic>();
-    expect(searchJson['scanned_folders'], 2);
-    expect(searchJson['truncated'], isFalse);
-    final hits = (searchJson['items'] as List<dynamic>)
-        .map((item) => (item as Map<dynamic, dynamic>).cast<String, dynamic>())
-        .toList();
-    expect(hits.map((item) => item['name']), [
-      '项目文件夹',
-      '项目报告.pdf',
-      '项目子目录',
-      '项目清单.txt',
-    ]);
-    final nested = hits.last;
-    final nestedPath = (nested['path'] as List<dynamic>)
-        .map((node) => (node as Map<dynamic, dynamic>)['name'])
-        .toList();
-    expect(nestedPath, ['项目文件夹', '项目清单.txt']);
-    expect(gateway.folderStatsRequests, isEmpty);
 
     final folderDetails = await _callTool(
       client,
@@ -1012,7 +982,6 @@ void main() {
       'get_account_info',
       'list_drive_items',
       'get_item',
-      'search_items',
       'resolve_share_link',
       'get_share_link',
       'resolve_download_link',

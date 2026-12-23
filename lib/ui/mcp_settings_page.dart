@@ -865,12 +865,6 @@ class _McpToolListSheet extends ConsumerWidget {
                           ),
                         ),
                         ListTile(
-                          title: Text(l10n.mcpToolSearch),
-                          subtitle: Text(
-                            'search_items\n${l10n.mcpToolSearchSubtitle}',
-                          ),
-                        ),
-                        ListTile(
                           title: Text(l10n.mcpToolShareLink),
                           subtitle: Text(
                             'resolve_share_link\n${l10n.mcpToolShareLinkSubtitle}',

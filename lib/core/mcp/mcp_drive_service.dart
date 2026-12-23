@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:collection';
 import 'dart:convert';
 
 import 'package:cryptography/dart.dart';
@@ -210,8 +209,6 @@ final class McpPathEntry {
 
 enum McpDriveItemKind { file, folder }
 
-enum McpSearchKind { all, file, folder }
-
 final class McpDriveItemSummary {
   const McpDriveItemSummary({
     required this.id,
@@ -272,42 +269,6 @@ final class McpDriveItemDetails {
   final McpDriveItemSummary item;
 }
 
-final class McpSearchHit {
-  const McpSearchHit({
-    required this.parentId,
-    required this.parentPath,
-    required this.path,
-    required this.item,
-  });
-
-  final String parentId;
-  final List<McpPathEntry> parentPath;
-  final List<McpPathEntry> path;
-  final McpDriveItemSummary item;
-}
-
-final class McpSearchResult {
-  const McpSearchResult({
-    required this.accountId,
-    required this.folderId,
-    required this.path,
-    required this.query,
-    required this.kind,
-    required this.items,
-    required this.scannedFolders,
-    required this.truncated,
-  });
-
-  final String accountId;
-  final String folderId;
-  final List<McpPathEntry> path;
-  final String query;
-  final McpSearchKind kind;
-  final List<McpSearchHit> items;
-  final int scannedFolders;
-  final bool truncated;
-}
-
 /// 只读与写操作共用的串行执行器，同时限制排队数量。
 final class McpDriveExecutor {
   static const maxPendingCalls = 8;
@@ -348,9 +309,6 @@ final class McpDriveService {
   static const maxFolderPageSize = 200;
   static const maxFilePage = 60;
   static const maxFolderOffset = 1000000;
-  static const maxSearchDepth = 5;
-  static const maxSearchFolders = 100;
-  static const maxSearchResults = 50;
 
   final McpDriveGateway _gateway;
   final McpDriveExecutor _executor;
@@ -521,123 +479,6 @@ final class McpDriveService {
     );
   }
 
-  Future<McpSearchResult> searchItems({
-    String? accountId,
-    String folderId = defaultFolderId,
-    required String query,
-    McpSearchKind kind = McpSearchKind.all,
-    int maxDepth = 2,
-    int maxFolders = 30,
-    int maxResults = 20,
-  }) {
-    final normalizedQuery = query.trim();
-    return _serial(
-      {
-        'accountId': accountId,
-        'folderId': folderId,
-        'query': normalizedQuery,
-        'kind': kind,
-        'maxDepth': maxDepth,
-        'maxFolders': maxFolders,
-        'maxResults': maxResults,
-      },
-      _validateSearchItems,
-      () async {
-        final account = resolveAccount(accountId);
-        final loweredQuery = normalizedQuery.toLowerCase();
-        final queue = Queue<({String id, int depth})>()
-          ..add((id: folderId, depth: 0));
-        final visited = <String>{folderId};
-        final hits = <McpSearchHit>[];
-        var scopePath = const <McpPathEntry>[];
-        var scannedFolders = 0;
-        var truncated = false;
-
-        searchLoop:
-        while (queue.isNotEmpty) {
-          if (scannedFolders >= maxFolders) {
-            truncated = true;
-            break;
-          }
-          final current = queue.removeFirst();
-          final folderSnapshot = await _gateway.listFolders(
-            account.uid,
-            current.id,
-          );
-          final files = kind == McpSearchKind.folder
-              ? const <LzFile>[]
-              : await _gateway.listFiles(account.uid, current.id);
-          scannedFolders += 1;
-          final currentPath = [
-            for (final node in folderSnapshot.path)
-              McpPathEntry(id: node.id, name: node.name),
-          ];
-          if (current.id == folderId) {
-            scopePath = List.unmodifiable(currentPath);
-          }
-
-          for (final folder in folderSnapshot.folders) {
-            if (kind != McpSearchKind.file &&
-                folder.name.toLowerCase().contains(loweredQuery)) {
-              if (hits.length >= maxResults) {
-                truncated = true;
-                break searchLoop;
-              }
-              hits.add(
-                McpSearchHit(
-                  parentId: current.id,
-                  parentPath: List.unmodifiable(currentPath),
-                  path: List.unmodifiable([
-                    ...currentPath,
-                    McpPathEntry(id: folder.id, name: folder.name),
-                  ]),
-                  item: _folderSummary(folder),
-                ),
-              );
-            }
-            if (current.depth < maxDepth && visited.add(folder.id)) {
-              if (scannedFolders + queue.length >= maxFolders) {
-                truncated = true;
-              } else {
-                queue.addLast((id: folder.id, depth: current.depth + 1));
-              }
-            }
-          }
-
-          for (final file in files) {
-            if (!file.name.toLowerCase().contains(loweredQuery)) continue;
-            if (hits.length >= maxResults) {
-              truncated = true;
-              break searchLoop;
-            }
-            hits.add(
-              McpSearchHit(
-                parentId: current.id,
-                parentPath: List.unmodifiable(currentPath),
-                path: List.unmodifiable([
-                  ...currentPath,
-                  McpPathEntry(id: file.id, name: file.name),
-                ]),
-                item: _fileSummary(file),
-              ),
-            );
-          }
-        }
-
-        return McpSearchResult(
-          accountId: publicAccountId(account.uid),
-          folderId: folderId,
-          path: scopePath,
-          query: normalizedQuery,
-          kind: kind,
-          items: List.unmodifiable(hits),
-          scannedFolders: scannedFolders,
-          truncated: truncated,
-        );
-      },
-    );
-  }
-
   Future<McpPublicShareInfo> resolvePublicShare({
     required String url,
     String password = '',
@@ -712,37 +553,6 @@ final class McpDriveService {
     _validateOptionalAccountId(input['accountId']);
     _validateId(input['parentId'], 'parent_id');
     _validateId(input['itemId'], 'item_id');
-  }
-
-  void _validateSearchItems(Map<String, Object?> input) {
-    _validateOptionalAccountId(input['accountId']);
-    _validateId(input['folderId'], 'folder_id');
-    final query = input['query'];
-    if (query is! String ||
-        query.isEmpty ||
-        query.length > 100 ||
-        RegExp(r'[\x00-\x1f\x7f]').hasMatch(query)) {
-      throw const McpDriveException(
-        'invalid_arguments',
-        'query 去除首尾空白后必须为 1 到 100 个字符。',
-      );
-    }
-    final kind = input['kind'];
-    if (kind is! McpSearchKind) {
-      throw const McpDriveException('invalid_arguments', 'kind 无效。');
-    }
-    final maxDepth = input['maxDepth'];
-    if (maxDepth is! int || maxDepth < 0 || maxDepth > maxSearchDepth) {
-      throw const McpDriveException('invalid_arguments', 'max_depth 超出允许范围。');
-    }
-    final maxFolders = input['maxFolders'];
-    if (maxFolders is! int || maxFolders < 1 || maxFolders > maxSearchFolders) {
-      throw const McpDriveException('invalid_arguments', 'max_folders 超出允许范围。');
-    }
-    final maxResults = input['maxResults'];
-    if (maxResults is! int || maxResults < 1 || maxResults > maxSearchResults) {
-      throw const McpDriveException('invalid_arguments', 'max_results 超出允许范围。');
-    }
   }
 
   void _validateOptionalAccountId(Object? value) {

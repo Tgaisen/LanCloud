@@ -336,7 +336,7 @@ final class McpServerController extends ChangeNotifier {
 
   McpAccessMode get downloadLinkMode => _downloadLinkMode;
 
-  int get readToolCount => 6;
+  int get readToolCount => 5;
 
   int get toolCount =>
       readToolCount +

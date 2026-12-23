@@ -161,7 +161,7 @@ void main() {
     expect((stoppedAllowedWritesTile.subtitle! as Text).data, '7 个操作');
     expect(stoppedAllowedWritesTile.enabled, isFalse);
     expect(stoppedAllowedWritesTile.onTap, isNull);
-    expect(find.text('6 个工具'), findsOneWidget);
+    expect(find.text('5 个工具'), findsOneWidget);
     expect(
       tester.widget<ListTile>(find.widgetWithText(ListTile, '工具调用记录')).trailing,
       isNull,
@@ -244,7 +244,7 @@ void main() {
           .data,
       '每次使用询问',
     );
-    expect(find.text('9 个工具'), findsOneWidget);
+    expect(find.text('8 个工具'), findsOneWidget);
 
     final allowedWritesFinder = find.widgetWithText(ListTile, '允许的写入操作');
     var allowedWritesTile = tester.widget<ListTile>(allowedWritesFinder);
@@ -311,7 +311,7 @@ void main() {
     expect(controller.shareLinkMode, McpAccessMode.askEveryTime);
     await chooseAccessMode('获取文件下载直链', '允许');
     expect(controller.downloadLinkMode, McpAccessMode.allowed);
-    expect(find.text('11 个工具'), findsOneWidget);
+    expect(find.text('10 个工具'), findsOneWidget);
 
     await tester.ensureVisible(find.text('工具列表'));
     await tester.pumpAndSettle();

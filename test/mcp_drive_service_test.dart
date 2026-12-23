@@ -174,92 +174,6 @@ void main() {
     expect(gateway.folderStatsRequests, hasLength(2));
   });
 
-  test('搜索按层级广度优先返回完整路径并支持类型与数量限制', () async {
-    gateway.foldersByFolder = {
-      '-1': (
-        folders: [LzFolder(id: 'folder-1', name: '项目文件夹', desc: '')],
-        path: const [],
-      ),
-      'folder-1': (
-        folders: [LzFolder(id: 'folder-2', name: '项目子目录', desc: '')],
-        path: [PathNode(id: 'folder-1', name: '项目文件夹')],
-      ),
-      'folder-2': (
-        folders: [LzFolder(id: 'folder-3', name: '更深目录', desc: '')],
-        path: [
-          PathNode(id: 'folder-1', name: '项目文件夹'),
-          PathNode(id: 'folder-2', name: '项目子目录'),
-        ],
-      ),
-    };
-    gateway.filesByFolder = {
-      '-1': [LzFile(id: 'file-1', name: '项目报告.pdf', time: '今天', size: '1 MB')],
-      'folder-1': [
-        LzFile(id: 'file-2', name: '项目清单.txt', time: '', size: '2 KB'),
-      ],
-      'folder-2': [
-        LzFile(id: 'file-3', name: '项目深层说明.txt', time: '', size: '3 KB'),
-      ],
-    };
-
-    final result = await service.searchItems(
-      query: ' 项目 ',
-      maxDepth: 1,
-      maxFolders: 10,
-      maxResults: 10,
-    );
-
-    expect(result.query, '项目');
-    expect(result.scannedFolders, 2);
-    expect(result.truncated, isFalse);
-    expect(result.items.map((hit) => hit.item.name), [
-      '项目文件夹',
-      '项目报告.pdf',
-      '项目子目录',
-      '项目清单.txt',
-    ]);
-    expect(result.items.first.path.single.name, '项目文件夹');
-    expect(result.items.last.parentId, 'folder-1');
-    expect(result.items.last.parentPath.single.name, '项目文件夹');
-    expect(result.items.last.path.map((node) => node.name), [
-      '项目文件夹',
-      '项目清单.txt',
-    ]);
-
-    gateway.fileRequests.clear();
-    final foldersOnly = await service.searchItems(
-      query: '项目',
-      kind: McpSearchKind.folder,
-      maxDepth: 0,
-      maxFolders: 1,
-      maxResults: 1,
-    );
-    expect(foldersOnly.items.single.item.kind, McpDriveItemKind.folder);
-    expect(foldersOnly.items.single.item.name, '项目文件夹');
-    expect(foldersOnly.truncated, isFalse);
-    expect(foldersOnly.scannedFolders, 1);
-    expect(gateway.fileRequests, isEmpty);
-
-    final limited = await service.searchItems(
-      query: '项目',
-      maxDepth: 1,
-      maxFolders: 1,
-      maxResults: 10,
-    );
-    expect(limited.items, hasLength(2));
-    expect(limited.truncated, isTrue);
-    expect(limited.scannedFolders, 1);
-
-    final capped = await service.searchItems(
-      query: '项目',
-      maxDepth: 1,
-      maxFolders: 10,
-      maxResults: 1,
-    );
-    expect(capped.items.single.item.name, '项目文件夹');
-    expect(capped.truncated, isTrue);
-  });
-
   test('公开分享链接仅接受蓝奏云域名且规范化后不暴露直链', () async {
     gateway.publicShare = const McpPublicShareInfo(
       kind: McpPublicShareKind.file,
@@ -346,26 +260,6 @@ void main() {
           (error) => error.code,
           'code',
           'item_not_found',
-        ),
-      ),
-    );
-    await expectLater(
-      service.searchItems(query: '   '),
-      throwsA(
-        isA<McpDriveException>().having(
-          (error) => error.code,
-          'code',
-          'invalid_arguments',
-        ),
-      ),
-    );
-    await expectLater(
-      service.searchItems(query: '测试', maxFolders: 101),
-      throwsA(
-        isA<McpDriveException>().having(
-          (error) => error.code,
-          'code',
-          'invalid_arguments',
         ),
       ),
     );

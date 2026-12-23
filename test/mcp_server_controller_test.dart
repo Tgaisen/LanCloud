@@ -518,7 +518,7 @@ void main() {
       'http://192.168.1.20:19001/mcp',
       'http://127.0.0.1:19001/mcp',
     ]);
-    expect(controller.toolCount, 11);
+    expect(controller.toolCount, 10);
     expect(hosts.last.allowLanAccess, isTrue);
     expect(hosts.last.lanAddresses, ['192.168.1.20']);
     expect(hosts.last.writeMode, McpAccessMode.allowed);
@@ -605,7 +605,7 @@ void main() {
     expect(await controller.setAllowedWriteOperations(subset), isTrue);
     expect(preferences.allowedWriteOperations, subset);
     expect(controller.allowedWriteOperations, subset);
-    expect(controller.toolCount, 9);
+    expect(controller.toolCount, 8);
 
     await controller.setEnabled(true);
     expect(hosts.last.writeMode, McpAccessMode.askEveryTime);

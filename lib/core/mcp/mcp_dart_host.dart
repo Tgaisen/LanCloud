@@ -369,93 +369,6 @@ final class McpDartHost implements McpLocalHost {
     );
 
     server.registerTool(
-      'search_items',
-      title: l10n.mcpToolTitleSearchItems,
-      description: l10n.mcpToolDescSearchItems,
-      inputSchema: JsonSchema.object(
-        properties: {
-          'account_id': JsonSchema.string(
-            pattern: _accountIdPattern,
-            description: l10n.mcpArgAccountId,
-          ),
-          'folder_id': JsonSchema.string(
-            minLength: 1,
-            maxLength: 128,
-            defaultValue: McpDriveService.defaultFolderId,
-            description: l10n.mcpArgSearchFolderId,
-          ),
-          'query': JsonSchema.string(
-            minLength: 1,
-            maxLength: 100,
-            description: l10n.mcpArgQuery,
-          ),
-          'kind': JsonSchema.string(
-            enumValues: ['all', 'file', 'folder'],
-            defaultValue: 'all',
-            description: l10n.mcpArgSearchKind,
-          ),
-          'max_depth': JsonSchema.integer(
-            minimum: 0,
-            maximum: McpDriveService.maxSearchDepth,
-            defaultValue: 2,
-            description: l10n.mcpArgMaxDepth,
-          ),
-          'max_folders': JsonSchema.integer(
-            minimum: 1,
-            maximum: McpDriveService.maxSearchFolders,
-            defaultValue: 30,
-            description: l10n.mcpArgMaxFolders,
-          ),
-          'max_results': JsonSchema.integer(
-            minimum: 1,
-            maximum: McpDriveService.maxSearchResults,
-            defaultValue: 20,
-            description: l10n.mcpArgMaxResults,
-          ),
-        },
-        required: const ['query'],
-        additionalProperties: false,
-      ),
-      annotations: const ToolAnnotations(
-        readOnlyHint: true,
-        destructiveHint: false,
-        idempotentHint: true,
-        openWorldHint: true,
-      ),
-      callback: (args, extra) => _safeCall('search_items', () async {
-        final result = await _drive.searchItems(
-          accountId: _optionalString(args, 'account_id'),
-          folderId:
-              _optionalString(args, 'folder_id') ??
-              McpDriveService.defaultFolderId,
-          query: _requiredString(args, 'query'),
-          kind: _parseSearchKind(_optionalString(args, 'kind') ?? 'all'),
-          maxDepth: _optionalInt(args, 'max_depth') ?? 2,
-          maxFolders: _optionalInt(args, 'max_folders') ?? 30,
-          maxResults: _optionalInt(args, 'max_results') ?? 20,
-        );
-        return _structured({
-          'account_id': result.accountId,
-          'folder_id': result.folderId,
-          'path': _pathJson(result.path),
-          'query': result.query,
-          'kind': result.kind.name,
-          'items': [
-            for (final hit in result.items)
-              {
-                ..._itemJson(hit.item),
-                'parent_id': hit.parentId,
-                'parent_path': _pathJson(hit.parentPath),
-                'path': _pathJson(hit.path),
-              },
-          ],
-          'scanned_folders': result.scannedFolders,
-          'truncated': result.truncated,
-        });
-      }),
-    );
-
-    server.registerTool(
       'resolve_share_link',
       title: l10n.mcpToolTitleResolveShareLink,
       description: l10n.mcpToolDescResolveShareLink,
@@ -1146,13 +1059,6 @@ int? _optionalInt(Map<String, dynamic> args, String name) {
 McpDriveItemKind _parseKind(String value) => switch (value) {
   'file' => McpDriveItemKind.file,
   'folder' => McpDriveItemKind.folder,
-  _ => throw const McpDriveException('invalid_arguments', 'kind 无效。'),
-};
-
-McpSearchKind _parseSearchKind(String value) => switch (value) {
-  'all' => McpSearchKind.all,
-  'file' => McpSearchKind.file,
-  'folder' => McpSearchKind.folder,
   _ => throw const McpDriveException('invalid_arguments', 'kind 无效。'),
 };
 
