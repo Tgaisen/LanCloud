@@ -158,7 +158,7 @@ void main() {
       find.widgetWithText(ListTile, '允许的写入操作'),
     );
     expect(find.text('允许的写入操作'), findsOneWidget);
-    expect((stoppedAllowedWritesTile.subtitle! as Text).data, '7 个操作');
+    expect((stoppedAllowedWritesTile.subtitle! as Text).data, '8 个操作');
     expect(stoppedAllowedWritesTile.enabled, isFalse);
     expect(stoppedAllowedWritesTile.onTap, isNull);
     expect(find.text('5 个工具'), findsOneWidget);
@@ -248,7 +248,7 @@ void main() {
 
     final allowedWritesFinder = find.widgetWithText(ListTile, '允许的写入操作');
     var allowedWritesTile = tester.widget<ListTile>(allowedWritesFinder);
-    expect((allowedWritesTile.subtitle! as Text).data, '7 个操作');
+    expect((allowedWritesTile.subtitle! as Text).data, '8 个操作');
     expect(allowedWritesTile.enabled, isTrue);
     expect(allowedWritesTile.onTap, isNotNull);
 
@@ -264,7 +264,8 @@ void main() {
       '移动文件',
       '修改文件简介',
       '修改文件夹简介',
-      '修改提取码',
+      '修改文件提取码',
+      '修改文件夹提取码',
     ];
     for (final label in writeOperationLabels) {
       expect(find.text(label), findsOneWidget, reason: label);
@@ -286,7 +287,7 @@ void main() {
     expect(tester.widget<FilledButton>(confirmButton).onPressed, isNull);
     await tester.tap(find.widgetWithText(TextButton, '取消'));
     await tester.pumpAndSettle();
-    expect(controller.allowedWriteOperations, hasLength(7));
+    expect(controller.allowedWriteOperations, hasLength(8));
 
     await tester.ensureVisible(allowedWritesFinder);
     await tester.pumpAndSettle();
@@ -299,13 +300,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, '确定'));
     await tester.pumpAndSettle();
-    expect(controller.allowedWriteOperations, hasLength(6));
+    expect(controller.allowedWriteOperations, hasLength(7));
     expect(
       controller.allowedWriteOperations,
       isNot(contains(McpDriveChangeKind.renameFile)),
     );
     allowedWritesTile = tester.widget<ListTile>(allowedWritesFinder);
-    expect((allowedWritesTile.subtitle! as Text).data, '6 个操作');
+    expect((allowedWritesTile.subtitle! as Text).data, '7 个操作');
 
     await chooseAccessMode('读取网盘分享链接', '每次使用询问');
     expect(controller.shareLinkMode, McpAccessMode.askEveryTime);
@@ -475,7 +476,7 @@ void main() {
     );
     expect(stoppedAllowedWritesAgain.enabled, isTrue);
     expect(stoppedAllowedWritesAgain.onTap, isNotNull);
-    expect((stoppedAllowedWritesAgain.subtitle! as Text).data, '6 个操作');
+    expect((stoppedAllowedWritesAgain.subtitle! as Text).data, '7 个操作');
 
     final portTileFinder = find.widgetWithText(ListTile, '监听端口');
     await tester.ensureVisible(portTileFinder);

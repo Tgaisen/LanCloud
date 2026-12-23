@@ -162,6 +162,13 @@ Set<McpDriveChangeKind> _readAllowedWriteOperations(
   if (stored == null) return allMcpDriveChangeKinds;
   final allowed = <McpDriveChangeKind>{};
   for (final name in stored) {
+    // 旧版本把文件与文件夹提取码合并为一个操作；迁移时保持原权限范围。
+    if (name == 'updateItemPassword') {
+      allowed
+        ..add(McpDriveChangeKind.updateFilePassword)
+        ..add(McpDriveChangeKind.updateFolderPassword);
+      continue;
+    }
     for (final kind in McpDriveChangeKind.values) {
       if (kind.name == name) allowed.add(kind);
     }

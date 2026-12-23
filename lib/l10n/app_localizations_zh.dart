@@ -3339,7 +3339,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpWriteOperationUpdateFolderDescription => '修改文件夹简介';
 
   @override
-  String get mcpWriteOperationUpdateItemPassword => '修改提取码';
+  String get mcpWriteOperationUpdateFilePassword => '修改文件提取码';
+
+  @override
+  String get mcpWriteOperationUpdateFolderPassword => '修改文件夹提取码';
 
   @override
   String get mcpShareLinkAccess => '读取网盘分享链接';

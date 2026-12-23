@@ -837,7 +837,10 @@ void main() {
       writes: writes,
       sensitive: sensitive,
       writeMode: McpAccessMode.askEveryTime,
-      allowedWriteOperations: const {McpDriveChangeKind.updateItemPassword},
+      allowedWriteOperations: const {
+        McpDriveChangeKind.updateFilePassword,
+        McpDriveChangeKind.updateFolderPassword,
+      },
       language: () => 'zh',
       onCall: (_) {},
     );
@@ -870,7 +873,14 @@ void main() {
     final typeSchema =
         ((actionSchema['properties'] as Map<dynamic, dynamic>)['type']
             as Map<dynamic, dynamic>);
-    expect(typeSchema['enum'], ['update_item_password']);
+    expect(typeSchema['enum'], [
+      'update_file_password',
+      'update_folder_password',
+    ]);
+    expect(
+      (actionSchema['properties'] as Map<dynamic, dynamic>).containsKey('kind'),
+      isFalse,
+    );
 
     final prepared = await _callTool(
       client,
@@ -881,17 +891,15 @@ void main() {
       const {
         'actions': [
           {
-            'type': 'update_item_password',
+            'type': 'update_file_password',
             'parent_id': '-1',
             'item_id': 'file-1',
-            'kind': 'file',
             'password': 'a1b2',
           },
           {
-            'type': 'update_item_password',
+            'type': 'update_folder_password',
             'parent_id': '-1',
             'item_id': 'folder-1',
-            'kind': 'folder',
             'password': '',
           },
         ],
@@ -903,11 +911,12 @@ void main() {
     final actions = (planJson['actions'] as List<dynamic>)
         .map((item) => (item as Map<dynamic, dynamic>).cast<String, dynamic>())
         .toList();
-    expect(actions.first['type'], 'update_item_password');
+    expect(actions.first['type'], 'update_file_password');
     expect(actions.first['item_kind'], 'file');
     expect(actions.first['password_action'], 'set');
     expect(actions.first['requires_membership'], isFalse);
     expect(actions.first, isNot(contains('password')));
+    expect(actions.last['type'], 'update_folder_password');
     expect(actions.last['item_kind'], 'folder');
     expect(actions.last['password_action'], 'clear');
     expect(actions.last['requires_membership'], isTrue);

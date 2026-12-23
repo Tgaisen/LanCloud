@@ -600,7 +600,7 @@ void main() {
 
     final subset = {
       McpDriveChangeKind.createFolder,
-      McpDriveChangeKind.updateItemPassword,
+      McpDriveChangeKind.updateFolderPassword,
     };
     expect(await controller.setAllowedWriteOperations(subset), isTrue);
     expect(preferences.allowedWriteOperations, subset);
@@ -653,7 +653,7 @@ void main() {
 
     expect(
       await localController.setAllowedWriteOperations({
-        McpDriveChangeKind.updateItemPassword,
+        McpDriveChangeKind.updateFolderPassword,
       }),
       isTrue,
     );
@@ -662,14 +662,14 @@ void main() {
     expect(localWrites.getPlan(plan.id).status, McpDrivePlanStatus.rejected);
   });
 
-  test('允许的写入操作本地偏好缺省全选、保存子集并回退空值', () async {
+  test('允许的写入操作本地偏好缺省全选、保存子集、回退空值并迁移旧提取码权限', () async {
     SharedPreferences.setMockInitialValues({});
     final store = SharedPreferencesMcpServerStore();
     expect((await store.load()).allowedWriteOperations, allMcpDriveChangeKinds);
 
     final subset = {
       McpDriveChangeKind.createFolder,
-      McpDriveChangeKind.updateItemPassword,
+      McpDriveChangeKind.updateFilePassword,
     };
     await store.setAllowedWriteOperations(subset);
     expect(
@@ -681,6 +681,18 @@ void main() {
       'mcp_server_allowed_write_operations': <String>[],
     });
     expect((await store.load()).allowedWriteOperations, allMcpDriveChangeKinds);
+
+    SharedPreferences.setMockInitialValues({
+      'mcp_server_allowed_write_operations': <String>[
+        'createFolder',
+        'updateItemPassword',
+      ],
+    });
+    expect((await store.load()).allowedWriteOperations, {
+      McpDriveChangeKind.createFolder,
+      McpDriveChangeKind.updateFilePassword,
+      McpDriveChangeKind.updateFolderPassword,
+    });
   });
 
   test('关闭分享链或直链权限会使待确认的敏感请求失效', () async {

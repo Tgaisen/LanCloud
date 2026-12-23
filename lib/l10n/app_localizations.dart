@@ -6227,11 +6227,17 @@ abstract class AppLocalizations {
   /// **'修改文件夹简介'**
   String get mcpWriteOperationUpdateFolderDescription;
 
-  /// No description provided for @mcpWriteOperationUpdateItemPassword.
+  /// No description provided for @mcpWriteOperationUpdateFilePassword.
   ///
   /// In zh, this message translates to:
-  /// **'修改提取码'**
-  String get mcpWriteOperationUpdateItemPassword;
+  /// **'修改文件提取码'**
+  String get mcpWriteOperationUpdateFilePassword;
+
+  /// No description provided for @mcpWriteOperationUpdateFolderPassword.
+  ///
+  /// In zh, this message translates to:
+  /// **'修改文件夹提取码'**
+  String get mcpWriteOperationUpdateFolderPassword;
 
   /// No description provided for @mcpShareLinkAccess.
   ///

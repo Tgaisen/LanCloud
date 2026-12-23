@@ -22,7 +22,8 @@ enum McpDriveChangeKind {
   moveFile,
   updateFileDescription,
   updateFolderDescription,
-  updateItemPassword;
+  updateFilePassword,
+  updateFolderPassword;
 
   bool get updatesDescription =>
       this == updateFileDescription || this == updateFolderDescription;
@@ -36,7 +37,8 @@ const Set<McpDriveChangeKind> allMcpDriveChangeKinds = {
   McpDriveChangeKind.moveFile,
   McpDriveChangeKind.updateFileDescription,
   McpDriveChangeKind.updateFolderDescription,
-  McpDriveChangeKind.updateItemPassword,
+  McpDriveChangeKind.updateFilePassword,
+  McpDriveChangeKind.updateFolderPassword,
 };
 
 final class McpDriveActionRequest {
@@ -47,7 +49,6 @@ final class McpDriveActionRequest {
     this.targetFolderId,
     this.newName,
     this.description,
-    this.itemKind,
     this.password,
   });
 
@@ -57,7 +58,6 @@ final class McpDriveActionRequest {
   final String? targetFolderId;
   final String? newName;
   final String? description;
-  final McpDriveItemKind? itemKind;
   final String? password;
 }
 
@@ -85,7 +85,6 @@ final class McpDrivePlanAction {
     this.targetFolderId,
     this.targetFolderPath = const [],
     this.requiresMembership = false,
-    this.itemKind,
     this.currentHasPassword = false,
     this.password,
   });
@@ -101,7 +100,6 @@ final class McpDrivePlanAction {
   final String? targetFolderId;
   final List<McpPathEntry> targetFolderPath;
   final bool requiresMembership;
-  final McpDriveItemKind? itemKind;
   final bool currentHasPassword;
   final String? password;
 
@@ -327,11 +325,12 @@ final class McpDriveWriteService extends ChangeNotifier {
       final prepared = <McpDrivePlanAction>[];
       final touchedItems = <String>{};
       for (final request in actions) {
-        if (request.kind != McpDriveChangeKind.updateItemPassword &&
-            (request.itemKind != null || request.password != null)) {
+        if (request.kind != McpDriveChangeKind.updateFilePassword &&
+            request.kind != McpDriveChangeKind.updateFolderPassword &&
+            request.password != null) {
           throw const McpDriveException(
             'invalid_arguments',
-            '只有 update_item_password 接受 kind 或 password。',
+            '只有修改提取码操作接受 password。',
           );
         }
         switch (request.kind) {
@@ -534,24 +533,22 @@ final class McpDriveWriteService extends ChangeNotifier {
                 description: description,
               ),
             );
-          case McpDriveChangeKind.updateItemPassword:
+          case McpDriveChangeKind.updateFilePassword ||
+              McpDriveChangeKind.updateFolderPassword:
             if (request.newName != null ||
                 request.targetFolderId != null ||
                 request.description != null) {
               throw const McpDriveException(
                 'invalid_arguments',
-                'update_item_password 不接受 new_name、target_folder_id 或 description。',
+                '修改提取码操作不接受 new_name、target_folder_id 或 description。',
               );
             }
             final parentId = _requiredId(request.parentId, 'parent_id');
             final itemId = _requiredId(request.itemId, 'item_id');
-            final itemKind = request.itemKind;
-            if (itemKind == null) {
-              throw const McpDriveException(
-                'invalid_arguments',
-                'update_item_password 必须提供 kind：file 或 folder。',
-              );
-            }
+            final itemKind =
+                request.kind == McpDriveChangeKind.updateFilePassword
+                ? McpDriveItemKind.file
+                : McpDriveItemKind.folder;
             final password = _validatedPassword(request.password, itemKind);
             _ensureUniqueItem(itemId, touchedItems);
             final parent = await loadFolder(parentId);
@@ -576,7 +573,6 @@ final class McpDriveWriteService extends ChangeNotifier {
                 parentPath: _folderPath(parent, parentId),
                 itemId: itemId,
                 currentName: currentName,
-                itemKind: itemKind,
                 currentHasPassword: currentHasPassword,
                 password: password,
                 requiresMembership: password.isEmpty,
@@ -849,12 +845,13 @@ final class McpDriveWriteService extends ChangeNotifier {
             current.desc,
             action.currentDescription ?? '',
           );
-        case McpDriveChangeKind.updateItemPassword:
+        case McpDriveChangeKind.updateFilePassword ||
+            McpDriveChangeKind.updateFolderPassword:
           final parent = await load(action.parentId);
           _ensureFolderUnchanged(parent, action.parentId, action.parentPath);
           final String currentName;
           final bool currentHasPassword;
-          if (action.itemKind == McpDriveItemKind.file) {
+          if (action.kind == McpDriveChangeKind.updateFilePassword) {
             final current = _findFile(parent, action.itemId!);
             currentName = current.name;
             currentHasPassword = current.hasPwd;
@@ -901,16 +898,10 @@ final class McpDriveWriteService extends ChangeNotifier {
           action.itemId!,
           action.description ?? '',
         );
-      case McpDriveChangeKind.updateItemPassword:
-        if (action.itemKind == McpDriveItemKind.file) {
-          await _gateway.setFilePassword(uid, action.itemId!, action.password!);
-        } else {
-          await _gateway.setFolderPassword(
-            uid,
-            action.itemId!,
-            action.password!,
-          );
-        }
+      case McpDriveChangeKind.updateFilePassword:
+        await _gateway.setFilePassword(uid, action.itemId!, action.password!);
+      case McpDriveChangeKind.updateFolderPassword:
+        await _gateway.setFolderPassword(uid, action.itemId!, action.password!);
     }
     return null;
   }
@@ -1070,7 +1061,8 @@ final class McpDriveWriteService extends ChangeNotifier {
           McpDriveChangeKind.renameFolder ||
           McpDriveChangeKind.renameFile ||
           McpDriveChangeKind.moveFile ||
-          McpDriveChangeKind.updateItemPassword:
+          McpDriveChangeKind.updateFilePassword ||
+          McpDriveChangeKind.updateFolderPassword:
         return;
     }
   }

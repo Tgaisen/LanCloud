@@ -3490,7 +3490,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Update folder description';
 
   @override
-  String get mcpWriteOperationUpdateItemPassword => 'Update extraction code';
+  String get mcpWriteOperationUpdateFilePassword =>
+      'Update file extraction code';
+
+  @override
+  String get mcpWriteOperationUpdateFolderPassword =>
+      'Update folder extraction code';
 
   @override
   String get mcpShareLinkAccess => 'Read drive share links';

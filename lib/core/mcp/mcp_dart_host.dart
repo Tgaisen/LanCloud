@@ -607,10 +607,6 @@ final class McpDartHost implements McpLocalHost {
                   ),
                   'parent_id': JsonSchema.string(minLength: 1, maxLength: 128),
                   'item_id': JsonSchema.string(minLength: 1, maxLength: 128),
-                  'kind': JsonSchema.string(
-                    enumValues: const ['file', 'folder'],
-                    description: l10n.mcpArgKind,
-                  ),
                   'target_folder_id': JsonSchema.string(
                     minLength: 1,
                     maxLength: 128,
@@ -901,13 +897,13 @@ McpDriveActionRequest _parseActionRequest(Map<Object?, Object?> action) {
     'move_file' => McpDriveChangeKind.moveFile,
     'update_file_description' => McpDriveChangeKind.updateFileDescription,
     'update_folder_description' => McpDriveChangeKind.updateFolderDescription,
-    'update_item_password' => McpDriveChangeKind.updateItemPassword,
+    'update_file_password' => McpDriveChangeKind.updateFilePassword,
+    'update_folder_password' => McpDriveChangeKind.updateFolderPassword,
     _ => throw McpDriveException(
       'invalid_arguments',
       '不支持的 action.type：$type。',
     ),
   };
-  final kind = optional('kind');
   return McpDriveActionRequest(
     kind: changeKind,
     parentId: optional('parent_id'),
@@ -915,7 +911,6 @@ McpDriveActionRequest _parseActionRequest(Map<Object?, Object?> action) {
     targetFolderId: optional('target_folder_id'),
     newName: optional('new_name'),
     description: optional('description'),
-    itemKind: kind == null ? null : _parseKind(kind),
     password: optional('password'),
   );
 }
@@ -940,7 +935,11 @@ Map<String, dynamic> _writeRequestJson(
         'parent_name': action.parentName,
         'parent_path': _pathJson(action.parentPath),
         'item_id': action.itemId,
-        'item_kind': action.itemKind?.name,
+        'item_kind': action.kind == McpDriveChangeKind.updateFilePassword
+            ? 'file'
+            : action.kind == McpDriveChangeKind.updateFolderPassword
+            ? 'folder'
+            : null,
         'current_name': action.currentName,
         'current_description': action.currentDescription,
         'new_name': action.newName,
@@ -1027,7 +1026,8 @@ String _changeKindName(McpDriveChangeKind kind) => switch (kind) {
   McpDriveChangeKind.moveFile => 'move_file',
   McpDriveChangeKind.updateFileDescription => 'update_file_description',
   McpDriveChangeKind.updateFolderDescription => 'update_folder_description',
-  McpDriveChangeKind.updateItemPassword => 'update_item_password',
+  McpDriveChangeKind.updateFilePassword => 'update_file_password',
+  McpDriveChangeKind.updateFolderPassword => 'update_folder_password',
 };
 
 List<Map<String, dynamic>> _pathJson(List<McpPathEntry> path) => [

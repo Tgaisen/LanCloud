@@ -95,8 +95,10 @@ String _writeOperationLabel(AppLocalizations l10n, McpDriveChangeKind kind) =>
         l10n.mcpWriteOperationUpdateFileDescription,
       McpDriveChangeKind.updateFolderDescription =>
         l10n.mcpWriteOperationUpdateFolderDescription,
-      McpDriveChangeKind.updateItemPassword =>
-        l10n.mcpWriteOperationUpdateItemPassword,
+      McpDriveChangeKind.updateFilePassword =>
+        l10n.mcpWriteOperationUpdateFilePassword,
+      McpDriveChangeKind.updateFolderPassword =>
+        l10n.mcpWriteOperationUpdateFolderPassword,
     };
 
 Future<Set<McpDriveChangeKind>?> showMcpAllowedWriteOperationsDialog(

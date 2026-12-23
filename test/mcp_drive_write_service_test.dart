@@ -524,26 +524,24 @@ void main() {
     final plan = await writes.prepare(
       actions: const [
         McpDriveActionRequest(
-          kind: McpDriveChangeKind.updateItemPassword,
+          kind: McpDriveChangeKind.updateFilePassword,
           parentId: '-1',
           itemId: 'file-1',
-          itemKind: McpDriveItemKind.file,
           password: 'new123',
         ),
         McpDriveActionRequest(
-          kind: McpDriveChangeKind.updateItemPassword,
+          kind: McpDriveChangeKind.updateFolderPassword,
           parentId: '-1',
           itemId: 'folder-a',
-          itemKind: McpDriveItemKind.folder,
           password: 'folder-code',
         ),
       ],
     );
 
-    expect(plan.actions.first.itemKind, McpDriveItemKind.file);
+    expect(plan.actions.first.kind, McpDriveChangeKind.updateFilePassword);
     expect(plan.actions.first.currentHasPassword, isTrue);
     expect(plan.actions.first.password, 'new123');
-    expect(plan.actions.last.itemKind, McpDriveItemKind.folder);
+    expect(plan.actions.last.kind, McpDriveChangeKind.updateFolderPassword);
     expect(plan.actions.last.currentHasPassword, isFalse);
     expect(plan.actions.last.password, 'folder-code');
     expect(plan.actions.every((action) => !action.requiresMembership), isTrue);
@@ -565,10 +563,9 @@ void main() {
     final clear = await writes.prepare(
       actions: const [
         McpDriveActionRequest(
-          kind: McpDriveChangeKind.updateItemPassword,
+          kind: McpDriveChangeKind.updateFilePassword,
           parentId: '-1',
           itemId: 'file-1',
-          itemKind: McpDriveItemKind.file,
           password: '',
         ),
       ],
@@ -587,7 +584,7 @@ void main() {
     ]);
   });
 
-  test('提取码操作校验类型、长度、空值和允许的操作集合', () async {
+  test('提取码操作校验长度、空值、字段和分类型权限', () async {
     Future<void> expectError(
       List<McpDriveActionRequest> actions,
       String code, {
@@ -603,67 +600,62 @@ void main() {
 
     await expectError(const [
       McpDriveActionRequest(
-        kind: McpDriveChangeKind.updateItemPassword,
+        kind: McpDriveChangeKind.renameFile,
         parentId: '-1',
         itemId: 'file-1',
+        newName: '新名称.txt',
         password: 'a1b2',
       ),
     ], 'invalid_arguments');
     await expectError(const [
       McpDriveActionRequest(
-        kind: McpDriveChangeKind.updateItemPassword,
+        kind: McpDriveChangeKind.updateFilePassword,
         parentId: '-1',
         itemId: 'file-1',
-        itemKind: McpDriveItemKind.file,
         password: 'a',
       ),
     ], 'invalid_arguments');
     await expectError(const [
       McpDriveActionRequest(
-        kind: McpDriveChangeKind.updateItemPassword,
+        kind: McpDriveChangeKind.updateFilePassword,
         parentId: '-1',
         itemId: 'file-1',
-        itemKind: McpDriveItemKind.file,
         password: '1234567',
       ),
     ], 'invalid_arguments');
     await expectError(const [
       McpDriveActionRequest(
-        kind: McpDriveChangeKind.updateItemPassword,
+        kind: McpDriveChangeKind.updateFolderPassword,
         parentId: '-1',
         itemId: 'folder-a',
-        itemKind: McpDriveItemKind.folder,
         password: '1234567890123',
       ),
     ], 'invalid_arguments');
     await expectError(const [
       McpDriveActionRequest(
-        kind: McpDriveChangeKind.updateItemPassword,
+        kind: McpDriveChangeKind.updateFolderPassword,
         parentId: '-1',
         itemId: 'folder-a',
-        itemKind: McpDriveItemKind.folder,
         password: '',
       ),
     ], 'no_change');
     await expectError(
       const [
         McpDriveActionRequest(
-          kind: McpDriveChangeKind.updateItemPassword,
+          kind: McpDriveChangeKind.updateFilePassword,
           parentId: '-1',
           itemId: 'file-1',
-          itemKind: McpDriveItemKind.file,
           password: 'a1b2',
         ),
       ],
       'operation_not_allowed',
-      allowedOperations: const {McpDriveChangeKind.createFolder},
+      allowedOperations: const {McpDriveChangeKind.updateFolderPassword},
     );
     await expectError(const [
       McpDriveActionRequest(
-        kind: McpDriveChangeKind.updateItemPassword,
+        kind: McpDriveChangeKind.updateFolderPassword,
         parentId: '-1',
         itemId: 'folder-a',
-        itemKind: McpDriveItemKind.folder,
         password: 'a1b2',
         newName: '不应接受',
       ),
@@ -675,10 +667,9 @@ void main() {
     final plan = await writes.prepare(
       actions: const [
         McpDriveActionRequest(
-          kind: McpDriveChangeKind.updateItemPassword,
+          kind: McpDriveChangeKind.updateFilePassword,
           parentId: '-1',
           itemId: 'file-1',
-          itemKind: McpDriveItemKind.file,
           password: 'a1b2',
         ),
       ],

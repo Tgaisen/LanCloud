@@ -101,7 +101,8 @@
   `allowed`（允许）。禁止时不注册对应工具；每次使用询问时走应用内确认；允许时可直接使用。
   “允许的写入操作”默认包含全部受支持动作，只能在网盘写入非禁止时修改且必须至少保留
   一项；写入工具 schema 与核心执行层都会过滤未勾选的动作，收窄范围会使包含被禁用
-  动作的待确认写入请求失效。
+  动作的待确认写入请求失效。旧版合并的 `updateItemPassword` 偏好会迁移为同时启用
+  `update_file_password` 与 `update_folder_password`，保持原权限范围。
 - 默认拒绝所有带 `Origin` 的浏览器请求，并校验 Host 以防 DNS 重绑定。开启“允许局域网
   访问”后绑定 `0.0.0.0`，但认证入口仍只接受回环地址、RFC 1918 私有网段与
   `169.254.0.0/16` 链路本地地址，且继续要求 Bearer 令牌；连接地址会列出可用的局域网
@@ -132,9 +133,10 @@
 - “网盘写入操作”非 `forbidden` 且“允许的写入操作”非空时开放网盘写入工具
   `prepare_drive_request`、`get_drive_request`、`apply_drive_request`。可提交 `create_folder`、
   `rename_folder`、`rename_file`、`move_file`、
-  `update_file_description`、`update_folder_description`、`update_item_password`，
-  不开放删除、覆盖、移动文件夹、分享或传输。`update_item_password` 通过 `kind=file|folder`
-  同时支持文件和文件夹：文件提取码为 2–6 位，文件夹为 2–12 位，空字符串表示关闭提取码；
+  `update_file_description`、`update_folder_description`、`update_file_password`、
+  `update_folder_password`，不开放删除、覆盖、移动文件夹、分享或传输。文件与文件夹
+  提取码使用独立动作，输入不再需要 `kind`；文件提取码为 2–6 位，文件夹为 2–12 位，
+  空字符串表示关闭提取码。
   生成计划与执行前会核对项目位置、名称及是否已设置提取码，工具结果只返回 `set`/`clear`
   而不回显新提取码，确认弹窗会展示新提取码或关闭操作，并对需要会员的操作显示提示。
   文件重命名和关闭提取码均受蓝奏云会员限制。

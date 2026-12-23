@@ -149,10 +149,9 @@ void main() {
     final passwordPlan = await writes.prepare(
       actions: const [
         McpDriveActionRequest(
-          kind: McpDriveChangeKind.updateItemPassword,
+          kind: McpDriveChangeKind.updateFilePassword,
           parentId: '-1',
           itemId: '330094342',
-          itemKind: McpDriveItemKind.file,
           password: 'a1b2',
         ),
       ],
@@ -185,10 +184,9 @@ void main() {
     final clearPasswordPlan = await writes.prepare(
       actions: const [
         McpDriveActionRequest(
-          kind: McpDriveChangeKind.updateItemPassword,
+          kind: McpDriveChangeKind.updateFilePassword,
           parentId: '-1',
           itemId: '330094342',
-          itemKind: McpDriveItemKind.file,
           password: '',
         ),
       ],
