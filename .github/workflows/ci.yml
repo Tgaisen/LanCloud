@@ -1,9 +1,8 @@
 name: "CI: Flutter"
 
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -22,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      code: ${{ steps.filter.outputs.code }}
+      dart: ${{ steps.filter.outputs.dart }}
       android: ${{ steps.filter.outputs.android }}
       linux: ${{ steps.filter.outputs.linux }}
       windows: ${{ steps.filter.outputs.windows }}
@@ -36,35 +35,36 @@ jobs:
         shell: bash
         run: |
           if [[ "${{ github.event_name }}" != "pull_request" ]]; then
-            code=true
-            android=false
+            dart=true
+            android=true
             linux=true
-            windows=false
-            workflow=false
+            windows=true
+            workflow=true
           else
             files="$(git diff --name-only \
               "${{ github.event.pull_request.base.sha }}" \
               "${{ github.event.pull_request.head.sha }}")"
-            if printf '%s\n' "$files" | grep -Ev \
-              '^(docs/|tools/|assets/images/screenshots/|\.github/)|\.md$|(^|/)LICENSE$'; then
-              code=true
+            if printf '%s\n' "$files" |
+              grep -Ev '^assets/images/screenshots/' |
+              grep -Eq '^(lib/|test/|integration_test/|assets/|tool/.*\.dart$|pubspec\.(yaml|lock)$|pubspec_overrides\.yaml$|analysis_options\.yaml$|l10n\.yaml$|dart_test\.yaml$)'; then
+              dart=true
             else
-              code=false
+              dart=false
             fi
             if printf '%s\n' "$files" | grep -Eq \
-              '^(android/|pubspec\.yaml$|pubspec\.lock$|\.github/workflows/(ci|android-ci)\.yml$)'; then
+              '^(android/|pubspec\.(yaml|lock)$|pubspec_overrides\.yaml$|\.github/actions/setup-android/|\.github/workflows/(ci|android-ci|release)\.yml$|tools/release/(build_android\.ps1|common\.psm1)$)'; then
               android=true
             else
               android=false
             fi
             if printf '%s\n' "$files" | grep -Eq \
-              '^(windows/|pubspec\.yaml$|pubspec\.lock$|\.github/workflows/(ci|windows-ci)\.yml$)'; then
+              '^(windows/|pubspec\.(yaml|lock)$|pubspec_overrides\.yaml$|\.github/actions/setup-windows/|\.github/workflows/(ci|windows-ci|release)\.yml$|tools/release/(build_windows\.ps1|install_nuget\.ps1|smoke_windows\.ps1|common\.psm1)$)'; then
               windows=true
             else
               windows=false
             fi
             if printf '%s\n' "$files" | grep -Eq \
-              '^(linux/|assets/images/logo/|pubspec\.yaml$|pubspec\.lock$|tools/release/(build_linux_|linux/)|\.github/workflows/(ci|linux-ci)\.yml$)'; then
+              '^(linux/|assets/images/logo/|pubspec\.(yaml|lock)$|pubspec_overrides\.yaml$|tools/release/(build_linux_|linux/)|\.github/workflows/(ci|linux-ci|release)\.yml$)'; then
               linux=true
             else
               linux=false
@@ -76,7 +76,7 @@ jobs:
             fi
           fi
           {
-            echo "code=$code"
+            echo "dart=$dart"
             echo "android=$android"
             echo "linux=$linux"
             echo "windows=$windows"
@@ -86,7 +86,7 @@ jobs:
   check:
     name: 代码检查（Ubuntu）
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.dart == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -116,7 +116,7 @@ jobs:
   windows_tests:
     name: Windows Golden / Integration
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.dart == 'true'
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
