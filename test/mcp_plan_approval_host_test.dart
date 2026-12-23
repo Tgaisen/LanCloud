@@ -7,6 +7,7 @@ import 'package:lancloud/core/mcp/mcp_plan_attention.dart';
 import 'package:lancloud/core/mcp/mcp_sensitive_access_service.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/l10n/delegates.dart';
+import 'package:lancloud/ui/app_icons.dart' as app_icons;
 import 'package:lancloud/ui/mcp_plan_approval_host.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -157,11 +158,51 @@ void main() {
       ],
     );
     await tester.pumpAndSettle();
-    expect(find.text('修改文件“根目录/SHA256SUMS.txt”的访问密码'), findsOneWidget);
+    expect(find.text('修改文件“根目录/SHA256SUMS.txt”的提取码'), findsOneWidget);
     expect(find.text('文件 ID：…094342\n新提取码：a1b2'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byIcon(app_icons.Icons.lock_outline),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('重命名文件或关闭提取码需要蓝奏云会员；若账号不支持，对应项目会失败。'), findsNothing);
     await tester.tap(find.text('拒绝'));
     await tester.pumpAndSettle();
     expect(writes.getPlan(passwordPlan.id).status, McpDrivePlanStatus.rejected);
+    expect(gateway.mutations, ['moveFile', '330094342:3677350']);
+
+    gateway.filesByFolder['-1'] = [
+      LzFile(
+        id: '330094342',
+        name: 'SHA256SUMS.txt',
+        time: '',
+        size: '',
+        hasPwd: true,
+      ),
+    ];
+    final clearPasswordPlan = await writes.prepare(
+      actions: const [
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.updateItemPassword,
+          parentId: '-1',
+          itemId: '330094342',
+          itemKind: McpDriveItemKind.file,
+          password: '',
+        ),
+      ],
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('修改文件“根目录/SHA256SUMS.txt”的提取码'), findsOneWidget);
+    expect(find.text('文件 ID：…094342\n关闭提取码'), findsOneWidget);
+    expect(find.text('重命名文件或关闭提取码需要蓝奏云会员；若账号不支持，对应项目会失败。'), findsOneWidget);
+    await tester.tap(find.text('拒绝'));
+    await tester.pumpAndSettle();
+    expect(
+      writes.getPlan(clearPasswordPlan.id).status,
+      McpDrivePlanStatus.rejected,
+    );
     expect(gateway.mutations, ['moveFile', '330094342:3677350']);
   });
 

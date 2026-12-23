@@ -515,7 +515,7 @@ void main() {
     expect(result.plan.results.first.rollbackFailed, isTrue);
   });
 
-  test('修改文件和文件夹访问密码需确认并按类型执行', () async {
+  test('修改文件和文件夹提取码需确认并按类型执行', () async {
     gateway.filesByFolder['-1'] = [
       LzFile(id: 'file-1', name: '原文件.txt', time: '', size: '', hasPwd: true),
       LzFile(id: 'file-2', name: '待移动.txt', time: '', size: ''),
@@ -546,6 +546,7 @@ void main() {
     expect(plan.actions.last.itemKind, McpDriveItemKind.folder);
     expect(plan.actions.last.currentHasPassword, isFalse);
     expect(plan.actions.last.password, 'folder-code');
+    expect(plan.actions.every((action) => !action.requiresMembership), isTrue);
     expect(gateway.mutations, isEmpty);
 
     writes.approve(plan.id);
@@ -574,6 +575,7 @@ void main() {
     );
     expect(clear.actions.single.currentHasPassword, isTrue);
     expect(clear.actions.single.password, isEmpty);
+    expect(clear.actions.single.requiresMembership, isTrue);
     writes.approve(clear.id);
     final cleared = await writes.apply(clear.id);
 
@@ -585,7 +587,7 @@ void main() {
     ]);
   });
 
-  test('访问密码操作校验类型、长度、空值和允许的操作集合', () async {
+  test('提取码操作校验类型、长度、空值和允许的操作集合', () async {
     Future<void> expectError(
       List<McpDriveActionRequest> actions,
       String code, {
@@ -669,7 +671,7 @@ void main() {
     expect(gateway.mutations, isEmpty);
   });
 
-  test('执行前发现访问密码状态被外部修改会终止请求', () async {
+  test('执行前发现提取码状态被外部修改会终止请求', () async {
     final plan = await writes.prepare(
       actions: const [
         McpDriveActionRequest(

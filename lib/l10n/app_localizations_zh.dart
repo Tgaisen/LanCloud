@@ -58,7 +58,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lanzouRenameRequiresMembership => '重命名失败：此功能需要开通会员';
 
   @override
-  String get lanzouUpdateFilePasswordFailed => '设置访问密码失败';
+  String get lanzouUpdateFilePasswordFailed => '设置提取码失败';
 
   @override
   String get lanzouFolderNameRequired => '文件夹名称不能为空';
@@ -67,7 +67,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lanzouUpdateFolderInfoFailed => '保存文件夹信息失败';
 
   @override
-  String get lanzouUpdateFolderPasswordFailed => '设置文件夹访问密码失败';
+  String get lanzouUpdateFolderPasswordFailed => '设置文件夹提取码失败';
 
   @override
   String get lanzouUploadContentMissing => '没有可上传的文件内容';
@@ -1352,13 +1352,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get folderInfoSubtitle => '修改名称与简介';
 
   @override
-  String get accessPassword => '访问密码';
+  String get accessPassword => '提取码';
 
   @override
-  String get accessPasswordSubtitle => '可设置或关闭访问密码';
+  String get accessPasswordSubtitle => '可设置或关闭提取码';
 
   @override
-  String get accessPasswordSet => '已设置访问密码';
+  String get accessPasswordSet => '已设置提取码';
 
   @override
   String get changeFolderColor => '更改颜色';
@@ -1453,7 +1453,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get filePassword => '文件密码';
 
   @override
-  String get enablePassword => '启用访问密码';
+  String get enablePassword => '启用提取码';
 
   @override
   String get folderInfoSaved => '文件夹信息已更新';
@@ -1462,11 +1462,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get itemInfoSaved => '信息已更新';
 
   @override
-  String get passwordCleared => '已关闭访问密码';
+  String get passwordCleared => '已关闭提取码';
 
   @override
   String passwordClearedCount(int count) {
-    return '已关闭 $count 项的访问密码';
+    return '已关闭 $count 项的提取码';
   }
 
   @override
@@ -1547,10 +1547,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get editDescBatchSubtitle => '批量设置选中的文件/文件夹简介';
 
   @override
-  String get setPassword => '设置访问密码';
+  String get setPassword => '设置提取码';
 
   @override
-  String get setPasswordSubtitle => '批量设置选中条目的访问密码；免费账号只能设置不能关闭';
+  String get setPasswordSubtitle => '批量设置选中条目的提取码；免费账号只能设置不能关闭';
 
   @override
   String movedTo(int count, String name) {
@@ -1585,7 +1585,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pwdHint12 => '2-12 位提取码';
 
   @override
-  String get disablePasswordHint => '关闭访问密码需要开通会员';
+  String get disablePasswordHint => '关闭提取码需要开通会员';
 
   @override
   String get pwdTooShort => '提取码至少 2 位';
@@ -3310,7 +3310,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mcpWriteAccessSupportingText =>
-      '允许创建网盘写入请求，包括新建/重命名文件夹、重命名/移动文件、修改简介及访问密码';
+      '允许创建网盘写入请求，包括新建/重命名文件夹、重命名/移动文件、修改简介及提取码';
 
   @override
   String get mcpAllowedWriteOperations => '允许的写入操作';
@@ -3339,7 +3339,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpWriteOperationUpdateFolderDescription => '修改文件夹简介';
 
   @override
-  String get mcpWriteOperationUpdateItemPassword => '修改访问密码（提取码）';
+  String get mcpWriteOperationUpdateItemPassword => '修改提取码';
 
   @override
   String get mcpShareLinkAccess => '读取网盘分享链接';
@@ -3580,12 +3580,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String mcpPlanUpdateFilePassword(String path) {
-    return '修改文件“$path”的访问密码';
+    return '修改文件“$path”的提取码';
   }
 
   @override
   String mcpPlanUpdateFolderPassword(String path) {
-    return '修改文件夹“$path”的访问密码';
+    return '修改文件夹“$path”的提取码';
   }
 
   @override
@@ -3594,7 +3594,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get mcpPlanClearPassword => '关闭访问密码（清空提取码）';
+  String get mcpPlanClearPassword => '关闭提取码';
 
   @override
   String mcpPlanOldDescription(String description) {
@@ -3610,7 +3610,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpPlanEmptyDescription => '（空）';
 
   @override
-  String get mcpPlanMembershipHint => '重命名文件需要蓝奏云会员；若账号不支持，该项会失败。';
+  String get mcpPlanMembershipHint => '重命名文件或关闭提取码需要蓝奏云会员；若账号不支持，对应项目会失败。';
 
   @override
   String mcpPlanFolderId(String id) {
@@ -3705,11 +3705,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mcpToolDescPrepareDrivePlan =>
-      '校验创建文件夹、重命名、移动文件、修改文件/文件夹简介或访问密码的意图并生成一次性网盘写入请求。此工具不修改网盘，但会立即在蓝云界面弹出确认请求；同一时间只能有一个未结束的写入请求。';
+      '校验创建文件夹、重命名、移动文件、修改文件/文件夹简介或提取码的意图并生成一次性网盘写入请求。此工具不修改网盘，但会立即在蓝云界面弹出确认请求；同一时间只能有一个未结束的写入请求。';
 
   @override
   String get mcpToolDescPrepareDrivePlanNoConfirmation =>
-      '校验创建文件夹、重命名、移动文件、修改文件/文件夹简介或访问密码的意图并生成一次性网盘写入请求。此工具不修改网盘；当前未开启二次确认，写入请求会直接进入可执行状态，并需另行调用 apply_drive_request。同一时间只能有一个未结束的写入请求。';
+      '校验创建文件夹、重命名、移动文件、修改文件/文件夹简介或提取码的意图并生成一次性网盘写入请求。此工具不修改网盘；当前未开启二次确认，写入请求会直接进入可执行状态，并需另行调用 apply_drive_request。同一时间只能有一个未结束的写入请求。';
 
   @override
   String get mcpToolTitleGetDrivePlan => '查看网盘写入请求状态';
@@ -3779,7 +3779,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mcpArgItemPassword =>
-      '新的访问密码（提取码）；文件 2-6 位、文件夹 2-12 位；空字符串表示关闭提取码';
+      '新的提取码；文件 2-6 位、文件夹 2-12 位；空字符串表示关闭提取码，关闭提取码需要蓝奏云会员';
 
   @override
   String get mcpArgApprovalRequestId => '已确认敏感请求的 request_id；首次申请时省略';
@@ -3867,7 +3867,7 @@ class AppLocalizationsZh extends AppLocalizations {
       '蓝奏云不支持清空已设置的文件简介，请填写非空简介；文件夹简介可以置空。';
 
   @override
-  String get mcpErrorPasswordUpdateFailed => '无法修改访问密码，请确认账号支持该操作并稍后重试。';
+  String get mcpErrorPasswordUpdateFailed => '无法修改提取码，请确认账号支持该操作并稍后重试。';
 
   @override
   String get mcpErrorUpstreamFailed => '蓝奏云拒绝了该操作，请稍后在蓝云中检查结果。';

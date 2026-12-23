@@ -232,7 +232,7 @@ void main() {
     expect(find.text('2 天前'), findsOneWidget);
     expect(find.text('分享者'), findsOneWidget);
     expect(find.text('测试分享者'), findsOneWidget);
-    expect(find.text('访问密码'), findsOneWidget);
+    expect(find.text('提取码'), findsOneWidget);
     expect(find.text('未启用'), findsOneWidget);
   });
 
@@ -253,7 +253,7 @@ void main() {
     expect(find.text('时间'), findsOneWidget);
     expect(find.text('2026-06-22'), findsOneWidget);
     expect(find.text('旧缓存时间'), findsNothing);
-    expect(find.text('访问密码'), findsOneWidget);
+    expect(find.text('提取码'), findsOneWidget);
     expect(find.text('已启用'), findsOneWidget);
   });
 

@@ -3301,7 +3301,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
   }
 
   /// 点 ⋯：MD3E 弹出菜单
-  /// （下载 / 属性 / 复制链接 / 访问密码 / 移动 / 重命名 / 修改简介 / 删除）。
+  /// （下载 / 属性 / 复制链接 / 提取码 / 移动 / 重命名 / 修改简介 / 删除）。
   ///
   /// [buttonContext] 是那颗 ⋯ 按钮的 context——菜单贴它下方右对齐弹出。
   Future<void> _fileMenu(
@@ -3560,7 +3560,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
     _updateCacheSnapshot();
   }
 
-  /// 文件夹访问密码：先取当前是否启用与密码，再弹开关 + 密码框。
+  /// 文件夹提取码：先取当前是否启用与密码，再弹开关 + 密码框。
   Future<void> _setFolderPasswd(LzFolder folder) async {
     final client = _activeClient();
     if (client == null) return;
@@ -3757,7 +3757,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
   }
 
   /// 点文件夹 ⋯：MD3E 弹出菜单
-  /// （打开 / 属性 / 复制链接 / 访问密码 / 重命名 / 修改简介 / 删除）。
+  /// （打开 / 属性 / 复制链接 / 提取码 / 重命名 / 修改简介 / 删除）。
   ///
   /// [buttonContext] 是那颗 ⋯ 按钮的 context（桌面端右键时是整行）——
   /// 菜单贴它下方右对齐弹出。
@@ -5891,7 +5891,7 @@ class _FileRow extends StatelessWidget {
               ? null
               : (Offset position) =>
                     onMenu(rowContext, pointerPosition: position),
-          // 已加入下载标记与访问密码锁并排放在尾部操作前：
+          // 已加入下载标记与提取码锁并排放在尾部操作前：
           // 文件夹没有下载任务，只有锁。
           badge: file.hasPwd
               ? Row(
@@ -6408,7 +6408,7 @@ class _FileInfoSheetState extends ConsumerState<_FileInfoSheet> {
     }
   }
 
-  /// 访问密码：弹窗盖在属性弹窗上（与文件夹属性一致），改完再刷新一次
+  /// 提取码：弹窗盖在属性弹窗上（与文件夹属性一致），改完再刷新一次
   /// 「有没有提取码」，让详情里的密码状态跟上。
   Future<void> _editPassword() async {
     await widget.page._singleSetPasswd(_currentFile);

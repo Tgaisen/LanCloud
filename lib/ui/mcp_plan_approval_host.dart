@@ -316,7 +316,7 @@ IconData _actionIcon(McpDriveChangeKind kind) => switch (kind) {
   McpDriveChangeKind.moveFile => Icons.drive_file_move_outline,
   McpDriveChangeKind.updateFileDescription ||
   McpDriveChangeKind.updateFolderDescription => Icons.description_outlined,
-  McpDriveChangeKind.updateItemPassword => Icons.password,
+  McpDriveChangeKind.updateItemPassword => Icons.lock_outline,
 };
 
 ({String title, String details}) _actionDescription(

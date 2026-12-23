@@ -1225,7 +1225,7 @@ class M3eSectionHeader extends StatelessWidget {
 /// **参考 M3 规范**：开关型设置保持 switch 控件本身（不用 radio / checkbox
 /// ——那两个是「从一组里选」的控件）；行不随开关状态变底色，状态由控件表示。
 /// 语义与 `SwitchListTile` 一致：合并成一个节点，读作
-/// 「启用访问密码，开关，已开启」。
+/// 「启用提取码，开关，已开启」。
 class M3eSwitchTile extends StatelessWidget {
   const M3eSwitchTile({
     super.key,

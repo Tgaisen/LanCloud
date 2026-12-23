@@ -194,7 +194,7 @@ abstract class AppLocalizations {
   /// No description provided for @lanzouUpdateFilePasswordFailed.
   ///
   /// In zh, this message translates to:
-  /// **'设置访问密码失败'**
+  /// **'设置提取码失败'**
   String get lanzouUpdateFilePasswordFailed;
 
   /// No description provided for @lanzouFolderNameRequired.
@@ -212,7 +212,7 @@ abstract class AppLocalizations {
   /// No description provided for @lanzouUpdateFolderPasswordFailed.
   ///
   /// In zh, this message translates to:
-  /// **'设置文件夹访问密码失败'**
+  /// **'设置文件夹提取码失败'**
   String get lanzouUpdateFolderPasswordFailed;
 
   /// No description provided for @lanzouUploadContentMissing.
@@ -2582,19 +2582,19 @@ abstract class AppLocalizations {
   /// No description provided for @accessPassword.
   ///
   /// In zh, this message translates to:
-  /// **'访问密码'**
+  /// **'提取码'**
   String get accessPassword;
 
   /// No description provided for @accessPasswordSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'可设置或关闭访问密码'**
+  /// **'可设置或关闭提取码'**
   String get accessPasswordSubtitle;
 
   /// No description provided for @accessPasswordSet.
   ///
   /// In zh, this message translates to:
-  /// **'已设置访问密码'**
+  /// **'已设置提取码'**
   String get accessPasswordSet;
 
   /// No description provided for @changeFolderColor.
@@ -2780,7 +2780,7 @@ abstract class AppLocalizations {
   /// No description provided for @enablePassword.
   ///
   /// In zh, this message translates to:
-  /// **'启用访问密码'**
+  /// **'启用提取码'**
   String get enablePassword;
 
   /// No description provided for @folderInfoSaved.
@@ -2798,13 +2798,13 @@ abstract class AppLocalizations {
   /// No description provided for @passwordCleared.
   ///
   /// In zh, this message translates to:
-  /// **'已关闭访问密码'**
+  /// **'已关闭提取码'**
   String get passwordCleared;
 
   /// No description provided for @passwordClearedCount.
   ///
   /// In zh, this message translates to:
-  /// **'已关闭 {count} 项的访问密码'**
+  /// **'已关闭 {count} 项的提取码'**
   String passwordClearedCount(int count);
 
   /// No description provided for @transferDeleteConfirmTitle.
@@ -2924,13 +2924,13 @@ abstract class AppLocalizations {
   /// No description provided for @setPassword.
   ///
   /// In zh, this message translates to:
-  /// **'设置访问密码'**
+  /// **'设置提取码'**
   String get setPassword;
 
   /// No description provided for @setPasswordSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'批量设置选中条目的访问密码；免费账号只能设置不能关闭'**
+  /// **'批量设置选中条目的提取码；免费账号只能设置不能关闭'**
   String get setPasswordSubtitle;
 
   /// No description provided for @movedTo.
@@ -2984,7 +2984,7 @@ abstract class AppLocalizations {
   /// No description provided for @disablePasswordHint.
   ///
   /// In zh, this message translates to:
-  /// **'关闭访问密码需要开通会员'**
+  /// **'关闭提取码需要开通会员'**
   String get disablePasswordHint;
 
   /// No description provided for @pwdTooShort.
@@ -6176,7 +6176,7 @@ abstract class AppLocalizations {
   /// No description provided for @mcpWriteAccessSupportingText.
   ///
   /// In zh, this message translates to:
-  /// **'允许创建网盘写入请求，包括新建/重命名文件夹、重命名/移动文件、修改简介及访问密码'**
+  /// **'允许创建网盘写入请求，包括新建/重命名文件夹、重命名/移动文件、修改简介及提取码'**
   String get mcpWriteAccessSupportingText;
 
   /// No description provided for @mcpAllowedWriteOperations.
@@ -6230,7 +6230,7 @@ abstract class AppLocalizations {
   /// No description provided for @mcpWriteOperationUpdateItemPassword.
   ///
   /// In zh, this message translates to:
-  /// **'修改访问密码（提取码）'**
+  /// **'修改提取码'**
   String get mcpWriteOperationUpdateItemPassword;
 
   /// No description provided for @mcpShareLinkAccess.
@@ -6644,13 +6644,13 @@ abstract class AppLocalizations {
   /// No description provided for @mcpPlanUpdateFilePassword.
   ///
   /// In zh, this message translates to:
-  /// **'修改文件“{path}”的访问密码'**
+  /// **'修改文件“{path}”的提取码'**
   String mcpPlanUpdateFilePassword(String path);
 
   /// No description provided for @mcpPlanUpdateFolderPassword.
   ///
   /// In zh, this message translates to:
-  /// **'修改文件夹“{path}”的访问密码'**
+  /// **'修改文件夹“{path}”的提取码'**
   String mcpPlanUpdateFolderPassword(String path);
 
   /// No description provided for @mcpPlanSetPassword.
@@ -6662,7 +6662,7 @@ abstract class AppLocalizations {
   /// No description provided for @mcpPlanClearPassword.
   ///
   /// In zh, this message translates to:
-  /// **'关闭访问密码（清空提取码）'**
+  /// **'关闭提取码'**
   String get mcpPlanClearPassword;
 
   /// No description provided for @mcpPlanOldDescription.
@@ -6686,7 +6686,7 @@ abstract class AppLocalizations {
   /// No description provided for @mcpPlanMembershipHint.
   ///
   /// In zh, this message translates to:
-  /// **'重命名文件需要蓝奏云会员；若账号不支持，该项会失败。'**
+  /// **'重命名文件或关闭提取码需要蓝奏云会员；若账号不支持，对应项目会失败。'**
   String get mcpPlanMembershipHint;
 
   /// No description provided for @mcpPlanFolderId.
@@ -6836,13 +6836,13 @@ abstract class AppLocalizations {
   /// No description provided for @mcpToolDescPrepareDrivePlan.
   ///
   /// In zh, this message translates to:
-  /// **'校验创建文件夹、重命名、移动文件、修改文件/文件夹简介或访问密码的意图并生成一次性网盘写入请求。此工具不修改网盘，但会立即在蓝云界面弹出确认请求；同一时间只能有一个未结束的写入请求。'**
+  /// **'校验创建文件夹、重命名、移动文件、修改文件/文件夹简介或提取码的意图并生成一次性网盘写入请求。此工具不修改网盘，但会立即在蓝云界面弹出确认请求；同一时间只能有一个未结束的写入请求。'**
   String get mcpToolDescPrepareDrivePlan;
 
   /// No description provided for @mcpToolDescPrepareDrivePlanNoConfirmation.
   ///
   /// In zh, this message translates to:
-  /// **'校验创建文件夹、重命名、移动文件、修改文件/文件夹简介或访问密码的意图并生成一次性网盘写入请求。此工具不修改网盘；当前未开启二次确认，写入请求会直接进入可执行状态，并需另行调用 apply_drive_request。同一时间只能有一个未结束的写入请求。'**
+  /// **'校验创建文件夹、重命名、移动文件、修改文件/文件夹简介或提取码的意图并生成一次性网盘写入请求。此工具不修改网盘；当前未开启二次确认，写入请求会直接进入可执行状态，并需另行调用 apply_drive_request。同一时间只能有一个未结束的写入请求。'**
   String get mcpToolDescPrepareDrivePlanNoConfirmation;
 
   /// No description provided for @mcpToolTitleGetDrivePlan.
@@ -6974,7 +6974,7 @@ abstract class AppLocalizations {
   /// No description provided for @mcpArgItemPassword.
   ///
   /// In zh, this message translates to:
-  /// **'新的访问密码（提取码）；文件 2-6 位、文件夹 2-12 位；空字符串表示关闭提取码'**
+  /// **'新的提取码；文件 2-6 位、文件夹 2-12 位；空字符串表示关闭提取码，关闭提取码需要蓝奏云会员'**
   String get mcpArgItemPassword;
 
   /// No description provided for @mcpArgApprovalRequestId.
@@ -7148,7 +7148,7 @@ abstract class AppLocalizations {
   /// No description provided for @mcpErrorPasswordUpdateFailed.
   ///
   /// In zh, this message translates to:
-  /// **'无法修改访问密码，请确认账号支持该操作并稍后重试。'**
+  /// **'无法修改提取码，请确认账号支持该操作并稍后重试。'**
   String get mcpErrorPasswordUpdateFailed;
 
   /// No description provided for @mcpErrorUpstreamFailed.

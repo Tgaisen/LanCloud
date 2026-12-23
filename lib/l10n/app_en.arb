@@ -16,10 +16,10 @@
   "lanzouUpdateDescriptionFailed": "Failed to update the description",
   "lanzouFileNameRequired": "File name cannot be empty",
   "lanzouRenameRequiresMembership": "Rename failed: This feature requires a membership",
-  "lanzouUpdateFilePasswordFailed": "Failed to update the access password",
+  "lanzouUpdateFilePasswordFailed": "Failed to set the extraction code",
   "lanzouFolderNameRequired": "Folder name cannot be empty",
   "lanzouUpdateFolderInfoFailed": "Failed to save folder information",
-  "lanzouUpdateFolderPasswordFailed": "Failed to update the folder access password",
+  "lanzouUpdateFolderPasswordFailed": "Failed to set the folder extraction code",
   "lanzouUploadContentMissing": "No file content to upload",
   "lanzouUploadFailed": "Upload failed: {detail}",
   "lanzouUnknownError": "Unknown error",
@@ -522,9 +522,9 @@
   "delete": "Delete",
   "folderInfo": "Edit info",
   "folderInfoSubtitle": "Change name and description",
-  "accessPassword": "Access password",
-  "accessPasswordSubtitle": "Set or disable the access password",
-  "accessPasswordSet": "Access password set",
+  "accessPassword": "Extraction code",
+  "accessPasswordSubtitle": "Set or disable the extraction code",
+  "accessPasswordSet": "Extraction code set",
   "changeFolderColor": "Change color",
   "folderColorPickerTitle": "Choose a color",
   "folderColorFollowTheme": "Follow theme",
@@ -562,11 +562,11 @@
   },
   "folderPassword": "Folder password",
   "filePassword": "File password",
-  "enablePassword": "Enable access password",
+  "enablePassword": "Enable extraction code",
   "folderInfoSaved": "Folder info updated",
   "itemInfoSaved": "Info updated",
-  "passwordCleared": "Access password disabled",
-  "passwordClearedCount": "Disabled access password for {count} items",
+  "passwordCleared": "Extraction code disabled",
+  "passwordClearedCount": "Disabled the extraction code for {count} items",
   "@passwordClearedCount": {
     "placeholders": {
       "count": {
@@ -600,8 +600,8 @@
   "moveSubtitle": "Move selected files to another folder",
   "editDesc": "Edit description",
   "editDescBatchSubtitle": "Set the description for selected files/folders",
-  "setPassword": "Set access password",
-  "setPasswordSubtitle": "Set access passwords for selected items; free accounts can only set, not remove",
+  "setPassword": "Set extraction code",
+  "setPasswordSubtitle": "Set extraction codes for selected items; free accounts can only set, not disable",
   "movedTo": "Moved {count} items to “{name}”",
   "movedPartial": "Moved {ok} items; {failed} failed",
   "newDescHint": "Enter a new description",
@@ -610,7 +610,7 @@
   "descUpdatedPartial": "Updated {ok}; {failed} failed",
   "pwdHint": "2–6 character password",
   "pwdHint12": "2–12 character password",
-  "disablePasswordHint": "Disabling the access password requires membership",
+  "disablePasswordHint": "Disabling the extraction code requires membership",
   "pwdTooShort": "Password must be at least 2 characters",
   "passwordSetCount": "Set passwords for {count} items",
   "passwordSetPartial": "Set {ok}; {failed} failed",
@@ -1547,7 +1547,7 @@
   "mcpAllowLan": "Allow LAN access",
   "mcpAllowLanSubtitle": "Allow devices on the same LAN to connect with the access token; only private and link-local addresses are accepted",
   "mcpWriteAccess": "Drive write operations",
-  "mcpWriteAccessSupportingText": "Allows creating drive write requests, including creating or renaming folders, renaming or moving files, and updating descriptions or access passwords",
+  "mcpWriteAccessSupportingText": "Allows creating drive write requests, including creating or renaming folders, renaming or moving files, and updating descriptions or extraction codes",
   "mcpAllowedWriteOperations": "Allowed write operations",
   "mcpAllowedWriteOperationCount": "{count} operations",
   "@mcpAllowedWriteOperationCount": {
@@ -1563,7 +1563,7 @@
   "mcpWriteOperationMoveFile": "Move file",
   "mcpWriteOperationUpdateFileDescription": "Update file description",
   "mcpWriteOperationUpdateFolderDescription": "Update folder description",
-  "mcpWriteOperationUpdateItemPassword": "Update access password (extraction code)",
+  "mcpWriteOperationUpdateItemPassword": "Update extraction code",
   "mcpShareLinkAccess": "Read drive share links",
   "mcpDownloadLinkAccess": "Get direct download links",
   "mcpAccessForbidden": "Forbidden",
@@ -1670,7 +1670,7 @@
       }
     }
   },
-  "mcpPlanUpdateFilePassword": "Update the access password of file “{path}”",
+  "mcpPlanUpdateFilePassword": "Update the extraction code of file “{path}”",
   "@mcpPlanUpdateFilePassword": {
     "placeholders": {
       "path": {
@@ -1678,7 +1678,7 @@
       }
     }
   },
-  "mcpPlanUpdateFolderPassword": "Update the access password of folder “{path}”",
+  "mcpPlanUpdateFolderPassword": "Update the extraction code of folder “{path}”",
   "@mcpPlanUpdateFolderPassword": {
     "placeholders": {
       "path": {
@@ -1694,7 +1694,7 @@
       }
     }
   },
-  "mcpPlanClearPassword": "Disable access password (clear extraction code)",
+  "mcpPlanClearPassword": "Disable extraction code",
   "mcpPlanOldDescription": "Previous description: {description}",
   "@mcpPlanOldDescription": {
     "placeholders": {
@@ -1712,7 +1712,7 @@
     }
   },
   "mcpPlanEmptyDescription": "(empty)",
-  "mcpPlanMembershipHint": "Renaming files requires a LanZou membership; unsupported accounts will fail this item.",
+  "mcpPlanMembershipHint": "Renaming files or disabling an extraction code requires a LanZou membership; unsupported accounts will fail the affected item.",
   "mcpPlanFolderId": "Folder ID: {id}",
   "mcpPlanParentFolderId": "Parent folder ID: {id}",
   "mcpPlanFileId": "File ID: {id}",
@@ -1737,8 +1737,8 @@
   "mcpToolDescResolveDownloadLink": "Create a one-time sensitive read request for a file and immediately raise a confirmation dialog in LanCloud. After the user approves it, call again with request_id to receive a short-lived temporary direct link; the link is returned only to that call and is never logged or persisted.",
   "mcpToolDescResolveDownloadLinkAllowed": "Directly resolve a short-lived temporary download link for a file. Access is currently set to Allow, so no confirmation dialog is shown; the link is returned only to this call and is never logged or persisted.",
   "mcpToolTitlePrepareDrivePlan": "Prepare a drive write request",
-  "mcpToolDescPrepareDrivePlan": "Validate create-folder, rename, move-file, description-update, or access-password-update intents and create a one-use drive write request. This tool does not modify the drive, but immediately raises a confirmation request in LanCloud. Only one unfinished write request is allowed.",
-  "mcpToolDescPrepareDrivePlanNoConfirmation": "Validate create-folder, rename, move-file, description-update, or access-password-update intents and create a one-use drive write request. This tool does not modify the drive. With second confirmation off, the write request becomes executable immediately and must be applied separately with apply_drive_request. Only one unfinished write request is allowed.",
+  "mcpToolDescPrepareDrivePlan": "Validate create-folder, rename, move-file, description-update, or extraction-code-update intents and create a one-use drive write request. This tool does not modify the drive, but immediately raises a confirmation request in LanCloud. Only one unfinished write request is allowed.",
+  "mcpToolDescPrepareDrivePlanNoConfirmation": "Validate create-folder, rename, move-file, description-update, or extraction-code-update intents and create a one-use drive write request. This tool does not modify the drive. With second confirmation off, the write request becomes executable immediately and must be applied separately with apply_drive_request. Only one unfinished write request is allowed.",
   "mcpToolTitleGetDrivePlan": "Get drive write request status",
   "mcpToolDescGetDrivePlan": "Read the current drive write request's confirmation state, execution results, and failure information. Poll again later when human confirmation is required.",
   "mcpToolTitleApplyDrivePlan": "Apply an approved drive write request",
@@ -1760,7 +1760,7 @@
   "mcpArgMaxResults": "Maximum number of matching items to return",
   "mcpArgShareUrl": "Public LanZou share URL; only http or https URLs on LanZou domains are accepted",
   "mcpArgSharePassword": "Share extraction code; omit when not required",
-  "mcpArgItemPassword": "New access password (extraction code); 2-6 characters for files and 2-12 for folders; an empty string disables the extraction code",
+  "mcpArgItemPassword": "New extraction code; 2-6 characters for files and 2-12 for folders; an empty string disables the extraction code, which requires a LanZou membership",
   "mcpArgApprovalRequestId": "request_id of an approved sensitive request; omit on the first request",
   "mcpErrorInvalidAccessToken": "Invalid access token",
   "mcpErrorBrowserOriginNotAllowed": "Browser origins are not allowed",
@@ -1789,7 +1789,7 @@
   "mcpErrorShareInfoFailed": "Could not read the share link for this item. Check the account state and try again.",
   "mcpErrorDownloadLinkFailed": "Could not resolve a temporary download link for this file. Try again later.",
   "mcpErrorFileDescriptionCannotBeEmpty": "LanZou does not allow clearing a file description once set. Provide a non-empty description; folder descriptions can be cleared.",
-  "mcpErrorPasswordUpdateFailed": "Could not update the access password. Check whether the account supports this operation and try again later.",
+  "mcpErrorPasswordUpdateFailed": "Could not update the extraction code. Check whether the account supports this operation and try again later.",
   "mcpErrorUpstreamFailed": "LanZou rejected the operation. Check the result in LanCloud later.",
   "mcpErrorOperationFailed": "The operation failed. Try again later.",
   "termsBody": "Terms of Service\n\n1. This is an unofficial third-party LanZou Cloud client for personal use. It is not affiliated with, authorized by, or endorsed by LanZou.\n\n2. You use your own LanZou account. Do not use this app to violate LanZou's terms, applicable laws, or the rights of others.\n\n3. The app is provided \"as is\", without warranty of any kind. Risks such as account restrictions, data loss, or failed uploads/downloads are yours to bear.\n\n4. The APIs used are collected from public and unofficial sources and may stop working at any time.\n\n5. The app is open source under the Apache License 2.0. You may modify and redistribute the code, keeping the original license and copyright notices.\n\n6. Continuing to use the app means you have read and accepted these terms; if not, please uninstall it.",

@@ -5371,15 +5371,15 @@ class BatchProgressResult {
   final bool canceled;
 }
 
-/// 访问密码编辑结果：enabled 为是否启用，pwd 为密码（关闭时为空）。
+/// 提取码编辑结果：enabled 为是否启用，pwd 为密码（关闭时为空）。
 typedef PasswordEditResult = ({bool enabled, String pwd});
 
-/// 访问密码弹窗：顶部「启用访问密码」开关 + 密码输入框。
+/// 提取码弹窗：顶部「启用提取码」开关 + 密码输入框。
 /// 打开前应先取到当前是否启用与密码，用于预填开关和输入框；
-/// 关闭开关后确认即表示关闭访问密码。
+/// 关闭开关后确认即表示关闭提取码。
 ///
 /// [maxLength]：蓝奏云文件提取码限 2-6 位，文件夹可以到 12 位（见调用处）。
-/// [freeTier]：普通（免费）账号不能关闭访问密码，开关下面补一行说明。
+/// [freeTier]：普通（免费）账号不能关闭提取码，开关下面补一行说明。
 Future<PasswordEditResult?> showPasswordDialog(
   BuildContext context, {
   required bool enabled,
@@ -5472,7 +5472,7 @@ Future<PasswordEditResult?> showPasswordDialog(
   );
 }
 
-/// 批量访问密码编辑结果：enabled 为是否启用，filePwd / folderPwd 分别对应
+/// 批量提取码编辑结果：enabled 为是否启用，filePwd / folderPwd 分别对应
 /// 文件与文件夹的提取码（关闭时都为空）。
 typedef BatchPasswordEditResult = ({
   bool enabled,
@@ -5480,11 +5480,11 @@ typedef BatchPasswordEditResult = ({
   String folderPwd,
 });
 
-/// 批量访问密码弹窗（同时选中文件和文件夹时使用）。
+/// 批量提取码弹窗（同时选中文件和文件夹时使用）。
 ///
 /// 蓝奏云文件提取码只认 2-6 位、文件夹可以到 12 位：同一批里两种条目都有时
 /// 一个输入框没法同时满足，这里给文件夹、文件各一个输入框，浮起的标签分别
-/// 写明用途（文件夹密码 / 文件密码）。关闭「启用访问密码」后确认表示清除。
+/// 写明用途（文件夹密码 / 文件密码）。关闭「启用提取码」后确认表示清除。
 Future<BatchPasswordEditResult?> showBatchPasswordDialog(
   BuildContext context, {
   bool freeTier = false,

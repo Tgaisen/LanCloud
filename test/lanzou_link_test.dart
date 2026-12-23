@@ -9,7 +9,7 @@ void main() {
     expect(link.pwd, isNull);
   });
 
-  test('识别链接里的访问密码', () {
+  test('识别链接里的提取码', () {
     final link = LanzouLink.parse(
       '这里有个文件 https://www.lanzoue.com/ix1234 密码: 8zb9',
     );

@@ -842,7 +842,7 @@ void main() {
     expect(gateway.folders.folders.single.desc, '新文件夹简介');
   });
 
-  test('允许的写入操作会过滤协议动作，修改访问密码不回显新提取码', () async {
+  test('允许的写入操作会过滤协议动作，修改提取码不回显新提取码', () async {
     final gateway = FakeMcpDriveGateway(
       accounts: const [
         McpGatewayAccount(uid: 'uid-1', nickname: '测试账号', username: ''),
@@ -936,9 +936,11 @@ void main() {
     expect(actions.first['type'], 'update_item_password');
     expect(actions.first['item_kind'], 'file');
     expect(actions.first['password_action'], 'set');
+    expect(actions.first['requires_membership'], isFalse);
     expect(actions.first, isNot(contains('password')));
     expect(actions.last['item_kind'], 'folder');
     expect(actions.last['password_action'], 'clear');
+    expect(actions.last['requires_membership'], isTrue);
     expect(actions.last, isNot(contains('password')));
     expect(planJson.toString(), isNot(contains('a1b2')));
 

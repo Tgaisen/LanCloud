@@ -333,7 +333,7 @@ void main() {
     }
   });
 
-  test('账号分享信息、临时直链、简介、访问密码修改和文件夹统计走对应客户端接口', () async {
+  test('账号分享信息、临时直链、简介、提取码修改和文件夹统计走对应客户端接口', () async {
     final accountClient = _StubLanzouClient()
       ..accountShareInfo = ShareInfo(
         url: 'https://wwa.lanzoui.com/iaccount',

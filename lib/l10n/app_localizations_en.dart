@@ -63,7 +63,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lanzouUpdateFilePasswordFailed =>
-      'Failed to update the access password';
+      'Failed to set the extraction code';
 
   @override
   String get lanzouFolderNameRequired => 'Folder name cannot be empty';
@@ -74,7 +74,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lanzouUpdateFolderPasswordFailed =>
-      'Failed to update the folder access password';
+      'Failed to set the folder extraction code';
 
   @override
   String get lanzouUploadContentMissing => 'No file content to upload';
@@ -1416,13 +1416,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get folderInfoSubtitle => 'Change name and description';
 
   @override
-  String get accessPassword => 'Access password';
+  String get accessPassword => 'Extraction code';
 
   @override
-  String get accessPasswordSubtitle => 'Set or disable the access password';
+  String get accessPasswordSubtitle => 'Set or disable the extraction code';
 
   @override
-  String get accessPasswordSet => 'Access password set';
+  String get accessPasswordSet => 'Extraction code set';
 
   @override
   String get changeFolderColor => 'Change color';
@@ -1517,7 +1517,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filePassword => 'File password';
 
   @override
-  String get enablePassword => 'Enable access password';
+  String get enablePassword => 'Enable extraction code';
 
   @override
   String get folderInfoSaved => 'Folder info updated';
@@ -1526,11 +1526,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get itemInfoSaved => 'Info updated';
 
   @override
-  String get passwordCleared => 'Access password disabled';
+  String get passwordCleared => 'Extraction code disabled';
 
   @override
   String passwordClearedCount(int count) {
-    return 'Disabled access password for $count items';
+    return 'Disabled the extraction code for $count items';
   }
 
   @override
@@ -1613,11 +1613,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Set the description for selected files/folders';
 
   @override
-  String get setPassword => 'Set access password';
+  String get setPassword => 'Set extraction code';
 
   @override
   String get setPasswordSubtitle =>
-      'Set access passwords for selected items; free accounts can only set, not remove';
+      'Set extraction codes for selected items; free accounts can only set, not disable';
 
   @override
   String movedTo(int count, String name) {
@@ -1653,7 +1653,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get disablePasswordHint =>
-      'Disabling the access password requires membership';
+      'Disabling the extraction code requires membership';
 
   @override
   String get pwdTooShort => 'Password must be at least 2 characters';
@@ -3459,7 +3459,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpWriteAccessSupportingText =>
-      'Allows creating drive write requests, including creating or renaming folders, renaming or moving files, and updating descriptions or access passwords';
+      'Allows creating drive write requests, including creating or renaming folders, renaming or moving files, and updating descriptions or extraction codes';
 
   @override
   String get mcpAllowedWriteOperations => 'Allowed write operations';
@@ -3490,8 +3490,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Update folder description';
 
   @override
-  String get mcpWriteOperationUpdateItemPassword =>
-      'Update access password (extraction code)';
+  String get mcpWriteOperationUpdateItemPassword => 'Update extraction code';
 
   @override
   String get mcpShareLinkAccess => 'Read drive share links';
@@ -3748,12 +3747,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String mcpPlanUpdateFilePassword(String path) {
-    return 'Update the access password of file “$path”';
+    return 'Update the extraction code of file “$path”';
   }
 
   @override
   String mcpPlanUpdateFolderPassword(String path) {
-    return 'Update the access password of folder “$path”';
+    return 'Update the extraction code of folder “$path”';
   }
 
   @override
@@ -3762,8 +3761,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get mcpPlanClearPassword =>
-      'Disable access password (clear extraction code)';
+  String get mcpPlanClearPassword => 'Disable extraction code';
 
   @override
   String mcpPlanOldDescription(String description) {
@@ -3780,7 +3778,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpPlanMembershipHint =>
-      'Renaming files requires a LanZou membership; unsupported accounts will fail this item.';
+      'Renaming files or disabling an extraction code requires a LanZou membership; unsupported accounts will fail the affected item.';
 
   @override
   String mcpPlanFolderId(String id) {
@@ -3878,11 +3876,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpToolDescPrepareDrivePlan =>
-      'Validate create-folder, rename, move-file, description-update, or access-password-update intents and create a one-use drive write request. This tool does not modify the drive, but immediately raises a confirmation request in LanCloud. Only one unfinished write request is allowed.';
+      'Validate create-folder, rename, move-file, description-update, or extraction-code-update intents and create a one-use drive write request. This tool does not modify the drive, but immediately raises a confirmation request in LanCloud. Only one unfinished write request is allowed.';
 
   @override
   String get mcpToolDescPrepareDrivePlanNoConfirmation =>
-      'Validate create-folder, rename, move-file, description-update, or access-password-update intents and create a one-use drive write request. This tool does not modify the drive. With second confirmation off, the write request becomes executable immediately and must be applied separately with apply_drive_request. Only one unfinished write request is allowed.';
+      'Validate create-folder, rename, move-file, description-update, or extraction-code-update intents and create a one-use drive write request. This tool does not modify the drive. With second confirmation off, the write request becomes executable immediately and must be applied separately with apply_drive_request. Only one unfinished write request is allowed.';
 
   @override
   String get mcpToolTitleGetDrivePlan => 'Get drive write request status';
@@ -3960,7 +3958,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpArgItemPassword =>
-      'New access password (extraction code); 2-6 characters for files and 2-12 for folders; an empty string disables the extraction code';
+      'New extraction code; 2-6 characters for files and 2-12 for folders; an empty string disables the extraction code, which requires a LanZou membership';
 
   @override
   String get mcpArgApprovalRequestId =>
@@ -4074,7 +4072,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpErrorPasswordUpdateFailed =>
-      'Could not update the access password. Check whether the account supports this operation and try again later.';
+      'Could not update the extraction code. Check whether the account supports this operation and try again later.';
 
   @override
   String get mcpErrorUpstreamFailed =>

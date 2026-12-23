@@ -216,7 +216,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
     expect(
-      find.text('允许创建网盘写入请求，包括新建/重命名文件夹、重命名/移动文件、修改简介及访问密码'),
+      find.text('允许创建网盘写入请求，包括新建/重命名文件夹、重命名/移动文件、修改简介及提取码'),
       findsOneWidget,
     );
     expect(find.text('允许'), findsOneWidget);
@@ -264,7 +264,7 @@ void main() {
       '移动文件',
       '修改文件简介',
       '修改文件夹简介',
-      '修改访问密码（提取码）',
+      '修改提取码',
     ];
     for (final label in writeOperationLabels) {
       expect(find.text(label), findsOneWidget, reason: label);

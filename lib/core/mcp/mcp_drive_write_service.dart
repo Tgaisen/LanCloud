@@ -567,7 +567,7 @@ final class McpDriveWriteService extends ChangeNotifier {
               currentHasPassword = folder.hasPwd;
             }
             if (password.isEmpty && !currentHasPassword) {
-              throw const McpDriveException('no_change', '该项目当前没有设置访问密码。');
+              throw const McpDriveException('no_change', '该项目当前没有设置提取码。');
             }
             prepared.add(
               McpDrivePlanAction(
@@ -579,6 +579,7 @@ final class McpDriveWriteService extends ChangeNotifier {
                 itemKind: itemKind,
                 currentHasPassword: currentHasPassword,
                 password: password,
+                requiresMembership: password.isEmpty,
               ),
             );
         }
@@ -866,7 +867,7 @@ final class McpDriveWriteService extends ChangeNotifier {
           if (currentHasPassword != action.currentHasPassword) {
             throw const McpDriveException(
               'request_stale',
-              '项目的访问密码状态已发生变化，写入请求未执行。',
+              '项目的提取码状态已发生变化，写入请求未执行。',
             );
           }
       }
@@ -1034,8 +1035,8 @@ final class McpDriveWriteService extends ChangeNotifier {
       throw McpDriveException(
         'invalid_arguments',
         kind == McpDriveItemKind.file
-            ? '文件访问密码必须为 2 到 6 个字符。'
-            : '文件夹访问密码必须为 2 到 12 个字符。',
+            ? '文件提取码必须为 2 到 6 个字符。'
+            : '文件夹提取码必须为 2 到 12 个字符。',
       );
     }
     return password;

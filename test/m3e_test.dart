@@ -183,7 +183,7 @@ void main() {
     );
     expect(tester.takeException(), isNull);
 
-    // 加载对话框（访问密码 / 网页登录完成共用）：同样用 M3E 环形进度条
+    // 加载对话框（提取码 / 网页登录完成共用）：同样用 M3E 环形进度条
     unawaited(showLoadingDialog(pageContext, '处理中'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 32));
