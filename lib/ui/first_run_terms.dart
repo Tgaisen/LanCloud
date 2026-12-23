@@ -5,8 +5,10 @@ import 'package:flutter/services.dart';
 
 import '../core/agreements.dart';
 import '../l10n/l10n.dart';
+import 'app_icons.dart';
 import 'legal_dialog.dart';
 import 'm3e.dart';
+import 'onboarding_layout.dart';
 import 'system_ui.dart';
 
 /// 首次启动（或条款更新后）的同意页。
@@ -14,19 +16,19 @@ import 'system_ui.dart';
 /// 协议同意和登录是两个独立步骤：勾选协议只改变当前页面的按钮状态，
 /// 点击“下一步”后才持久化同意版本并进入登录 / 恢复页。
 class FirstRunTerms extends StatefulWidget {
-  const FirstRunTerms({super.key, required this.onAccepted});
+  const FirstRunTerms({super.key, required this.onAccepted, this.onExit});
 
   final VoidCallback onAccepted;
+
+  /// 退出应用的动作；默认按平台选择桌面进程退出或移动端系统返回。
+  /// 测试可注入替身，避免真正结束测试进程。
+  final VoidCallback? onExit;
 
   @override
   State<FirstRunTerms> createState() => _FirstRunTermsState();
 }
 
 class _FirstRunTermsState extends State<FirstRunTerms> {
-  static const double _wideBreakpoint = 840;
-  static const double _contentMaxWidth = 480;
-  static const double _buttonMaxWidth = 360;
-
   bool _agreed = false;
   bool _busy = false;
 
@@ -56,16 +58,27 @@ class _FirstRunTermsState extends State<FirstRunTerms> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       // 沉浸式系统栏：欢迎页在第一帧就显示，导航栏没有主界面那一层兜底。
       value: systemUiOverlayStyleFor(theme.brightness),
-      child: Scaffold(
-        body: LayoutBuilder(
-          builder: (context, constraints) {
-            final wide = constraints.maxWidth >= _wideBreakpoint;
-            final pagePadding = constraints.maxWidth < 600 ? 16.0 : 24.0;
-            final contentHeight = math.max(
-              0.0,
-              constraints.maxHeight - safeInsets.vertical,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth >= kOnboardingWideBreakpoint) {
+            final l10n = context.l10n;
+            return OnboardingWideFrame(
+              brand: OnboardingBrand(
+                icon: Icons.login,
+                title: l10n.firstRunWelcome,
+                subtitle: l10n.firstRunMessage,
+                wide: true,
+              ),
+              child: _buildWideConsentPane(context),
             );
-            return SingleChildScrollView(
+          }
+          final pagePadding = onboardingHorizontalPadding(constraints.maxWidth);
+          final contentHeight = math.max(
+            0.0,
+            constraints.maxHeight - safeInsets.vertical,
+          );
+          return Scaffold(
+            body: SingleChildScrollView(
               // 视口铺满全屏，系统安全区放进滚动内容。回弹时可进入透明
               // 状态栏 / 导航栏区域，而不会被安全区边界提前裁断。
               child: Padding(
@@ -76,82 +89,68 @@ class _FirstRunTermsState extends State<FirstRunTerms> {
                     padding: EdgeInsets.all(pagePadding),
                     child: Center(
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 1120),
-                        child: wide
-                            ? Row(
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  Expanded(
-                                    flex: 5,
-                                    child: _brand(context, wide: true),
-                                  ),
-                                  const SizedBox(width: 48),
-                                  SizedBox(
-                                    width: _contentMaxWidth,
-                                    child: _consent(context, wide: true),
-                                  ),
-                                ],
-                              )
-                            : ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: _contentMaxWidth,
-                                ),
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    _brand(context, wide: false),
-                                    const SizedBox(height: 32),
-                                    _consent(context, wide: false),
-                                  ],
-                                ),
-                              ),
+                        constraints: const BoxConstraints(
+                          maxWidth: kOnboardingContentMaxWidth,
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            _brand(context, wide: false),
+                            const SizedBox(height: 32),
+                            _consent(context, wide: false),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            );
-          },
-        ),
+            ),
+          );
+        },
       ),
     );
   }
 
   Widget _brand(BuildContext context, {required bool wide}) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final align = wide ? CrossAxisAlignment.start : CrossAxisAlignment.center;
-    final textAlign = wide ? TextAlign.start : TextAlign.center;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: align,
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(20),
-          child: Image.asset(
-            'assets/images/logo/app_icon.png',
-            width: 88,
-            height: 88,
-            excludeFromSemantics: true,
+    return OnboardingBrand(
+      icon: Icons.login,
+      title: l10n.firstRunWelcome,
+      subtitle: l10n.firstRunMessage,
+      wide: wide,
+    );
+  }
+
+  Widget _buildWideConsentPane(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const verticalPadding = 32.0;
+        final viewportHeight = math.max(
+          0.0,
+          constraints.maxHeight - verticalPadding * 2,
+        );
+        final horizontalPadding = onboardingHorizontalPadding(
+          constraints.maxWidth,
+        );
+        return SingleChildScrollView(
+          padding: EdgeInsets.symmetric(
+            horizontal: horizontalPadding,
+            vertical: verticalPadding,
           ),
-        ),
-        const SizedBox(height: 20),
-        Text(
-          l10n.firstRunWelcome,
-          textAlign: textAlign,
-          style: context.m3eEmphasizedTheme.headlineMedium,
-        ),
-        const SizedBox(height: 12),
-        Text(
-          l10n.firstRunMessage,
-          textAlign: textAlign,
-          style: theme.textTheme.bodyLarge?.copyWith(
-            color: scheme.onSurfaceVariant,
-            height: 1.55,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: viewportHeight),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: kOnboardingContentMaxWidth,
+                ),
+                child: _consent(context, wide: true),
+              ),
+            ),
           ),
-        ),
-      ],
+        );
+      },
     );
   }
 
@@ -171,11 +170,13 @@ class _FirstRunTermsState extends State<FirstRunTerms> {
         Align(
           alignment: Alignment.center,
           child: ConstrainedBox(
-            // 双栏态下协议行跟随主要操作居中，不横向铺满 480dp 分栏。
+            // 双栏态下协议行跟随主要操作居中，不横向铺满正文分栏。
             constraints: wide
                 ? const BoxConstraints(maxWidth: 400)
                 : const BoxConstraints(),
             child: Row(
+              // 收缩到内容实际宽度，让复选框与协议文案整体居中。
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // 只有 Checkbox 本身响应勾选；正文与链接各有独立点击语义。
@@ -239,25 +240,19 @@ class _FirstRunTermsState extends State<FirstRunTerms> {
           ),
         ),
         const SizedBox(height: 12),
-        Align(
-          alignment: Alignment.center,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: _buttonMaxWidth),
-            child: SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: _agreed && !_busy ? _continue : null,
-                child: Text(l10n.agreeAndContinue),
-              ),
-            ),
+        OnboardingButtonSlot(
+          child: M3eButton(
+            label: l10n.agreeAndContinue,
+            style: M3EButtonStyle.filled,
+            onPressed: _agreed && !_busy ? _continue : null,
           ),
         ),
         const SizedBox(height: 4),
-        TextButton(
-          onPressed: _busy ? null : () => SystemNavigator.pop(),
-          child: Text(
-            l10n.disagreeAndExit,
-            style: TextStyle(color: scheme.onSurfaceVariant),
+        OnboardingButtonSlot(
+          child: M3eButton(
+            label: l10n.disagreeAndExit,
+            style: M3EButtonStyle.text,
+            onPressed: _busy ? null : (widget.onExit ?? exitApplication),
           ),
         ),
       ],

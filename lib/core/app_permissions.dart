@@ -40,6 +40,8 @@ abstract interface class SystemSettingsTransport {
 
   Future<bool?> requestBattery();
 
+  Future<bool?> checkLocalNetworkPermission();
+
   Future<bool?> requestLocalNetwork();
 
   Future<bool?> openAppSettings();
@@ -63,6 +65,10 @@ final class _ChannelSystemSettingsTransport implements SystemSettingsTransport {
   @override
   Future<bool?> requestBattery() =>
       _channel.invokeMethod<bool>('requestBattery');
+
+  @override
+  Future<bool?> checkLocalNetworkPermission() =>
+      _channel.invokeMethod<bool>('checkLocalNetworkPermission');
 
   @override
   Future<bool?> requestLocalNetwork() =>
@@ -127,6 +133,20 @@ class AppPermissions {
       return Future<bool>.value(false);
     }
     return _invokeBool(_transport.requestBattery);
+  }
+
+  /// 只检查「本地网络」权限，不主动弹系统授权框；低版本与桌面端视为已授权。
+  Future<bool> hasLocalNetworkPermission() async {
+    if (!capabilities.supportsPermissionManagement) return true;
+    try {
+      return await _transport.checkLocalNetworkPermission() ?? true;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// 请求「本地网络」权限：Android 17（API 37）/ targetSdk 37 起访问局域网必需。

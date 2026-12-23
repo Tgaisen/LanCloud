@@ -701,12 +701,14 @@ void main() {
         }
         // 列表项由 Md3ListItem 自己负责选中底色；未选中时 Material 透明，
         // 预览态是叠在列表项下的轻量色层（见 _FileRow / _FolderRow）。
-        final material = tester
-            .widget<Material>(
-              find.descendant(of: item, matching: find.byType(Material)).first,
-            )
-            .color;
-        if (material != null && material != Colors.transparent) return material;
+        final materials = tester.widgetList<Material>(
+          find.descendant(of: item, matching: find.byType(Material)),
+        );
+        for (final material in materials) {
+          if (material.color != null && material.color != Colors.transparent) {
+            return material.color;
+          }
+        }
         final previewLayer = tester.widgetList<ColoredBox>(
           find.descendant(of: item, matching: find.byType(ColoredBox)),
         );

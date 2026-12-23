@@ -1,4 +1,5 @@
 import 'package:animations/animations.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransition;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,7 @@ import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/ui/backup_options_page.dart';
 import 'package:lancloud/ui/common.dart';
 import 'package:lancloud/ui/licenses_page.dart';
+import 'package:lancloud/ui/m3e.dart';
 import 'package:lancloud/ui/profile_page.dart';
 import 'package:lancloud/ui/top_level_transition.dart';
 
@@ -14,9 +16,20 @@ import 'package:lancloud/l10n/delegates.dart';
 
 import 'support/profile_page_test_support.dart';
 
+double centeredContentWidth(Rect pane) {
+  final available = pane.width - kM3eSectionPagePadding.horizontal;
+  return available < kProfileDetailPaneContentMaxWidth
+      ? available
+      : kProfileDetailPaneContentMaxWidth;
+}
+
+double centeredContentLeft(Rect pane) {
+  return pane.left + (pane.width - centeredContentWidth(pane)) / 2;
+}
+
 void main() {
   testWidgets('大屏「我的」：两栏列表-详情，切换类别换详情', (tester) async {
-    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     final app = AppEnvironment();
@@ -59,8 +72,25 @@ void main() {
     final panes = find.byType(CustomScrollView);
     expect(panes, findsNWidgets(2));
     final paneRight = tester.getRect(panes.at(0)).right;
-    expect(tester.getRect(panes.at(1)).left, moreOrLessEquals(paneRight));
+    final detailPaneRect = tester.getRect(panes.at(1));
+    expect(detailPaneRect.left, moreOrLessEquals(paneRight));
+    expect(detailPaneRect.right, 1280);
     expect(tester.getTopLeft(find.byType(TopBarOverlay)).dx, paneRight);
+    expect(
+      tester.getSize(find.byType(TopBarOverlay)).width,
+      detailPaneRect.width,
+    );
+    // 右窗格本身铺满剩余空间，正文列最多 1000dp 并在窗格内居中。
+    final accountTile = find.widgetWithText(ListTile, '未登录');
+    final accountRect = tester.getRect(accountTile);
+    expect(
+      accountRect.width,
+      moreOrLessEquals(centeredContentWidth(detailPaneRect) - 8, epsilon: 0.01),
+    );
+    expect(
+      accountRect.center.dx,
+      moreOrLessEquals(detailPaneRect.center.dx, epsilon: 0.01),
+    );
     // 左窗格（导航区）通到窗口底边，不再跟着右卡片让开底部那 8dp；
     // 右卡片照旧留 8dp
     final screenBottom =
@@ -73,6 +103,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('下载目录'), findsOneWidget);
     expect(find.text('切换'), findsNothing);
+    final categoryTile = find.widgetWithText(ListTile, '下载目录');
+    final categoryRect = tester.getRect(categoryTile);
+    expect(
+      categoryRect.width,
+      moreOrLessEquals(centeredContentWidth(detailPaneRect) - 8, epsilon: 0.01),
+    );
+    expect(
+      categoryRect.center.dx,
+      moreOrLessEquals(detailPaneRect.center.dx, epsilon: 0.01),
+    );
     // 两栏标题用类别名（与单栏态 push 出来的类别页一致）
     expect(appBarTitle('传输与连接'), findsOneWidget);
     expect(find.byTooltip('搜索设置项'), findsOneWidget);
@@ -198,7 +238,7 @@ void main() {
         find.descendant(of: find.byType(AppBar), matching: find.text(text));
     double listLeftInset(Finder tile) {
       final pane = tester.getRect(find.byType(CustomScrollView).last);
-      return tester.getRect(tile).left - pane.left;
+      return tester.getRect(tile).left - centeredContentLeft(pane);
     }
 
     double listTopInset(Finder tile) {
@@ -207,7 +247,8 @@ void main() {
     }
 
     final accountTile = find.widgetWithText(ListTile, '未登录');
-    expect(listLeftInset(accountTile), 20);
+    // 正文列按 1000dp 上限居中；组自身的 4dp 外边距仍在列内，顶部留白不变。
+    expect(listLeftInset(accountTile), 4);
     expect(listTopInset(accountTile), 20);
 
     // 传输与连接 → 高级覆盖项：在右窗格内打开（左窗格还在 == 不是整页 push）
@@ -246,8 +287,12 @@ void main() {
     expect(find.byType(BackupOptionsPage), findsOneWidget);
     final optionsRect = tester.getRect(find.byType(BackupOptionsPage));
     final paneRect = tester.getRect(find.byType(CustomScrollView).last);
-    expect(optionsRect.left, closeTo(paneRect.left + 16, 0.01));
-    expect(optionsRect.right, closeTo(paneRect.right - 16, 0.01));
+    final contentLeft = centeredContentLeft(paneRect);
+    expect(optionsRect.left, closeTo(contentLeft, 0.01));
+    expect(
+      optionsRect.right,
+      closeTo(contentLeft + centeredContentWidth(paneRect), 0.01),
+    );
     expect(
       tester
           .widget<TextButton>(find.widgetWithText(TextButton, '保存'))
@@ -308,7 +353,7 @@ void main() {
         (tester.widget<ListTile>(packageTile).title! as Text).data!;
     final packageLeft = tester.getRect(packageTile).left;
     final packageTop = tester.getRect(packageTile).top;
-    expect(listLeftInset(packageTile), 20);
+    expect(listLeftInset(packageTile), 4);
     expect(listTopInset(packageTile), 20);
     await tester.tap(packageTile);
     await tester.pumpAndSettle();
@@ -362,7 +407,7 @@ void main() {
     expect(app.navigation.topBarHide.value, 0);
   });
 
-  testWidgets('大屏右窗格：同级切换用 TopLevel，层级进出用 SharedAxis', (tester) async {
+  testWidgets('大屏右窗格：卡片与 AppBar 作为整页一起参与转场', (tester) async {
     tester.view.physicalSize = const Size(1200, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -372,6 +417,7 @@ void main() {
       ProfileTestProviders.value(
         value: app,
         child: MaterialApp(
+          theme: ThemeData(platform: TargetPlatform.windows),
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('zh'),
@@ -385,7 +431,8 @@ void main() {
       find.byType(PageTransitionSwitcher),
     );
     expect(switcher.duration, kTopLevelTransitionDuration);
-    expect(find.byKey(const ValueKey('profile-detail-card')), findsOneWidget);
+    final cardFinder = find.byKey(const ValueKey('profile-detail-card'));
+    expect(cardFinder, findsOneWidget);
     final contentClipFinder = find.byKey(
       const ValueKey('profile-detail-content-clip'),
     );
@@ -410,10 +457,19 @@ void main() {
     await tester.tap(find.text('行为与权限'));
     await tester.pump();
     expect(find.byType(TopLevelTransition), findsNWidgets(2));
+    // 旧、新右窗格各自作为一个完整页面：卡片与 AppBar 一起淡入淡出。
+    expect(cardFinder, findsNWidgets(2));
     expect(
       find.descendant(
         of: find.byType(TopLevelTransition),
-        matching: find.byKey(const ValueKey('profile-detail-card')),
+        matching: cardFinder,
+      ),
+      findsNWidgets(2),
+    );
+    expect(
+      find.descendant(
+        of: find.byType(TopLevelTransition),
+        matching: find.byType(AppBar),
       ),
       findsNWidgets(2),
     );
@@ -446,10 +502,18 @@ void main() {
     )) {
       expect(transition.fillColor, Colors.transparent);
     }
+    expect(cardFinder, findsNWidgets(2));
     expect(
       find.descendant(
         of: find.byType(SharedAxisTransition),
-        matching: find.byKey(const ValueKey('profile-detail-card')),
+        matching: cardFinder,
+      ),
+      findsNWidgets(2),
+    );
+    expect(
+      find.descendant(
+        of: find.byType(SharedAxisTransition),
+        matching: find.byType(AppBar),
       ),
       findsNWidgets(2),
     );
@@ -465,6 +529,14 @@ void main() {
     await tester.tap(find.byTooltip('返回'));
     await tester.pump();
     expect(find.byType(SharedAxisTransition), findsNWidgets(2));
+    expect(cardFinder, findsNWidgets(2));
+    expect(
+      find.descendant(
+        of: find.byType(SharedAxisTransition),
+        matching: find.byType(AppBar),
+      ),
+      findsNWidgets(2),
+    );
     expect(
       tester
           .widget<PageTransitionSwitcher>(find.byType(PageTransitionSwitcher))
@@ -494,13 +566,31 @@ void main() {
     await tester.pump();
     expect(find.byType(BackupOptionsPage), findsOneWidget);
     expect(find.text('本地备份'), findsOneWidget);
+    final cardFinder = find.byKey(const ValueKey('profile-detail-card'));
+    expect(cardFinder, findsNWidgets(2));
+    expect(
+      find.descendant(
+        of: find.byType(SharedAxisTransition),
+        matching: cardFinder,
+      ),
+      findsNWidgets(2),
+    );
+    expect(
+      find.descendant(
+        of: find.byType(SharedAxisTransition),
+        matching: find.byType(AppBar),
+      ),
+      findsNWidgets(2),
+    );
     final entering = horizontalTransitions();
     expect(entering.length, greaterThanOrEqualTo(2));
+    // 最外层路由也使用全局 SharedAxis（默认 fillColor），这里只约束
+    // 「我的」窗格内部的整页交接必须保持透明，让外层卡片背景连续可见。
     expect(
-      entering.every(
-        (transition) => transition.fillColor == Colors.transparent,
-      ),
-      isTrue,
+      entering
+          .where((transition) => transition.fillColor == Colors.transparent)
+          .length,
+      greaterThanOrEqualTo(2),
     );
     await tester.pumpAndSettle();
     expect(find.byType(BackupOptionsPage), findsOneWidget);
@@ -511,6 +601,21 @@ void main() {
     await tester.pump();
     expect(find.byType(BackupOptionsPage), findsOneWidget);
     expect(find.text('本地备份'), findsOneWidget);
+    expect(cardFinder, findsNWidgets(2));
+    expect(
+      find.descendant(
+        of: find.byType(SharedAxisTransition),
+        matching: cardFinder,
+      ),
+      findsNWidgets(2),
+    );
+    expect(
+      find.descendant(
+        of: find.byType(SharedAxisTransition),
+        matching: find.byType(AppBar),
+      ),
+      findsNWidgets(2),
+    );
     expect(horizontalTransitions().length, greaterThanOrEqualTo(2));
     await tester.pumpAndSettle();
     expect(find.byType(BackupOptionsPage), findsNothing);
@@ -526,5 +631,36 @@ void main() {
     await tester.tap(find.byTooltip('返回'));
     await tester.pumpAndSettle();
     expect(find.byType(BackupOptionsPage), findsNothing);
+  });
+
+  testWidgets('大屏移动端：右栏下级页面使用 Cupertino，类别切换仍用 Top level', (tester) async {
+    await pumpTwoPane(tester, platform: TargetPlatform.android);
+
+    await tester.tap(find.text('传输与连接'));
+    await tester.pump();
+    expect(find.byType(TopLevelTransition), findsNWidgets(2));
+    await tester.pumpAndSettle();
+
+    final advancedTile = find.widgetWithText(ListTile, '高级覆盖项');
+    await tester.ensureVisible(advancedTile);
+    await tester.pumpAndSettle();
+    await tester.tap(advancedTile);
+    await tester.pump();
+    expect(find.byType(CupertinoPageTransition), findsWidgets);
+    expect(find.byType(SharedAxisTransition), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(CupertinoPageTransition),
+        matching: find.byType(AppBar),
+      ),
+      findsWidgets,
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('返回'));
+    await tester.pump();
+    expect(find.byType(CupertinoPageTransition), findsWidgets);
+    expect(find.byType(SharedAxisTransition), findsNothing);
+    await tester.pumpAndSettle();
   });
 }

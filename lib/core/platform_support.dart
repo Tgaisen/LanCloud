@@ -42,6 +42,30 @@ class PlatformSupport {
   static List<String>? _supportedAbis;
   static bool _supportedAbisLoaded = false;
 
+  static int? _androidSdkInt;
+  static bool _androidSdkIntLoaded = false;
+
+  /// 读取 Android API level；用于 Android 15+ 的 dataSync 六小时限制等功能。
+  /// 非 Android、通道不可用或旧测试环境返回 null。
+  static Future<int?> loadAndroidSdkInt() async {
+    if (_androidSdkIntLoaded) return _androidSdkInt;
+    _androidSdkIntLoaded = true;
+    if (!isAndroid) return null;
+    try {
+      final info = await const MethodChannel('lancloud/system')
+          .invokeMapMethod<String, Object?>('deviceInfo');
+      final value = info?['sdkInt'];
+      _androidSdkInt = value is int
+          ? value
+          : value is num
+          ? value.toInt()
+          : null;
+    } catch (_) {
+      _androidSdkInt = null;
+    }
+    return _androidSdkInt;
+  }
+
   /// 读取并缓存设备 ABI 列表（整个进程只读一次）。
   static Future<List<String>?> loadSupportedAbis() async {
     if (_supportedAbisLoaded) return _supportedAbis;

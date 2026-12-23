@@ -19,20 +19,11 @@ class AppFavoriteMonitorReporter implements FavoriteMonitorReporter {
     required int total,
     required FavoriteCheckOperation operation,
   }) async {
-    final title =
-        NotificationService.i18n?.foregroundServiceRunningTitle ?? '前台服务运行中';
-    final text =
-        NotificationService.i18n?.foregroundServiceRunningBody ?? '点按打开应用';
+    final strings = NotificationService.i18n;
     foregroundTasks.acquire(
       ForegroundTaskReason.favoriteCheck,
-      title: title,
-      text: text,
-    );
-    await notifications.showFavoriteCheckProgress(
-      title: favoriteCheckProgressTitle(operation, NotificationService.i18n),
-      completed: 0,
-      total: total,
-      name: '',
+      title: favoriteCheckProgressTitle(operation, strings),
+      text: strings?.foregroundServiceRunningBody ?? '点按打开应用',
     );
   }
 
@@ -42,23 +33,7 @@ class AppFavoriteMonitorReporter implements FavoriteMonitorReporter {
     required int total,
     required String name,
     required FavoriteCheckOperation operation,
-  }) async {
-    final title =
-        NotificationService.i18n?.foregroundServiceRunningTitle ?? '前台服务运行中';
-    final text =
-        NotificationService.i18n?.foregroundServiceRunningBody ?? '点按打开应用';
-    foregroundTasks.update(
-      ForegroundTaskReason.favoriteCheck,
-      title: title,
-      text: text,
-    );
-    await notifications.showFavoriteCheckProgress(
-      title: favoriteCheckProgressTitle(operation, NotificationService.i18n),
-      completed: completed,
-      total: total,
-      name: name,
-    );
-  }
+  }) async {}
 
   @override
   Future<void> folderUpdated({
@@ -81,7 +56,6 @@ class AppFavoriteMonitorReporter implements FavoriteMonitorReporter {
     required int failed,
   }) async {
     foregroundTasks.release(ForegroundTaskReason.favoriteCheck);
-    await notifications.cancelFavoriteCheckProgress();
   }
 }
 
@@ -92,5 +66,5 @@ String favoriteCheckProgressTitle(
   FavoriteCheckOperation.folderUpdates =>
     strings?.favoriteCheckProgressTitle ?? '正在检测收藏夹更新',
   FavoriteCheckOperation.shareAccess =>
-    strings?.favoriteAccessCheckProgressTitle ?? '正在检测收藏夹失效项目',
+    strings?.favoriteAccessCheckProgressTitle ?? '正在检测失效项目',
 };

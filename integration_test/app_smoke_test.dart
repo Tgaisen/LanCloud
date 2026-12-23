@@ -15,6 +15,7 @@ import 'package:lancloud/l10n/delegates.dart';
 import 'package:lancloud/ui/home_page.dart';
 import 'package:lancloud/ui/lanzou_webview.dart';
 import 'package:lancloud/ui/login_page.dart';
+import 'package:lancloud/ui/m3e.dart';
 import 'package:lancloud/ui/profile_page.dart';
 import 'package:lancloud/ui/transfers_page.dart';
 import 'package:lancloud/ui/web_page.dart';
@@ -108,12 +109,12 @@ void main() {
       await _pumpUntilFound(tester, find.byType(Checkbox));
       await tester.pumpAndSettle();
 
-      final next = find.widgetWithText(FilledButton, '下一步');
-      expect(tester.widget<FilledButton>(next).onPressed, isNull);
+      final next = find.widgetWithText(M3eButton, '下一步');
+      expect(tester.widget<M3eButton>(next).onPressed, isNull);
 
       await tester.tap(find.byType(Checkbox));
       await tester.pumpAndSettle();
-      expect(tester.widget<FilledButton>(next).onPressed, isNotNull);
+      expect(tester.widget<M3eButton>(next).onPressed, isNotNull);
 
       await tester.tap(next);
       await tester.pumpAndSettle();
@@ -164,9 +165,10 @@ void main() {
         ),
       );
       await _pumpUntilFound(tester, find.byType(LanCloudWebView));
+      // Windows CI 首次拉起 WebView2 可能明显慢于本机，给冷启动留足时间。
       for (
         var attempt = 0;
-        attempt < 100 && receivedCookie == null;
+        attempt < 300 && receivedCookie == null;
         attempt++
       ) {
         await tester.pump(const Duration(milliseconds: 100));

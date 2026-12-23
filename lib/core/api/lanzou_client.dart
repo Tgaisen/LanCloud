@@ -429,11 +429,15 @@ class LanzouClient {
     return (folders: folders, path: path);
   }
 
-  /// 新建文件夹，返回新文件夹 id（同名文件夹已存在时直接复用其 id）。
+  /// 新建文件夹，返回新文件夹 id。
+  ///
+  /// [reuseExisting] 为 true 时沿用界面行为：同名文件夹已存在就直接复用其 id；
+  /// MCP 网盘写入请求按 id 操作，传 false 保证每次都创建新的文件夹。
   Future<String> mkdir(
     String parentId,
     String name, {
     String desc = '',
+    bool reuseExisting = true,
     CancelToken? cancelToken,
   }) async {
     final safe = name
@@ -441,8 +445,10 @@ class LanzouClient {
         .replaceAll(RegExp(r'''[\$%^!*<>)(+=`'"/:;,?]'''), '');
     _throwIfCancelled(cancelToken);
     final existing = await listFolders(parentId, cancelToken: cancelToken);
-    for (final folder in existing.folders) {
-      if (folder.name == safe) return folder.id;
+    if (reuseExisting) {
+      for (final folder in existing.folders) {
+        if (folder.name == safe) return folder.id;
+      }
     }
     _throwIfCancelled(cancelToken);
     final resp = await dio.post<String>(
@@ -636,7 +642,7 @@ class LanzouClient {
     }
   }
 
-  /// 设置文件访问密码（task 23，免费账号只能设置不能关闭）。
+  /// 设置文件提取码（task 23，免费账号只能设置不能关闭）。
   Future<void> setPasswd(
     String fileId,
     String pwd, {
@@ -655,7 +661,7 @@ class LanzouClient {
     );
     if ('${_asMap(resp.data)['zt']}' != '1') {
       throw const LanzouException(
-        '设置访问密码失败',
+        '设置提取码失败',
         code: LanzouErrorCode.updateFilePasswordFailed,
       );
     }
@@ -753,7 +759,7 @@ class LanzouClient {
     }
   }
 
-  /// 设置文件夹访问密码（task 16，免费账号只能设置不能关闭）。
+  /// 设置文件夹提取码（task 16，免费账号只能设置不能关闭）。
   Future<void> setFolderPasswd(
     String folderId,
     String pwd, {
@@ -772,7 +778,7 @@ class LanzouClient {
     );
     if ('${_asMap(resp.data)['zt']}' != '1') {
       throw const LanzouException(
-        '设置文件夹访问密码失败',
+        '设置文件夹提取码失败',
         code: LanzouErrorCode.updateFolderPasswordFailed,
       );
     }

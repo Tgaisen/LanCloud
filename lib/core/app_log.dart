@@ -76,7 +76,7 @@ class AppLog {
 
   Future<Directory> _defaultDirectory() => resolveDefaultDirectory();
 
-  /// Windows 使用 `%LOCALAPPDATA%\LanCloud\logs`。Linux 优先使用发行版可授予
+  /// Windows 使用 `%LOCALAPPDATA%\lancloud\logs`。Linux 优先使用发行版可授予
   /// 写权限的 `/var/log/lancloud`；普通桌面用户无法写入时回退到 XDG state。
   static Future<Directory> resolveDefaultDirectory({
     bool? isLinux,
@@ -91,7 +91,7 @@ class AppLog {
       if (localAppData != null &&
           localAppData.isNotEmpty &&
           p.isAbsolute(localAppData)) {
-        return Directory(p.join(localAppData, 'LanCloud', 'logs'));
+        return Directory(p.join(localAppData, 'lancloud', 'logs'));
       }
       final fallback =
           await (fallbackSupportDirectory ?? getApplicationSupportDirectory)();

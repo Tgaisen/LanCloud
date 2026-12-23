@@ -21,7 +21,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
 
     // 文件夹菜单：打开 / 属性 / 快速访问 / 复制链接 / 更改颜色 /
-    // 访问密码 / 重命名 / 修改简介 / 删除
+    // 提取码 / 重命名 / 修改简介 / 删除
     //（「打开」排第一，与点文件夹卡片等效；文件夹没有「移动」）
     const order = [
       '打开',
@@ -29,7 +29,7 @@ void main() {
       '添加到快速访问',
       '复制链接',
       '更改颜色',
-      '访问密码',
+      '提取码',
       '重命名',
       '修改简介',
       '删除',
@@ -42,7 +42,7 @@ void main() {
     ]);
     expect(adaptiveSheetGroupLabels(tester, 1), [
       '更改颜色',
-      '访问密码',
+      '提取码',
       '重命名',
       '修改简介',
       '删除',
@@ -86,7 +86,7 @@ void main() {
     expect(sheetText('2.0 MB'), findsOneWidget);
     expect(sheetText('文件数'), findsOneWidget);
     expect(sheetText('7'), findsOneWidget);
-    expect(sheetText('访问密码'), findsOneWidget);
+    expect(sheetText('提取码'), findsOneWidget);
     expect(sheetText('已启用'), findsOneWidget);
     expect(sheetText('时间'), findsNothing);
 
@@ -101,7 +101,7 @@ void main() {
     expect(sheetText('删除'), findsNothing);
 
     await openPropertyMore(tester);
-    const moreOrder = ['更改颜色', '访问密码', '重命名', '修改简介', '删除'];
+    const moreOrder = ['更改颜色', '提取码', '重命名', '修改简介', '删除'];
     expect(find.byType(M3eMenuRow), findsNWidgets(moreOrder.length));
     for (final label in moreOrder) {
       expect(menuRowText(label), findsOneWidget, reason: label);

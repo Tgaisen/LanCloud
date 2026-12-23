@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -12,8 +13,12 @@ import 'package:path_provider/path_provider.dart';
 
 import '../l10n/l10n.dart';
 import 'app_info.dart';
+import 'mcp/mcp_drive_write_service.dart';
+import 'mcp/mcp_plan_attention.dart';
+import 'mcp/mcp_sensitive_access_service.dart';
 import 'platform_capabilities.dart';
 import 'platform_support.dart';
+import 'window_attention.dart';
 
 enum NotificationActionKind { transfers, openFile, favoriteFolder }
 
@@ -62,13 +67,6 @@ abstract interface class TransferNotificationSink {
   void showTransferTask(TransferNotificationSnapshot snapshot);
 
   void cancelTransferTask(String taskId);
-}
-
-/// WebDAV 备份期间的常驻进度通知端口。
-abstract interface class WebdavBackupNotificationSink {
-  Future<void> showWebdavBackupProgress();
-
-  Future<void> cancelWebdavBackupProgress();
 }
 
 /// 通知点击后的类型化动作。
@@ -147,23 +145,27 @@ class NotificationAction {
   }
 }
 
-/// 通知服务：传输进度、收藏检测进度、WebDAV 备份进度和完成提醒。
+/// 通知服务：传输进度、收藏/备份结果、时限提醒和 MCP 确认提醒。
 ///
 /// 通知文案通过 [i18n] 跟随界面语言，由 RootShell 在每次构建时刷新；
 /// 初始化时也会按当前设置的语言加载一次。
 class NotificationService
-    implements TransferNotificationSink, WebdavBackupNotificationSink {
-  NotificationService({PlatformCapabilities? capabilities})
-    : _capabilities = capabilities ?? PlatformCapabilities.current;
+    implements TransferNotificationSink, McpPlanAttentionSink {
+  NotificationService({
+    PlatformCapabilities? capabilities,
+    WindowAttentionSink? windowAttention,
+  }) : _capabilities = capabilities ?? PlatformCapabilities.current,
+       _windowAttention = windowAttention ?? const SystemWindowAttention();
 
   static final NotificationService instance = NotificationService();
 
   final PlatformCapabilities _capabilities;
+  final WindowAttentionSink _windowAttention;
 
   /// 当前平台是否有完整接线的本地通知实现。
   bool get supported => _capabilities.supportsLocalNotifications;
 
-  /// 当前平台是否支持传输、收藏检测和备份的常驻进度通知。
+  /// 当前平台是否支持单任务传输进度通知。
   bool get supportsProgressNotifications =>
       _capabilities.supportsPersistentProgressNotifications;
 
@@ -200,11 +202,20 @@ class NotificationService
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
   bool _ready = false;
+  final Map<String, ({int version, TransferNotificationSnapshot snapshot})>
+  _pendingTransferNotifications = {};
+  final Map<String, int> _transferNotificationVersions = {};
+  final Set<String> _flushingTransferNotifications = {};
 
   static const progressChannelId = 'transfers_progress';
-  static const favoriteCheckProgressChannelId = 'favorites_check_progress';
   static const favoriteUpdateChannelId = 'favorites_updates';
-  static const webdavBackupProgressChannelId = 'webdav_backup_progress';
+  static const transferTimeLimitChannelId = 'transfer_time_limit_warning';
+  static const mcpConfirmationChannelId = 'mcp_plan_confirmation';
+  static const int transferTimeLimitNotificationId = 1180000000;
+  static const int mcpPlanConfirmationNotificationId = 1170000000;
+  // 旧版本收藏检测 / WebDAV 备份单独常驻通知；升级后首次启动清掉残留。
+  static const int _legacyFavoriteCheckProgressNotificationId = 1150000000;
+  static const int _legacyWebdavBackupProgressNotificationId = 1160000000;
 
   /// Windows 通知在 HKCU\Software\Classes\AppUserModelId 下注册的标识，
   /// 决定通知里显示的应用名。
@@ -338,17 +349,6 @@ class NotificationService
       );
       await androidImpl?.createNotificationChannel(
         AndroidNotificationChannel(
-          favoriteCheckProgressChannelId,
-          i18n?.favoriteCheckChannel ?? '收藏文件夹检测',
-          description: i18n?.favoriteCheckChannelDesc ?? '检测收藏夹更新时的进度',
-          importance: Importance.low,
-          playSound: false,
-          enableVibration: false,
-          showBadge: false,
-        ),
-      );
-      await androidImpl?.createNotificationChannel(
-        AndroidNotificationChannel(
           favoriteUpdateChannelId,
           i18n?.favoriteUpdateChannel ?? '收藏文件夹更新',
           description: i18n?.favoriteUpdateChannelDesc ?? '收藏文件夹有更新时提醒',
@@ -360,15 +360,32 @@ class NotificationService
       );
       await androidImpl?.createNotificationChannel(
         AndroidNotificationChannel(
-          webdavBackupProgressChannelId,
-          i18n?.webdavBackupProgressTitle ?? 'WebDAV 备份',
-          description: i18n?.webdavBackupProgressBody ?? '正在备份',
-          importance: Importance.low,
-          playSound: false,
-          enableVibration: false,
-          showBadge: false,
+          transferTimeLimitChannelId,
+          i18n?.transferTimeLimitWarningTitle ?? '后台传输即将达到系统时限',
+          description:
+              i18n?.transferTimeLimitWarningBody ??
+              '继续停留在后台可能导致传输中断，打开应用并保持前台可重置系统计时',
+          importance: Importance.defaultImportance,
+          playSound: true,
+          enableVibration: true,
+          showBadge: true,
         ),
       );
+      await androidImpl?.createNotificationChannel(
+        AndroidNotificationChannel(
+          mcpConfirmationChannelId,
+          i18n?.mcpNotificationTitle ?? 'MCP 操作待确认',
+          description: i18n?.mcpNotificationTitle ?? 'MCP 操作待确认',
+          importance: Importance.defaultImportance,
+          playSound: true,
+          enableVibration: true,
+          showBadge: true,
+        ),
+      );
+      if (_capabilities.supportsForegroundTask) {
+        await _plugin.cancel(id: _legacyFavoriteCheckProgressNotificationId);
+        await _plugin.cancel(id: _legacyWebdavBackupProgressNotificationId);
+      }
       _ready = true;
     } catch (_) {
       _ready = false;
@@ -417,10 +434,119 @@ class NotificationService
   }
 
   @override
+  Future<void> showMcpPlanPending(McpDrivePlan plan) async {
+    final strings = i18n;
+    final title = strings?.mcpNotificationTitle ?? 'MCP 操作待确认';
+    final body =
+        strings?.mcpPlanNotificationBody(plan.actions.length) ??
+        '${plan.actions.length} 项写入操作等待确认，请在 10 分钟内打开应用处理';
+    await _showMcpConfirmationNotification(title: title, body: body);
+  }
+
+  @override
+  Future<void> showMcpSensitivePending(McpSensitiveRequest request) async {
+    final strings = i18n;
+    final title = strings?.mcpNotificationTitle ?? 'MCP 操作待确认';
+    final body = switch (request.kind) {
+      McpSensitiveRequestKind.shareLink =>
+        strings?.mcpShareLinkNotificationBody ?? '请求读取分享链接，请在 10 分钟内打开应用处理',
+      McpSensitiveRequestKind.downloadLink =>
+        strings?.mcpDownloadLinkNotificationBody ??
+            '请求解析临时下载直链，请在 10 分钟内打开应用处理',
+    };
+    await _showMcpConfirmationNotification(title: title, body: body);
+  }
+
+  Future<void> _showMcpConfirmationNotification({
+    required String title,
+    required String body,
+  }) async {
+    _windowAttention.request();
+    if (!_ready) return;
+    try {
+      await _plugin.show(
+        id: mcpPlanConfirmationNotificationId,
+        title: title,
+        body: body,
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            mcpConfirmationChannelId,
+            title,
+            importance: Importance.defaultImportance,
+            priority: Priority.high,
+            playSound: true,
+            enableVibration: true,
+            autoCancel: true,
+          ),
+        ),
+      );
+    } catch (_) {
+      // 系统通知不可用时仍保留任务栏闪烁与应用内确认。
+    }
+  }
+
+  @override
+  Future<void> clearMcpPlanPending() async {
+    _windowAttention.stop();
+    if (!_ready) return;
+    try {
+      await _plugin.cancel(id: mcpPlanConfirmationNotificationId);
+    } catch (_) {
+      // 清理提醒失败不影响写入请求状态流转。
+    }
+  }
+
+  @override
   void showTransferTask(TransferNotificationSnapshot task) {
     if (!_ready) return;
     if (!shouldShowTransferTask(task)) return;
+    final version = (_transferNotificationVersions[task.taskId] ?? 0) + 1;
+    _transferNotificationVersions[task.taskId] = version;
+    _pendingTransferNotifications[task.taskId] = (
+      version: version,
+      snapshot: task,
+    );
+    _flushTransferNotification(task.taskId);
+  }
 
+  void _flushTransferNotification(String taskId) {
+    if (!_flushingTransferNotifications.add(taskId)) return;
+    unawaited(_flushTransferNotificationQueue(taskId));
+  }
+
+  Future<void> _flushTransferNotificationQueue(String taskId) async {
+    int? blockedVersion;
+    try {
+      while (true) {
+        final entry = _pendingTransferNotifications.remove(taskId);
+        if (entry == null) break;
+        if (_transferNotificationVersions[taskId] != entry.version) continue;
+        if (!shouldShowTransferTask(entry.snapshot)) {
+          await _plugin.cancel(id: notificationIdFor(taskId));
+          continue;
+        }
+        try {
+          await _showTransferTaskSnapshot(entry.snapshot);
+        } catch (_) {
+          if (_transferNotificationVersions[taskId] == entry.version) {
+            _pendingTransferNotifications[taskId] = entry;
+            blockedVersion = entry.version;
+          }
+          break;
+        }
+      }
+    } finally {
+      _flushingTransferNotifications.remove(taskId);
+      final pending = _pendingTransferNotifications[taskId];
+      if (pending != null && pending.version != blockedVersion) {
+        _flushTransferNotification(taskId);
+      }
+    }
+  }
+
+  Future<void> _showTransferTaskSnapshot(
+    TransferNotificationSnapshot task,
+  ) async {
     final strings = i18n;
     final hasTotal = task.total > 0;
     final showProgress = switch (task.state) {
@@ -463,31 +589,33 @@ class NotificationService
         ? (strings?.notifChannelDone ?? '传输完成')
         : (strings?.notifChannelProgress ?? '传输进度');
 
-    _plugin.show(
-      id: notificationIdFor(task.taskId),
-      title: task.name,
-      body: _taskBody(task, strings),
-      payload: payload,
-      notificationDetails: NotificationDetails(
-        android: AndroidNotificationDetails(
-          channelId,
-          channelName,
-          importance: task.isTerminal
-              ? Importance.defaultImportance
-              : Importance.low,
-          priority: task.isTerminal ? Priority.high : Priority.low,
-          playSound: false,
-          enableVibration: false,
-          onlyAlertOnce: true,
-          ongoing: ongoing,
-          autoCancel: !ongoing,
-          showProgress: showProgress,
-          maxProgress: 100,
-          progress: showProgress && !indeterminate ? percent : 0,
-          indeterminate: showProgress && indeterminate,
-        ),
-      ),
-    );
+    await _plugin
+        .show(
+          id: notificationIdFor(task.taskId),
+          title: task.name,
+          body: _taskBody(task, strings),
+          payload: payload,
+          notificationDetails: NotificationDetails(
+            android: AndroidNotificationDetails(
+              channelId,
+              channelName,
+              importance: task.isTerminal
+                  ? Importance.defaultImportance
+                  : Importance.low,
+              priority: task.isTerminal ? Priority.high : Priority.low,
+              playSound: false,
+              enableVibration: false,
+              onlyAlertOnce: true,
+              ongoing: ongoing,
+              autoCancel: !ongoing,
+              showProgress: showProgress,
+              maxProgress: 100,
+              progress: showProgress && !indeterminate ? percent : 0,
+              indeterminate: showProgress && indeterminate,
+            ),
+          ),
+        )
+        .timeout(const Duration(seconds: 5));
   }
 
   /// 传输进度只在支持常驻进度的平台显示；完成 / 失败提醒仍需本地通知能力。
@@ -498,85 +626,51 @@ class NotificationService
   @override
   void cancelTransferTask(String taskId) {
     if (!_ready) return;
-    _plugin.cancel(id: notificationIdFor(taskId));
+    _transferNotificationVersions[taskId] =
+        (_transferNotificationVersions[taskId] ?? 0) + 1;
+    _pendingTransferNotifications.remove(taskId);
+    unawaited(_cancelTransferNotification(taskId));
   }
 
-  static const int favoriteCheckProgressNotificationId = 1150000000;
+  Future<void> _cancelTransferNotification(String taskId) async {
+    try {
+      await _plugin.cancel(id: notificationIdFor(taskId));
+    } catch (_) {
+      // 取消失败时下一次任务更新或回前台同步会再次覆盖同一通知 ID。
+    }
+  }
+
   static const String favoriteUpdateGroupKey = 'favorite_folder_updates';
 
-  Future<void> showFavoriteCheckProgress({
-    required String title,
-    required int completed,
-    required int total,
-    required String name,
-  }) async {
-    if (!_ready || !supportsProgressNotifications) return;
+  /// 后台传输接近 Android 15 的 dataSync 六小时上限时的一次性提醒。
+  Future<void> showTransferTimeLimitWarning() async {
+    if (!_ready) return;
     final strings = i18n;
     await _plugin.show(
-      id: favoriteCheckProgressNotificationId,
-      title: title,
+      id: transferTimeLimitNotificationId,
+      title: strings?.transferTimeLimitWarningTitle ?? '后台传输即将达到系统时限',
       body:
-          strings?.favoriteCheckProgressBody(completed, total, name) ??
-          '$completed/$total · $name',
+          strings?.transferTimeLimitWarningBody ??
+          '继续停留在后台可能导致传输中断，打开应用并保持前台可重置系统计时',
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
-          favoriteCheckProgressChannelId,
-          strings?.favoriteCheckChannel ?? '收藏文件夹检测',
-          importance: Importance.low,
-          priority: Priority.low,
-          playSound: false,
-          enableVibration: false,
+          transferTimeLimitChannelId,
+          strings?.transferTimeLimitWarningTitle ?? '后台传输即将达到系统时限',
+          importance: Importance.defaultImportance,
+          priority: Priority.high,
+          playSound: true,
+          enableVibration: true,
           onlyAlertOnce: true,
-          ongoing: true,
-          autoCancel: false,
-          showProgress: true,
-          indeterminate: total <= 0,
-          maxProgress: total > 0 ? total : 100,
-          progress: total > 0 ? completed.clamp(0, total) : 0,
+          ongoing: false,
+          autoCancel: true,
         ),
       ),
     );
   }
 
-  Future<void> cancelFavoriteCheckProgress() async {
-    if (!_ready || !supportsProgressNotifications) return;
-    await _plugin.cancel(id: favoriteCheckProgressNotificationId);
-  }
-
-  static const int webdavBackupProgressNotificationId = 1160000000;
-
-  @override
-  Future<void> showWebdavBackupProgress() async {
-    if (!_ready || !supportsProgressNotifications) return;
-    final strings = i18n;
-    await _plugin.show(
-      id: webdavBackupProgressNotificationId,
-      title: strings?.webdavBackupProgressTitle ?? 'WebDAV 备份',
-      body: strings?.webdavBackupProgressBody ?? '正在备份',
-      notificationDetails: NotificationDetails(
-        android: AndroidNotificationDetails(
-          webdavBackupProgressChannelId,
-          strings?.webdavBackupProgressTitle ?? 'WebDAV 备份',
-          importance: Importance.low,
-          priority: Priority.low,
-          playSound: false,
-          enableVibration: false,
-          onlyAlertOnce: true,
-          ongoing: true,
-          autoCancel: false,
-          showProgress: true,
-          indeterminate: true,
-          maxProgress: 100,
-          progress: 0,
-        ),
-      ),
-    );
-  }
-
-  @override
-  Future<void> cancelWebdavBackupProgress() async {
-    if (!_ready || !supportsProgressNotifications) return;
-    await _plugin.cancel(id: webdavBackupProgressNotificationId);
+  Future<void> clearTransferTimeLimitWarning() async {
+    if (!_ready) return;
+    await _plugin.cancel(id: transferTimeLimitNotificationId);
   }
 
   Future<void> showFavoriteFolderUpdate({

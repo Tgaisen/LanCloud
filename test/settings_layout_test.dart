@@ -663,6 +663,16 @@ void main() {
         deleteTitle.style?.color,
         Theme.of(tester.element(deleteRow)).colorScheme.error,
       );
+      final deleteSubtitle = tester.widget<Text>(
+        find.descendant(
+          of: deleteRow,
+          matching: find.text('清除账号、设置、收藏、传输记录与系统集成数据'),
+        ),
+      );
+      expect(
+        deleteSubtitle.style?.color,
+        Theme.of(tester.element(deleteRow)).colorScheme.error,
+      );
       expect(
         find.descendant(
           of: deleteRow,

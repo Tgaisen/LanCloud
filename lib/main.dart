@@ -14,6 +14,7 @@ import 'core/app_log.dart';
 import 'core/app_startup.dart';
 import 'core/download_path_service.dart';
 import 'core/favorites/favorite_monitor.dart';
+import 'core/foreground_task_coordinator.dart';
 import 'core/incoming_links.dart';
 import 'core/notifications.dart';
 import 'core/platform_capabilities.dart';
@@ -43,6 +44,7 @@ void initializePlatformForegroundService({
 }) {
   final currentCapabilities = capabilities ?? PlatformCapabilities.current;
   if (!currentCapabilities.supportsForegroundTask) return;
+  ForegroundTaskCoordinator.instance.enableWatchdog();
   (initialize ?? _initializeForegroundService)();
 }
 
@@ -61,13 +63,25 @@ void _initializeForegroundService() {
       showWhen: false,
     ),
     iosNotificationOptions: const IOSNotificationOptions(),
-    foregroundTaskOptions: ForegroundTaskOptions(
-      eventAction: ForegroundTaskEventAction.nothing(),
-      allowWakeLock: true,
-      allowWifiLock: true,
-    ),
+    foregroundTaskOptions: buildForegroundTaskOptions(),
   );
 }
+
+/// 传输、收藏检测和备份都依赖主 Flutter 引擎；引擎或任务消失后不能留下
+/// 由插件空引擎重启的幽灵通知。
+///
+/// 注意：`stopWithTask` 必须保持 null，由清单的 `android:stopWithTask` 控制。
+/// 插件 11.0.3 收到 Dart 选项 true 时会安装 Activity 可见性监听器，应用一退
+/// 后台就停止服务；保持 null 才会走真正的最近任务移除回调。
+@visibleForTesting
+ForegroundTaskOptions buildForegroundTaskOptions() => ForegroundTaskOptions(
+  eventAction: ForegroundTaskEventAction.nothing(),
+  autoRunOnBoot: false,
+  autoRunOnMyPackageReplaced: false,
+  allowWakeLock: true,
+  allowWifiLock: false,
+  allowAutoRestart: false,
+);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

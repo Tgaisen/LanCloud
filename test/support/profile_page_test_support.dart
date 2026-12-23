@@ -13,6 +13,7 @@ import 'package:lancloud/core/backup/webdav_store.dart';
 import 'package:lancloud/core/cookie_auth.dart';
 import 'package:lancloud/core/transfer/transfer_manager.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
+import 'package:lancloud/ui/predictive_back_transitions.dart';
 import 'package:lancloud/ui/profile_page.dart';
 import 'package:local_auth_android/local_auth_android.dart';
 
@@ -138,7 +139,10 @@ class ProfileTestProviders extends StatelessWidget {
 }
 
 /// 起一个「两栏“我的”页」的测试环境。
-Future<void> pumpTwoPane(WidgetTester tester) async {
+Future<void> pumpTwoPane(
+  WidgetTester tester, {
+  TargetPlatform platform = TargetPlatform.windows,
+}) async {
   tester.view.physicalSize = const Size(1200, 800);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
@@ -150,6 +154,10 @@ Future<void> pumpTwoPane(WidgetTester tester) async {
       value: app,
       backupService: backupService,
       child: MaterialApp(
+        theme: ThemeData(
+          platform: platform,
+          pageTransitionsTheme: kLanCloudPageTransitionsTheme,
+        ),
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         locale: const Locale('zh'),

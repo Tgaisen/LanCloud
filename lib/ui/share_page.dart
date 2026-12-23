@@ -9,6 +9,7 @@ import '../core/account_state.dart';
 import '../core/data/app_db_provider.dart';
 import '../core/favorites/favorite_monitor.dart';
 import '../core/lanzou_link.dart';
+import '../core/share_link_resolver.dart';
 import '../l10n/l10n.dart';
 import 'app_icons.dart';
 import 'common.dart';
@@ -166,9 +167,6 @@ class _ShareLinkDialogState extends ConsumerState<ShareLinkDialog> {
     super.dispose();
   }
 
-  bool _looksLikeFolder(String link) =>
-      RegExp(r'lanzou[a-z]*\.com/(s/)?b[a-zA-Z0-9]{7,}').hasMatch(link);
-
   Future<void> _parse() async {
     final raw = _linkController.text.trim();
     if (raw.isEmpty) {
@@ -196,48 +194,15 @@ class _ShareLinkDialogState extends ConsumerState<ShareLinkDialog> {
     final client = ref.read(lanzouClientRegistryProvider).publicClient;
     final navigator = Navigator.of(context);
     try {
-      if (_looksLikeFolder(link)) {
-        final folder = await client.resolveFolderShare(
-          link,
-          pwd: pwd,
-          cancelToken: _parseCancel,
-        );
-        if (!mounted) return;
-        await _saveRecent('shareFolder', folder.name, link, pwd);
-        if (!mounted) return;
-        if (widget.addFavoriteOnResolve) {
-          await _addFavorite(
-            kind: 'shareFolder',
-            name: folder.name,
-            link: link,
-            pwd: pwd,
-            sharer: folder.sharer,
-            folder: folder,
-          );
-          return;
-        }
-        final favorite = await ref.read(appDbProvider).favoriteByRef(link);
-        if (favorite != null && favorite.kind == 'shareFolder') {
-          await ref
-              .read(favoriteMonitorProvider.notifier)
-              .markFolderOpened(favorite, folder);
-        }
-        if (!mounted) return;
-        navigator.pop();
-        await navigator.push(
-          MaterialPageRoute<void>(
-            builder: (_) =>
-                ShareFolderPage(folder: folder, link: link, pwd: pwd),
-          ),
-        );
-      } else {
-        try {
-          final file = await client.resolveFileShare(
-            link,
-            pwd: pwd,
-            cancelToken: _parseCancel,
-          );
-          if (!mounted) return;
+      final resolved = await resolveLanzouShareLink(
+        client,
+        link,
+        pwd: pwd,
+        cancelToken: _parseCancel,
+      );
+      if (!mounted) return;
+      switch (resolved) {
+        case ResolvedLanzouFileShare(:final file):
           await _saveRecent('shareFile', file.name, link, pwd);
           if (!mounted) return;
           if (widget.addFavoriteOnResolve) {
@@ -252,19 +217,7 @@ class _ShareLinkDialogState extends ConsumerState<ShareLinkDialog> {
             return;
           }
           _openFileInfo(file, link, pwd);
-        } on NeedPasswordException {
-          // 需要提取码 / 提取码错误要原样抛给弹窗标在输入框上，
-          // 不能落进下面的"按文件夹再试一次"
-          rethrow;
-        } on WrongPasswordException {
-          rethrow;
-        } on LanzouException {
-          final folder = await client.resolveFolderShare(
-            link,
-            pwd: pwd,
-            cancelToken: _parseCancel,
-          );
-          if (!mounted) return;
+        case ResolvedLanzouFolderShare(:final folder):
           await _saveRecent('shareFolder', folder.name, link, pwd);
           if (!mounted) return;
           if (widget.addFavoriteOnResolve) {
@@ -292,7 +245,6 @@ class _ShareLinkDialogState extends ConsumerState<ShareLinkDialog> {
                   ShareFolderPage(folder: folder, link: link, pwd: pwd),
             ),
           );
-        }
       }
     } on NeedPasswordException catch (e) {
       if (!mounted || _parseCancel.isCancelled) return;

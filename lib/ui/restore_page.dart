@@ -18,7 +18,7 @@ import 'backup_unlock_dialog.dart';
 import 'backup_preview_view.dart';
 import 'common.dart';
 import 'm3e.dart';
-import 'reduce_motion.dart';
+import 'onboarding_layout.dart';
 import 'scroll_tint.dart';
 import 'system_ui.dart';
 
@@ -34,7 +34,18 @@ enum _RestoreSource { local, cloud }
 /// 向导只读取和检查备份，用户确认后才调用 [BackupService.restoreFromString]。
 /// 如果 Cookie 失效、蓝奏云不可达或备份本来就不含 Cookie，仍可只恢复数据。
 class RestorePage extends ConsumerStatefulWidget {
-  const RestorePage({super.key});
+  const RestorePage({
+    super.key,
+    this.embedded = false,
+    this.onClose,
+    this.onRestored,
+  }) : assert(!embedded || onClose != null),
+       assert(!embedded || onRestored != null);
+
+  /// 由大屏「开始使用」页托管时，不推新路由；返回和完成都交还给宿主。
+  final bool embedded;
+  final VoidCallback? onClose;
+  final ValueChanged<RestorePageResult>? onRestored;
 
   @override
   ConsumerState<RestorePage> createState() => _RestorePageState();
@@ -88,7 +99,11 @@ class _RestorePageState extends ConsumerState<RestorePage> {
     _topBarHide.value = 0;
     switch (_stage) {
       case _RestoreStage.source:
-        Navigator.of(context).pop();
+        if (widget.embedded) {
+          widget.onClose!();
+        } else {
+          Navigator.of(context).pop();
+        }
         return;
       case _RestoreStage.credentials:
         setState(() {
@@ -334,7 +349,13 @@ class _RestorePageState extends ConsumerState<RestorePage> {
               : _path.text.trim(),
         );
       }
-      if (mounted) Navigator.of(context).pop(RestorePageResult.restored);
+      if (mounted) {
+        if (widget.embedded) {
+          widget.onRestored!(RestorePageResult.restored);
+        } else {
+          Navigator.of(context).pop(RestorePageResult.restored);
+        }
+      }
     });
   }
 
@@ -348,100 +369,203 @@ class _RestorePageState extends ConsumerState<RestorePage> {
   }
 
   Widget _buildPage(BuildContext context, bool hideTopBar) {
+    final wide = MediaQuery.sizeOf(context).width >= kOnboardingWideBreakpoint;
+    final Widget body;
+    if (wide) {
+      final pane = _buildStageTransition(
+        context,
+        () => _buildWideBody(context, hideTopBar),
+      );
+      if (widget.embedded) {
+        body = pane;
+      } else {
+        final l10n = context.l10n;
+        body = OnboardingWideCanvas(
+          brand: OnboardingBrand(
+            icon: Icons.person,
+            title: l10n.startUsingTitle,
+            subtitle: l10n.startUsingSubtitle,
+            wide: true,
+          ),
+          child: pane,
+        );
+      }
+    } else {
+      body = _buildStageTransition(
+        context,
+        () => _buildStandardBody(context, hideTopBar),
+      );
+    }
+    return PopScope(
+      canPop: !widget.embedded && !_busy && _stage == _RestoreStage.source,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !_busy) _goBack();
+      },
+      child: Actions(
+        actions: {
+          DismissIntent: CallbackAction<DismissIntent>(
+            onInvoke: (_) {
+              if (!_busy) _goBack();
+              return null;
+            },
+          ),
+        },
+        child: body,
+      ),
+    );
+  }
+
+  Widget _buildStageTransition(
+    BuildContext context,
+    Widget Function() buildVisual,
+  ) {
+    // 每个阶段按完整页面视觉切换：宽屏是卡片 + AppBar + 正文，小屏则是
+    // 当前整页。反向时由同一个切换器交还前一步，避免只动卡片内部内容。
+    return OnboardingPageTransitionSwitcher(
+      reverse: !_forward,
+      child: KeyedSubtree(key: ValueKey(_stage), child: buildVisual()),
+    );
+  }
+
+  AppBar _buildAppBar(BuildContext context, CancelToken? cancelToken) {
     final l10n = context.l10n;
-    final safeInsets = systemUiSafeInsets(context);
-    final large = isLargeLayout(context);
-    // 大屏时 Md3eBodyCard 已经让开窗口边缘与系统导航栏，内容内不再重复加。
-    final contentInsets = large ? EdgeInsets.zero : safeInsets;
     final title = switch (_stage) {
       _RestoreStage.source => l10n.restoreExistingBackup,
       _RestoreStage.credentials => l10n.webdavAccount,
       _RestoreStage.versions => l10n.restoreChooseCopy,
       _RestoreStage.preview => l10n.restorePreviewTitle,
     };
-    return PopScope(
-      canPop: !_busy && _stage == _RestoreStage.source,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !_busy) _goBack();
-      },
-      child: ScrollTint(
-        hideDistance: safeInsets.top + kToolbarHeight + 4,
-        readBarsHidden: () => _topBarHide.value,
-        onBarsHidden: hideTopBar ? (value) => _topBarHide.value = value : null,
-        child: Builder(
-          builder: (context) {
-            final scheme = Theme.of(context).colorScheme;
-            final cancelToken = _networkCancel;
-            final appBar = AppBar(
-              backgroundColor: Colors.transparent,
-              scrolledUnderElevation: 0,
-              title: Text(title),
-              leading: AppBarBackButton(onPressed: _busy ? () {} : _goBack),
-              actions: [
-                if (_busy && cancelToken != null)
-                  IconButton(
-                    tooltip: l10n.cancel,
-                    onPressed: () => cancelToken.cancel('用户取消'),
-                    icon: const Icon(Icons.close),
-                  ),
-              ],
-              bottom: _showProgress
-                  ? const PreferredSize(
-                      preferredSize: Size.fromHeight(4),
-                      child: M3eLinearProgressIndicator(height: 4),
-                    )
-                  : null,
-            );
-            final topInset = safeInsets.top + appBar.preferredSize.height;
-            return Scaffold(
-              backgroundColor: large
-                  ? Theme.of(context).colorScheme.surfaceContainer
-                  : null,
-              body: Stack(
-                children: [
-                  Md3eBodyCard(
-                    topBarHeight: topInset,
-                    hide: _topBarHide,
-                    // 大屏：navigation area 用 surfaceContainer，正文进入统一的
-                    // 16dp 圆角 surface 卡片；小屏原样铺满。
-                    child: AnimatedSwitcher(
-                      duration: reduceMotionOf(context)
-                          ? Duration.zero
-                          : const Duration(milliseconds: 300),
-                      switchInCurve: Curves.easeOutCubic,
-                      switchOutCurve: Curves.easeInCubic,
-                      // 每个步骤都占满同一个视口。旧内容和新内容在固定尺寸的
-                      // Stack 中沿 X 轴交接，不会因为高度不同先掉到下面。
-                      layoutBuilder: (currentChild, previousChildren) => Stack(
-                        fit: StackFit.expand,
-                        children: [...previousChildren, ?currentChild],
-                      ),
-                      transitionBuilder: (child, animation) {
-                        final incoming = child.key == ValueKey(_stage);
-                        const distance = 0.06;
-                        final slide = Offset(
-                          _forward ? distance : -distance,
-                          0,
-                        );
-                        return SlideTransition(
-                          position: Tween<Offset>(
-                            begin: incoming ? slide : -slide,
-                            end: Offset.zero,
-                          ).animate(animation),
-                          child: FadeTransition(
-                            opacity: animation,
-                            child: child,
-                          ),
-                        );
-                      },
-                      child: KeyedSubtree(
-                        key: ValueKey(_stage),
-                        child: _buildStageViewport(
-                          context,
-                          topInset,
-                          contentInsets,
+    return AppBar(
+      backgroundColor: Colors.transparent,
+      scrolledUnderElevation: 0,
+      title: Semantics(liveRegion: true, child: Text(title)),
+      leading: AppBarBackButton(onPressed: _busy ? () {} : _goBack),
+      actions: [
+        if (_busy && cancelToken != null)
+          IconButton(
+            tooltip: l10n.cancel,
+            onPressed: () => cancelToken.cancel('用户取消'),
+            icon: const Icon(Icons.close),
+          ),
+      ],
+      bottom: _showProgress
+          ? const PreferredSize(
+              preferredSize: Size.fromHeight(4),
+              child: M3eLinearProgressIndicator(height: 4),
+            )
+          : null,
+    );
+  }
+
+  Widget _buildStandardBody(BuildContext context, bool hideTopBar) {
+    final safeInsets = systemUiSafeInsets(context);
+    final large = isLargeLayout(context);
+    // 大屏时 Md3eBodyCard 已经让开窗口边缘与系统导航栏，内容内不再重复加。
+    final contentInsets = large ? EdgeInsets.zero : safeInsets;
+    return ScrollTint(
+      hideDistance: safeInsets.top + kToolbarHeight + 4,
+      readBarsHidden: () => _topBarHide.value,
+      onBarsHidden: hideTopBar ? (value) => _topBarHide.value = value : null,
+      child: Builder(
+        builder: (context) {
+          final scheme = Theme.of(context).colorScheme;
+          final appBar = _buildAppBar(context, _networkCancel);
+          final topInset = safeInsets.top + appBar.preferredSize.height;
+          return Scaffold(
+            backgroundColor: large
+                ? Theme.of(context).colorScheme.surfaceContainer
+                : null,
+            body: Stack(
+              children: [
+                Md3eBodyCard(
+                  topBarHeight: topInset,
+                  hide: _topBarHide,
+                  // 640–839dp 的大屏兜底：navigation area 用 surfaceContainer，
+                  // 正文仍进入统一圆角 surface 卡片；更宽的首次启动页改走两栏外框。
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: _topBarHide,
+                    // 当前步骤正文与顶栏收起进度无关，作为 child 缓存。
+                    child: _buildStageViewport(
+                      context,
+                      topInset,
+                      contentInsets,
+                    ),
+                    builder: (context, value, child) {
+                      final t = hideTopBar ? value.clamp(0.0, 1.0) : 0.0;
+                      // 与二级设置页 / Md3eBodyCard 同一套裁剪：大屏时正文
+                      // 只能出现在卡片圆角范围内，并随顶栏收起同步上移，
+                      // 不能滚进顶栏所在的 navigation area。
+                      return ClipPath(
+                        key: const ValueKey('restore-body-content-clip'),
+                        clipper: _RestoreBodyContentClipper(
+                          top: topInset * (1 - t),
+                          clip: large,
                         ),
+                        child: child,
+                      );
+                    },
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  child: TopBarOverlay(
+                    height: topInset,
+                    progress: _topBarHide,
+                    // 小屏顶栏背景随滚动从 surface 渐变到 surfaceContainer；
+                    // 大屏透明并使用下层导航区色。内容随收起进度滑出。
+                    background: topBarBackgroundColor(context, scheme),
+                    builder: (context) => appBar,
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  /// 宽屏右栏：顶栏坐在 navigation area，圆角主区域卡片从顶栏下沿开始。
+  ///
+  /// 卡片底与正文使用同一份收起进度；阶段切换时卡片、顶栏和正文一起转场。
+  Widget _buildWideBody(BuildContext context, bool hideTopBar) {
+    final topInset = MediaQuery.paddingOf(context).top;
+    final headerHeight = topInset + kToolbarHeight;
+    return ScrollTint(
+      hideDistance: headerHeight + 4,
+      readBarsHidden: () => _topBarHide.value,
+      onBarsHidden: hideTopBar ? (value) => _topBarHide.value = value : null,
+      child: Builder(
+        builder: (context) {
+          final appBar = _buildAppBar(context, _networkCancel);
+          final topBarHeight = topInset + appBar.preferredSize.height;
+          return ValueListenableBuilder<double>(
+            valueListenable: _topBarHide,
+            child: _buildStageViewport(context, headerHeight, EdgeInsets.zero),
+            builder: (context, value, child) {
+              final t = hideTopBar ? value.clamp(0.0, 1.0) : 0.0;
+              final cardTop = headerHeight * (1 - t);
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  Positioned(
+                    key: const ValueKey('restore-pane-card'),
+                    left: 0,
+                    right: 0,
+                    top: cardTop,
+                    bottom: 0,
+                    child: const OnboardingMainCard(child: SizedBox.expand()),
+                  ),
+                  Positioned.fill(
+                    child: ClipPath(
+                      key: const ValueKey('restore-pane-content-clip'),
+                      clipper: _RestoreBodyContentClipper(
+                        top: cardTop,
+                        clip: true,
                       ),
+                      child: child,
                     ),
                   ),
                   Positioned(
@@ -449,19 +573,18 @@ class _RestorePageState extends ConsumerState<RestorePage> {
                     right: 0,
                     top: 0,
                     child: TopBarOverlay(
-                      height: topInset,
+                      height: topBarHeight,
                       progress: _topBarHide,
-                      // 小屏顶栏背景随滚动从 surface 渐变到 surfaceContainer；
-                      // 大屏透明并使用下层导航区色。内容随收起进度滑出。
-                      background: topBarBackgroundColor(context, scheme),
+                      // 顶栏直接坐在 navigation area 上色，卡片从它的下沿开始。
+                      background: Colors.transparent,
                       builder: (context) => appBar,
                     ),
                   ),
                 ],
-              ),
-            );
-          },
-        ),
+              );
+            },
+          );
+        },
       ),
     );
   }
@@ -472,20 +595,27 @@ class _RestorePageState extends ConsumerState<RestorePage> {
     EdgeInsets safeInsets,
   ) {
     return LayoutBuilder(
-      builder: (context, constraints) => SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          safeInsets.left + (constraints.maxWidth < 600 ? 16 : 24),
-          topInset + 16,
-          safeInsets.right + (constraints.maxWidth < 600 ? 16 : 24),
-          safeInsets.bottom + 24,
-        ),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
-            child: _buildStage(context),
+      builder: (context, constraints) {
+        final horizontalPadding = onboardingHorizontalPadding(
+          constraints.maxWidth,
+        );
+        return SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            safeInsets.left + horizontalPadding,
+            topInset + 16,
+            safeInsets.right + horizontalPadding,
+            safeInsets.bottom + 24,
           ),
-        ),
-      ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: kOnboardingContentMaxWidth,
+              ),
+              child: _buildStage(context),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -509,16 +639,10 @@ class _RestorePageState extends ConsumerState<RestorePage> {
 
   Widget _buildSource(BuildContext context) {
     final l10n = context.l10n;
-    final scheme = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          l10n.restoreIntro,
-          style: Theme.of(context).textTheme.bodyLarge
-              ?.copyWith(color: scheme.onSurfaceVariant, height: 1.5),
-        ),
-        const SizedBox(height: 20),
+        M3eSectionHeader(l10n.restoreIntro),
         SegmentedList(
           children: [
             ListTile(
@@ -548,83 +672,82 @@ class _RestorePageState extends ConsumerState<RestorePage> {
 
   Widget _buildCredentials(BuildContext context) {
     final l10n = context.l10n;
-    final scheme = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          l10n.webdavRestoreIntro,
-          style: Theme.of(context).textTheme.bodyLarge
-              ?.copyWith(color: scheme.onSurfaceVariant, height: 1.5),
+        M3eSectionHeader(l10n.webdavRestoreIntro),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: _url,
+                autocorrect: false,
+                keyboardType: TextInputType.url,
+                textInputAction: TextInputAction.next,
+                decoration: InputDecoration(
+                  border: const OutlineInputBorder(),
+                  labelText: l10n.webdavServer,
+                  hintText: l10n.webdavServerHint,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _username,
+                autocorrect: false,
+                textInputAction: TextInputAction.next,
+                decoration: InputDecoration(
+                  border: const OutlineInputBorder(),
+                  labelText: l10n.webdavUsername,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _password,
+                obscureText: !_showPassword,
+                autocorrect: false,
+                enableSuggestions: false,
+                textInputAction: TextInputAction.next,
+                decoration: InputDecoration(
+                  border: const OutlineInputBorder(),
+                  labelText: l10n.webdavPassword,
+                  suffixIcon: IconButton(
+                    tooltip: _showPassword
+                        ? l10n.hidePassword
+                        : l10n.showPassword,
+                    onPressed: () =>
+                        setState(() => _showPassword = !_showPassword),
+                    icon: Icon(
+                      _showPassword ? Icons.visibility_off : Icons.visibility,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _path,
+                autocorrect: false,
+                keyboardType: TextInputType.url,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) {
+                  if (!_busy) _connectCloud();
+                },
+                decoration: InputDecoration(
+                  border: const OutlineInputBorder(),
+                  labelText: l10n.webdavPath,
+                  hintText: l10n.webdavPathHint,
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 20),
-        TextField(
-          controller: _url,
-          autocorrect: false,
-          keyboardType: TextInputType.url,
-          textInputAction: TextInputAction.next,
-          decoration: InputDecoration(
-            border: const OutlineInputBorder(),
-            labelText: l10n.webdavServer,
-            hintText: l10n.webdavServerHint,
-          ),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _username,
-          autocorrect: false,
-          textInputAction: TextInputAction.next,
-          decoration: InputDecoration(
-            border: const OutlineInputBorder(),
-            labelText: l10n.webdavUsername,
-          ),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _password,
-          obscureText: !_showPassword,
-          autocorrect: false,
-          enableSuggestions: false,
-          textInputAction: TextInputAction.next,
-          decoration: InputDecoration(
-            border: const OutlineInputBorder(),
-            labelText: l10n.webdavPassword,
-            suffixIcon: IconButton(
-              tooltip: _showPassword ? l10n.hidePassword : l10n.showPassword,
-              onPressed: () => setState(() => _showPassword = !_showPassword),
-              icon: Icon(
-                _showPassword ? Icons.visibility_off : Icons.visibility,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _path,
-          autocorrect: false,
-          keyboardType: TextInputType.url,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) {
-            if (!_busy) _connectCloud();
-          },
-          decoration: InputDecoration(
-            border: const OutlineInputBorder(),
-            labelText: l10n.webdavPath,
-            hintText: l10n.webdavPathHint,
-          ),
-        ),
-        const SizedBox(height: 20),
-        Align(
-          alignment: Alignment.center,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 360),
-            child: SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: _busy ? null : _connectCloud,
-                child: Text(l10n.restoreConnect),
-              ),
-            ),
+        OnboardingButtonSlot(
+          child: M3eButton(
+            label: l10n.restoreConnect,
+            style: M3EButtonStyle.filled,
+            onPressed: _busy ? null : _connectCloud,
           ),
         ),
       ],
@@ -667,19 +790,28 @@ class _RestorePageState extends ConsumerState<RestorePage> {
         ),
         const SizedBox(height: 20),
         if (preview.hasSensitiveData) ...[
-          FilledButton(
-            onPressed: _busy ? null : () => _restore(includeAccounts: true),
-            child: Text(l10n.restoreCredentialsAndData),
+          OnboardingButtonSlot(
+            child: M3eButton(
+              label: l10n.restoreCredentialsAndData,
+              style: M3EButtonStyle.filled,
+              onPressed: _busy ? null : () => _restore(includeAccounts: true),
+            ),
           ),
           const SizedBox(height: 8),
-          OutlinedButton(
-            onPressed: _busy ? null : () => _restore(includeAccounts: false),
-            child: Text(l10n.restoreOnlyData),
+          OnboardingButtonSlot(
+            child: M3eButton(
+              label: l10n.restoreOnlyData,
+              style: M3EButtonStyle.tonal,
+              onPressed: _busy ? null : () => _restore(includeAccounts: false),
+            ),
           ),
         ] else
-          FilledButton(
-            onPressed: _busy ? null : () => _restore(includeAccounts: false),
-            child: Text(l10n.restoreData),
+          OnboardingButtonSlot(
+            child: M3eButton(
+              label: l10n.restoreData,
+              style: M3EButtonStyle.filled,
+              onPressed: _busy ? null : () => _restore(includeAccounts: false),
+            ),
           ),
       ],
     );
@@ -696,6 +828,32 @@ class _RestorePageState extends ConsumerState<RestorePage> {
       if (latest) l10n.restoreLatestTag,
     ].join(' · ');
   }
+}
+
+/// 恢复向导正文在大屏下的裁剪范围：与 [Md3eBodyCard] 的卡片圆角一致，
+/// 顶边跟随顶栏收起进度上移。小屏不裁（顶栏自带不透明底色，正文可滚到
+/// 顶栏后方）。
+class _RestoreBodyContentClipper extends CustomClipper<Path> {
+  const _RestoreBodyContentClipper({required this.top, required this.clip});
+
+  final double top;
+  final bool clip;
+
+  @override
+  Path getClip(Size size) {
+    if (!clip) return Path()..addRect(Offset.zero & size);
+    final clippedTop = top.clamp(0.0, size.height).toDouble();
+    return Path()..addRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTRB(0, clippedTop, size.width, size.height),
+        const Radius.circular(16),
+      ),
+    );
+  }
+
+  @override
+  bool shouldReclip(_RestoreBodyContentClipper oldClipper) =>
+      oldClipper.top != top || oldClipper.clip != clip;
 }
 
 class _ErrorBanner extends StatelessWidget {

@@ -153,7 +153,7 @@ void main() {
       isWindows: true,
       environment: {'LOCALAPPDATA': localAppData.path},
     );
-    expect(windowsLogs.path, p.join(localAppData.path, 'LanCloud', 'logs'));
+    expect(windowsLogs.path, p.join(localAppData.path, 'lancloud', 'logs'));
 
     final writableSystemLog = Directory(p.join(root.path, 'var-log-lancloud'));
 

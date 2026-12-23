@@ -36,6 +36,7 @@ import 'favorite_monitor_settings_tile.dart';
 import 'language_settings_tile.dart';
 import 'licenses_page.dart';
 import 'm3e.dart';
+import 'mcp_settings_page.dart';
 import 'navigation_appearance_settings_tile.dart';
 import 'notification_settings_tile.dart';
 import 'page_behavior_settings_tile.dart';
@@ -130,6 +131,7 @@ class SettingsCategoryPage extends ConsumerStatefulWidget {
     this.onSwitchCategory,
     this.onOpenSubPage,
     this.scrollController,
+    this.contentMaxWidth,
   });
 
   /// 本页展示哪个大类。
@@ -155,6 +157,9 @@ class SettingsCategoryPage extends ConsumerStatefulWidget {
   /// 滚动控制器；不传时页面自建。嵌入窗格时由外层持有，
   /// 切换类别再切回来滚动位置不丢。
   final ScrollController? scrollController;
+
+  /// 嵌入大屏右窗格时的正文最大宽度；为空时正文铺满可用宽度。
+  final double? contentMaxWidth;
 
   @override
   ConsumerState<SettingsCategoryPage> createState() =>
@@ -567,6 +572,17 @@ class _SettingsCategoryPageState extends ConsumerState<SettingsCategoryPage>
         build: (context) => const RequestIntervalSettingsTile(),
       ),
       _Entry(
+        id: 'mcp_server',
+        title: l10n.mcpServer,
+        subtitle: l10n.mcpServerSubtitle,
+        keywords: l10n.mcpServerKeywords.split(' '),
+        section: SettingsSection.connection,
+        visible: (_) => capabilities.supportsMcpServer,
+        build: (context) => McpServerSettingsEntry(
+          onTap: () => _openSubPage(context, ProfileSubPage.mcp),
+        ),
+      ),
+      _Entry(
         id: 'max_uploads',
         title: l10n.maxUploads,
         subtitle: '${settings.maxUploads}',
@@ -792,6 +808,7 @@ class _SettingsCategoryPageState extends ConsumerState<SettingsCategoryPage>
         builder: (_) => switch (sub) {
           ProfileSubPage.advanced => const _AdvancedPage(),
           ProfileSubPage.backup => const BackupPage(),
+          ProfileSubPage.mcp => const McpSettingsPage(),
           ProfileSubPage.licenses => const LicensesPage(),
         },
       ),
@@ -900,11 +917,19 @@ class _SettingsCategoryPageState extends ConsumerState<SettingsCategoryPage>
         controller: _list,
         slivers: [
           SliverToBoxAdapter(child: SizedBox(height: headerHeight)),
-          SliverPadding(
-            padding: kM3eSectionPagePadding,
-            // 整块布局：避免懒布局估算导致滚动条滑块抖动（见 SliverColumn）
-            sliver: SliverColumn(children: children),
-          ),
+          if (widget.contentMaxWidth case final contentMaxWidth?)
+            M3eReadingSliverPadding(
+              maxWidth: contentMaxWidth,
+              padding: kM3eSectionPagePadding,
+              // 整块布局：避免懒布局估算导致滚动条滑块抖动（见 SliverColumn）
+              sliver: SliverColumn(children: children),
+            )
+          else
+            SliverPadding(
+              padding: kM3eSectionPagePadding,
+              // 整块布局：避免懒布局估算导致滚动条滑块抖动（见 SliverColumn）
+              sliver: SliverColumn(children: children),
+            ),
         ],
       ),
     );

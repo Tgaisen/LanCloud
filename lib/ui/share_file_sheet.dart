@@ -40,7 +40,7 @@ class ShareFileInfoSheet extends ConsumerStatefulWidget {
   /// 打开时已知的分享者（分享文件夹 / 收藏带过来）；解析出文件页的值后覆盖。
   final String sharer;
 
-  /// 打开时已知的访问密码状态；null 表示旧缓存没有该信息。
+  /// 打开时已知的提取码状态；null 表示旧缓存没有该信息。
   final bool? requiresPassword;
 
   /// 已知失效的条目（服务端 id 为 -1）：不再去解析链接，直接提示「文件已失效」。

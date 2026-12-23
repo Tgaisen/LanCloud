@@ -29,7 +29,7 @@ void main() {
     expect(sheetText('3 天前'), findsOneWidget);
     expect(sheetText('下载数'), findsOneWidget);
     expect(sheetText('3'), findsOneWidget);
-    expect(sheetText('访问密码'), findsOneWidget);
+    expect(sheetText('提取码'), findsOneWidget);
     expect(sheetText('已启用'), findsOneWidget);
 
     // 低频动作不再直接铺在属性页里。
@@ -42,7 +42,7 @@ void main() {
 
     // 更多菜单复用条目菜单，但去掉快捷按钮里已有的动作和“属性”自身。
     await openPropertyMore(tester);
-    const moreOrder = ['访问密码', '移动', '重命名', '修改简介', '删除'];
+    const moreOrder = ['提取码', '移动', '重命名', '修改简介', '删除'];
     expect(find.byType(M3eMenuRow), findsNWidgets(moreOrder.length));
     for (final label in moreOrder) {
       expect(menuRowText(label), findsOneWidget, reason: label);

@@ -25,8 +25,13 @@ ReleaseInfo _release(String version) => ReleaseInfo(
 late UpdateFetcher _fetchReleases;
 late UpdateClock _now;
 
-Future<UpdateService> _pumpHost(WidgetTester tester) async {
-  SharedPreferences.setMockInitialValues(<String, Object>{});
+Future<UpdateService> _pumpHost(
+  WidgetTester tester, {
+  bool resetPreferences = true,
+}) async {
+  if (resetPreferences) {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+  }
   final settings = SettingsStore();
   await settings.load();
   final container = createUpdateContainer(
@@ -61,7 +66,11 @@ void main() {
   });
 
   testWidgets('自动检测到新版本：在当前页主动弹一次更新弹窗', (tester) async {
-    _fetchReleases = () async => [_release('99.0.0')];
+    var fetchCalls = 0;
+    _fetchReleases = () async {
+      fetchCalls++;
+      return [_release('99.0.0')];
+    };
     final updates = await _pumpHost(tester);
 
     await updates.maybeAutoCheck();
@@ -78,6 +87,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
     await tester.pump(const Duration(seconds: 2));
+    expect(find.byType(AlertDialog), findsNothing);
+
+    // 重启后有效缓存仍指向新版本：不重新请求，但再次弹窗提醒。
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    final restarted = await _pumpHost(tester, resetPreferences: false);
+    await restarted.maybeAutoCheck();
+    await tester.pumpAndSettle();
+    expect(fetchCalls, 1);
+    expect(find.text('检测到新版本 99.0.0'), findsOneWidget);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
   });
 

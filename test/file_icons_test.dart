@@ -510,14 +510,14 @@ void main() {
 
     final folder = _semanticsNodeContaining(tester, '测试文件夹');
     final folderData = folder.getSemanticsData();
-    expect(folderData.label, '测试文件夹. 文件夹\n文件夹副标题\n已设置访问密码');
+    expect(folderData.label, '测试文件夹. 文件夹\n文件夹副标题\n已设置提取码');
     expect(folderData.hasAction(SemanticsAction.tap), isTrue);
 
     final file = _semanticsNodeContaining(tester, '测试文件.zip');
     final fileData = file.getSemanticsData();
     expect(
       fileData.label,
-      '测试文件.zip. 压缩文件\n2.0 MB · 1 天前 · 下载数 4\n已加入下载\n已设置访问密码',
+      '测试文件.zip. 压缩文件\n2.0 MB · 1 天前 · 下载数 4\n已加入下载\n已设置提取码',
     );
     expect(fileData.label, isNot(contains('文件操作')));
     expect(fileData.hasAction(SemanticsAction.tap), isTrue);
@@ -545,14 +545,14 @@ void main() {
       tester,
       '测试文件夹',
     ).getSemanticsData();
-    expect(folderData.label, '测试文件夹. 文件夹\n已设置访问密码');
+    expect(folderData.label, '测试文件夹. 文件夹\n已设置提取码');
     expect(folderData.label, isNot(contains('文件夹副标题')));
 
     final fileData = _semanticsNodeContaining(
       tester,
       '测试文件.zip',
     ).getSemanticsData();
-    expect(fileData.label, '测试文件.zip. 压缩文件. 2.0 MB\n已加入下载\n已设置访问密码');
+    expect(fileData.label, '测试文件.zip. 压缩文件. 2.0 MB\n已加入下载\n已设置提取码');
     expect(fileData.label, isNot(contains('1 天前')));
     expect(fileData.label, isNot(contains('下载数')));
     expect(fileData.label, isNot(contains('文件操作')));

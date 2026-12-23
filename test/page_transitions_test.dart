@@ -1,3 +1,5 @@
+import 'package:animations/animations.dart'
+    show SharedAxisTransition, SharedAxisTransitionType;
 import 'package:cupertino_ui/cupertino_ui.dart'
     show CupertinoPageTransitionsBuilder;
 import 'package:material_ui/material_ui.dart';
@@ -57,15 +59,19 @@ double pageDx(WidgetTester tester, Key key) =>
     tester.getTopLeft(find.byKey(key)).dx;
 
 void main() {
-  test('转场表：PC 保持缩放淡入，移动端换成 iOS 视差', () {
-    expect(
-      kLanCloudPageTransitionBuilders[TargetPlatform.windows],
-      isA<ZoomPageTransitionsBuilder>(),
-    );
-    expect(
-      kLanCloudPageTransitionBuilders[TargetPlatform.linux],
-      isA<ZoomPageTransitionsBuilder>(),
-    );
+  test('转场表：PC 使用横向 Shared Axis，移动端使用 iOS 视差', () {
+    void expectSharedAxis(TargetPlatform platform) {
+      final builder = kLanCloudPageTransitionBuilders[platform];
+      expect(builder, isA<LanCloudSharedAxisPageTransitionsBuilder>());
+      expect(
+        (builder! as LanCloudSharedAxisPageTransitionsBuilder).transitionType,
+        SharedAxisTransitionType.horizontal,
+      );
+    }
+
+    expectSharedAxis(TargetPlatform.windows);
+    expectSharedAxis(TargetPlatform.linux);
+    expectSharedAxis(TargetPlatform.macOS);
     expect(
       kLanCloudPageTransitionBuilders[TargetPlatform.android],
       isA<CupertinoPredictiveBackPageTransitionsBuilder>(),
@@ -74,10 +80,95 @@ void main() {
       kLanCloudPageTransitionBuilders[TargetPlatform.iOS],
       isA<CupertinoPageTransitionsBuilder>(),
     );
-    expect(
-      kLanCloudPageTransitionBuilders[TargetPlatform.macOS],
-      isA<CupertinoPageTransitionsBuilder>(),
+  });
+
+  testWidgets('PC（Windows）：二级页面进出使用横向 Shared Axis', (tester) async {
+    final navigatorKey = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: navigatorKey,
+        theme: ThemeData(
+          platform: TargetPlatform.windows,
+          pageTransitionsTheme: kLanCloudPageTransitionsTheme,
+        ),
+        home: const Scaffold(body: SizedBox.expand(key: _firstPage)),
+      ),
     );
+    await tester.pumpAndSettle();
+
+    navigatorKey.currentState!.push(
+      MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(body: SizedBox.expand(key: _secondPage)),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(find.byType(SharedAxisTransition), findsWidgets);
+    expect(find.byKey(_firstPage), findsOneWidget);
+    expect(find.byKey(_secondPage), findsOneWidget);
+    expect(pageDx(tester, _secondPage), greaterThan(0));
+    expect(pageDx(tester, _firstPage), lessThan(0));
+
+    await tester.pumpAndSettle();
+    expect(pageDx(tester, _secondPage), 0);
+
+    navigatorKey.currentState!.pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(find.byType(SharedAxisTransition), findsWidgets);
+    expect(pageDx(tester, _secondPage), greaterThan(0));
+    expect(pageDx(tester, _firstPage), lessThan(0));
+    await tester.pumpAndSettle();
+    expect(find.byKey(_secondPage), findsNothing);
+    expect(pageDx(tester, _firstPage), 0);
+  });
+
+  testWidgets('PC Shared Axis 的渐隐底色跟随浅色与深色 surfaceContainer', (tester) async {
+    tester.view.physicalSize = const Size(800, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final brightness in Brightness.values) {
+      final navigatorKey = GlobalKey<NavigatorState>();
+      final scheme = ColorScheme.fromSeed(
+        seedColor: const Color(0xFF2E6BE6),
+        brightness: brightness,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: navigatorKey,
+          theme: ThemeData(
+            colorScheme: scheme,
+            platform: TargetPlatform.windows,
+            pageTransitionsTheme: kLanCloudPageTransitionsTheme,
+          ),
+          home: const Scaffold(body: SizedBox.expand(key: _firstPage)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      navigatorKey.currentState!.push(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              const Scaffold(body: SizedBox.expand(key: _secondPage)),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      final transitions = tester
+          .widgetList<SharedAxisTransition>(find.byType(SharedAxisTransition))
+          .toList();
+      expect(transitions, isNotEmpty);
+      expect(
+        transitions.every(
+          (transition) => transition.fillColor == scheme.surfaceContainer,
+        ),
+        isTrue,
+        reason: '$brightness 模式不应使用纯白或纯黑 canvasColor',
+      );
+      expect(scheme.surfaceContainer, isNot(Colors.white));
+      expect(scheme.surfaceContainer, isNot(Colors.black));
+      await tester.pumpAndSettle();
+    }
   });
 
   testWidgets('Android：侧滑返回跟手滑动，上一页按 1/3 视差让位', (tester) async {
@@ -146,12 +237,12 @@ void main() {
     expect(pageDx(tester, _firstPage), 0);
   });
 
-  testWidgets('PC（Windows）：不接管返回手势，仍是默认缩放淡入转场', (tester) async {
+  testWidgets('PC（Windows）：Shared Axis 不接管返回手势，提交后按系统返回出栈', (tester) async {
     await pumpSecondPage(tester, platform: TargetPlatform.windows);
 
     await backGesture(tester, 'startBackGesture', backEvent(0));
     await backGesture(tester, 'updateBackGestureProgress', backEvent(0.4));
-    // 默认转场是缩放 + 淡入，不做水平位移
+    // 未实现预测性返回跟手：拖动阶段路由位置不变。
     expect(pageDx(tester, _secondPage), 0);
 
     await backGesture(tester, 'commitBackGesture');
