@@ -61,9 +61,13 @@ jobs:
           REPLACE_DRAFT: ${{ github.event_name == 'workflow_dispatch' && inputs.replace_draft }}
         run: |
           $replaceDraft = [System.Convert]::ToBoolean($env:REPLACE_DRAFT)
+          # push 来自已通过必需 PR 门禁的合并提交，避免重复执行全量测试；
+          # 手动触发仍保留完整校验。
+          $skipTests = $env:GITHUB_EVENT_NAME -eq 'push'
           ./tools/release/validate.ps1 `
             -CI `
             -ReplaceDraft:$replaceDraft `
+            -SkipTests:$skipTests `
             -SkipPubGet `
             -ExpectedCertSha256 $env:EXPECTED_CERT_SHA256
 
