@@ -221,6 +221,48 @@ std::string AddressLocation(const void* address) {
   return Utf8FromWide(name) + offset;
 }
 
+// Renames the legacy %LOCALAPPDATA%\LanCloud directory to lowercase before
+// the log file is opened. A case-only rename needs an intermediate name on
+// Windows; on failure the lowercase path still works on default NTFS.
+void MigrateLegacyLogDirectory(const std::wstring& local_app_data) {
+  const std::wstring legacy = local_app_data + L"\\LanCloud";
+  const std::wstring target = local_app_data + L"\\lancloud";
+
+  WIN32_FIND_DATAW legacy_data = {};
+  const HANDLE legacy_handle = ::FindFirstFileW(legacy.c_str(), &legacy_data);
+  if (legacy_handle == INVALID_HANDLE_VALUE) {
+    return;
+  }
+  ::FindClose(legacy_handle);
+  if ((legacy_data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0 ||
+      std::wstring(legacy_data.cFileName) != L"LanCloud") {
+    return;
+  }
+
+  // A case-sensitive volume may already contain both directories; keep the
+  // already-lowercase one and leave the disposable legacy logs untouched.
+  WIN32_FIND_DATAW target_data = {};
+  const HANDLE target_handle = ::FindFirstFileW(target.c_str(), &target_data);
+  if (target_handle != INVALID_HANDLE_VALUE) {
+    const bool distinct_lowercase =
+        std::wstring(target_data.cFileName) == L"lancloud";
+    ::FindClose(target_handle);
+    if (distinct_lowercase) {
+      return;
+    }
+  }
+
+  const std::wstring temporary =
+      local_app_data + L"\\lancloud-log-migrate-" +
+      std::to_wstring(::GetCurrentProcessId());
+  if (!::MoveFileExW(legacy.c_str(), temporary.c_str(), 0)) {
+    return;
+  }
+  if (!::MoveFileExW(temporary.c_str(), target.c_str(), 0)) {
+    ::MoveFileExW(temporary.c_str(), legacy.c_str(), 0);
+  }
+}
+
 LONG WINAPI LogUnhandledException(EXCEPTION_POINTERS* exception_pointers) {
   if (exception_pointers != nullptr &&
       exception_pointers->ExceptionRecord != nullptr) {
@@ -275,9 +317,10 @@ void NativeLog::Initialize() {
         "[LanCloud] Unable to resolve LocalAppData for native logs.\n");
     return;
   }
-  std::wstring logs_directory(local_app_data_path);
+  const std::wstring local_app_data(local_app_data_path);
   ::CoTaskMemFree(local_app_data_path);
-  logs_directory += L"\\LanCloud\\logs";
+  MigrateLegacyLogDirectory(local_app_data);
+  const std::wstring logs_directory = local_app_data + L"\\lancloud\\logs";
   ::SHCreateDirectoryExW(nullptr, logs_directory.c_str(), nullptr);
   g_log_path = logs_directory + L"\\" + kLogFileName;
 }

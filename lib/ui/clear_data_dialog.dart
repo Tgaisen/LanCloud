@@ -206,7 +206,10 @@ Widget _deleteAllDataRow({
   return ListTile(
     key: const ValueKey('clear-data-delete-all'),
     title: Text(l10n.clearDataDeleteAll, style: TextStyle(color: color)),
-    subtitle: Text(l10n.clearDataDeleteAllSubtitle),
+    subtitle: Text(
+      l10n.clearDataDeleteAllSubtitle,
+      style: TextStyle(color: color),
+    ),
     onTap: onTap,
   );
 }

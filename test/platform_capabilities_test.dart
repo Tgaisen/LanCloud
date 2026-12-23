@@ -29,6 +29,9 @@ void main() {
           usesMobileWebUserAgent: true,
           dynamicColorSource: DynamicColorSource.wallpaper,
           updateArtifact: UpdateArtifact.androidApk,
+          supportsMcpServer: true,
+          supportsMcpLanAccess: true,
+          supportsMcpForegroundService: true,
         ),
       );
     });
@@ -57,6 +60,8 @@ void main() {
           usesMobileWebUserAgent: false,
           dynamicColorSource: DynamicColorSource.systemAccent,
           updateArtifact: UpdateArtifact.windowsPortable,
+          supportsMcpServer: true,
+          supportsMcpLanAccess: true,
         ),
       );
     });
@@ -141,6 +146,8 @@ void main() {
           usesMobileWebUserAgent: false,
           dynamicColorSource: DynamicColorSource.systemAccent,
           updateArtifact: UpdateArtifact.linuxPackage,
+          supportsMcpServer: true,
+          supportsMcpLanAccess: true,
         ),
       );
     });
@@ -307,4 +314,10 @@ void _expectCapabilities(
   expect(actual.usesMobileWebUserAgent, expected.usesMobileWebUserAgent);
   expect(actual.dynamicColorSource, expected.dynamicColorSource);
   expect(actual.updateArtifact, expected.updateArtifact);
+  expect(actual.supportsMcpServer, expected.supportsMcpServer);
+  expect(actual.supportsMcpLanAccess, expected.supportsMcpLanAccess);
+  expect(
+    actual.supportsMcpForegroundService,
+    expected.supportsMcpForegroundService,
+  );
 }

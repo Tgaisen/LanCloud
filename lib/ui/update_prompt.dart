@@ -8,7 +8,8 @@ import 'update_page.dart';
 ///
 /// 挂在「条款已同意」之后的 [RootShell] 外层（仍在 Navigator 之下）：
 /// - 首次启动还没同意条款时不打扰；
-/// - 同一个版本每次会话只提醒一次，用户点「取消」后不再反复弹；
+/// - 同一个版本每次会话只提醒一次，用户点「取消」后本次启动不再反复弹，
+///   下次启动若仍有可用更新会再次提醒；
 /// - 弹窗复用更新页的 [showUpdateDialog]，正文、详情链接与下载行为完全一致。
 class UpdatePromptHost extends ConsumerStatefulWidget {
   const UpdatePromptHost({super.key, required this.child});

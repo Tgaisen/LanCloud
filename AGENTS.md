@@ -27,12 +27,16 @@ tools\agent.cmd help          # 动词、选项与构建/安装说明
 tools\agent.cmd pub-get       # 需要安装或刷新依赖时
 tools\agent.cmd format
 tools\agent.cmd analyze
-tools\agent.cmd test
+tools\agent.cmd test          # 按改动选测；仅有无关非 Dart 改动时跳过
+tools\agent.cmd test --full   # 强制全量
 tools\agent.cmd gen-l10n      # 修改 arb 后
 ```
 
-- 整条命令原样执行，不接管道，也不传文件路径或其他范围参数。`analyze` 和 `test`
-  会根据工作区改动选择增量范围；没有可推断的改动时跑全量。
+- 整条命令原样执行，不接管道，也不传文件路径或其他范围参数。`analyze` 按工作区
+  改动选择增量范围，未改 `lib` 时跑全量。`test` 按 Dart 改动映射受影响用例；
+  仅涉及文档、CI、平台构建配置或工具脚本等无关改动时跳过，需要强制全量时使用
+  `tools\agent.cmd test --full`。`pubspec.*`、本地化文案、资源等全局测试输入变化
+  或 Dart 改动无法映射时仍会自动跑全量。
 - `format` 只格式化 Dart；改了 Dart 后先格式化，再运行 `analyze` 和 `test`。
   CI 检查 `lib test integration_test tool` 是否已格式化。
 - 日常命令已内置 `--no-pub`。安装依赖用 `pub-get`，不要再让其他命令隐式更新。

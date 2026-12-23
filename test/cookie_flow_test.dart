@@ -134,7 +134,7 @@ void main() {
     await tester.tap(find.text('继续'));
     await tester.pumpAndSettle();
 
-    expect(find.text('身份验证未通过，已取消显示'), findsOneWidget);
+    expect(find.text('身份验证未通过，已取消操作'), findsOneWidget);
     expect(find.byType(SnackBar), findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.text(_cookie), findsNothing);

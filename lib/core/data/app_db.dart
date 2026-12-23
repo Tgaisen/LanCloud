@@ -65,7 +65,7 @@ class FavoriteItem {
   /// 分享文件自身的时间；与 [createdAt]（加入收藏的时间）分开保存。
   final String fileTime;
 
-  /// 是否启用访问密码；null 表示旧收藏尚未缓存该信息。
+  /// 是否启用提取码；null 表示旧收藏尚未缓存该信息。
   final bool? requiresPassword;
   final String title;
   final String sharer;

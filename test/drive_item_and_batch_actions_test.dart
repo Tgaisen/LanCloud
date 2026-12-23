@@ -40,10 +40,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 600));
 
-    const order = ['下载', '属性', '复制链接', '访问密码', '移动', '重命名', '修改简介', '删除'];
+    const order = ['下载', '属性', '复制链接', '提取码', '移动', '重命名', '修改简介', '删除'];
     expect(adaptiveSheetGroupLabels(tester, 0), ['下载', '属性', '复制链接']);
     expect(adaptiveSheetGroupLabels(tester, 1), [
-      '访问密码',
+      '提取码',
       '移动',
       '重命名',
       '修改简介',
@@ -58,7 +58,7 @@ void main() {
       // 页面本身也有「删除」这类文案，断言限定在自适应动作面板里
       expect(adaptiveSheetAction(label), findsOneWidget, reason: label);
     }
-    // 顺序：下载 / 属性 / 复制链接 / 访问密码 / 移动 / 重命名 / 修改简介 / 删除
+    // 顺序：下载 / 属性 / 复制链接 / 提取码 / 移动 / 重命名 / 修改简介 / 删除
     final tops = [
       for (final label in order)
         tester.getTopLeft(adaptiveSheetAction(label)).dy,
@@ -325,7 +325,7 @@ void main() {
       find.byKey(const ValueKey('adaptive-m3e-menu-sheet')),
       findsOneWidget,
     );
-    const moreOrder = ['访问密码', '移动', '重命名', '修改简介'];
+    const moreOrder = ['提取码', '移动', '重命名', '修改简介'];
     final moreTops = [
       for (final label in moreOrder)
         tester

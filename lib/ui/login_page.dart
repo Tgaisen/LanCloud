@@ -11,6 +11,7 @@ import '../l10n/l10n.dart';
 import 'app_icons.dart';
 import 'common.dart';
 import 'm3e.dart';
+import 'onboarding_layout.dart';
 import 'restore_page.dart';
 import 'system_ui.dart';
 import 'web_login_page.dart';
@@ -249,7 +250,7 @@ class _CookieLoginDialogState extends ConsumerState<_CookieLoginDialog> {
 }
 
 /// 无账号时的兜底页面（已同意协议但未登录）。
-class LoginPage extends ConsumerWidget {
+class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({
     super.key,
     this.firstRun = false,
@@ -261,11 +262,30 @@ class LoginPage extends ConsumerWidget {
   /// 安全存储跨大版本后不可迁移时，明确说明为什么回到了登录页。
   final bool credentialsResetNotice;
 
-  Future<void> _restore(BuildContext context, WidgetRef ref) async {
+  @override
+  ConsumerState<LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends ConsumerState<LoginPage> {
+  bool _restoreOpen = false;
+  bool _restoreForward = true;
+  int _restoreGeneration = 0;
+
+  /// 宽屏内嵌恢复流程跨过 840dp 来回缩放时，靠它保留正在填写的表单和阶段。
+  GlobalKey? _embeddedRestoreKey;
+  final FocusNode _paneFocus = FocusNode(debugLabel: '开始使用右窗格');
+
+  @override
+  void dispose() {
+    _paneFocus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _restoreThroughRoute() async {
     final result = await Navigator.of(context).push<RestorePageResult>(
       MaterialPageRoute(builder: (_) => const RestorePage()),
     );
-    if (!context.mounted) return;
+    if (!mounted) return;
     // 完整恢复会由 RootShell 自动切到主界面；仅恢复数据时仍停留在这里。
     if (result == RestorePageResult.restored &&
         ref.read(accountStateProvider).store.activeUid == null) {
@@ -274,47 +294,74 @@ class LoginPage extends ConsumerWidget {
     }
   }
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final safeInsets = systemUiSafeInsets(context);
-    Widget brand({required bool wide}) => Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: wide
-          ? CrossAxisAlignment.start
-          : CrossAxisAlignment.center,
-      children: [
-        // 欢迎页已经展示过应用 Logo；这里用 MD3E 形状图标框直接表达
-        // “开始使用”的动作，不再重复品牌图。
-        const M3eShapedIcon(
-          icon: Icons.login,
-          size: 88,
-          iconSize: 44,
-          shape: Shapes.c4SidedCookie,
-        ),
-        const SizedBox(height: 20),
-        Text(
-          l10n.startUsingTitle,
-          textAlign: wide ? TextAlign.start : TextAlign.center,
-          style: context.m3eEmphasizedTheme.headlineMedium,
-        ),
-        const SizedBox(height: 12),
-        Text(
-          l10n.startUsingSubtitle,
-          textAlign: wide ? TextAlign.start : TextAlign.center,
-          style: theme.textTheme.bodyLarge?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-            height: 1.55,
-          ),
-        ),
-      ],
-    );
+  Future<void> _handleRestoreTap() async {
+    if (_restoreOpen) return;
+    if (MediaQuery.sizeOf(context).width >= kOnboardingWideBreakpoint) {
+      setState(() {
+        _restoreGeneration += 1;
+        _embeddedRestoreKey = GlobalKey();
+        _restoreForward = true;
+        _restoreOpen = true;
+      });
+      _paneFocus.requestFocus();
+      return;
+    }
+    await _restoreThroughRoute();
+  }
 
-    final actions = Column(
+  void _closeEmbeddedRestore(int generation) {
+    if (!mounted || !_restoreOpen || generation != _restoreGeneration) return;
+    setState(() {
+      _restoreForward = false;
+      _restoreOpen = false;
+    });
+    _paneFocus.requestFocus();
+  }
+
+  void _handleEmbeddedRestored(int generation, RestorePageResult result) {
+    if (!mounted ||
+        !_restoreOpen ||
+        generation != _restoreGeneration ||
+        result != RestorePageResult.restored) {
+      return;
+    }
+    // 带着有效登录态恢复时，RootShell 会直接换成主界面，不能在这里 pop 根路由。
+    if (ref.read(accountStateProvider).store.activeUid != null) return;
+    setState(() {
+      _restoreForward = false;
+      _restoreOpen = false;
+    });
+    _paneFocus.requestFocus();
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(context.l10n.restoreDataDone)));
+  }
+
+  RestorePage _buildHostedRestore() {
+    final generation = _restoreGeneration;
+    return RestorePage(
+      key: _embeddedRestoreKey,
+      embedded: true,
+      onClose: () => _closeEmbeddedRestore(generation),
+      onRestored: (result) => _handleEmbeddedRestored(generation, result),
+    );
+  }
+
+  Widget _brand(BuildContext context, {required bool wide}) {
+    final l10n = context.l10n;
+    return OnboardingBrand(
+      icon: Icons.person,
+      title: l10n.startUsingTitle,
+      subtitle: l10n.startUsingSubtitle,
+      wide: wide,
+    );
+  }
+
+  Widget _actions(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (credentialsResetNotice) ...[
+        if (widget.credentialsResetNotice) ...[
           Semantics(
             liveRegion: true,
             child: DecoratedBox(
@@ -328,14 +375,14 @@ class LoginPage extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      l10n.secureStorageResetTitle,
+                      context.l10n.secureStorageResetTitle,
                       style: theme.textTheme.titleMedium?.copyWith(
                         color: theme.colorScheme.onSecondaryContainer,
                       ),
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      l10n.secureStorageResetMessage,
+                      context.l10n.secureStorageResetMessage,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.onSecondaryContainer,
                         height: 1.5,
@@ -348,71 +395,169 @@ class LoginPage extends ConsumerWidget {
           ),
           const SizedBox(height: 20),
         ],
-        LoginEntries(onRestore: firstRun ? () => _restore(context, ref) : null),
+        LoginEntries(
+          onRestore: widget.firstRun ? () => _handleRestoreTap() : null,
+        ),
       ],
     );
+  }
 
-    Widget responsiveBody({EdgeInsets systemInsets = EdgeInsets.zero}) =>
-        LayoutBuilder(
+  Widget _buildWideLandingPane(BuildContext context) {
+    final topInset = MediaQuery.paddingOf(context).top;
+    return Padding(
+      padding: EdgeInsets.only(top: topInset + OnboardingWideFrame.outerGap),
+      child: OnboardingMainCard(
+        child: LayoutBuilder(
           builder: (context, constraints) {
-            final wide = constraints.maxWidth >= 840;
-            final pagePadding = constraints.maxWidth < 600 ? 16.0 : 24.0;
-            final contentHeight = math.max(
+            const verticalPadding = 32.0;
+            final viewportHeight = math.max(
               0.0,
-              constraints.maxHeight - systemInsets.vertical,
+              constraints.maxHeight - verticalPadding * 2,
+            );
+            final horizontalPadding = onboardingHorizontalPadding(
+              constraints.maxWidth,
             );
             return SingleChildScrollView(
-              child: Padding(
-                padding: systemInsets,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: contentHeight),
-                  child: Padding(
-                    padding: EdgeInsets.all(pagePadding),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 1120),
-                        child: wide
-                            ? Row(
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  Expanded(flex: 5, child: brand(wide: true)),
-                                  const SizedBox(width: 48),
-                                  SizedBox(width: 480, child: actions),
-                                ],
-                              )
-                            : ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 480,
-                                ),
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    brand(wide: false),
-                                    const SizedBox(height: 32),
-                                    actions,
-                                  ],
-                                ),
-                              ),
-                      ),
+              padding: EdgeInsets.symmetric(
+                horizontal: horizontalPadding,
+                vertical: verticalPadding,
+              ),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: viewportHeight),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: kOnboardingContentMaxWidth,
                     ),
+                    child: _actions(context),
                   ),
                 ),
               ),
             );
           },
-        );
+        ),
+      ),
+    );
+  }
 
-    // 首次启动（欢迎页同意后）没有顶栏；其余场景与其它页面一致：
-    // 顶栏上滑随手指渐隐，底色不渐隐。
-    final Widget page;
-    if (firstRun) {
-      page = Scaffold(body: responsiveBody(systemInsets: safeInsets));
+  Widget _buildWideFirstRun(BuildContext context) {
+    final Widget pane;
+    if (_restoreOpen) {
+      _embeddedRestoreKey ??= GlobalKey();
+      pane = _buildHostedRestore();
     } else {
+      pane = _buildWideLandingPane(context);
+    }
+    return OnboardingWideCanvas(
+      brand: _brand(context, wide: true),
+      child: Focus(
+        focusNode: _paneFocus,
+        skipTraversal: true,
+        child: OnboardingPageTransitionSwitcher(
+          reverse: !_restoreForward,
+          child: KeyedSubtree(
+            key: _restoreOpen
+                ? ValueKey('onboarding-restore-$_restoreGeneration')
+                : const ValueKey('onboarding-login-pane'),
+            child: pane,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCompactFirstRun(BuildContext context, EdgeInsets systemInsets) {
+    final Widget page = _restoreOpen
+        ? _buildHostedRestore()
+        : Scaffold(body: _responsiveBody(systemInsets: systemInsets));
+    return OnboardingPageTransitionSwitcher(
+      reverse: !_restoreForward,
+      child: KeyedSubtree(
+        key: _restoreOpen
+            ? ValueKey('onboarding-compact-restore-$_restoreGeneration')
+            : const ValueKey('onboarding-compact-landing'),
+        child: page,
+      ),
+    );
+  }
+
+  Widget _responsiveBody({EdgeInsets systemInsets = EdgeInsets.zero}) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= kOnboardingWideBreakpoint;
+        final pagePadding = onboardingHorizontalPadding(constraints.maxWidth);
+        // 非首次启动的添加账号页保持原宽度；引导流程与恢复页共用正文上限。
+        final contentMaxWidth = widget.firstRun
+            ? kOnboardingContentMaxWidth
+            : 480.0;
+        final contentHeight = math.max(
+          0.0,
+          constraints.maxHeight - systemInsets.vertical,
+        );
+        final actions = _actions(context);
+        return SingleChildScrollView(
+          child: Padding(
+            padding: systemInsets,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: contentHeight),
+              child: Padding(
+                padding: EdgeInsets.all(pagePadding),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1120),
+                    child: wide
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Expanded(
+                                flex: 5,
+                                child: _brand(context, wide: true),
+                              ),
+                              const SizedBox(width: 48),
+                              SizedBox(width: contentMaxWidth, child: actions),
+                            ],
+                          )
+                        : ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: contentMaxWidth,
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                _brand(context, wide: false),
+                                const SizedBox(height: 32),
+                                actions,
+                              ],
+                            ),
+                          ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final safeInsets = systemUiSafeInsets(context);
+    final wide = MediaQuery.sizeOf(context).width >= kOnboardingWideBreakpoint;
+    final Widget page;
+    if (widget.firstRun && wide) {
+      page = _buildWideFirstRun(context);
+    } else if (widget.firstRun) {
+      // 宽屏内嵌向导后缩窄窗口时，仍由同一转场宿主保留流程状态。
+      page = _buildCompactFirstRun(context, safeInsets);
+    } else {
+      // 添加账号等非首次启动场景仍沿用原页面结构。
       page = TopBarOverlayScaffold(
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           scrolledUnderElevation: 0,
-          title: Text(l10n.addAccount),
+          title: Text(context.l10n.addAccount),
           leading: const AppBarBackButton(),
         ),
         // 内容自带 SafeArea 让开导航栏，末尾不用再补一段留白
@@ -420,7 +565,7 @@ class LoginPage extends ConsumerWidget {
         slivers: [
           SliverFillRemaining(
             hasScrollBody: false,
-            child: SafeArea(top: false, child: responsiveBody()),
+            child: SafeArea(top: false, child: _responsiveBody()),
           ),
         ],
       );

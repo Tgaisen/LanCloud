@@ -60,7 +60,8 @@ class UpdateState {
   /// 最近一次检测失败的简短原因；成功后会清空。
   final String? failureCode;
 
-  /// 自动检测发现新版本后，等待 UI 消费的一次性提醒版本。
+  /// 自动检测发现新版本，或启动时确认有效缓存中有新版本后，
+  /// 等待 UI 消费的一次性提醒版本。
   final String? autoUpdateNotice;
 
   /// 检测结果是否还在有效期内。

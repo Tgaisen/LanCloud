@@ -1,27 +1,70 @@
 import 'dart:math' as math;
 
+import 'package:animations/animations.dart'
+    show
+        SharedAxisPageTransitionsBuilder,
+        SharedAxisTransition,
+        SharedAxisTransitionType;
 import 'package:cupertino_ui/cupertino_ui.dart'
     show CupertinoPageTransitionsBuilder;
 import 'package:flutter/services.dart' show PredictiveBackEvent;
 import 'package:material_ui/material_ui.dart';
 
+import 'common.dart' show kLargeLayoutBreakpoint;
 import 'reduce_motion.dart';
 
 /// 各平台二级页面进出的转场（不含「系统要求少动效」包装，便于测试断言）：
 ///
-/// * PC（Windows / Linux）：Flutter 默认的 [ZoomPageTransitionsBuilder]，
-///   淡入 + 轻微缩放，保持原样；
-/// * Android / iOS（以及 macOS）：[CupertinoPageTransitionsBuilder]，即 iOS 式
-///   视差——进入时新页面从右侧滑入、旧页面以约 1/3 的速度让位，返回时反向；
+/// * PC（Windows / Linux / macOS）：横向 [SharedAxisPageTransitionsBuilder]，
+///   进入页与退出页沿同一水平轴交接；
+/// * Android / iOS：[CupertinoPageTransitionsBuilder]，即 iOS 式视差——
+///   进入时新页面从右侧滑入、旧页面以约 1/3 的速度让位，返回时反向；
 ///   Android 上额外保留「返回手势跟手」，见
 ///   [CupertinoPredictiveBackPageTransitionsBuilder]。
+/// PC 全局路由使用当前布局的表面色作为渐隐底色。
+///
+/// 动画包默认取 `ThemeData.canvasColor`（浅色纯白、深色纯黑），与应用的
+/// 动态取色表面不一致；中宽及以上使用「我的」页窗格同款的
+/// `surfaceContainer`，窄屏则使用页面自身的 scaffold 背景色。
+class LanCloudSharedAxisPageTransitionsBuilder
+    extends SharedAxisPageTransitionsBuilder {
+  const LanCloudSharedAxisPageTransitionsBuilder()
+    : super(transitionType: SharedAxisTransitionType.horizontal);
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T>? route,
+    BuildContext? context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final pageContext = context!;
+    final theme = Theme.of(pageContext);
+    final large =
+        MediaQuery.sizeOf(pageContext).width >= kLargeLayoutBreakpoint;
+    return SharedAxisTransition(
+      animation: animation,
+      secondaryAnimation: secondaryAnimation,
+      transitionType: transitionType,
+      fillColor: large
+          ? theme.colorScheme.surfaceContainer
+          : theme.scaffoldBackgroundColor,
+      child: child,
+    );
+  }
+}
+
+const LanCloudSharedAxisPageTransitionsBuilder _sharedAxisPageTransition =
+    LanCloudSharedAxisPageTransitionsBuilder();
+
 const Map<TargetPlatform, PageTransitionsBuilder>
 kLanCloudPageTransitionBuilders = <TargetPlatform, PageTransitionsBuilder>{
   TargetPlatform.android: CupertinoPredictiveBackPageTransitionsBuilder(),
   TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-  TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
-  TargetPlatform.windows: ZoomPageTransitionsBuilder(),
-  TargetPlatform.linux: ZoomPageTransitionsBuilder(),
+  TargetPlatform.macOS: _sharedAxisPageTransition,
+  TargetPlatform.windows: _sharedAxisPageTransition,
+  TargetPlatform.linux: _sharedAxisPageTransition,
 };
 
 /// 应用统一的转场表：在 [kLanCloudPageTransitionBuilders] 外统一套一层

@@ -1,6 +1,24 @@
+import 'dart:ui' show Locale;
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lancloud/core/mcp/mcp_drive_service.dart';
+import 'package:lancloud/core/mcp/mcp_drive_write_service.dart';
+import 'package:lancloud/core/mcp/mcp_sensitive_access_service.dart';
 import 'package:lancloud/core/notifications.dart';
 import 'package:lancloud/core/platform_capabilities.dart';
+import 'package:lancloud/core/window_attention.dart';
+import 'package:lancloud/l10n/app_localizations.dart';
+
+final class _FakeWindowAttention implements WindowAttentionSink {
+  int requests = 0;
+  int stops = 0;
+
+  @override
+  void request() => requests += 1;
+
+  @override
+  void stop() => stops += 1;
+}
 
 void main() {
   group('NotificationService', () {
@@ -103,18 +121,66 @@ void main() {
         ),
       );
       service.cancelTransferTask('task');
-      await service.showFavoriteCheckProgress(
-        title: '检测',
-        completed: 1,
-        total: 2,
-        name: '收藏夹',
-      );
       await service.showFavoriteFolderUpdate(
         ref: 'https://share.example/folder',
         name: '收藏夹',
         time: '刚刚',
       );
-      await service.showWebdavBackupProgress();
+      await service.showTransferTimeLimitWarning();
+      await service.clearTransferTimeLimitWarning();
+    });
+
+    test('MCP 待确认提醒会请求并停止窗口注意', () async {
+      final attention = _FakeWindowAttention();
+      final service = NotificationService(
+        capabilities: PlatformCapabilities.windows,
+        windowAttention: attention,
+      );
+      final zh = lookupAppLocalizations(const Locale('zh'));
+      expect(zh.mcpNotificationTitle, 'MCP 操作待确认');
+      expect(zh.mcpPlanNotificationBody(2), '2 项写入操作等待确认，请在 10 分钟内打开应用处理');
+      expect(zh.mcpShareLinkNotificationBody, '请求读取分享链接，请在 10 分钟内打开应用处理');
+      expect(zh.mcpDownloadLinkNotificationBody, '请求解析临时下载直链，请在 10 分钟内打开应用处理');
+      final plan = McpDrivePlan(
+        id: 'plan_attention',
+        accountId: 'acct_0123456789abcdef',
+        accountLabel: '测试账号',
+        status: McpDrivePlanStatus.pendingConfirmation,
+        actions: const [
+          McpDrivePlanAction(
+            kind: McpDriveChangeKind.createFolder,
+            parentId: '-1',
+            parentPath: [],
+            newName: '新文件夹',
+          ),
+        ],
+        createdAt: DateTime.utc(2026, 12, 20, 12),
+        expiresAt: DateTime.utc(2026, 12, 20, 12, 10),
+      );
+
+      await service.showMcpPlanPending(plan);
+      await service.clearMcpPlanPending();
+
+      await service.showMcpSensitivePending(
+        McpSensitiveRequest(
+          id: 'req_attention',
+          kind: McpSensitiveRequestKind.downloadLink,
+          status: McpSensitiveRequestStatus.pendingConfirmation,
+          accountId: 'acct_0123456789abcdef',
+          accountLabel: '测试账号',
+          parentId: '-1',
+          parentPath: const [],
+          itemId: 'file-1',
+          itemName: '示例文件.zip',
+          itemKind: McpDriveItemKind.file,
+          createdAt: DateTime.utc(2026, 12, 20, 12),
+          expiresAt: DateTime.utc(2026, 12, 20, 12, 10),
+        ),
+      );
+      await service.clearMcpPlanPending();
+
+      expect(attention.requests, 2);
+      expect(attention.stops, 2);
     });
   });
 }

@@ -353,8 +353,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
   final Set<String> _pulsingFiles = {};
   final Set<String> _pulsingFolders = {};
   bool _directorySwitching = false;
-  int _enterFolderCount = 1;
-  int _enterFileCount = 1;
+  int _enterItemCount = 1;
 
   final ScrollController _scroll = ScrollController();
   final ScrollController _previewScroll = ScrollController();
@@ -766,7 +765,8 @@ class _DrivePageState extends ConsumerState<DrivePage>
         _path = const [];
         _pendingDirectoryId = null;
       });
-      await _load();
+      // 再次进入已缓存目录时也要播放入场动画（缓存分支不会自己播放）。
+      await _load(animateEnter: true);
       if (!mounted || navGeneration != _directoryNavGeneration) return;
       _clearDirectoryOrigin();
       _restoreFolderOffset(folderId);
@@ -1115,10 +1115,13 @@ class _DrivePageState extends ConsumerState<DrivePage>
 
   /// 内容就绪：只有联网取得的新快照才播放一次错峰出现动画。
   void _playEnterAnimation({required bool animate}) {
-    // 在本次动画开始时固定分组数量。自动补页可能紧接着追加条目；
+    // 在本次动画开始时固定整张列表的条目总数（文件夹 + 文件按同一套顺序
+    // 连续错峰）。自动补页可能紧接着追加条目；
     // 继续用新总数重算步长会让正在播放的条目突然跳变。
-    _enterFolderCount = math.max(1, _folders.length);
-    _enterFileCount = math.max(1, _files.length);
+    _enterItemCount = math.max(
+      1,
+      _visibleFolders.length + _visibleFiles.length,
+    );
     if (!animate || !_animationsEnabled) {
       _enterAnim.value = 1;
       return;
@@ -1734,7 +1737,8 @@ class _DrivePageState extends ConsumerState<DrivePage>
         _pendingDirectoryId = null;
         _previewTarget = _validatedPreviewTarget();
       });
-      await _load();
+      // 再次进入已缓存目录时也要播放入场动画（缓存分支不会自己播放）。
+      await _load(animateEnter: true);
       if (!mounted || navGeneration != _directoryNavGeneration) return;
       _restoreFolderOffset(folder.id);
     } finally {
@@ -3297,7 +3301,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
   }
 
   /// 点 ⋯：MD3E 弹出菜单
-  /// （下载 / 属性 / 复制链接 / 访问密码 / 移动 / 重命名 / 修改简介 / 删除）。
+  /// （下载 / 属性 / 复制链接 / 提取码 / 移动 / 重命名 / 修改简介 / 删除）。
   ///
   /// [buttonContext] 是那颗 ⋯ 按钮的 context——菜单贴它下方右对齐弹出。
   Future<void> _fileMenu(
@@ -3556,7 +3560,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
     _updateCacheSnapshot();
   }
 
-  /// 文件夹访问密码：先取当前是否启用与密码，再弹开关 + 密码框。
+  /// 文件夹提取码：先取当前是否启用与密码，再弹开关 + 密码框。
   Future<void> _setFolderPasswd(LzFolder folder) async {
     final client = _activeClient();
     if (client == null) return;
@@ -3753,7 +3757,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
   }
 
   /// 点文件夹 ⋯：MD3E 弹出菜单
-  /// （打开 / 属性 / 复制链接 / 访问密码 / 重命名 / 修改简介 / 删除）。
+  /// （打开 / 属性 / 复制链接 / 提取码 / 重命名 / 修改简介 / 删除）。
   ///
   /// [buttonContext] 是那颗 ⋯ 按钮的 context（桌面端右键时是整行）——
   /// 菜单贴它下方右对齐弹出。
@@ -4884,7 +4888,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
             itemBuilder: (context, index) => _folderItem(
               folders[index],
               index,
-              itemCount: _enterFolderCount,
+              itemCount: _enterItemCount,
               grid: true,
               animate: animate,
             ),
@@ -4903,8 +4907,8 @@ class _DrivePageState extends ConsumerState<DrivePage>
             itemCount: files.length,
             itemBuilder: (context, index) => _fileItem(
               files[index],
-              index,
-              itemCount: _enterFileCount,
+              folderCount + index,
+              itemCount: _enterItemCount,
               grid: true,
               animate: animate,
             ),
@@ -4922,19 +4926,39 @@ class _DrivePageState extends ConsumerState<DrivePage>
             isSelected: (int index) => index < folderCount
                 ? _selectedFolders.contains(folders[index].id)
                 : _selectedFiles.contains(files[index - folderCount].id),
+            // 背景外框由 SegmentedSliverList 绘制，入场动画必须包在外框之外，
+            // 否则内容在渐显时列表底色会先整块出现。
+            itemWrapperBuilder: (context, index, itemBox) {
+              final isFolder = index < folderCount;
+              final itemKey = isFolder
+                  ? ValueKey('$_folderId-f-${folders[index].id}')
+                  : ValueKey('$_folderId-l-${files[index - folderCount].id}');
+              final appearing = isFolder
+                  ? _appearingFolders.contains(folders[index].id)
+                  : _appearingFiles.contains(files[index - folderCount].id);
+              return _AnimatedListItem(
+                key: itemKey,
+                index: index,
+                itemCount: _enterItemCount,
+                enter: _enterAnim,
+                enabled: animate,
+                appearing: appearing,
+                child: itemBox,
+              );
+            },
             itemBuilder: (BuildContext context, int index) =>
                 index < folderCount
                 ? _folderItem(
                     folders[index],
                     index,
-                    itemCount: _enterFolderCount,
+                    itemCount: _enterItemCount,
                     grid: false,
                     animate: animate,
                   )
                 : _fileItem(
                     files[index - folderCount],
-                    index - folderCount,
-                    itemCount: _enterFileCount,
+                    index,
+                    itemCount: _enterItemCount,
                     grid: false,
                     animate: animate,
                   ),
@@ -4996,61 +5020,56 @@ class _DrivePageState extends ConsumerState<DrivePage>
     final colorPreset = _folderColors[folder.id];
     final removing = _removingFolders.contains(folder.id);
     final pulsing = _pulsingFolders.contains(folder.id);
-    final item = _AnimatedListItem(
-      key: ValueKey('$_folderId-f-${folder.id}'),
-      index: index,
-      itemCount: itemCount,
-      enter: _enterAnim,
-      enabled: animate,
-      // 列表项的移除 / 高亮动画由 Md3ListItem 自己处理；网格卡片继续交给
-      // _AnimatedListItem，保持网格原有动效不变。
-      removing: grid && removing,
-      appearing: _appearingFolders.contains(folder.id),
-      pulsing: grid && pulsing,
-      collapse: !grid,
-      pulsePadding: grid
-          ? const EdgeInsets.all(4)
-          : const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-      pulseRadius: grid ? 18 : (selected ? kM3eSelectedListItemRadius : 18),
-      child: grid
-          ? _FolderTile(
-              folder: folder,
-              colorPreset: colorPreset,
-              selected: selected,
-              previewed: previewed,
-              selecting: _selecting,
-              onTap: () => _openFolder(folder),
-              onMenu: (buttonContext, {pointerPosition}) => _folderMenu(
-                folder,
-                buttonContext,
-                pointerPosition: pointerPosition,
-              ),
-              onLongPress: () => _enterSelection(folderId: folder.id),
-            )
-          : _FolderRow(
-              folder: folder,
-              colorPreset: colorPreset,
-              selected: selected,
-              previewed: previewed,
-              selecting: _selecting,
-              removing: removing,
-              pulse: pulsing ? 1 : 0,
-              onTap: () => _openFolder(folder),
-              onMenu: (buttonContext, {pointerPosition}) => _folderMenu(
-                folder,
-                buttonContext,
-                pointerPosition: pointerPosition,
-              ),
-              onLongPress: () => _enterSelection(folderId: folder.id),
-            ),
+    if (grid) {
+      // 网格卡片本身就是完整背景，直接由 _AnimatedListItem 包裹。
+      return _AnimatedListItem(
+        key: ValueKey('$_folderId-f-${folder.id}'),
+        index: index,
+        itemCount: itemCount,
+        enter: _enterAnim,
+        enabled: animate,
+        removing: removing,
+        appearing: _appearingFolders.contains(folder.id),
+        pulsing: pulsing,
+        pulsePadding: const EdgeInsets.all(4),
+        pulseRadius: 18,
+        child: _FolderTile(
+          folder: folder,
+          colorPreset: colorPreset,
+          selected: selected,
+          previewed: previewed,
+          selecting: _selecting,
+          onTap: () => _openFolder(folder),
+          onMenu: (buttonContext, {pointerPosition}) => _folderMenu(
+            folder,
+            buttonContext,
+            pointerPosition: pointerPosition,
+          ),
+          onLongPress: () => _enterSelection(folderId: folder.id),
+        ),
+      );
+    }
+    // 列表模式的背景外框由 SegmentedSliverList 绘制，入场 / 新增动画由
+    // itemWrapperBuilder 包在外框之外；移除与高亮继续交给 Md3ListItem。
+    return Semantics(
+      selected: highlighted ? true : null,
+      child: _FolderRow(
+        folder: folder,
+        colorPreset: colorPreset,
+        selected: selected,
+        previewed: previewed,
+        selecting: _selecting,
+        removing: removing,
+        pulse: pulsing ? 1 : 0,
+        onTap: () => _openFolder(folder),
+        onMenu: (buttonContext, {pointerPosition}) => _folderMenu(
+          folder,
+          buttonContext,
+          pointerPosition: pointerPosition,
+        ),
+        onLongPress: () => _enterSelection(folderId: folder.id),
+      ),
     );
-    // 无障碍：多选「已选中」状态告诉读屏（只换了图标读屏看不出来）；
-    // 只在选中时标注，普通浏览时不额外读「未选中」。
-    // 网格卡片自己在卡片内标注（见 [_FolderTile]）：包在卡片外会另生成一颗
-    // 没有 label 的独立节点，TalkBack 聚焦的是可点节点，就读不到「已选中」了。
-    return grid
-        ? item
-        : Semantics(selected: highlighted ? true : null, child: item);
   }
 
   /// 单个文件条目的动画包装。
@@ -5073,57 +5092,47 @@ class _DrivePageState extends ConsumerState<DrivePage>
     );
     final removing = _removingFiles.contains(file.id);
     final pulsing = _pulsingFiles.contains(file.id);
-    final item = _AnimatedListItem(
-      key: ValueKey('$_folderId-l-${file.id}'),
-      index: index,
-      itemCount: itemCount,
-      enter: _enterAnim,
-      enabled: animate,
-      // 同上：列表项交给 Md3ListItem，网格卡片保持原有动画。
-      removing: grid && removing,
-      appearing: _appearingFiles.contains(file.id),
-      pulsing: grid && pulsing,
-      collapse: !grid,
-      pulsePadding: grid
-          ? const EdgeInsets.all(4)
-          : const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-      pulseRadius: grid ? 18 : (selected ? kM3eSelectedListItemRadius : 18),
-      child: grid
-          ? _FileTile(
-              file: file,
-              downloadKey: downloadKey,
-              selected: selected,
-              previewed: previewed,
-              selecting: _selecting,
-              onTap: () => _fileActions(file),
-              onMenu: (buttonContext, {pointerPosition}) => _fileMenu(
-                file,
-                buttonContext,
-                pointerPosition: pointerPosition,
-              ),
-              onLongPress: () => _enterSelection(fileId: file.id),
-            )
-          : _FileRow(
-              file: file,
-              downloadKey: downloadKey,
-              selected: selected,
-              previewed: previewed,
-              selecting: _selecting,
-              removing: removing,
-              pulse: pulsing ? 1 : 0,
-              onTap: () => _fileActions(file),
-              onMenu: (buttonContext, {pointerPosition}) => _fileMenu(
-                file,
-                buttonContext,
-                pointerPosition: pointerPosition,
-              ),
-              onLongPress: () => _enterSelection(fileId: file.id),
-            ),
+    if (grid) {
+      return _AnimatedListItem(
+        key: ValueKey('$_folderId-l-${file.id}'),
+        index: index,
+        itemCount: itemCount,
+        enter: _enterAnim,
+        enabled: animate,
+        removing: removing,
+        appearing: _appearingFiles.contains(file.id),
+        pulsing: pulsing,
+        pulsePadding: const EdgeInsets.all(4),
+        pulseRadius: 18,
+        child: _FileTile(
+          file: file,
+          downloadKey: downloadKey,
+          selected: selected,
+          previewed: previewed,
+          selecting: _selecting,
+          onTap: () => _fileActions(file),
+          onMenu: (buttonContext, {pointerPosition}) =>
+              _fileMenu(file, buttonContext, pointerPosition: pointerPosition),
+          onLongPress: () => _enterSelection(fileId: file.id),
+        ),
+      );
+    }
+    return Semantics(
+      selected: highlighted ? true : null,
+      child: _FileRow(
+        file: file,
+        downloadKey: downloadKey,
+        selected: selected,
+        previewed: previewed,
+        selecting: _selecting,
+        removing: removing,
+        pulse: pulsing ? 1 : 0,
+        onTap: () => _fileActions(file),
+        onMenu: (buttonContext, {pointerPosition}) =>
+            _fileMenu(file, buttonContext, pointerPosition: pointerPosition),
+        onLongPress: () => _enterSelection(fileId: file.id),
+      ),
     );
-    // 同上：网格卡片自己在卡片内标注（见 [_FileTile]）
-    return grid
-        ? item
-        : Semantics(selected: highlighted ? true : null, child: item);
   }
 }
 
@@ -5212,8 +5221,10 @@ class _DrivePaneContentClipper extends CustomClipper<Path> {
 /// - [enter] 目录加载后的错峰出现（整张列表共享一个控制器，
 ///   滑到新构建的条目时只会读到当前进度，不会重播动画）；
 /// - [appearing] 局部刷新新增条目的淡入；
-/// - [removing] 移除前的淡出（列表模式同时收起高度，条目平滑收拢）；
-/// - [pulsing] 修改描述/密码后的高亮闪烁。
+/// - [removing] 网格卡片移除前的淡出与缩小；
+/// - [pulsing] 网格卡片修改描述/密码后的高亮闪烁。
+///
+/// 列表模式的移除收起与高亮由行内的 Md3ListItem 自己处理。
 class _AnimatedListItem extends StatelessWidget {
   const _AnimatedListItem({
     super.key,
@@ -5225,7 +5236,6 @@ class _AnimatedListItem extends StatelessWidget {
     this.appearing = false,
     this.removing = false,
     this.pulsing = false,
-    this.collapse = false,
     this.pulsePadding = EdgeInsets.zero,
     this.pulseRadius = 18,
   });
@@ -5240,7 +5250,6 @@ class _AnimatedListItem extends StatelessWidget {
   final bool appearing;
   final bool removing;
   final bool pulsing;
-  final bool collapse;
 
   /// 与条目真实 Material / Card 可点区域一致的高亮内缩。
   final EdgeInsetsGeometry pulsePadding;
@@ -5260,18 +5269,10 @@ class _AnimatedListItem extends StatelessWidget {
         tween: Tween(begin: 0, end: 1),
         duration: const Duration(milliseconds: 200),
         curve: Curves.easeInCubic,
-        builder: (context, t, child) {
-          final faded = Opacity(
-            opacity: (1 - t).clamp(0.0, 1.0),
-            child: Transform.scale(scale: 1 - 0.06 * t, child: child),
-          );
-          if (!collapse) return faded;
-          return Align(
-            heightFactor: (1 - t).clamp(0.0, 1.0),
-            alignment: Alignment.topCenter,
-            child: faded,
-          );
-        },
+        builder: (context, t, child) => Opacity(
+          opacity: (1 - t).clamp(0.0, 1.0),
+          child: Transform.scale(scale: 1 - 0.06 * t, child: child),
+        ),
         child: item,
       );
     } else if (appearing) {
@@ -5890,7 +5891,7 @@ class _FileRow extends StatelessWidget {
               ? null
               : (Offset position) =>
                     onMenu(rowContext, pointerPosition: position),
-          // 已加入下载标记与访问密码锁并排放在尾部操作前：
+          // 已加入下载标记与提取码锁并排放在尾部操作前：
           // 文件夹没有下载任务，只有锁。
           badge: file.hasPwd
               ? Row(
@@ -6407,7 +6408,7 @@ class _FileInfoSheetState extends ConsumerState<_FileInfoSheet> {
     }
   }
 
-  /// 访问密码：弹窗盖在属性弹窗上（与文件夹属性一致），改完再刷新一次
+  /// 提取码：弹窗盖在属性弹窗上（与文件夹属性一致），改完再刷新一次
   /// 「有没有提取码」，让详情里的密码状态跟上。
   Future<void> _editPassword() async {
     await widget.page._singleSetPasswd(_currentFile);

@@ -15,7 +15,7 @@ void main() {
     );
     expect(
       favoriteCheckProgressTitle(FavoriteCheckOperation.shareAccess, strings),
-      '正在检测收藏夹失效项目',
+      '正在检测失效项目',
     );
   });
 
@@ -99,10 +99,6 @@ void main() {
     expect(first, again);
     expect(first, isNot(second));
     expect(first, inInclusiveRange(1100000000, 1139999999));
-    expect(
-      first,
-      isNot(NotificationService.favoriteCheckProgressNotificationId),
-    );
   });
 
   test('失败通知区分上传下载且不重复失败前缀', () {

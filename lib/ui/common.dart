@@ -61,12 +61,14 @@ const double kModalSheetMaxWidth = 640;
 enum ProfileSubPage {
   advanced,
   backup,
+  mcp,
   licenses;
 
   /// 二级页标题（也是「我的」顶栏在两栏模式下的标题）。
   String label(AppLocalizations l10n) => switch (this) {
     ProfileSubPage.advanced => l10n.advanced,
     ProfileSubPage.backup => l10n.backupAndRestore,
+    ProfileSubPage.mcp => l10n.mcpServer,
     ProfileSubPage.licenses => l10n.aboutLicenses,
   };
 }
@@ -136,12 +138,16 @@ bool transparentPageBackground(BuildContext context) =>
 /// 顶栏底色：大屏布局保持透明，让外壳 / 页面 Scaffold 的 surfaceContainer
 /// 导航区底色直接透上来，避免整页过渡缩放时再叠一层同步缩放的灰底；
 /// 手机布局保持随滚动在 surface → surfaceContainer 之间过渡。
-Color topBarBackgroundColor(BuildContext context, ColorScheme scheme) {
+Color topBarBackgroundColor(
+  BuildContext context,
+  ColorScheme scheme, {
+  double? progress,
+}) {
   if (isLargeLayout(context)) return Colors.transparent;
   return Color.lerp(
         scheme.surface,
         scheme.surfaceContainer,
-        ScrollTint.of(context),
+        progress ?? ScrollTint.of(context),
       ) ??
       scheme.surface;
 }
@@ -196,6 +202,9 @@ double shellBodyCardGap(BuildContext context) =>
 /// 外壳要靠它判断这一页的正文要不要自己处理底部卡片留白（见
 /// [shellBodyCardGap]）。
 const double kProfileTwoPaneBreakpoint = 840;
+
+/// 大屏「我的」右窗格的正文最大宽度：窗格铺满剩余空间，正文在窗格内居中。
+const double kProfileDetailPaneContentMaxWidth = 1000;
 
 /// 大屏（横屏 / 平板）下的 MD3E 正文卡片：body area 用 surface 底色、
 /// 四周 16dp 圆角，外圈留 8dp + 系统导航栏 inset；卡片外面（navigation area）
@@ -4865,6 +4874,13 @@ class SliverColumn extends StatelessWidget {
   }
 }
 
+/// 包装 [SegmentedSliverList] 已绘制好底色与圆角外框的单个条目。
+typedef SegmentedSliverItemWrapperBuilder = Widget Function(
+  BuildContext context,
+  int index,
+  Widget itemBox,
+);
+
 /// [SegmentedList] 的 sliver 版本：条目按需构建（懒加载），只构建 / 布局 /
 /// 绘制可见部分，适合可能很长的列表（分享浏览、收藏、传输）。
 ///
@@ -4882,6 +4898,7 @@ class SegmentedSliverList extends StatefulWidget {
     super.key,
     required this.itemCount,
     required this.itemBuilder,
+    this.itemWrapperBuilder,
     this.findChildIndexCallback,
     this.trailing,
     this.margin = const EdgeInsets.all(4),
@@ -4904,6 +4921,10 @@ class SegmentedSliverList extends StatefulWidget {
   /// 条目构建器：只对可见区间调用，返回条目内容本身；
   /// 背景、圆角与按下动效由本组件包在外层。
   final Widget Function(BuildContext context, int index) itemBuilder;
+
+  /// 可选：包装已带背景外框的条目，例如让底色、圆角与内容一起参与入场动画。
+  /// 只包装实际条目，不包装 [trailing]。
+  final SegmentedSliverItemWrapperBuilder? itemWrapperBuilder;
 
   /// 数据增删后按 key 找条目的新下标（[SliverChildBuilderDelegate.findChildIndexCallback]）。
   /// 传了它，幸存的条目会复用原来的元素而不是被重建，
@@ -5019,7 +5040,7 @@ class _SegmentedSliverListState extends State<SegmentedSliverList> {
     required Widget child,
   }) {
     final selected = _isSelected(index);
-    return AnimatedContainer(
+    final itemBox = AnimatedContainer(
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
       decoration: BoxDecoration(
@@ -5041,6 +5062,8 @@ class _SegmentedSliverListState extends State<SegmentedSliverList> {
         ),
       ),
     );
+    final wrap = widget.itemWrapperBuilder;
+    return wrap == null ? itemBox : wrap(context, index, itemBox);
   }
 
   Widget _singleColumnSliver(
@@ -5348,15 +5371,15 @@ class BatchProgressResult {
   final bool canceled;
 }
 
-/// 访问密码编辑结果：enabled 为是否启用，pwd 为密码（关闭时为空）。
+/// 提取码编辑结果：enabled 为是否启用，pwd 为密码（关闭时为空）。
 typedef PasswordEditResult = ({bool enabled, String pwd});
 
-/// 访问密码弹窗：顶部「启用访问密码」开关 + 密码输入框。
+/// 提取码弹窗：顶部「启用提取码」开关 + 密码输入框。
 /// 打开前应先取到当前是否启用与密码，用于预填开关和输入框；
-/// 关闭开关后确认即表示关闭访问密码。
+/// 关闭开关后确认即表示关闭提取码。
 ///
 /// [maxLength]：蓝奏云文件提取码限 2-6 位，文件夹可以到 12 位（见调用处）。
-/// [freeTier]：普通（免费）账号不能关闭访问密码，开关下面补一行说明。
+/// [freeTier]：普通（免费）账号不能关闭提取码，开关下面补一行说明。
 Future<PasswordEditResult?> showPasswordDialog(
   BuildContext context, {
   required bool enabled,
@@ -5449,7 +5472,7 @@ Future<PasswordEditResult?> showPasswordDialog(
   );
 }
 
-/// 批量访问密码编辑结果：enabled 为是否启用，filePwd / folderPwd 分别对应
+/// 批量提取码编辑结果：enabled 为是否启用，filePwd / folderPwd 分别对应
 /// 文件与文件夹的提取码（关闭时都为空）。
 typedef BatchPasswordEditResult = ({
   bool enabled,
@@ -5457,11 +5480,11 @@ typedef BatchPasswordEditResult = ({
   String folderPwd,
 });
 
-/// 批量访问密码弹窗（同时选中文件和文件夹时使用）。
+/// 批量提取码弹窗（同时选中文件和文件夹时使用）。
 ///
 /// 蓝奏云文件提取码只认 2-6 位、文件夹可以到 12 位：同一批里两种条目都有时
 /// 一个输入框没法同时满足，这里给文件夹、文件各一个输入框，浮起的标签分别
-/// 写明用途（文件夹密码 / 文件密码）。关闭「启用访问密码」后确认表示清除。
+/// 写明用途（文件夹密码 / 文件密码）。关闭「启用提取码」后确认表示清除。
 Future<BatchPasswordEditResult?> showBatchPasswordDialog(
   BuildContext context, {
   bool freeTier = false,

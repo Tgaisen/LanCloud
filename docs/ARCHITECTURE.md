@@ -11,13 +11,19 @@
   调用 `AppStartup.initialize()`。
 - `AppEnvironment` 构造并保持应用级状态、存储和服务的实例同一性，不执行启动
   副作用。
-- `AppStartup` 加载账号与设置、同步运行时状态、绑定目录，并编排启动和恢复后的
-  重载。
+- `AppStartup` 加载账号与设置、同步运行时状态、绑定目录、恢复用户启用的本地 MCP
+  监听器，并编排启动和恢复后的重载。
 - `AppCompositionRoot` 把已初始化对象和显式回调装配为备份服务、传输依赖及
   `ProviderContainer`。生产入口在 `runApp` 前主动创建传输管理器，以保持任务恢复
   和后台服务启停顺序。
 - 收藏检测和自动备份只在启动或回到前台且到期时补做；进程退出后不会定时唤醒。
   自动与手动备份共用同一实例和 single-flight。
+- 传输、收藏检测和 WebDAV 备份共享唯一的 `dataSync` 前台服务；平台调用串行
+  执行并按插件真实状态纠正，服务不随系统粘性重启，任务划除或进程结束后由下次
+  启动的任务恢复流程处理中断记录。通用通知展示当前主任务，传输另保留单任务进度；
+  Android 15+ 后台累计 `dataSync` 时长并在接近六小时上限时提醒和保护性中断。
+- 传输通知按任务串行合并，只保留最新快照并带发送超时；厂商限制后台通知或停止
+  前台服务时，存活巡检会恢复服务，回到前台会补发后台期间变化的终态通知。
 
 ## 状态归属
 
@@ -49,6 +55,7 @@
 | `lib/core/backup/` | 本地及 WebDAV 备份、加密、分片与恢复依赖 |
 | `lib/core/favorites/` | 收藏快照、公开分享探测、互斥任务和进度报告 |
 | `lib/core/update/` | 更新状态、更新设置、制品选择和平台交付 |
+| `lib/core/mcp/` | 网盘查询、基于写入请求的可逆变更、令牌与监听器生命周期、`mcp_dart` 协议适配；Android 使用同进程专用前台服务保活并按需申请本地网络权限，桌面端保持进程内监听 |
 | `lib/core/platform_capabilities.dart` | 产品级静态能力矩阵 |
 | `lib/core/platform_support.dart` | ABI、通道和适配器工厂所需的低层平台探测 |
 | `lib/ui/lanzou_webview.dart` | `webview_all` 适配、Cookie 顺序、JS 通道和用户脚本 |
@@ -72,6 +79,7 @@
 | 平台差异与系统集成 | `lib/core/platform_capabilities.dart`、`lib/core/platform_support.dart`、`lib/ui/pointer_support.dart`、[PLATFORM_COMPATIBILITY.md](PLATFORM_COMPATIBILITY.md) |
 | 主题、动效、无障碍 | `lib/app.dart`、`lib/ui/m3e.dart`、`lib/core/system_motion.dart`、`lib/ui/reduce_motion.dart` |
 | 日志与诊断 | `lib/core/app_log.dart`、`lib/core/webview_diagnostics.dart` |
+| 本地 MCP 服务 | `lib/core/mcp/mcp_drive_service.dart`、`lib/core/mcp/mcp_drive_write_service.dart`、`lib/core/mcp/mcp_server_controller.dart`、`lib/core/mcp/mcp_dart_host.dart`、`lib/ui/mcp_settings_page.dart`、`lib/ui/mcp_plan_approval_host.dart` |
 | 文案与本地化 | `lib/l10n/app_zh.arb`、`lib/l10n/app_en.arb`、`l10n.yaml` |
 | 版本与发布 | `tool/bump_version.dart`、[VERSIONING.md](VERSIONING.md)、[CI_RELEASE.md](CI_RELEASE.md) |
 

@@ -5,7 +5,7 @@ class LanzouLink {
   /// 分享地址（带 https:// 前缀）。
   final String url;
 
-  /// 访问密码（没有则为 null）。
+  /// 提取码（没有则为 null）。
   final String? pwd;
 
   /// URL 里允许出现的字符（RFC 3986），避免把紧跟链接的中文一起吞进来。
@@ -39,7 +39,8 @@ class LanzouLink {
     caseSensitive: false,
   );
 
-  /// 访问密码：「密码: abcd」「提取码：abcd」「pwd=abcd」等写法。
+  /// 提取码：「密码: abcd」「提取码：abcd」「pwd=abcd」等写法。
+  /// 正则仍保留旧的「访问密码」写法以兼容历史剪贴板文本。
   static final RegExp _pwd = RegExp(
     r'(?<![A-Za-z0-9])(?:密码|密\s*码|提取码|訪問密碼|访问密码|pwd|password)'
     r'\s*[:：=]?\s*([0-9A-Za-z]{1,12})',
@@ -107,7 +108,7 @@ class LanzouLink {
     return RegExp(r'^[A-Za-z0-9\-]+(\.[A-Za-z0-9\-]+)+$').hasMatch(host);
   }
 
-  /// 提取访问密码：[extract] 时返回 null。
+  /// 提取分享文本中的提取码；无法识别时返回 null。
   static String? extractPwd(String text) {
     final match = _pwd.firstMatch(text);
     final pwd = match?.group(1)?.trim();

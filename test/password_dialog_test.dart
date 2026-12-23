@@ -34,7 +34,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // 开关按当前状态预填为开启，密码框预填当前密码
-    expect(find.text('启用访问密码'), findsOneWidget);
+    expect(find.text('启用提取码'), findsOneWidget);
     expect(
       tester.widget<M3eSwitchTile>(find.byType(M3eSwitchTile)).value,
       isTrue,
@@ -101,8 +101,8 @@ void main() {
 
     expect(tester.widget<TextField>(find.byType(TextField)).maxLength, 12);
     expect(find.text('2-12 位提取码'), findsOneWidget);
-    // 免费账号：开关下面说明「关闭访问密码需要开通会员」
-    expect(find.text('关闭访问密码需要开通会员'), findsOneWidget);
+    // 免费账号：开关下面说明「关闭提取码需要开通会员」
+    expect(find.text('关闭提取码需要开通会员'), findsOneWidget);
     // 开关行铺满列表组（内容宽度 = dialogFormWidth，组外边距为 0）
     expect(
       tester.getSize(find.byType(M3eSwitchTile)).width,
@@ -149,7 +149,7 @@ void main() {
     final context = await host(tester);
     final result = showBatchPasswordDialog(context, freeTier: true);
     await tester.pumpAndSettle();
-    expect(find.text('关闭访问密码需要开通会员'), findsOneWidget);
+    expect(find.text('关闭提取码需要开通会员'), findsOneWidget);
 
     // 只填 1 位文件夹密码、文件留空：两个框各自报错，弹窗保持
     await tester.enterText(find.byType(TextField).at(0), 'a');

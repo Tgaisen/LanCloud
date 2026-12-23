@@ -14,6 +14,9 @@ import 'package:lancloud/core/download_directory_settings_state.dart';
 import 'package:lancloud/core/drive_state.dart';
 import 'package:lancloud/core/language_clipboard_settings_state.dart';
 import 'package:lancloud/core/list_home_settings_state.dart';
+import 'package:lancloud/core/mcp/mcp_server_controller.dart';
+import 'package:lancloud/core/mcp/mcp_drive_write_service.dart';
+import 'package:lancloud/core/mcp/mcp_sensitive_access_service.dart';
 import 'package:lancloud/core/navigation_appearance_settings_state.dart';
 import 'package:lancloud/core/navigation_state.dart';
 import 'package:lancloud/core/notification_settings_state.dart';
@@ -98,6 +101,13 @@ Widget appEnvironmentTestTree({
       ),
       transferConnectionSettingsStateProvider.overrideWithValue(
         environment.transferConnectionSettings,
+      ),
+      mcpServerControllerProvider.overrideWithValue(environment.mcpServer),
+      mcpDriveWriteServiceProvider.overrideWithValue(
+        environment.mcpDriveWrites,
+      ),
+      mcpSensitiveAccessServiceProvider.overrideWithValue(
+        environment.mcpSensitiveAccess,
       ),
       downloadDirectorySettingsStateProvider.overrideWithValue(
         environment.downloadDirectorySettings,

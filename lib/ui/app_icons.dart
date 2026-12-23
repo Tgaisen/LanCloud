@@ -66,6 +66,7 @@ class Icons {
   static const IconData drive_file_move_outline = Symbols.drive_file_move;
   static const IconData edit = Symbols.edit;
   static const IconData edit_note = Symbols.edit_note;
+  static const IconData electrical_services = Symbols.electrical_services;
   static const IconData error = Symbols.error;
   static const IconData error_outline = Symbols.error_outline;
   static const IconData file_copy = Symbols.file_copy;
@@ -94,6 +95,7 @@ class Icons {
   static const IconData install_mobile = Symbols.install_mobile;
   static const IconData keep = Symbols.keep;
   static const IconData keep_off = Symbols.keep_off;
+  static const IconData lan = Symbols.lan;
   static const IconData key_outlined = Symbols.key;
   static const IconData last_page = Symbols.last_page;
   static const IconData link = Symbols.link;
@@ -121,6 +123,7 @@ class Icons {
   static const IconData play_arrow = Symbols.play_arrow;
   static const IconData playlist_add = Symbols.playlist_add;
   static const IconData playlist_remove = Symbols.playlist_remove;
+  static const IconData plug_connect = Symbols.plug_connect;
   static const IconData page_info = Symbols.page_info;
   static const IconData person = Symbols.person;
   static const IconData person_outline = Symbols.person;
@@ -140,6 +143,7 @@ class Icons {
   static const IconData save = Symbols.save;
   static const IconData security = Symbols.security;
   static const IconData select_all = Symbols.select_all;
+  static const IconData service_toolbox = Symbols.service_toolbox;
   static const IconData draft = Symbols.draft;
   static const IconData settings_outlined = Symbols.settings;
   static const IconData shield = Symbols.shield;
@@ -195,6 +199,7 @@ class Icons {
   static const IconData visibility = Symbols.visibility;
   static const IconData visibility_off = Symbols.visibility_off;
   static const IconData view_list = Symbols.view_list;
+  static const IconData waving_hand = Symbols.waving_hand;
   static const IconData wifi_off = Symbols.wifi_off;
   static const IconData window_outlined = Symbols.window;
 }

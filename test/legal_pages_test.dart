@@ -6,6 +6,8 @@ import 'package:lancloud/core/agreements.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/ui/first_run_terms.dart';
 import 'package:lancloud/ui/login_page.dart';
+import 'package:lancloud/ui/m3e.dart';
+import 'package:lancloud/ui/onboarding_layout.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:lancloud/l10n/delegates.dart';
@@ -45,9 +47,7 @@ void main() {
     expect(find.text('不同意并退出'), findsOneWidget);
 
     expect(
-      tester
-          .widget<FilledButton>(find.widgetWithText(FilledButton, '下一步'))
-          .onPressed,
+      tester.widget<M3eButton>(find.widgetWithText(M3eButton, '下一步')).onPressed,
       isNull,
     );
     await tester.tap(find.byType(Checkbox));
@@ -83,5 +83,6 @@ void main() {
 
     expect(find.text('欢迎使用蓝云'), findsOneWidget);
     expect(find.text('下一步'), findsOneWidget);
+    expect(find.byType(OnboardingPageTransitionSwitcher), findsOneWidget);
   });
 }

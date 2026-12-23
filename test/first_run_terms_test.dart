@@ -1,8 +1,12 @@
+import 'package:animations/animations.dart' show SharedAxisTransition;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
+import 'package:lancloud/ui/app_icons.dart' as app_icons;
 import 'package:lancloud/ui/first_run_terms.dart';
+import 'package:lancloud/ui/m3e.dart';
+import 'package:lancloud/ui/onboarding_layout.dart';
 import 'package:lancloud/ui/system_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -59,7 +63,112 @@ void main() {
       tester.getSize(find.byType(SingleChildScrollView)),
       const Size(400, 800),
     );
-    expect(tester.getTopLeft(find.byType(Image)).dy, greaterThanOrEqualTo(120));
+    expect(find.byKey(const ValueKey('onboarding-main-card')), findsNothing);
+    final iconBox = tester.widget<M3eShapedIcon>(find.byType(M3eShapedIcon));
+    expect(
+      tester.getTopLeft(find.byType(M3eShapedIcon)).dy,
+      greaterThanOrEqualTo(120),
+    );
+    // 与「开始使用」页同一套 MD3E 主视觉，图标使用 Login。
+    expect(iconBox.size, 88);
+    expect(iconBox.iconSize, 44);
+    expect(iconBox.icon, app_icons.Icons.login);
+    expect(iconBox.shape, Shapes.c4SidedCookie);
+    expect(find.byType(Image), findsNothing);
+  });
+
+  testWidgets('引导页切换宿主用不透明背景承接双页 Shared Axis 转场', (tester) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final showStart = ValueNotifier(false);
+    addTearDown(showStart.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.windows),
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('zh'),
+        home: ValueListenableBuilder<bool>(
+          valueListenable: showStart,
+          builder: (context, start, _) {
+            final scheme = Theme.of(context).colorScheme;
+            return OnboardingPageTransitionSwitcher(
+              child: KeyedSubtree(
+                key: ValueKey(start),
+                child: Scaffold(
+                  backgroundColor: scheme.surfaceContainer,
+                  body: Center(child: Text(start ? '开始使用' : '欢迎使用')),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    showStart.value = true;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(find.byType(SharedAxisTransition), findsWidgets);
+    expect(find.text('欢迎使用'), findsOneWidget);
+    expect(find.text('开始使用'), findsOneWidget);
+    final scheme = Theme.of(tester.element(find.text('欢迎使用'))).colorScheme;
+    expect(
+      find.ancestor(
+        of: find.text('欢迎使用'),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is ColoredBox && widget.color == scheme.surfaceContainer,
+        ),
+      ),
+      findsWidgets,
+    );
+
+    await tester.pumpAndSettle();
+    expect(find.text('欢迎使用'), findsNothing);
+    expect(find.text('开始使用'), findsOneWidget);
+  });
+
+  testWidgets('窄屏英文大字号下协议行仍整体居中且可正常勾选', (tester) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('en'),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(2)),
+          child: child!,
+        ),
+        home: FirstRunTerms(onAccepted: () {}),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    final checkbox = find.byType(Checkbox);
+    final consentRow = find
+        .ancestor(of: checkbox, matching: find.byType(Row))
+        .first;
+    final next = find.widgetWithText(M3eButton, 'Next');
+    expect(
+      tester.getCenter(consentRow).dx,
+      closeTo(tester.getCenter(next).dx, 1),
+    );
+    expect(tester.getSize(consentRow).width, lessThanOrEqualTo(288));
+    expect(tester.widget<M3eButton>(next).onPressed, isNull);
+
+    await tester.ensureVisible(checkbox);
+    await tester.tap(checkbox);
+    await tester.pumpAndSettle();
+    expect(tester.widget<M3eButton>(next).onPressed, isNotNull);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('欢迎页的导航栏也沉浸：透明、不加系统遮罩、图标随主题', (tester) async {
@@ -126,17 +235,77 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final next = find.widgetWithText(FilledButton, '下一步');
-    expect(tester.widget<FilledButton>(next).onPressed, isNull);
-    // 大屏只约束操作宽度，不把按钮拉成整屏宽。
-    expect(tester.getSize(next).width, lessThanOrEqualTo(360));
+    final cardFinder = find.byKey(const ValueKey('onboarding-main-card'));
+    expect(cardFinder, findsOneWidget);
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+      Theme.of(tester.element(find.byType(FirstRunTerms)))
+          .colorScheme
+          .surfaceContainer,
+    );
+    expect(
+      tester.widget<Material>(cardFinder).color,
+      Theme.of(tester.element(cardFinder)).scaffoldBackgroundColor,
+    );
+    final cardRect = tester.getRect(cardFinder);
+    expect(cardRect.left, moreOrLessEquals(336, epsilon: 0.01));
+    expect(cardRect.top, 8);
+    expect(cardRect.right, 1192);
+    expect(cardRect.bottom, 792);
+    expect(
+      tester.getRect(find.byType(M3eShapedIcon)).right,
+      lessThan(cardRect.left),
+    );
+
+    final next = find.widgetWithText(M3eButton, '下一步');
+    final exit = find.widgetWithText(M3eButton, '不同意并退出');
+    expect(next, findsOneWidget);
+    expect(exit, findsOneWidget);
+    // 两个按钮统一尺寸，只通过颜色区分主次。
+    expect(tester.getSize(next), const Size(360, 48));
+    expect(tester.getSize(exit), const Size(360, 48));
+    final contentBox = find.ancestor(
+      of: next,
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is ConstrainedBox &&
+            widget.constraints.maxWidth == kOnboardingContentMaxWidth,
+      ),
+    );
+    expect(contentBox, findsOneWidget);
+    expect(tester.getSize(contentBox).width, 808);
+    expect(tester.widget<M3eButton>(next).onPressed, isNull);
+    expect(tester.widget<M3eButton>(exit).onPressed, isNotNull);
+    expect(tester.widget<M3eButton>(next).style, M3EButtonStyle.filled);
+    expect(tester.widget<M3eButton>(exit).style, M3EButtonStyle.text);
+
+    Material materialOf(Finder button) => tester.widget<Material>(
+      find.descendant(of: button, matching: find.byType(Material)).first,
+    );
+    double radiusOf(Finder button) {
+      final shape = materialOf(button).shape! as RoundedRectangleBorder;
+      return shape.borderRadius.resolve(TextDirection.ltr).topLeft.x;
+    }
+
+    final scheme = Theme.of(tester.element(next)).colorScheme;
+    // 静止统一使用 M3E square 档（12dp 圆角），只通过配色区分主次。
+    expect(radiusOf(next), moreOrLessEquals(12, epsilon: 0.5));
+    expect(radiusOf(exit), moreOrLessEquals(12, epsilon: 0.5));
+    expect(materialOf(next).color, isNot(materialOf(exit).color));
+    expect(materialOf(next).color, isNot(scheme.primary));
+    expect(materialOf(exit).color, Colors.transparent);
+    final exitLabel = tester.widget<Text>(
+      find.descendant(of: exit, matching: find.byType(Text)),
+    );
+    expect(exitLabel.style?.color, scheme.primary);
 
     final checkbox = find.byType(Checkbox);
     expect(find.byType(CheckboxListTile), findsNothing);
     final consentRow = find
         .ancestor(of: checkbox, matching: find.byType(Row))
         .first;
-    expect(tester.getSize(consentRow).width, lessThanOrEqualTo(400));
+    // 复选框与协议文案收缩到实际内容宽度后整体居中，不再铺满 400dp 而偏左。
+    expect(tester.getSize(consentRow).width, lessThan(380));
     expect(
       tester.getCenter(consentRow).dx,
       closeTo(tester.getCenter(next).dx, 1),
@@ -149,12 +318,51 @@ void main() {
 
     await tester.tap(checkbox);
     await tester.pumpAndSettle();
-    expect(tester.widget<FilledButton>(next).onPressed, isNotNull);
+    expect(tester.widget<M3eButton>(next).onPressed, isNotNull);
+    // 勾选协议后启用主操作：形状保持 12dp square，配色切换为主色。
+    expect(radiusOf(next), moreOrLessEquals(12, epsilon: 0.5));
+    expect(materialOf(next).color, scheme.primary);
+
+    // 按下统一形变到 8dp 方角，松开弹回各自的静止形状。
+    final nextPress = await tester.press(next);
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(radiusOf(next), lessThan(12));
+    await nextPress.cancel();
+    await tester.pumpAndSettle();
+    expect(radiusOf(next), moreOrLessEquals(12, epsilon: 0.5));
+
+    final exitPress = await tester.press(exit);
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(radiusOf(exit), lessThan(12));
+    await exitPress.cancel();
+    await tester.pumpAndSettle();
+    expect(radiusOf(exit), moreOrLessEquals(12, epsilon: 0.5));
 
     await tester.tap(next);
     await tester.pumpAndSettle();
     expect(accepted, isTrue);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getInt('terms_accepted_version'), isNotNull);
+
+    // 桌面端点按“不同意并退出”必须触发退出动作，而不是无响应的系统返回。
+    var exited = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('zh'),
+        home: FirstRunTerms(
+          key: const ValueKey('exit-test'),
+          onAccepted: () {},
+          onExit: () => exited = true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(M3eButton, '不同意并退出'));
+    await tester.pumpAndSettle();
+    expect(exited, isTrue);
   });
 }

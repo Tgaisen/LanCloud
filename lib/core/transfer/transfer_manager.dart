@@ -19,6 +19,7 @@ import '../upload_policy.dart';
 import 'resumable_downloader.dart';
 import 'transfer_dependencies.dart';
 import 'transfer_issue.dart';
+import 'transfer_time_limit.dart';
 import 'upload_rename.dart';
 
 enum TransferKind { upload, download }
@@ -109,6 +110,9 @@ class TransferTask {
   /// 切换账号导致的主动中断：Dio 取消后仍把任务保留为失败，供切回账号后重试。
   bool interruptedByAccountSwitch = false;
 
+  /// Android 15+ dataSync 时长达到系统上限导致的中断；失败后保留重试入口。
+  bool interruptedBySystemTimeLimit = false;
+
   /// 已被用户删除：进行中的任务结束后不再写回记录。
   bool removed = false;
 
@@ -134,6 +138,7 @@ class TransferManager extends ChangeNotifier {
     SharedDownloadsGateway? sharedDownloads,
     TransferDownloader? downloader,
     ForegroundTaskCoordinator? foregroundTasks,
+    this.timeLimitMonitor,
     this._progressUpdateInterval = const Duration(seconds: 1),
   }) : _dependencies = dependencies,
        _notifications = notifications ?? NotificationService.instance,
@@ -159,11 +164,14 @@ class TransferManager extends ChangeNotifier {
   final SharedDownloadsGateway _sharedDownloads;
   final TransferDownloader _downloader;
   final ForegroundTaskCoordinator _foregroundTasks;
+  final TransferTimeLimitMonitor? timeLimitMonitor;
   final List<TransferTask> tasks = [];
   final List<void Function(TransferTask)> _taskListeners = [];
   final Map<String, Future<void>> _activeStarts = {};
+  final Set<String> _notificationsNeedResync = {};
   int _seq = 0;
   bool _resettingForDataReset = false;
+  bool _appInForeground = true;
 
   /// 测试注入：重启后重试时用来重新解析直链；默认走账号端口的公开客户端。
   @visibleForTesting
@@ -1079,7 +1087,9 @@ class TransferManager extends ChangeNotifier {
         .where((task) => _isActiveTransferStatus(task.status))
         .length;
     final i18n = NotificationService.i18n;
-    final title = i18n?.foregroundServiceRunningTitle ?? '前台服务运行中';
+    final title =
+        i18n?.transferForegroundServiceTitle(activeCount) ??
+        '正在传输 $activeCount 个任务';
     final text = i18n?.foregroundServiceRunningBody ?? '点按打开应用';
     if (activeCount > 0) {
       _foregroundTasks.acquire(
@@ -1090,6 +1100,74 @@ class TransferManager extends ChangeNotifier {
     } else {
       _foregroundTasks.release(ForegroundTaskReason.transfers);
     }
+    timeLimitMonitor?.setTransferActive(activeCount > 0);
+  }
+
+  /// 由应用根生命周期观察器同步前后台，供 Android 15+ 六小时计时使用。
+  void setAppInForeground(bool foreground) {
+    _foregroundTasks.setAppInForeground(foreground);
+    timeLimitMonitor?.setAppInForeground(foreground);
+    final wasForeground = _appInForeground;
+    _appInForeground = foreground;
+    if (foreground && !wasForeground) _resyncNotificationsAfterForeground();
+  }
+
+  /// Android 可能在后台限流通知或停止前台服务；回前台时按真实状态补齐一次。
+  void _resyncNotificationsAfterForeground() {
+    final dirty = Set<String>.of(_notificationsNeedResync);
+    _notificationsNeedResync.clear();
+    for (final task in List<TransferTask>.of(tasks)) {
+      if (_isActiveTransferStatus(task.status) ||
+          task.status == TransferStatus.paused ||
+          dirty.contains(task.id)) {
+        task.restartProgressWindow();
+        _syncTaskNotification(task);
+      }
+    }
+    _syncForegroundService();
+    unawaited(_foregroundTasks.verifyRunning());
+  }
+
+  /// 达到系统时限前已提醒；到点后暂停可续传下载并中断无法续传的上传。
+  void handleSystemTimeLimitReached() {
+    if (_resettingForDataReset) return;
+    final message =
+        NotificationService.i18n?.transferTimeLimitInterrupted ??
+        '后台运行达到系统时限，传输已中断，请打开应用后重试';
+    var changed = false;
+    for (final task in List<TransferTask>.of(tasks)) {
+      if (!_isActiveTransferStatus(task.status)) continue;
+      if (task.kind == TransferKind.download) {
+        if (task.exporting || task.status == TransferStatus.saving) continue;
+        task.status = TransferStatus.paused;
+        if (task.cancelToken.isCancelled) {
+          task.cancelToken = CancelToken();
+        } else {
+          task.cancelToken.cancel('system time limit');
+        }
+        _persist(task);
+        _syncTaskNotification(task);
+        changed = true;
+        continue;
+      }
+      if (task.status != TransferStatus.queued &&
+          task.status != TransferStatus.running) {
+        continue;
+      }
+      task.interruptedBySystemTimeLimit = true;
+      task.status = TransferStatus.failed;
+      task.error = message;
+      if (!task.cancelToken.isCancelled) {
+        task.cancelToken.cancel('system time limit');
+      }
+      _persist(task);
+      _syncTaskNotification(task);
+      changed = true;
+    }
+    if (!changed) return;
+    _bumpMarks();
+    notifyListeners();
+    _pump();
   }
 
   static bool _isActiveTransferStatus(TransferStatus status) =>
@@ -1135,12 +1213,15 @@ class TransferManager extends ChangeNotifier {
         await _runDownload(task);
       }
       if (!task.interruptedByAccountSwitch &&
+          !task.interruptedBySystemTimeLimit &&
           task.status != TransferStatus.canceled &&
-          task.status != TransferStatus.paused) {
+          task.status != TransferStatus.paused &&
+          task.status != TransferStatus.failed) {
         task.status = TransferStatus.done;
       }
     } on DioException catch (e) {
-      if (task.interruptedByAccountSwitch) {
+      if (task.interruptedByAccountSwitch ||
+          task.interruptedBySystemTimeLimit) {
         task.status = TransferStatus.failed;
       } else if (task.status == TransferStatus.paused) {
         // 暂停保留当前状态，等用户继续。
@@ -1170,7 +1251,8 @@ class TransferManager extends ChangeNotifier {
         task.error = _dioMessage(e);
       }
     } on _DownloadChallengeException {
-      if (task.interruptedByAccountSwitch) {
+      if (task.interruptedByAccountSwitch ||
+          task.interruptedBySystemTimeLimit) {
         task.status = TransferStatus.failed;
       } else if (task.status == TransferStatus.paused) {
         // 暂停保留当前状态，等用户继续。
@@ -1203,12 +1285,16 @@ class TransferManager extends ChangeNotifier {
       }
     } on LanzouException catch (e) {
       task.status = TransferStatus.failed;
-      if (!task.interruptedByAccountSwitch) {
+      if (!task.interruptedByAccountSwitch &&
+          !task.interruptedBySystemTimeLimit) {
         task.error = NotificationService.i18n?.lanzouError(e) ?? e.message;
       }
     } catch (e) {
       task.status = TransferStatus.failed;
-      if (!task.interruptedByAccountSwitch) task.error = '$e';
+      if (!task.interruptedByAccountSwitch &&
+          !task.interruptedBySystemTimeLimit) {
+        task.error = '$e';
+      }
     } finally {
       if (task.kind == TransferKind.upload &&
           (task.status == TransferStatus.done ||
@@ -1234,6 +1320,7 @@ class TransferManager extends ChangeNotifier {
   /// 按任务和设置同步单条通知。进行中任务受“传输进度通知”控制，
   /// 完成 / 失败受“传输完成通知”控制。
   void _syncTaskNotification(TransferTask task) {
+    if (!_appInForeground) _notificationsNeedResync.add(task.id);
     if (_resettingForDataReset) {
       _notifications.cancelTransferTask(task.id);
       return;

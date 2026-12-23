@@ -140,10 +140,19 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.widgetWithText(M3eSectionHeader, '请选择备份来源'), findsOneWidget);
     await tester.tap(find.text('WebDAV 云端'));
     await tester.pumpAndSettle();
+    expect(
+      find.widgetWithText(M3eSectionHeader, '请填写存放备份的 WebDAV 服务器信息'),
+      findsOneWidget,
+    );
     final fields = find.byType(TextField);
     expect(fields, findsNWidgets(4));
+    expect(
+      tester.getSize(find.widgetWithText(M3eButton, '连接并查找备份')),
+      const Size(360, 48),
+    );
     await tester.enterText(fields.at(0), 'https://dav.example.com/dav/');
     await tester.enterText(fields.at(1), 'user');
     await tester.enterText(fields.at(2), 'pwd');
@@ -168,6 +177,23 @@ void main() {
     expect(find.text('解锁加密备份'), findsNothing);
     expect(find.byType(M3eLinearProgressIndicator), findsNothing);
     expect(find.text('恢复凭据与数据'), findsOneWidget);
+    // 预览阶段的主次操作同样走 MD3E 按钮组件，仅配色 / 强调层级不同。
+    expect(
+      tester.widget<M3eButton>(find.widgetWithText(M3eButton, '恢复凭据与数据')).style,
+      M3EButtonStyle.filled,
+    );
+    expect(
+      tester.widget<M3eButton>(find.widgetWithText(M3eButton, '仅恢复数据')).style,
+      M3EButtonStyle.tonal,
+    );
+    final restoreAll = find.widgetWithText(M3eButton, '恢复凭据与数据');
+    final restoreDataOnly = find.widgetWithText(M3eButton, '仅恢复数据');
+    expect(tester.getSize(restoreAll), const Size(360, 48));
+    expect(tester.getSize(restoreDataOnly), const Size(360, 48));
+    expect(
+      tester.getCenter(restoreAll).dx,
+      moreOrLessEquals(tester.getCenter(restoreDataOnly).dx, epsilon: 0.01),
+    );
     expect(auth.calls, 0);
 
     await tester.tap(find.text('恢复凭据与数据'));
