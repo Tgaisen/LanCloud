@@ -36,7 +36,7 @@ jobs:
             xvfb
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version-file: pubspec.yaml
+          flutter-version: 3.50.3
           channel: stable
           cache: true
       - name: 获取依赖

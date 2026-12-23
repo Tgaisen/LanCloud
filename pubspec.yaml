@@ -23,9 +23,9 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 version: 26.1.1+260110999
 
 environment:
-  sdk: ^3.14.0
-  # GitHub Actions 通过 flutter-version-file 读取该版本，避免多处手动同步。
-  flutter: 3.50.3
+  sdk: '>=3.13.5 <4.0.0'
+  # 声明支持的最低 Flutter 版本；CI 仍显式固定当前验证过的工具链版本。
+  flutter: '>=3.47.7'
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
