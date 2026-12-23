@@ -136,7 +136,7 @@ void main() {
       find.text('将文件“SHA256SUMS.txt”从“根目录”移动到“根目录/示例/新目录”'),
       findsOneWidget,
     );
-    expect(find.text('文件 ID：…094342 · 目标文件夹 ID：3677350'), findsOneWidget);
+    expect(find.text('文件 ID：330094342 · 目标文件夹 ID：3677350'), findsOneWidget);
     await tester.tap(find.text('确认执行'));
     await tester.pumpAndSettle();
     expect(attention.clearCalls, 2);
@@ -158,7 +158,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('修改文件“根目录/SHA256SUMS.txt”的提取码'), findsOneWidget);
-    expect(find.text('文件 ID：…094342\n新提取码：a1b2'), findsOneWidget);
+    expect(find.text('文件 ID：330094342\n新提取码：a1b2'), findsOneWidget);
     expect(
       find.descendant(
         of: find.byType(AlertDialog),
@@ -193,7 +193,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('修改文件“根目录/SHA256SUMS.txt”的提取码'), findsOneWidget);
-    expect(find.text('文件 ID：…094342\n关闭提取码'), findsOneWidget);
+    expect(find.text('文件 ID：330094342\n关闭提取码'), findsOneWidget);
     expect(find.text('重命名文件或关闭提取码需要蓝奏云会员；若账号不支持，对应项目会失败'), findsOneWidget);
     await tester.tap(find.text('拒绝'));
     await tester.pumpAndSettle();

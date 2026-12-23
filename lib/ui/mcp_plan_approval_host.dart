@@ -254,8 +254,8 @@ Future<bool> showMcpSensitiveApprovalDialog(
     McpSensitiveRequestKind.downloadLink => l10n.mcpSensitiveDownloadLinkAction,
   };
   final idText = request.itemKind == McpDriveItemKind.folder
-      ? l10n.mcpPlanFolderId(_shortId(request.itemId))
-      : l10n.mcpPlanFileId(_shortId(request.itemId));
+      ? l10n.mcpPlanFolderId(request.itemId)
+      : l10n.mcpPlanFileId(request.itemId);
   final path = _itemPathLabel(l10n, request.parentPath, request.itemName);
   return await showDialog<bool>(
         context: context,
@@ -329,23 +329,19 @@ IconData _actionIcon(McpDriveChangeKind kind) => switch (kind) {
     McpDriveChangeKind.createFolder =>
       action.parentId == McpDriveService.defaultFolderId
           ? ''
-          : l10n.mcpPlanParentFolderId(_shortId(action.parentId)),
-    McpDriveChangeKind.renameFolder => l10n.mcpPlanFolderId(
-      _shortId(action.itemId!),
-    ),
-    McpDriveChangeKind.renameFile => l10n.mcpPlanFileId(
-      _shortId(action.itemId!),
-    ),
+          : l10n.mcpPlanParentFolderId(action.parentId),
+    McpDriveChangeKind.renameFolder => l10n.mcpPlanFolderId(action.itemId!),
+    McpDriveChangeKind.renameFile => l10n.mcpPlanFileId(action.itemId!),
     McpDriveChangeKind.moveFile => [
-      l10n.mcpPlanFileId(_shortId(action.itemId!)),
+      l10n.mcpPlanFileId(action.itemId!),
       if (action.targetFolderId != McpDriveService.defaultFolderId)
-        l10n.mcpPlanTargetFolderId(_shortId(action.targetFolderId!)),
+        l10n.mcpPlanTargetFolderId(action.targetFolderId!),
     ].join(' · '),
     McpDriveChangeKind.updateFileDescription ||
     McpDriveChangeKind.updateFolderDescription => [
       action.kind == McpDriveChangeKind.updateFileDescription
-          ? l10n.mcpPlanFileId(_shortId(action.itemId!))
-          : l10n.mcpPlanFolderId(_shortId(action.itemId!)),
+          ? l10n.mcpPlanFileId(action.itemId!)
+          : l10n.mcpPlanFolderId(action.itemId!),
       l10n.mcpPlanOldDescription(
         _descriptionLabel(l10n, action.currentDescription),
       ),
@@ -354,8 +350,8 @@ IconData _actionIcon(McpDriveChangeKind kind) => switch (kind) {
     McpDriveChangeKind.updateFilePassword ||
     McpDriveChangeKind.updateFolderPassword => [
       action.kind == McpDriveChangeKind.updateFilePassword
-          ? l10n.mcpPlanFileId(_shortId(action.itemId!))
-          : l10n.mcpPlanFolderId(_shortId(action.itemId!)),
+          ? l10n.mcpPlanFileId(action.itemId!)
+          : l10n.mcpPlanFolderId(action.itemId!),
       action.password!.isEmpty
           ? l10n.mcpPlanClearPassword
           : l10n.mcpPlanSetPassword(action.password!),
@@ -412,6 +408,3 @@ String _itemPathLabel(
   List<McpPathEntry> parentPath,
   String name,
 ) => '${_folderPathLabel(l10n, parentPath)}/$name';
-
-String _shortId(String id) =>
-    id.length <= 8 ? id : '…${id.substring(id.length - 6)}';
