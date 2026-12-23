@@ -374,8 +374,8 @@ class NotificationService
       await androidImpl?.createNotificationChannel(
         AndroidNotificationChannel(
           mcpConfirmationChannelId,
-          i18n?.mcpPlanNotificationTitle ?? 'MCP 写入请求待确认',
-          description: i18n?.mcpPlanNotificationTitle ?? 'MCP 写入请求待确认',
+          i18n?.mcpNotificationTitle ?? 'MCP 操作待确认',
+          description: i18n?.mcpNotificationTitle ?? 'MCP 操作待确认',
           importance: Importance.defaultImportance,
           playSound: true,
           enableVibration: true,
@@ -436,27 +436,23 @@ class NotificationService
   @override
   Future<void> showMcpPlanPending(McpDrivePlan plan) async {
     final strings = i18n;
-    final title = strings?.mcpPlanNotificationTitle ?? 'MCP 写入请求待确认';
+    final title = strings?.mcpNotificationTitle ?? 'MCP 操作待确认';
     final body =
-        strings?.mcpPlanNotificationBody(
-          plan.accountLabel,
-          plan.actions.length,
-        ) ??
-        '账号：${plan.accountLabel} · ${plan.actions.length} 项写入操作等待确认，请在 10 分钟内打开应用处理';
+        strings?.mcpPlanNotificationBody(plan.actions.length) ??
+        '${plan.actions.length} 项写入操作等待确认，请在 10 分钟内打开应用处理';
     await _showMcpConfirmationNotification(title: title, body: body);
   }
 
   @override
   Future<void> showMcpSensitivePending(McpSensitiveRequest request) async {
     final strings = i18n;
-    final title = strings?.mcpSensitiveNotificationTitle ?? 'MCP 敏感操作待确认';
+    final title = strings?.mcpNotificationTitle ?? 'MCP 操作待确认';
     final body = switch (request.kind) {
       McpSensitiveRequestKind.shareLink =>
-        strings?.mcpShareLinkNotificationBody(request.accountLabel) ??
-            '账号：${request.accountLabel} · 请求读取分享链接，请在 10 分钟内打开应用处理',
+        strings?.mcpShareLinkNotificationBody ?? '请求读取分享链接，请在 10 分钟内打开应用处理',
       McpSensitiveRequestKind.downloadLink =>
-        strings?.mcpDownloadLinkNotificationBody(request.accountLabel) ??
-            '账号：${request.accountLabel} · 请求解析临时下载直链，请在 10 分钟内打开应用处理',
+        strings?.mcpDownloadLinkNotificationBody ??
+            '请求解析临时下载直链，请在 10 分钟内打开应用处理',
     };
     await _showMcpConfirmationNotification(title: title, body: body);
   }

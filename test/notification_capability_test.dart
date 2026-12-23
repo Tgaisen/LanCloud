@@ -1,3 +1,5 @@
+import 'dart:ui' show Locale;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/core/mcp/mcp_drive_service.dart';
 import 'package:lancloud/core/mcp/mcp_drive_write_service.dart';
@@ -5,6 +7,7 @@ import 'package:lancloud/core/mcp/mcp_sensitive_access_service.dart';
 import 'package:lancloud/core/notifications.dart';
 import 'package:lancloud/core/platform_capabilities.dart';
 import 'package:lancloud/core/window_attention.dart';
+import 'package:lancloud/l10n/app_localizations.dart';
 
 final class _FakeWindowAttention implements WindowAttentionSink {
   int requests = 0;
@@ -133,6 +136,11 @@ void main() {
         capabilities: PlatformCapabilities.windows,
         windowAttention: attention,
       );
+      final zh = lookupAppLocalizations(const Locale('zh'));
+      expect(zh.mcpNotificationTitle, 'MCP 操作待确认');
+      expect(zh.mcpPlanNotificationBody(2), '2 项写入操作等待确认，请在 10 分钟内打开应用处理');
+      expect(zh.mcpShareLinkNotificationBody, '请求读取分享链接，请在 10 分钟内打开应用处理');
+      expect(zh.mcpDownloadLinkNotificationBody, '请求解析临时下载直链，请在 10 分钟内打开应用处理');
       final plan = McpDrivePlan(
         id: 'plan_attention',
         accountId: 'acct_0123456789abcdef',

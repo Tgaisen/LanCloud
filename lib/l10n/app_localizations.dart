@@ -6242,7 +6242,7 @@ abstract class AppLocalizations {
   /// No description provided for @mcpShareLinkAccess.
   ///
   /// In zh, this message translates to:
-  /// **'读取网盘分享链接'**
+  /// **'获取网盘分享链接'**
   String get mcpShareLinkAccess;
 
   /// No description provided for @mcpDownloadLinkAccess.
@@ -6503,35 +6503,29 @@ abstract class AppLocalizations {
   /// **'重试启动'**
   String get mcpRetry;
 
-  /// No description provided for @mcpPlanNotificationTitle.
+  /// No description provided for @mcpNotificationTitle.
   ///
   /// In zh, this message translates to:
-  /// **'MCP 写入请求待确认'**
-  String get mcpPlanNotificationTitle;
+  /// **'MCP 操作待确认'**
+  String get mcpNotificationTitle;
 
   /// No description provided for @mcpPlanNotificationBody.
   ///
   /// In zh, this message translates to:
-  /// **'账号：{account} · {count} 项写入操作等待确认，请在 10 分钟内打开应用处理'**
-  String mcpPlanNotificationBody(String account, int count);
-
-  /// No description provided for @mcpSensitiveNotificationTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'MCP 敏感操作待确认'**
-  String get mcpSensitiveNotificationTitle;
+  /// **'{count} 项写入操作等待确认，请在 10 分钟内打开应用处理'**
+  String mcpPlanNotificationBody(int count);
 
   /// No description provided for @mcpShareLinkNotificationBody.
   ///
   /// In zh, this message translates to:
-  /// **'账号：{account} · 请求读取分享链接，请在 10 分钟内打开应用处理'**
-  String mcpShareLinkNotificationBody(String account);
+  /// **'请求读取分享链接，请在 10 分钟内打开应用处理'**
+  String get mcpShareLinkNotificationBody;
 
   /// No description provided for @mcpDownloadLinkNotificationBody.
   ///
   /// In zh, this message translates to:
-  /// **'账号：{account} · 请求解析临时下载直链，请在 10 分钟内打开应用处理'**
-  String mcpDownloadLinkNotificationBody(String account);
+  /// **'请求解析临时下载直链，请在 10 分钟内打开应用处理'**
+  String get mcpDownloadLinkNotificationBody;
 
   /// No description provided for @mcpSensitiveApprovalTitle.
   ///
@@ -6566,7 +6560,7 @@ abstract class AppLocalizations {
   /// No description provided for @mcpPlanApprovalTitle.
   ///
   /// In zh, this message translates to:
-  /// **'确认网盘写入请求？'**
+  /// **'确认 MCP 执行以下操作？'**
   String get mcpPlanApprovalTitle;
 
   /// No description provided for @mcpPlanApprovalAccount.

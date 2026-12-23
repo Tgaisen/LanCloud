@@ -1565,7 +1565,7 @@
   "mcpWriteOperationUpdateFolderDescription": "Update folder description",
   "mcpWriteOperationUpdateFilePassword": "Update file extraction code",
   "mcpWriteOperationUpdateFolderPassword": "Update folder extraction code",
-  "mcpShareLinkAccess": "Read drive share links",
+  "mcpShareLinkAccess": "Get drive share links",
   "mcpDownloadLinkAccess": "Get direct download links",
   "mcpAccessForbidden": "Forbidden",
   "mcpAccessAskEveryTime": "Ask every time",
@@ -1609,41 +1609,23 @@
   "mcpCallFailed": "Failed",
   "mcpHistoryHint": "Call history stays in memory for this run only. Arguments, file names, and file contents are not recorded.",
   "mcpRetry": "Retry startup",
-  "mcpPlanNotificationTitle": "MCP write request needs confirmation",
-  "mcpPlanNotificationBody": "Account: {account} · Pending write operations: {count}. Open the app to review within 10 minutes",
+  "mcpNotificationTitle": "MCP operation needs confirmation",
+  "mcpPlanNotificationBody": "Pending write operations: {count}. Open the app to review within 10 minutes",
   "@mcpPlanNotificationBody": {
     "placeholders": {
-      "account": {
-        "type": "String"
-      },
       "count": {
         "type": "int"
       }
     }
   },
-  "mcpSensitiveNotificationTitle": "MCP sensitive operation needs confirmation",
-  "mcpShareLinkNotificationBody": "Account: {account} · Share-link read requested. Open the app to review within 10 minutes",
-  "@mcpShareLinkNotificationBody": {
-    "placeholders": {
-      "account": {
-        "type": "String"
-      }
-    }
-  },
-  "mcpDownloadLinkNotificationBody": "Account: {account} · Temporary download-link resolution requested. Open the app to review within 10 minutes",
-  "@mcpDownloadLinkNotificationBody": {
-    "placeholders": {
-      "account": {
-        "type": "String"
-      }
-    }
-  },
+  "mcpShareLinkNotificationBody": "Share-link read requested. Open the app to review within 10 minutes",
+  "mcpDownloadLinkNotificationBody": "Temporary download-link resolution requested. Open the app to review within 10 minutes",
   "mcpSensitiveApprovalTitle": "Confirm sensitive read?",
   "mcpShareLinkApprovalWarning": "If approved, the public share link and extraction code for this item will be handed to the requesting MCP client.",
   "mcpDownloadLinkApprovalWarning": "If approved, a temporary direct download link for this file will be handed to the requesting MCP client. The link is short-lived and can download the file directly; LanCloud will not store it.",
   "mcpSensitiveShareLinkAction": "Read share link",
   "mcpSensitiveDownloadLinkAction": "Resolve temporary download link",
-  "mcpPlanApprovalTitle": "Confirm drive write request?",
+  "mcpPlanApprovalTitle": "Confirm the following MCP actions?",
   "mcpPlanApprovalAccount": "Account: {account}",
   "mcpPlanApprovalWarning": "The following write operations will be applied in order. Check the account, item names, and destinations",
   "mcpPlanApprove": "Apply changes",

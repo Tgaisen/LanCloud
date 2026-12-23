@@ -3345,7 +3345,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpWriteOperationUpdateFolderPassword => '修改文件夹提取码';
 
   @override
-  String get mcpShareLinkAccess => '读取网盘分享链接';
+  String get mcpShareLinkAccess => '获取网盘分享链接';
 
   @override
   String get mcpDownloadLinkAccess => '获取文件下载直链';
@@ -3488,25 +3488,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpRetry => '重试启动';
 
   @override
-  String get mcpPlanNotificationTitle => 'MCP 写入请求待确认';
+  String get mcpNotificationTitle => 'MCP 操作待确认';
 
   @override
-  String mcpPlanNotificationBody(String account, int count) {
-    return '账号：$account · $count 项写入操作等待确认，请在 10 分钟内打开应用处理';
+  String mcpPlanNotificationBody(int count) {
+    return '$count 项写入操作等待确认，请在 10 分钟内打开应用处理';
   }
 
   @override
-  String get mcpSensitiveNotificationTitle => 'MCP 敏感操作待确认';
+  String get mcpShareLinkNotificationBody => '请求读取分享链接，请在 10 分钟内打开应用处理';
 
   @override
-  String mcpShareLinkNotificationBody(String account) {
-    return '账号：$account · 请求读取分享链接，请在 10 分钟内打开应用处理';
-  }
-
-  @override
-  String mcpDownloadLinkNotificationBody(String account) {
-    return '账号：$account · 请求解析临时下载直链，请在 10 分钟内打开应用处理';
-  }
+  String get mcpDownloadLinkNotificationBody => '请求解析临时下载直链，请在 10 分钟内打开应用处理';
 
   @override
   String get mcpSensitiveApprovalTitle => '确认敏感读取？';
@@ -3526,7 +3519,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpSensitiveDownloadLinkAction => '解析临时下载直链';
 
   @override
-  String get mcpPlanApprovalTitle => '确认网盘写入请求？';
+  String get mcpPlanApprovalTitle => '确认 MCP 执行以下操作？';
 
   @override
   String mcpPlanApprovalAccount(String account) {

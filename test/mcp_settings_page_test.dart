@@ -146,7 +146,7 @@ void main() {
     );
     expect(allowLanTile.value, isFalse);
     expect(allowLanTile.onChanged, isNotNull);
-    for (final title in ['网盘写入操作', '读取网盘分享链接', '获取文件下载直链']) {
+    for (final title in ['网盘写入操作', '获取网盘分享链接', '获取文件下载直链']) {
       final tile = tester.widget<ListTile>(
         find.widgetWithText(ListTile, title),
       );
@@ -308,7 +308,7 @@ void main() {
     allowedWritesTile = tester.widget<ListTile>(allowedWritesFinder);
     expect((allowedWritesTile.subtitle! as Text).data, '7 个操作');
 
-    await chooseAccessMode('读取网盘分享链接', '每次使用询问');
+    await chooseAccessMode('获取网盘分享链接', '每次使用询问');
     expect(controller.shareLinkMode, McpAccessMode.askEveryTime);
     await chooseAccessMode('获取文件下载直链', '允许');
     expect(controller.downloadLinkMode, McpAccessMode.allowed);
@@ -362,7 +362,7 @@ void main() {
           .onChanged,
       isNull,
     );
-    for (final title in ['网盘写入操作', '读取网盘分享链接', '获取文件下载直链']) {
+    for (final title in ['网盘写入操作', '获取网盘分享链接', '获取文件下载直链']) {
       final tile = tester.widget<ListTile>(
         find.widgetWithText(ListTile, title),
       );
@@ -464,7 +464,7 @@ void main() {
           .onChanged,
       isNotNull,
     );
-    for (final title in ['网盘写入操作', '读取网盘分享链接', '获取文件下载直链']) {
+    for (final title in ['网盘写入操作', '获取网盘分享链接', '获取文件下载直链']) {
       final tile = tester.widget<ListTile>(
         find.widgetWithText(ListTile, title),
       );

@@ -3498,7 +3498,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Update folder extraction code';
 
   @override
-  String get mcpShareLinkAccess => 'Read drive share links';
+  String get mcpShareLinkAccess => 'Get drive share links';
 
   @override
   String get mcpDownloadLinkAccess => 'Get direct download links';
@@ -3653,26 +3653,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mcpRetry => 'Retry startup';
 
   @override
-  String get mcpPlanNotificationTitle => 'MCP write request needs confirmation';
+  String get mcpNotificationTitle => 'MCP operation needs confirmation';
 
   @override
-  String mcpPlanNotificationBody(String account, int count) {
-    return 'Account: $account · Pending write operations: $count. Open the app to review within 10 minutes';
+  String mcpPlanNotificationBody(int count) {
+    return 'Pending write operations: $count. Open the app to review within 10 minutes';
   }
 
   @override
-  String get mcpSensitiveNotificationTitle =>
-      'MCP sensitive operation needs confirmation';
+  String get mcpShareLinkNotificationBody =>
+      'Share-link read requested. Open the app to review within 10 minutes';
 
   @override
-  String mcpShareLinkNotificationBody(String account) {
-    return 'Account: $account · Share-link read requested. Open the app to review within 10 minutes';
-  }
-
-  @override
-  String mcpDownloadLinkNotificationBody(String account) {
-    return 'Account: $account · Temporary download-link resolution requested. Open the app to review within 10 minutes';
-  }
+  String get mcpDownloadLinkNotificationBody =>
+      'Temporary download-link resolution requested. Open the app to review within 10 minutes';
 
   @override
   String get mcpSensitiveApprovalTitle => 'Confirm sensitive read?';
@@ -3693,7 +3687,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Resolve temporary download link';
 
   @override
-  String get mcpPlanApprovalTitle => 'Confirm drive write request?';
+  String get mcpPlanApprovalTitle => 'Confirm the following MCP actions?';
 
   @override
   String mcpPlanApprovalAccount(String account) {

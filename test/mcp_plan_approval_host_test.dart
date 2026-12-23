@@ -86,7 +86,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(attention.pendingPlans.single.id, rejected.id);
-    expect(find.text('确认网盘写入请求？'), findsOneWidget);
+    expect(find.text('确认 MCP 执行以下操作？'), findsOneWidget);
     final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
     expect(dialog.icon, isNull);
     expect(
