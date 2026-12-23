@@ -94,11 +94,13 @@ jobs:
         shell: bash
         env:
           CI_COMMIT: ${{ github.sha }}
+          FLUTTER_VERSION: 3.50.3
         run: |
           docker run --rm \
             --volume "$GITHUB_WORKSPACE:/workspace" \
             --workdir /workspace \
             --env CI_COMMIT \
+            --env FLUTTER_VERSION \
             fedora:43 \
             bash -lc '
               set -euo pipefail
@@ -127,12 +129,7 @@ jobs:
                 which \
                 xorg-x11-server-Xvfb
 
-              flutter_version="$(
-                sed -n "/^environment:/,/^[^ ]/s/^  flutter:[[:space:]]*//p" \
-                  pubspec.yaml | head -n 1 | tr -d "\r"
-              )"
-              test -n "$flutter_version"
-              git clone --depth 1 --branch "$flutter_version" \
+              git clone --depth 1 --branch "$FLUTTER_VERSION" \
                 https://github.com/flutter/flutter.git /opt/flutter
               git config --global --add safe.directory /opt/flutter
               git config --global --add safe.directory /workspace
