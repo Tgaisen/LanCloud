@@ -91,6 +91,7 @@ final class LanzouMcpDriveGateway implements McpDriveGateway {
         url,
         pwd: password,
         withDescription: true,
+        enforcePublicNetwork: true,
       );
       return switch (resolved) {
         ResolvedLanzouFolderShare(:final folder) => McpPublicShareInfo(

@@ -6,10 +6,17 @@ import 'package:dio/dio.dart';
 import '../upload_policy.dart';
 import 'acw_sc_v2.dart';
 import 'models.dart';
+import 'public_share_url.dart';
+import 'share_page_probe.dart';
 
 const kUserAgent =
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
     '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+
+/// 旧版目录页在桌面 UA 下可能只返回风控空页，需用移动 UA 才能看到目录脚本。
+const _kShareProbeMobileUserAgent =
+    'Mozilla/5.0 (Linux; Android 10; Pixel 4) AppleWebKit/537.36 '
+    '(KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36';
 
 enum LanzouErrorCode {
   passwordRequired,
@@ -230,13 +237,17 @@ class LanzouClient {
     }
   }
 
-  Options _options({bool followRedirects = true, String? referer}) => Options(
+  Options _options({
+    bool followRedirects = true,
+    String? referer,
+    String? userAgent,
+  }) => Options(
     responseType: ResponseType.plain,
     contentType: 'application/x-www-form-urlencoded',
     receiveTimeout: const Duration(seconds: 25),
     followRedirects: followRedirects,
     validateStatus: (s) => s != null && s < 500,
-    headers: referer == null ? null : {'Referer': referer},
+    headers: {'Referer': ?referer, 'User-Agent': ?userAgent},
   );
 
   void _throwIfCancelled(CancelToken? cancelToken) {
@@ -1149,26 +1160,122 @@ class LanzouClient {
     String url, {
     String? referer,
     CancelToken? cancelToken,
+  }) async => (await fetchSharePageDocument(
+    url,
+    referer: referer,
+    cancelToken: cancelToken,
+  )).html;
+
+  /// 读取分享页并保留跳转后的最终地址。
+  ///
+  /// 重定向由这里逐跳处理：每一跳都重新做公网地址检查并按该跳主机保存 Cookie，
+  /// 避免短链跳到蓝奏后仍把风控 Cookie、Referer 或目录接口发回短链主机。
+  Future<SharePageDocument> fetchSharePageDocument(
+    String url, {
+    String? referer,
+    String? userAgent,
+    bool enforcePublicNetwork = false,
+    CancelToken? cancelToken,
   }) async {
-    var resp = await dio.get<String>(
-      url,
-      options: _options(referer: referer ?? url),
-      cancelToken: cancelToken,
+    var current = await _ensureShareRequestUrl(
+      _normalizeUrl(url),
+      enforcePublicNetwork: enforcePublicNetwork,
     );
-    var html = resp.data ?? '';
-    if (html.contains('acw_sc__v2')) {
-      final token = calcAcwScV2(html);
-      if (token.isNotEmpty) {
-        _jar.putIfAbsent(Uri.parse(url).host, () => {})['acw_sc__v2'] = token;
-        resp = await dio.get<String>(
-          url,
-          options: _options(referer: referer ?? url),
-          cancelToken: cancelToken,
+    var currentReferer = referer ?? current.toString();
+    var redirects = 0;
+    var challenges = 0;
+    for (var attempt = 0; attempt < 12; attempt++) {
+      _throwIfCancelled(cancelToken);
+      final resp = await dio.get<String>(
+        current.toString(),
+        options: _options(
+          followRedirects: false,
+          referer: currentReferer,
+          userAgent: userAgent,
+        ),
+        cancelToken: cancelToken,
+      );
+      final status = resp.statusCode ?? 0;
+      final location = resp.headers.value('location');
+      if (status >= 300 && status < 400 && location != null) {
+        redirects += 1;
+        if (redirects > 8) {
+          throw const LanzouException(
+            '分享链接重定向次数过多',
+            code: LanzouErrorCode.resolveShareFailed,
+          );
+        }
+        final next = current.resolve(location);
+        current = await _ensureShareRequestUrl(
+          next.toString(),
+          enforcePublicNetwork: enforcePublicNetwork,
         );
-        html = resp.data ?? '';
+        currentReferer = resp.requestOptions.uri.toString();
+        continue;
       }
+
+      final html = resp.data ?? '';
+      if (html.contains('acw_sc__v2') && challenges < 1) {
+        final token = calcAcwScV2(html);
+        if (token.isNotEmpty) {
+          challenges += 1;
+          _jar.putIfAbsent(current.host, () => {})['acw_sc__v2'] = token;
+          currentReferer = resp.requestOptions.uri.toString();
+          continue;
+        }
+      }
+      return SharePageDocument(uri: current, html: html);
     }
-    return html;
+    throw const LanzouException(
+      '分享链接重定向或验证次数过多',
+      code: LanzouErrorCode.resolveShareFailed,
+    );
+  }
+
+  /// 分享相关的所有出站请求都先检查目标，页面里嵌入的 iframe、接口和跳转也不能
+  /// 把本机或局域网地址带进 MCP 的公开解析流程。
+  Future<Uri> _ensureShareRequestUrl(
+    String raw, {
+    bool enforcePublicNetwork = false,
+  }) async {
+    final uri = Uri.tryParse(raw.trim());
+    if (uri == null ||
+        (uri.scheme != 'http' && uri.scheme != 'https') ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty) {
+      throw const LanzouException(
+        '分享链接格式无效',
+        code: LanzouErrorCode.resolveShareFailed,
+      );
+    }
+    final host = uri.host.toLowerCase();
+    final trustedLanzouHost =
+        isOfficialLanzouShareHost(host) ||
+        host == 'woozooo.com' ||
+        host.endsWith('.woozooo.com');
+    if (!trustedLanzouHost && !isPlausiblePublicShareHost(host)) {
+      throw const LanzouException(
+        '自定义分享链接必须使用公网主机名',
+        code: LanzouErrorCode.resolveShareFailed,
+      );
+    }
+    if (!trustedLanzouHost && uri.hasPort) {
+      throw const LanzouException(
+        '自定义分享链接不支持非常规端口',
+        code: LanzouErrorCode.resolveShareFailed,
+      );
+    }
+    if (!enforcePublicNetwork || trustedLanzouHost) return uri;
+    try {
+      await ensurePublicShareHost(host);
+    } on Object catch (error) {
+      throw LanzouException(
+        '分享链接必须指向公网地址',
+        code: LanzouErrorCode.resolveShareFailed,
+        detail: '$error',
+      );
+    }
+    return uri;
   }
 
   String _absoluteUrl(String base, String scheme, String path) {
@@ -1195,19 +1302,29 @@ class LanzouClient {
     String dom,
     String path,
     String referer, {
+    bool enforcePublicNetwork = false,
     CancelToken? cancelToken,
   }) async {
     final target = path.startsWith('http')
         ? path
         : '$dom/file/${path.replaceAll(RegExp(r'^/+'), '')}';
     if (!target.startsWith('http')) return null;
-    final head = await dio.get<String>(
+    final targetUri = await _ensureShareRequestUrl(
       target,
+      enforcePublicNetwork: enforcePublicNetwork,
+    );
+    final head = await dio.get<String>(
+      targetUri.toString(),
       options: _options(followRedirects: false, referer: referer),
       cancelToken: cancelToken,
     );
     final location = head.headers.value('location');
-    return (location != null && location.isNotEmpty) ? location : null;
+    if (location == null || location.isEmpty) return null;
+    final resolved = await _ensureShareRequestUrl(
+      targetUri.resolve(location).toString(),
+      enforcePublicNetwork: enforcePublicNetwork,
+    );
+    return resolved.toString();
   }
 
   /// 新版流程：iframe 页面里的参数通过 ajaxfile.php 换取直链。
@@ -1216,6 +1333,7 @@ class LanzouClient {
     String pageUrl,
     String referer,
     String pwd, {
+    bool enforcePublicNetwork = false,
     CancelToken? cancelToken,
   }) async {
     final endpointRaw =
@@ -1230,6 +1348,10 @@ class LanzouClient {
       '${pageUri.scheme}://${pageUri.host}',
       pageUri.scheme,
       endpointRaw,
+    );
+    final endpointUri = await _ensureShareRequestUrl(
+      endpoint,
+      enforcePublicNetwork: enforcePublicNetwork,
     );
 
     final block =
@@ -1258,7 +1380,7 @@ class LanzouClient {
     for (final kd in kdCandidates) {
       _throwIfCancelled(cancelToken);
       final resp = await dio.post<String>(
-        endpoint,
+        endpointUri.toString(),
         data: <String, dynamic>{
           'action': 'downprocess',
           'websignkey': fields['websignkey'] ?? '',
@@ -1280,7 +1402,11 @@ class LanzouClient {
           // 这个链接本身就是直链；先用 Range 请求过一次人机校验，
           // 把 acw_sc__v2 Cookie 存到该 CDN 域名下，下载时才能拿到文件本体。
           final directUrl = '$dom/file/$path';
-          await _primeDirectUrl(directUrl, cancelToken: cancelToken);
+          await _primeDirectUrl(
+            directUrl,
+            enforcePublicNetwork: enforcePublicNetwork,
+            cancelToken: cancelToken,
+          );
           return directUrl;
         }
         if (dom.isNotEmpty && path.isNotEmpty) {
@@ -1288,6 +1414,7 @@ class LanzouClient {
             dom,
             path,
             pageUrl,
+            enforcePublicNetwork: enforcePublicNetwork,
             cancelToken: cancelToken,
           );
         }
@@ -1299,11 +1426,18 @@ class LanzouClient {
   }
 
   /// 轻量访问一次直链，必要时解出 acw_sc__v2 并记住 Cookie。
-  Future<void> _primeDirectUrl(String url, {CancelToken? cancelToken}) async {
+  Future<void> _primeDirectUrl(
+    String url, {
+    bool enforcePublicNetwork = false,
+    CancelToken? cancelToken,
+  }) async {
+    final target = await _ensureShareRequestUrl(
+      url,
+      enforcePublicNetwork: enforcePublicNetwork,
+    );
     try {
-      final uri = Uri.parse(url);
       final resp = await dio.get<String>(
-        url,
+        target.toString(),
         options: Options(
           responseType: ResponseType.plain,
           validateStatus: (s) => s != null && s < 500,
@@ -1316,7 +1450,7 @@ class LanzouClient {
       if (body.contains('acw_sc__v2')) {
         final token = calcAcwScV2(body);
         if (token.isNotEmpty) {
-          _jar.putIfAbsent(uri.host, () => {})['acw_sc__v2'] = token;
+          _jar.putIfAbsent(target.host, () => {})['acw_sc__v2'] = token;
         }
       }
     } on DioException catch (error) {
@@ -1431,15 +1565,39 @@ class LanzouClient {
     bool withDescription = false,
     CancelToken? cancelToken,
   }) async {
+    final document = await fetchSharePageDocument(
+      url,
+      cancelToken: cancelToken,
+    );
+    return _resolveFileShareFromDocument(
+      url,
+      pwd,
+      document,
+      withDescription: withDescription,
+      cancelToken: cancelToken,
+    );
+  }
+
+  Future<DirectFile> _resolveFileShareFromDocument(
+    String url,
+    String pwd,
+    SharePageDocument document, {
+    bool withDescription = false,
+    bool enforcePublicNetwork = false,
+    CancelToken? cancelToken,
+  }) async {
     final page = await _loadFileSharePageOn(
       url,
       pwd,
       withDescription: withDescription,
       requirePassword: true,
+      prefetched: document,
+      enforcePublicNetwork: enforcePublicNetwork,
       cancelToken: cancelToken,
     );
     final uri = page.uri;
     final base = page.base;
+    final pageUrl = uri.toString();
     final html = page.html;
     final needPwd = page.needPwd;
     final name = page.name;
@@ -1455,8 +1613,9 @@ class LanzouClient {
       final direct = await _resolveViaAjaxFile(
         iframeHtml,
         iframeUrl,
-        url,
+        pageUrl,
         pwd,
+        enforcePublicNetwork: enforcePublicNetwork,
         cancelToken: cancelToken,
       );
       if (direct != null) {
@@ -1475,10 +1634,11 @@ class LanzouClient {
     if (needPwd) {
       final passwordDirect = await _resolvePasswordShare(
         html,
-        url,
+        pageUrl,
         uri,
         base,
         pwd,
+        enforcePublicNetwork: enforcePublicNetwork,
         cancelToken: cancelToken,
       );
       if (passwordDirect != null) {
@@ -1528,7 +1688,7 @@ class LanzouClient {
         'ves': 1,
         if (needPwd) 'p': pwd,
       },
-      options: _options(referer: iframeUrl ?? url),
+      options: _options(referer: iframeUrl ?? pageUrl),
       cancelToken: cancelToken,
     );
     final link = _asMap(linkResp.data);
@@ -1546,11 +1706,15 @@ class LanzouClient {
     final dom = '${link['dom'] ?? ''}';
     final path = '${link['url'] ?? ''}';
     final direct = path.startsWith('http')
-        ? path
+        ? (await _ensureShareRequestUrl(
+            path,
+            enforcePublicNetwork: enforcePublicNetwork,
+          )).toString()
         : await _followDownloadRedirect(
             dom,
             path,
-            url,
+            pageUrl,
+            enforcePublicNetwork: enforcePublicNetwork,
             cancelToken: cancelToken,
           );
     if (direct == null || direct.isEmpty) {
@@ -1578,11 +1742,21 @@ class LanzouClient {
     String pwd, {
     required bool withDescription,
     required bool requirePassword,
+    SharePageDocument? prefetched,
+    bool enforcePublicNetwork = false,
     CancelToken? cancelToken,
   }) async {
-    final uri = Uri.parse(url);
-    final base = '${uri.scheme}://${uri.host}';
-    final html = await fetchSharePage(url, cancelToken: cancelToken);
+    final document =
+        prefetched ??
+        await fetchSharePageDocument(
+          url,
+          enforcePublicNetwork: enforcePublicNetwork,
+          cancelToken: cancelToken,
+        );
+    final uri = document.uri;
+    final base = uri.origin;
+    final pageUrl = uri.toString();
+    final html = document.html;
     if (html.contains('文件不存') || html.contains('文件取消')) {
       throw const LanzouException(
         '文件不存在或已取消分享',
@@ -1623,7 +1797,12 @@ class LanzouClient {
     String? iframeHtml;
     if (iframeRaw != null && (!needPwd || pwd.isNotEmpty)) {
       iframeUrl = _absoluteUrl(base, uri.scheme, iframeRaw);
-      iframeHtml = await fetchSharePage(iframeUrl, cancelToken: cancelToken);
+      iframeHtml = (await fetchSharePageDocument(
+        iframeUrl,
+        referer: pageUrl,
+        enforcePublicNetwork: enforcePublicNetwork,
+        cancelToken: cancelToken,
+      )).html;
       legacyHtml = iframeHtml;
       final frameTitle = _match(iframeHtml, [r'<title>(.+?)</title>']);
       if (frameTitle != null && frameTitle.trim().isNotEmpty) {
@@ -1649,7 +1828,8 @@ class LanzouClient {
         html,
         base,
         uri.scheme,
-        url,
+        pageUrl,
+        enforcePublicNetwork: enforcePublicNetwork,
         cancelToken: cancelToken,
       );
       if (tpDesc != null && tpDesc.isNotEmpty) desc = tpDesc;
@@ -1682,6 +1862,7 @@ class LanzouClient {
     String base,
     String scheme,
     String pageUrl, {
+    bool enforcePublicNetwork = false,
     CancelToken? cancelToken,
   }) async {
     final raw = RegExp(r"link\.href\s*=\s*'([^']+)'")
@@ -1690,11 +1871,12 @@ class LanzouClient {
     if (raw == null || raw.isEmpty) return null;
     final tpUrl = _absoluteUrl(base, scheme, raw);
     try {
-      final html = await fetchSharePage(
+      final html = (await fetchSharePageDocument(
         tpUrl,
         referer: pageUrl,
+        enforcePublicNetwork: enforcePublicNetwork,
         cancelToken: cancelToken,
-      );
+      )).html;
       return tpDescriptionFromHtml(html);
     } on DioException catch (error) {
       if (error.type == DioExceptionType.cancel) rethrow;
@@ -1712,6 +1894,7 @@ class LanzouClient {
     Uri uri,
     String base,
     String pwd, {
+    bool enforcePublicNetwork = false,
     CancelToken? cancelToken,
   }) async {
     final signCandidates = RegExp(r"var\s+isngis\s*=\s*'([^']*)'")
@@ -1733,8 +1916,12 @@ class LanzouClient {
         RegExp(r"var\s+lanosso\s*=\s*'([^']*)'").firstMatch(html)?.group(1) ??
         '';
     final endpoint = _absoluteUrl(base, uri.scheme, endpointRaw);
-    final resp = await dio.post<String>(
+    final endpointUri = await _ensureShareRequestUrl(
       endpoint,
+      enforcePublicNetwork: enforcePublicNetwork,
+    );
+    final resp = await dio.post<String>(
+      endpointUri.toString(),
       data: <String, dynamic>{
         'action': 'downprocess',
         'sign': signCandidates.last,
@@ -1761,10 +1948,20 @@ class LanzouClient {
         ? '$pathRaw$lanosso'
         : pathRaw;
     final name = '${map['inf'] ?? ''}'.replaceAll('*', '_');
-    if (path.startsWith('http')) return DirectFile(name: name, url: path);
+    if (path.startsWith('http')) {
+      final direct = await _ensureShareRequestUrl(
+        path,
+        enforcePublicNetwork: enforcePublicNetwork,
+      );
+      return DirectFile(name: name, url: direct.toString());
+    }
     if (path.startsWith('?') && dom.isNotEmpty) {
       final directUrl = '$dom/file/$path';
-      await _primeDirectUrl(directUrl, cancelToken: cancelToken);
+      await _primeDirectUrl(
+        directUrl,
+        enforcePublicNetwork: enforcePublicNetwork,
+        cancelToken: cancelToken,
+      );
       return DirectFile(name: name, url: directUrl);
     }
     if (dom.isNotEmpty && path.isNotEmpty) {
@@ -1772,14 +1969,141 @@ class LanzouClient {
         dom,
         path,
         url,
+        enforcePublicNetwork: enforcePublicNetwork,
         cancelToken: cancelToken,
       );
       if (direct != null && direct.isNotEmpty) {
         return DirectFile(name: name, url: direct);
       }
-      return DirectFile(name: name, url: '$dom/file/$path');
+      final directUrl = await _ensureShareRequestUrl(
+        '$dom/file/$path',
+        enforcePublicNetwork: enforcePublicNetwork,
+      );
+      return DirectFile(name: name, url: directUrl.toString());
     }
     return null;
+  }
+
+  /// “打开链接”和 MCP 共用的公开分享解析。
+  ///
+  /// 先读页面，再按页面内容分发到文件或文件夹解析；短链、自定义域名不参与
+  /// 类型猜测。普通文件仍以桌面模板解析，目录若在桌面 UA 下只返回风控空页，
+  /// 会自动用移动 UA 再读一次确认。
+  Future<LanzouShareResolution> resolvePublicShareLink(
+    String shareUrl, {
+    String pwd = '',
+    bool withDescription = false,
+    bool enforcePublicNetwork = false,
+    CancelToken? cancelToken,
+  }) async {
+    Object? lastFetchError;
+    _SharePageProbe? uncertain;
+    final candidates = _shareUrlCandidates(shareUrl);
+    for (var index = 0; index < candidates.length; index++) {
+      _throwIfCancelled(cancelToken);
+      final _SharePageProbe probe;
+      try {
+        probe = await _probeShareDocument(
+          candidates[index],
+          enforcePublicNetwork: enforcePublicNetwork,
+          cancelToken: cancelToken,
+        );
+      } on LanzouException {
+        rethrow;
+      } catch (error) {
+        _throwIfCancelled(cancelToken);
+        lastFetchError = error;
+        continue;
+      }
+
+      if (probe.kind == LanzouSharePageKind.folder) {
+        final folder = await _resolveFolderShareFromDocument(
+          shareUrl,
+          probe.document,
+          pwd,
+          enforcePublicNetwork: enforcePublicNetwork,
+          cancelToken: cancelToken,
+        );
+        return ResolvedLanzouFolderShare(folder);
+      }
+      if (probe.kind == LanzouSharePageKind.file) {
+        final file = await _resolveFileShareFromDocument(
+          shareUrl,
+          pwd,
+          probe.document,
+          withDescription: withDescription,
+          enforcePublicNetwork: enforcePublicNetwork,
+          cancelToken: cancelToken,
+        );
+        return ResolvedLanzouFileShare(file);
+      }
+      if (!probe.hasLanzouEvidence) {
+        throw const LanzouException(
+          '跳转后的页面不是蓝奏云分享页',
+          code: LanzouErrorCode.sharePageParseFailed,
+        );
+      }
+      uncertain ??= probe;
+      // 个性域名偶尔只返回风控提示而镜像主机仍正常，继续试同路径的官方镜像；
+      // 但任意公网网页不能仅凭“没识别出来”就进入文件解析。
+    }
+    final fallback = uncertain;
+    if (fallback != null) {
+      final file = await _resolveFileShareFromDocument(
+        shareUrl,
+        pwd,
+        fallback.document,
+        withDescription: withDescription,
+        enforcePublicNetwork: enforcePublicNetwork,
+        cancelToken: cancelToken,
+      );
+      return ResolvedLanzouFileShare(file);
+    }
+    throw lastFetchError is LanzouException
+        ? lastFetchError
+        : LanzouException(
+            '解析分享失败：$lastFetchError',
+            code: LanzouErrorCode.resolveShareFailed,
+            detail: '$lastFetchError',
+          );
+  }
+
+  Future<_SharePageProbe> _probeShareDocument(
+    String url, {
+    bool enforcePublicNetwork = false,
+    CancelToken? cancelToken,
+  }) async {
+    final desktop = await fetchSharePageDocument(
+      url,
+      enforcePublicNetwork: enforcePublicNetwork,
+      cancelToken: cancelToken,
+    );
+    final desktopKind = classifyLanzouSharePage(desktop.html);
+    if (desktopKind != LanzouSharePageKind.unknown) {
+      return _SharePageProbe(kind: desktopKind, document: desktop);
+    }
+    final mobile = await fetchSharePageDocument(
+      desktop.uri.toString(),
+      userAgent: _kShareProbeMobileUserAgent,
+      enforcePublicNetwork: enforcePublicNetwork,
+      cancelToken: cancelToken,
+    );
+    final mobileKind = classifyLanzouSharePage(mobile.html);
+    if (mobileKind == LanzouSharePageKind.folder) {
+      return _SharePageProbe(kind: mobileKind, document: mobile);
+    }
+    if (mobileKind == LanzouSharePageKind.file) {
+      return _SharePageProbe(kind: mobileKind, document: desktop);
+    }
+    final hasEvidence =
+        isOfficialLanzouShareHost(desktop.uri.host) ||
+        looksLikeLanzouSharePage(desktop.html) ||
+        looksLikeLanzouSharePage(mobile.html);
+    return _SharePageProbe(
+      kind: LanzouSharePageKind.unknown,
+      document: desktop.html.isNotEmpty ? desktop : mobile,
+      hasLanzouEvidence: hasEvidence,
+    );
   }
 
   Future<FolderShareDetail> resolveFolderShare(
@@ -1787,25 +2111,61 @@ class LanzouClient {
     String pwd = '',
     CancelToken? cancelToken,
   }) async {
-    final url = _normalizeUrl(shareUrl);
-    final uri = Uri.parse(url);
-    final base = '${uri.scheme}://${uri.host}';
-    final html = await fetchSharePage(url, cancelToken: cancelToken);
-    if (html.contains('文件不存') || html.contains('文件取消')) {
+    var document = await fetchSharePageDocument(
+      _normalizeUrl(shareUrl),
+      cancelToken: cancelToken,
+    );
+    if (classifyLanzouSharePage(document.html) != LanzouSharePageKind.folder) {
+      final mobile = await fetchSharePageDocument(
+        document.uri.toString(),
+        userAgent: _kShareProbeMobileUserAgent,
+        cancelToken: cancelToken,
+      );
+      if (classifyLanzouSharePage(mobile.html) == LanzouSharePageKind.folder) {
+        document = mobile;
+      }
+    }
+    return _resolveFolderShareFromDocument(
+      shareUrl,
+      document,
+      pwd,
+      cancelToken: cancelToken,
+    );
+  }
+
+  Future<FolderShareDetail> _resolveFolderShareFromDocument(
+    String shareUrl,
+    SharePageDocument document,
+    String pwd, {
+    bool enforcePublicNetwork = false,
+    CancelToken? cancelToken,
+  }) async {
+    final uri = document.uri;
+    final base = uri.origin;
+    final pageUrl = uri.toString();
+    final html = document.html;
+    if (html.contains('文件不存') ||
+        html.contains('文件取消') ||
+        html.contains('文件夹不存在')) {
       throw const LanzouException(
         '文件夹不存在或已取消分享',
         code: LanzouErrorCode.folderShareUnavailable,
       );
     }
+    final lowerHtml = html.toLowerCase();
     final needPwd =
-        html.contains('id="pwdload"') || html.contains('id="passwddiv"');
+        lowerHtml.contains('id="pwdload"') ||
+        lowerHtml.contains("id='pwdload'") ||
+        lowerHtml.contains('down_p') ||
+        html.contains('请输入密码');
     if (needPwd && pwd.isEmpty) throw const NeedPasswordException();
-    final lx = _match(html, [r"'lx':'?(\d)'?,"]);
+    final lx = _match(html, [r"'lx'\s*:\s*'?(\d)'?,"]);
     final t = _match(html, [r"var [0-9a-z_]{6} = '(\d{10})';"]);
     final k = _match(html, [r"var [0-9a-z_]{6} = '([0-9a-z]{15,})';"]);
     final fid = _match(html, [
-      r"'fid':'?(\d+)'?,",
+      r"'fid'\s*:\s*'?(\d+)'?,",
       r'filemoreajax\.php\?file=(\d+)',
+      r'ajaxfolder\.php\?file=(\d+)',
     ]);
     final uid = _match(html, [r"'uid'\s*:\s*'(\d+)'"]);
     final puid = _match(html, [r"'puid'\s*:\s*'([^']+)'"]);
@@ -1829,9 +2189,21 @@ class LanzouClient {
         ]) ??
         '';
     final sharer = shareSharerFromHtml(html);
+    final endpoint = _folderEndpointFromHtml(html, uri, fid);
+    final fallbackEndpoints = <String>[
+      for (final origin in const [
+        'https://www.lanzoux.com',
+        'https://www.lanzouw.com',
+        'https://www.lanzoui.com',
+        'https://www.lanzoue.com',
+        'https://www.lanzouf.com',
+        'https://w1.lanzn.com',
+      ])
+        '$origin/filemoreajax.php?file=$fid',
+    ]..removeWhere((candidate) => candidate == endpoint);
     final paging = ShareFolderPaging(
       base: base,
-      referer: url,
+      referer: pageUrl,
       fid: fid,
       lx: lx,
       t: t,
@@ -1839,6 +2211,9 @@ class LanzouClient {
       uid: uid,
       puid: puid,
       pwd: pwd,
+      endpoint: endpoint,
+      fallbackEndpoints: fallbackEndpoints,
+      enforcePublicNetwork: enforcePublicNetwork,
     );
     // 只取第一页：文件夹里文件很多时不再等全部加载完才进浏览页，
     // 后续分页由浏览页按「自动加载全部目录内容」设置与滚动位置继续拉取。
@@ -1872,6 +2247,43 @@ class LanzouClient {
     );
   }
 
+  String _folderEndpointFromHtml(String html, Uri pageUri, String fid) {
+    final normalized = html.replaceAll(r'\/', '/');
+    final absolute = RegExp(
+      r'''https?://[^'"\s<>]+/(?:ajaxfolder|filemoreajax)\.php(?:\?[^'"\s<>]*)?''',
+    ).firstMatch(normalized)?.group(0);
+    if (absolute != null) {
+      final uri = Uri.tryParse(absolute);
+      if (uri != null && uri.host.isNotEmpty) {
+        return uri.queryParameters.containsKey('file')
+            ? uri.toString()
+            : uri
+                  .replace(
+                    queryParameters: {...uri.queryParameters, 'file': fid},
+                  )
+                  .toString();
+      }
+    }
+    final relative = RegExp(
+      r'''(?:^|['"])(/(?:ajaxfolder|filemoreajax)\.php(?:\?[^'"\s<>]*)?)''',
+    ).firstMatch(normalized)?.group(1);
+    if (relative != null) {
+      final uri = pageUri.resolve(relative);
+      return uri.queryParameters.containsKey('file')
+          ? uri.toString()
+          : uri
+                .replace(queryParameters: {...uri.queryParameters, 'file': fid})
+                .toString();
+    }
+    return pageUri
+        .replace(
+          path: '/filemoreajax.php',
+          queryParameters: {'file': fid},
+          fragment: '',
+        )
+        .toString();
+  }
+
   /// 拉取分享文件夹的某一页文件（与网盘页一致：滑到底再加载下一页）。
   /// 返回该页文件与是否可能还有下一页；zt=2 表示已到底。
   ///
@@ -1884,7 +2296,14 @@ class LanzouClient {
     CancelToken? cancelToken,
   }) async {
     const maxAttempts = 4;
-    final url = '${paging.base}/filemoreajax.php?file=${paging.fid}';
+    final endpoints = <String>[];
+    for (final candidate in [
+      if (paging.endpoint != null) paging.endpoint!,
+      '${paging.base}/filemoreajax.php?file=${paging.fid}',
+      ...paging.fallbackEndpoints,
+    ]) {
+      if (!endpoints.contains(candidate)) endpoints.add(candidate);
+    }
 
     void throwIfCancelled() {
       final token = cancelToken;
@@ -1898,36 +2317,66 @@ class LanzouClient {
     for (var attempt = 1; attempt <= maxAttempts; attempt++) {
       throwIfCancelled();
       final lastAttempt = attempt == maxAttempts;
-      final Map<String, dynamic> map;
-      try {
-        final resp = await dio.post<String>(
-          url,
-          data: <String, dynamic>{
-            'lx': paging.lx,
-            'fid': paging.fid,
-            'uid': ?paging.uid,
-            'puid': ?paging.puid,
-            'pg': page,
-            'rep': '$rep',
-            't': paging.t,
-            'k': paging.k,
-            'up': 1,
-            if (paging.pwd.isNotEmpty) 'pwd': paging.pwd,
-          },
-          options: _options(referer: paging.referer),
-          cancelToken: cancelToken,
-        );
-        map = _asMap(resp.data);
-      } catch (e) {
-        if (cancelToken?.isCancelled ?? false) rethrow;
+      Map<String, dynamic>? map;
+      String? usedEndpoint;
+      Object? lastRequestError;
+      for (final endpoint in endpoints) {
+        throwIfCancelled();
+        try {
+          final target = await _ensureShareRequestUrl(
+            endpoint,
+            enforcePublicNetwork: paging.enforcePublicNetwork,
+          );
+          final resp = await dio.post<String>(
+            target.toString(),
+            data: <String, dynamic>{
+              'lx': paging.lx,
+              'fid': paging.fid,
+              'uid': ?paging.uid,
+              'puid': ?paging.puid,
+              'pg': page,
+              'rep': '$rep',
+              't': paging.t,
+              'k': paging.k,
+              'up': 1,
+              if (paging.pwd.isNotEmpty) 'pwd': paging.pwd,
+            },
+            options: _options(referer: paging.referer),
+            cancelToken: cancelToken,
+          );
+          map = _asMap(resp.data);
+          final info = '${map['info'] ?? ''}';
+          if ('${map['zt']}' != '1' &&
+              info.contains('超时') &&
+              endpoint != endpoints.last) {
+            lastRequestError = LanzouException(info);
+            map = null;
+            continue;
+          }
+          usedEndpoint = target.toString();
+          break;
+        } catch (error) {
+          if (cancelToken?.isCancelled ?? false) rethrow;
+          lastRequestError = error;
+        }
+      }
+      if (map == null) {
         // 空响应 / 挑战页这类解析失败同样是「一时拿不到」
-        if (lastAttempt) rethrow;
+        if (lastAttempt) {
+          final error = lastRequestError;
+          if (error != null) throw error;
+          throw const LanzouException(
+            '获取分享文件列表失败',
+            code: LanzouErrorCode.shareFileListFailed,
+          );
+        }
         await _waitForRequestSlot(
           Duration(milliseconds: 400 * attempt),
           cancelToken,
         );
         continue;
       }
+      if (usedEndpoint != null) paging.endpoint = usedEndpoint;
       final zt = '${map['zt']}';
       if (zt == '1') {
         final files = <ShareFileItem>[];
@@ -1967,7 +2416,11 @@ class LanzouClient {
         return (files: files, hasMore: returned >= _shareFilesPerPage);
       }
       if (zt == '2') return (files: const <ShareFileItem>[], hasMore: false);
-      if (zt == '3') throw const WrongPasswordException();
+      if (zt == '3') {
+        throw paging.pwd.isEmpty
+            ? const NeedPasswordException()
+            : const WrongPasswordException();
+      }
       final info = '${map['info'] ?? ''}';
       // 「请刷新，重试N」是服务端的重试指令，不是真错误
       final hint = RegExp(r'重试\s*(\d+)').firstMatch(info);
@@ -1987,6 +2440,19 @@ class LanzouClient {
       code: LanzouErrorCode.shareFileListFailed,
     );
   }
+}
+
+class _SharePageProbe {
+  _SharePageProbe({
+    required this.kind,
+    required this.document,
+    bool? hasLanzouEvidence,
+  }) : hasLanzouEvidence =
+           hasLanzouEvidence ?? looksLikeLanzouSharePage(document.html);
+
+  final LanzouSharePageKind kind;
+  final SharePageDocument document;
+  final bool hasLanzouEvidence;
 }
 
 class _FileSharePageContext {

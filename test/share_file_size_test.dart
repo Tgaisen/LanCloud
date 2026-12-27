@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/core/api/lanzou_client.dart';
+import 'package:lancloud/core/api/share_page_probe.dart';
 
 class _PageClient extends LanzouClient {
   _PageClient(this.html, {this.pages = const {}}) : super(uid: '0');
@@ -14,13 +15,15 @@ class _PageClient extends LanzouClient {
   final List<String> requests = [];
 
   @override
-  Future<String> fetchSharePage(
+  Future<SharePageDocument> fetchSharePageDocument(
     String url, {
     String? referer,
+    String? userAgent,
+    bool enforcePublicNetwork = false,
     CancelToken? cancelToken,
   }) async {
     requests.add(url);
-    return pages[url] ?? html;
+    return SharePageDocument(uri: Uri.parse(url), html: pages[url] ?? html);
   }
 }
 
@@ -31,9 +34,11 @@ class _GatedPageClient extends LanzouClient {
   CancelToken? activeCancelToken;
 
   @override
-  Future<String> fetchSharePage(
+  Future<SharePageDocument> fetchSharePageDocument(
     String url, {
     String? referer,
+    String? userAgent,
+    bool enforcePublicNetwork = false,
     CancelToken? cancelToken,
   }) async {
     activeCancelToken = cancelToken;
@@ -43,7 +48,7 @@ class _GatedPageClient extends LanzouClient {
       if (token != null) token.whenCancel.then<void>((_) {}),
     ]);
     if (token?.isCancelled ?? false) throw token!.cancelError!;
-    return '<html></html>';
+    return SharePageDocument(uri: Uri.parse(url), html: '<html></html>');
   }
 }
 
@@ -215,14 +220,14 @@ void main() {
           ..dio.httpClientAdapter = _JsonAdapter(
             jsonEncode({
               'zt': '1',
-              'dom': 'https://cdn.example',
-              'url': 'https://cdn.example/report.pdf',
+              'dom': 'https://93.184.216.34',
+              'url': 'https://93.184.216.34/report.pdf',
             }),
           );
 
     final file = await client.resolveFileShare('https://example.com/demo');
 
-    expect(file.url, 'https://cdn.example/report.pdf');
+    expect(file.url, 'https://93.184.216.34/report.pdf');
     expect(file.time, '6 天前');
   });
 }

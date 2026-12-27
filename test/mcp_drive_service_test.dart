@@ -174,7 +174,7 @@ void main() {
     expect(gateway.folderStatsRequests, hasLength(2));
   });
 
-  test('公开分享链接仅接受蓝奏云域名且规范化后不暴露直链', () async {
+  test('公开分享链接接受官方域名和公网自定义域名、短链且不暴露直链', () async {
     gateway.publicShare = const McpPublicShareInfo(
       kind: McpPublicShareKind.file,
       name: '示例.apk',
@@ -196,9 +196,23 @@ void main() {
       url: 'https://www.lanzoui.com/iabc',
       password: 'abcd',
     ));
+
+    await service.resolvePublicShare(
+      url: ' http://Share.Example.COM/path?x=1#fragment ',
+      password: ' 1234 ',
+    );
+    expect(gateway.publicShareRequests.last, (
+      url: 'https://share.example.com/path?x=1',
+      password: '1234',
+    ));
+
     for (final invalid in [
       'http://127.0.0.1/iabc',
-      'https://lanzoui.com.evil.example/iabc',
+      'http://localhost/iabc',
+      'https://192.168.1.10/iabc',
+      'https://169.254.169.254/latest/meta-data',
+      'https://[::1]/iabc',
+      'https://intranet/iabc',
       'https://user:pass@wwa.lanzoui.com/iabc',
       'https://wwa.lanzoui.com:8443/iabc',
       'https://wwa.lanzoui.com/',

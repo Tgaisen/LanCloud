@@ -18,6 +18,8 @@ final class _StubLanzouClient extends LanzouClient {
   Object? folderError;
   DirectFile? file;
   Object? fileError;
+  LanzouShareResolution? publicShare;
+  Object? publicShareError;
   ShareInfo? accountShareInfo;
   Object? shareInfoError;
   ({String size, int count, String name, String desc, String url})?
@@ -125,6 +127,22 @@ final class _StubLanzouClient extends LanzouClient {
   }
 
   @override
+  Future<LanzouShareResolution> resolvePublicShareLink(
+    String shareUrl, {
+    String pwd = '',
+    bool withDescription = false,
+    bool enforcePublicNetwork = false,
+    CancelToken? cancelToken,
+  }) async {
+    shareCalls.add(
+      'public:$shareUrl:$pwd:$withDescription:$enforcePublicNetwork',
+    );
+    final error = publicShareError;
+    if (error != null) throw error;
+    return publicShare!;
+  }
+
+  @override
   Future<FolderShareDetail> resolveFolderShare(
     String shareUrl, {
     String pwd = '',
@@ -180,35 +198,37 @@ void main() {
 
   test('公开文件夹分享只返回元信息并丢弃内部文件与子目录链接', () async {
     final publicClient = _StubLanzouClient()
-      ..folder = FolderShareDetail(
-        name: '公开资料',
-        desc: '共享说明',
-        sharer: '发布者',
-        files: [
-          ShareFileItem(
-            remoteId: 'remote-1',
-            name: '示例.zip',
-            time: '昨天',
-            size: '10 MB',
-            url: 'https://share-secret.invalid/file-1',
-          ),
-          ShareFileItem(
-            remoteId: '-1',
-            name: '已失效.apk',
-            time: '',
-            size: '',
-            url: '',
-            invalid: true,
-          ),
-        ],
-        folders: [
-          SubFolder(
-            name: '子目录',
-            desc: '目录说明',
-            url: 'https://share-secret.invalid/folder-1',
-          ),
-        ],
-        hasMore: true,
+      ..publicShare = ResolvedLanzouFolderShare(
+        FolderShareDetail(
+          name: '公开资料',
+          desc: '共享说明',
+          sharer: '发布者',
+          files: [
+            ShareFileItem(
+              remoteId: 'remote-1',
+              name: '示例.zip',
+              time: '昨天',
+              size: '10 MB',
+              url: 'https://share-secret.invalid/file-1',
+            ),
+            ShareFileItem(
+              remoteId: '-1',
+              name: '已失效.apk',
+              time: '',
+              size: '',
+              url: '',
+              invalid: true,
+            ),
+          ],
+          folders: [
+            SubFolder(
+              name: '子目录',
+              desc: '目录说明',
+              url: 'https://share-secret.invalid/folder-1',
+            ),
+          ],
+          hasMore: true,
+        ),
       );
     final store = AccountStore();
     final gateway = LanzouMcpDriveGateway(
@@ -231,23 +251,21 @@ void main() {
     expect(result.folders.single.description, '目录说明');
     expect(result.hasMore, isTrue);
     expect(publicClient.shareCalls, [
-      'folder:https://wwa.lanzoui.com/b0abcdefghij:1234',
+      'public:https://wwa.lanzoui.com/b0abcdefghij:1234:true:true',
     ]);
   });
 
-  test('文件分享直接解析成功时只请求文件解析并丢弃临时直链', () async {
+  test('文件分享统一解析成功时只返回元信息并丢弃临时直链', () async {
     final publicClient = _StubLanzouClient()
-      ..folderError = const LanzouException(
-        '分享页结构解析失败',
-        code: LanzouErrorCode.sharePageParseFailed,
-      )
-      ..file = DirectFile(
-        name: '应用.apk',
-        url: 'https://direct-secret.invalid/file',
-        size: '10 MB',
-        time: '今天',
-        desc: '新版说明',
-        sharer: '发布者',
+      ..publicShare = ResolvedLanzouFileShare(
+        DirectFile(
+          name: '应用.apk',
+          url: 'https://direct-secret.invalid/file',
+          size: '10 MB',
+          time: '今天',
+          desc: '新版说明',
+          sharer: '发布者',
+        ),
       );
     final gateway = LanzouMcpDriveGateway(
       accountStore: AccountStore(),
@@ -267,51 +285,39 @@ void main() {
     expect(result.sharer, '发布者');
     expect(result.files, isEmpty);
     expect(publicClient.shareCalls, [
-      'file:https://wwa.lanzoui.com/iabc:1234:true',
+      'public:https://wwa.lanzoui.com/iabc:1234:true:true',
     ]);
   });
 
   test('公开分享错误映射为稳定 MCP 错误码', () async {
-    final cases =
-        <({Object folderError, Object? fileError, String expectedCode})>[
-          (
-            folderError: const LanzouException('不应回退'),
-            fileError: const NeedPasswordException(),
-            expectedCode: 'share_password_required',
-          ),
-          (
-            folderError: const LanzouException('不应回退'),
-            fileError: const WrongPasswordException(),
-            expectedCode: 'share_password_invalid',
-          ),
-          (
-            fileError: const LanzouException(
-              '文件不存在',
-              code: LanzouErrorCode.fileShareUnavailable,
-            ),
-            folderError: const LanzouException(
-              '文件夹不存在',
-              code: LanzouErrorCode.folderShareUnavailable,
-            ),
-            expectedCode: 'share_unavailable',
-          ),
-          (
-            fileError: const LanzouException(
-              '解析分享详情失败',
-              code: LanzouErrorCode.resolveShareFailed,
-            ),
-            folderError: const LanzouException(
-              '分享页结构解析失败',
-              code: LanzouErrorCode.sharePageParseFailed,
-            ),
-            expectedCode: 'share_parse_failed',
-          ),
-        ];
+    final cases = <({Object error, String expectedCode})>[
+      (
+        error: const NeedPasswordException(),
+        expectedCode: 'share_password_required',
+      ),
+      (
+        error: const WrongPasswordException(),
+        expectedCode: 'share_password_invalid',
+      ),
+      (
+        error: const LanzouException(
+          '文件不存在',
+          code: LanzouErrorCode.fileShareUnavailable,
+        ),
+        expectedCode: 'share_unavailable',
+      ),
+      (
+        error: const LanzouException(
+          '分享页结构解析失败',
+          code: LanzouErrorCode.sharePageParseFailed,
+        ),
+        expectedCode: 'share_parse_failed',
+      ),
+    ];
 
     for (final (index, testCase) in cases.indexed) {
       final publicClient = _StubLanzouClient()
-        ..folderError = testCase.folderError
-        ..fileError = testCase.fileError;
+        ..publicShareError = testCase.error;
       final gateway = LanzouMcpDriveGateway(
         accountStore: AccountStore(),
         clientRegistry: LanzouClientRegistry(factory: (_) => publicClient),

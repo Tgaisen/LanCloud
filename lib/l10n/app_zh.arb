@@ -2223,7 +2223,7 @@
   "mcpArgParentId": "项目所在的文件夹 ID，默认是根目录 -1",
   "mcpArgItemId": "文件或文件夹 ID",
   "mcpArgKind": "项目类型",
-  "mcpArgShareUrl": "蓝奏云公开分享链接，仅接受 lanzou 域名的 http 或 https 地址",
+  "mcpArgShareUrl": "蓝奏云公开分享链接；支持官方域名，以及跳转或承载蓝奏页面的公网自定义域名、短链接",
   "mcpArgSharePassword": "分享提取码；不需要时省略",
   "mcpArgItemPassword": "新的提取码；文件 2-6 位、文件夹 2-12 位；空字符串表示关闭提取码，关闭提取码需要蓝奏云会员",
   "mcpArgApprovalRequestId": "已确认敏感请求的 request_id；首次申请时省略",

@@ -13,6 +13,7 @@ class _ScriptedAdapter implements HttpClientAdapter {
   /// 第 N 次请求用第 N 个响应；用完后一直用最后一个。
   final List<String> bodies;
   final List<Map<String, dynamic>> requests = [];
+  final List<Uri> uris = [];
 
   @override
   Future<ResponseBody> fetch(
@@ -20,6 +21,7 @@ class _ScriptedAdapter implements HttpClientAdapter {
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
   ) async {
+    uris.add(options.uri);
     requests.add(Map<String, dynamic>.from(options.data as Map));
     final body = bodies[(requests.length - 1).clamp(0, bodies.length - 1)];
     return ResponseBody.fromString(
@@ -60,8 +62,8 @@ class _CancellableAdapter implements HttpClientAdapter {
 }
 
 ShareFolderPaging _paging() => ShareFolderPaging(
-  base: 'https://example.com',
-  referer: 'https://example.com/s/abc',
+  base: 'https://93.184.216.34',
+  referer: 'https://93.184.216.34/s/abc',
   fid: '123',
   lx: '2',
   t: '1700000000',
@@ -115,6 +117,38 @@ void main() {
     expect(result.hasMore, isTrue);
   });
 
+  test('个性域名目录接口提示超时后改用官方回退地址', () async {
+    final client = LanzouClient(uid: '0');
+    final adapter = _ScriptedAdapter([
+      '{"zt":0,"info":"已超时"}',
+      '{"zt":1,"text":[]}',
+    ]);
+    client.dio.httpClientAdapter = adapter;
+    final paging = ShareFolderPaging(
+      base: 'https://93.184.216.34',
+      referer: 'https://93.184.216.34/b00alias',
+      fid: '123',
+      lx: '2',
+      t: '1700000000',
+      k: 'abcdefghijklmnop',
+      fallbackEndpoints: const [
+        'https://www.lanzoux.com/filemoreajax.php?file=123',
+      ],
+    );
+
+    final result = await client.fetchShareFolderFiles(paging, 1);
+
+    expect(result.files, isEmpty);
+    expect(adapter.uris.map((uri) => uri.host), [
+      '93.184.216.34',
+      'www.lanzoux.com',
+    ]);
+    expect(
+      paging.endpoint,
+      'https://www.lanzoux.com/filemoreajax.php?file=123',
+    );
+  });
+
   // 真机：收藏的分享文件夹第一页 50 条里有 1 条被服务端屏蔽的文件
   // （id 为 -1，名字只给 ***.apk）。以前这条被直接丢掉，剩下 49 条又被
   // 「不满 50 条就没有下一页」的规则判成最后一页，页面再也翻不了页。
@@ -162,6 +196,29 @@ void main() {
       ),
     );
     expect(adapter.requests.length, 1);
+  });
+
+  test('目录接口返回 zt=3 时按是否已填提取码区分错误', () async {
+    final client = LanzouClient(uid: '0');
+    client.dio.httpClientAdapter = _ScriptedAdapter(['{"zt":3}']);
+    await expectLater(
+      client.fetchShareFolderFiles(_paging(), 1),
+      throwsA(isA<NeedPasswordException>()),
+    );
+
+    final withPwd = ShareFolderPaging(
+      base: 'https://93.184.216.34',
+      referer: 'https://93.184.216.34/s/abc',
+      fid: '123',
+      lx: '2',
+      t: '1700000000',
+      k: 'abcdefghijklmnop',
+      pwd: 'bad',
+    );
+    await expectLater(
+      client.fetchShareFolderFiles(withPwd, 1),
+      throwsA(isA<WrongPasswordException>()),
+    );
   });
 
   // 真机上抓到的就是这条：服务端回「请刷新，重试N」，

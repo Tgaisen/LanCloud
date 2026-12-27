@@ -3736,7 +3736,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpArgKind => '项目类型';
 
   @override
-  String get mcpArgShareUrl => '蓝奏云公开分享链接，仅接受 lanzou 域名的 http 或 https 地址';
+  String get mcpArgShareUrl => '蓝奏云公开分享链接；支持官方域名，以及跳转或承载蓝奏页面的公网自定义域名、短链接';
 
   @override
   String get mcpArgSharePassword => '分享提取码；不需要时省略';
