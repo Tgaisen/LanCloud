@@ -6445,6 +6445,7 @@ class _FileInfoSheetState extends ConsumerState<_FileInfoSheet> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final file = _currentFile;
+    final shareUrl = _share?.url ?? '';
     final scheme = Theme.of(context).colorScheme;
     final transfers = ref.read(transferManagerProvider);
     return Column(
@@ -6617,6 +6618,10 @@ class _FileInfoSheetState extends ConsumerState<_FileInfoSheet> {
             PropertyDetailRow(
               label: l10n.propertyDownloadCount,
               value: '${file.downs}',
+            ),
+            PropertyDetailRow(
+              label: l10n.shareLink,
+              value: shareUrl.isEmpty ? l10n.unknownValue : shareUrl,
             ),
             PropertyDetailRow(
               label: l10n.accessPassword,
@@ -6885,6 +6890,7 @@ class _FolderInfoSheetState extends ConsumerState<_FolderInfoSheet> {
     final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
     final folder = _folder;
+    final shareUrl = _share?.url ?? '';
     final colorPreset = widget.page._folderColors[widget.folder.id];
     final content = Column(
       mainAxisSize: MainAxisSize.min,
@@ -6979,6 +6985,10 @@ class _FolderInfoSheetState extends ConsumerState<_FolderInfoSheet> {
             PropertyDetailRow(
               label: l10n.propertyFileCount,
               value: _fileCount?.toString() ?? l10n.unknownValue,
+            ),
+            PropertyDetailRow(
+              label: l10n.shareLink,
+              value: shareUrl.isEmpty ? l10n.unknownValue : shareUrl,
             ),
             PropertyDetailRow(
               label: l10n.accessPassword,

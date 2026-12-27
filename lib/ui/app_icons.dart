@@ -101,7 +101,9 @@ class Icons {
   static const IconData link = Symbols.link;
   static const IconData link_outlined = Symbols.link;
   static const IconData wallpaper_outlined = Symbols.wallpaper;
+  static const IconData lock = Symbols.lock;
   static const IconData lock_outline = Symbols.lock;
+  static const IconData lock_reset = Symbols.lock_reset;
   static const IconData notifications_outlined = Symbols.notifications;
   static const IconData login = Symbols.login;
   static const IconData logout = Symbols.logout;

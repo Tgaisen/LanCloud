@@ -29,8 +29,14 @@ void main() {
     expect(sheetText('3 天前'), findsOneWidget);
     expect(sheetText('下载数'), findsOneWidget);
     expect(sheetText('3'), findsOneWidget);
+    expect(sheetText('分享链接'), findsOneWidget);
+    expect(sheetText(FakeDriveClient.fileUrl), findsOneWidget);
     expect(sheetText('提取码'), findsOneWidget);
     expect(sheetText('已启用'), findsOneWidget);
+    expect(
+      tester.getTopLeft(sheetText('分享链接')).dy,
+      lessThan(tester.getTopLeft(sheetText('提取码')).dy),
+    );
 
     // 低频动作不再直接铺在属性页里。
     expect(sheetText('重命名'), findsNothing);

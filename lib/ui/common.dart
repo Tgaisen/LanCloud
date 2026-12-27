@@ -3984,11 +3984,15 @@ class PropertyHeaderCard extends StatelessWidget {
                         Row(
                           children: [
                             Flexible(
-                              child: Text(
-                                title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleMedium,
+                              // 文件名 / 文件夹名支持选中复制；用 SelectionArea +
+                              // Text，避免 SelectableText 自带独立滚动。
+                              child: SelectionArea(
+                                child: Text(
+                                  title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.titleMedium,
+                                ),
                               ),
                             ),
                             if (loading) ...[

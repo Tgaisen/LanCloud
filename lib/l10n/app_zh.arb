@@ -1945,7 +1945,7 @@
   "mcpPortInvalid": "请输入 1024 到 65535 之间的端口",
   "mcpAccessSection": "访问权限",
   "mcpAllowLan": "允许局域网访问",
-  "mcpAllowLanSubtitle": "允许同一局域网内的设备通过访问令牌连接；仅接受私有和链路本地地址",
+  "mcpAllowLanSubtitle": "允许局域网中的私有和链路本地地址",
   "mcpWriteAccess": "网盘写入操作",
   "mcpWriteAccessSupportingText": "允许创建网盘写入请求，包括新建/重命名文件夹、重命名/移动文件、修改简介及提取码",
   "mcpAllowedWriteOperations": "允许的写入操作",

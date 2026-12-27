@@ -390,7 +390,7 @@ class _ShareLinkDialogState extends ConsumerState<ShareLinkDialog> {
               InputDecoration(
                 border: const OutlineInputBorder(),
                 labelText: l10n.passwordOptional,
-                prefixIcon: const Icon(Icons.password),
+                prefixIcon: const Icon(Icons.lock),
               ),
               _pwdError,
             ),

@@ -120,6 +120,12 @@ void main() {
     expect(_inPane('a.zip'), findsOneWidget);
     expect(_inPane('文件简介'), findsOneWidget);
     expect(_inPane('ZIP 文件'), findsOneWidget);
+    expect(_inPane('分享链接'), findsOneWidget);
+    expect(_inPane(FakeDriveClient.fileUrl), findsOneWidget);
+    expect(
+      tester.getTopLeft(_inPane('分享链接')).dy,
+      lessThan(tester.getTopLeft(_inPane('提取码')).dy),
+    );
     final scheme = Theme.of(tester.element(find.byType(DrivePage))).colorScheme;
 
     await tester.tap(find.byTooltip('隐藏属性窗格'));
@@ -422,6 +428,12 @@ void main() {
     expect(_inPane('子文件夹'), findsOneWidget);
     expect(_inPane('文件夹简介'), findsOneWidget);
     expect(_inPane('7'), findsOneWidget);
+    expect(_inPane('分享链接'), findsOneWidget);
+    expect(_inPane(FakeDriveClient.folderUrl), findsOneWidget);
+    expect(
+      tester.getTopLeft(_inPane('分享链接')).dy,
+      lessThan(tester.getTopLeft(_inPane('提取码')).dy),
+    );
     expect(client.shareFolderCalls, 1);
     final scheme = Theme.of(tester.element(_previewPane)).colorScheme;
     expect(

@@ -6164,7 +6164,7 @@ abstract class AppLocalizations {
   /// No description provided for @mcpAllowLanSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'允许同一局域网内的设备通过访问令牌连接；仅接受私有和链路本地地址'**
+  /// **'允许局域网中的私有和链路本地地址'**
   String get mcpAllowLanSubtitle;
 
   /// No description provided for @mcpWriteAccess.

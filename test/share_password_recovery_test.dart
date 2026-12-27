@@ -355,6 +355,9 @@ void main() {
     await tester.tap(find.text('下载直链二维码'));
     await _until(tester, find.text('此文件需要密码'));
     expect(find.text('此文件需要密码'), findsOneWidget);
+    final pwdField = tester.widget<TextField>(find.byType(TextField));
+    final pwdPrefix = pwdField.decoration!.prefixIcon! as Icon;
+    expect(pwdPrefix.icon, app_icons.Icons.lock);
 
     await tester.enterText(find.byType(TextField), 'newpass');
     await tester.tap(find.text('确定'));

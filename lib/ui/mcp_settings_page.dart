@@ -258,7 +258,10 @@ class _McpPortDialogState extends State<_McpPortDialog> {
         onChanged: _validate,
         decoration: errorState(
           context,
-          InputDecoration(labelText: l10n.mcpPort),
+          InputDecoration(
+            border: const OutlineInputBorder(),
+            labelText: l10n.mcpPort,
+          ),
           _errorText,
         ),
       ),
@@ -353,8 +356,6 @@ class McpSettingsContent extends ConsumerStatefulWidget {
 }
 
 class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
-  bool _showToken = false;
-
   @override
   Widget build(BuildContext context) {
     final controller = ref.watch(mcpServerControllerProvider);
@@ -423,40 +424,21 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
                   leading: const Icon(Icons.key_outlined),
                   title: Text(l10n.mcpAccessToken),
                   subtitle: Text(
-                    token.isEmpty
-                        ? l10n.mcpTokenUnavailable
-                        : _showToken
-                        ? token
-                        : l10n.mcpTokenHidden,
-                    maxLines: _showToken ? 3 : 1,
+                    token.isEmpty ? l10n.mcpTokenUnavailable : token,
+                    maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  trailing: token.isEmpty
+                  enabled: token.isNotEmpty && !controller.busy,
+                  onTap: token.isEmpty || controller.busy
                       ? null
-                      : Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              tooltip: _showToken
-                                  ? l10n.mcpHideToken
-                                  : l10n.mcpShowToken,
-                              icon: Icon(
-                                _showToken
-                                    ? Icons.visibility_off
-                                    : Icons.visibility,
-                              ),
-                              onPressed: () =>
-                                  setState(() => _showToken = !_showToken),
-                            ),
-                            IconButton(
-                              tooltip: l10n.copy,
-                              icon: const Icon(Icons.copy),
-                              onPressed: () => unawaited(
-                                _copy(context, token, l10n.copiedToClipboard),
-                              ),
-                            ),
-                          ],
+                      : () => unawaited(
+                          _copy(context, token, l10n.copiedToClipboard),
                         ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.lock_reset),
+                  title: Text(l10n.mcpRotateToken),
+                  enabled: token.isNotEmpty && !controller.busy,
                   onTap: token.isEmpty || controller.busy
                       ? null
                       : () => unawaited(_rotateToken(controller)),

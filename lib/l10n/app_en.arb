@@ -1545,7 +1545,7 @@
   "mcpPortInvalid": "Enter a port from 1024 to 65535",
   "mcpAccessSection": "Access permissions",
   "mcpAllowLan": "Allow LAN access",
-  "mcpAllowLanSubtitle": "Allow devices on the same LAN to connect with the access token; only private and link-local addresses are accepted",
+  "mcpAllowLanSubtitle": "Allow private and link-local addresses on the local network",
   "mcpWriteAccess": "Drive write operations",
   "mcpWriteAccessSupportingText": "Allows creating drive write requests, including creating or renaming folders, renaming or moving files, and updating descriptions or extraction codes",
   "mcpAllowedWriteOperations": "Allowed write operations",

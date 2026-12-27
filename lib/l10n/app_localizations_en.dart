@@ -3452,7 +3452,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpAllowLanSubtitle =>
-      'Allow devices on the same LAN to connect with the access token; only private and link-local addresses are accepted';
+      'Allow private and link-local addresses on the local network';
 
   @override
   String get mcpWriteAccess => 'Drive write operations';

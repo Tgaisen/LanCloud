@@ -146,7 +146,7 @@ class _SharePasswordDialogState<T> extends State<_SharePasswordDialog<T>> {
             border: const OutlineInputBorder(),
             labelText: l10n.passwordFieldLabel,
             hintText: l10n.pwdHint,
-            prefixIcon: const Icon(Icons.password),
+            prefixIcon: const Icon(Icons.lock),
           ),
           _error,
         ),

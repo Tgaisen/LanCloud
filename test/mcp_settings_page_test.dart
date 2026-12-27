@@ -146,6 +146,25 @@ void main() {
     );
     expect(allowLanTile.value, isFalse);
     expect(allowLanTile.onChanged, isNotNull);
+    expect((allowLanTile.subtitle! as Text).data, '允许局域网中的私有和链路本地地址');
+    final stoppedTokenTile = tester.widget<ListTile>(
+      find.widgetWithText(ListTile, '访问令牌'),
+    );
+    expect((stoppedTokenTile.subtitle! as Text).data, '启用服务后生成');
+    expect(stoppedTokenTile.trailing, isNull);
+    expect(stoppedTokenTile.enabled, isFalse);
+    expect(stoppedTokenTile.onTap, isNull);
+    final stoppedRotateTileFinder = find.widgetWithText(ListTile, '更换访问令牌');
+    final stoppedRotateTile = tester.widget<ListTile>(stoppedRotateTileFinder);
+    expect(stoppedRotateTile.enabled, isFalse);
+    expect(stoppedRotateTile.onTap, isNull);
+    expect(
+      find.descendant(
+        of: stoppedRotateTileFinder,
+        matching: find.byIcon(app_icons.Icons.lock_reset),
+      ),
+      findsOneWidget,
+    );
     for (final title in ['网盘写入操作', '获取网盘分享链接', '获取文件下载直链']) {
       final tile = tester.widget<ListTile>(
         find.widgetWithText(ListTile, title),
@@ -383,10 +402,47 @@ void main() {
     expect(runningAllowedWritesTile.enabled, isFalse);
     expect(runningAllowedWritesTile.onTap, isNull);
     final tokenBefore = controller.token;
-    await tester.tap(find.text('访问令牌'));
+    expect(tokenBefore, isNotEmpty);
+    final runningTokenTileFinder = find.widgetWithText(ListTile, '访问令牌');
+    final runningTokenTile = tester.widget<ListTile>(runningTokenTileFinder);
+    expect((runningTokenTile.subtitle! as Text).data, tokenBefore);
+    expect(runningTokenTile.trailing, isNull);
+    expect(
+      find.descendant(
+        of: runningTokenTileFinder,
+        matching: find.byType(IconButton),
+      ),
+      findsNothing,
+    );
+    await tester.ensureVisible(runningTokenTileFinder);
     await tester.pumpAndSettle();
-    expect(find.text('更换访问令牌'), findsOneWidget);
-    await tester.tap(find.text('取消'));
+    await tester.tap(runningTokenTileFinder);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(clipboard.last, tokenBefore);
+
+    final rotateTileFinder = find.widgetWithText(ListTile, '更换访问令牌');
+    expect(tester.widget<ListTile>(rotateTileFinder).enabled, isTrue);
+    expect(
+      find.descendant(
+        of: rotateTileFinder,
+        matching: find.byIcon(app_icons.Icons.lock_reset),
+      ),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(rotateTileFinder);
+    await tester.pumpAndSettle();
+    await tester.tap(rotateTileFinder);
+    await tester.pumpAndSettle();
+    final rotateDialog = find.byType(AlertDialog);
+    expect(
+      find.descendant(of: rotateDialog, matching: find.text('更换访问令牌')),
+      findsOneWidget,
+    );
+    expect(find.text('更换后，使用旧令牌的客户端会立即断开；如果服务正在运行，会使用新令牌重新启动'), findsOneWidget);
+    await tester.tap(
+      find.descendant(of: rotateDialog, matching: find.text('取消')),
+    );
     await tester.pumpAndSettle();
     expect(controller.token, tokenBefore);
     hosts.single.onCall(
@@ -409,9 +465,11 @@ void main() {
     expect(find.textContaining('关闭服务后可修改'), findsNothing);
     final portY = tester.getTopLeft(find.text('监听端口')).dy;
     final tokenY = tester.getTopLeft(find.text('访问令牌')).dy;
+    final rotateY = tester.getTopLeft(find.text('更换访问令牌')).dy;
     final copyY = tester.getTopLeft(find.text('复制连接配置')).dy;
     expect(tokenY, greaterThan(portY));
-    expect(copyY, greaterThan(tokenY));
+    expect(rotateY, greaterThan(tokenY));
+    expect(copyY, greaterThan(rotateY));
     expect(
       tester.widget<ListTile>(find.widgetWithText(ListTile, '复制连接配置')).enabled,
       isTrue,
@@ -429,7 +487,9 @@ void main() {
     await tester.tap(find.text('复制连接配置'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
-    expect(clipboard, hasLength(2));
+    expect(clipboard, hasLength(3));
+    expect(clipboard[0], tokenBefore);
+    expect(clipboard[1], 'http://127.0.0.1:19001/mcp');
     final singleConfig = jsonDecode(clipboard.last) as Map<String, Object?>;
     final singleServer =
         (singleConfig['mcpServers'] as Map<String, Object?>)['lancloud']
@@ -492,6 +552,10 @@ void main() {
     await tester.tap(portTileFinder);
     await tester.pumpAndSettle();
     expect(find.text('修改 MCP 监听端口'), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).decoration!.border,
+      isA<OutlineInputBorder>(),
+    );
     expect(find.byIcon(app_icons.Icons.error), findsNothing);
     await tester.enterText(find.byType(TextField), '80');
     await tester.pump();

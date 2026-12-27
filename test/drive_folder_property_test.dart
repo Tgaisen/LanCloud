@@ -79,16 +79,22 @@ void main() {
     // （真机上库可用，读回来即恢复可点）
     expect(toggleButton(tester, '添加到快速访问').enabled, isFalse);
 
-    // 文件夹没有时间行，只展示类型、大小、文件数和密码状态。
+    // 文件夹没有时间行，只展示类型、大小、文件数、分享链接和密码状态。
     expect(sheetText('类型'), findsOneWidget);
     expect(sheetText('文件夹'), findsOneWidget);
     expect(sheetText('大小'), findsOneWidget);
     expect(sheetText('2.0 MB'), findsOneWidget);
     expect(sheetText('文件数'), findsOneWidget);
     expect(sheetText('7'), findsOneWidget);
+    expect(sheetText('分享链接'), findsOneWidget);
+    expect(sheetText(FakeDriveClient.folderUrl), findsOneWidget);
     expect(sheetText('提取码'), findsOneWidget);
     expect(sheetText('已启用'), findsOneWidget);
     expect(sheetText('时间'), findsNothing);
+    expect(
+      tester.getTopLeft(sheetText('分享链接')).dy,
+      lessThan(tester.getTopLeft(sheetText('提取码')).dy),
+    );
 
     // 低频操作收进更多菜单，不再直接铺在属性页里。
     expect(sheetText('重命名'), findsNothing);
@@ -361,7 +367,11 @@ void main() {
     await settleSheet(tester);
     await tester.tap(find.text('目录属性'));
     await settleSheet(tester);
+    // 等分享信息回填并完成属性值切换动画，避免把淡出的旧「未知」也算进去。
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
 
+    expect(sheetText(FakeDriveClient.folderUrl), findsOneWidget);
     expect(find.text('未知'), findsNWidgets(2));
     expect(find.text('2.0 MB'), findsNothing);
     expect(find.text('7'), findsNothing);
