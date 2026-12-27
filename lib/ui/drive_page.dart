@@ -6446,6 +6446,7 @@ class _FileInfoSheetState extends ConsumerState<_FileInfoSheet> {
     final l10n = context.l10n;
     final file = _currentFile;
     final shareUrl = _share?.url ?? '';
+    final sharePwd = _share?.pwd ?? '';
     final scheme = Theme.of(context).colorScheme;
     final transfers = ref.read(transferManagerProvider);
     return Column(
@@ -6626,7 +6627,7 @@ class _FileInfoSheetState extends ConsumerState<_FileInfoSheet> {
             PropertyDetailRow(
               label: l10n.accessPassword,
               value: file.hasPwd
-                  ? l10n.propertyPasswordEnabled
+                  ? (sharePwd.isEmpty ? l10n.unknownValue : sharePwd)
                   : l10n.propertyPasswordDisabled,
             ),
           ],
@@ -6891,6 +6892,7 @@ class _FolderInfoSheetState extends ConsumerState<_FolderInfoSheet> {
     final scheme = Theme.of(context).colorScheme;
     final folder = _folder;
     final shareUrl = _share?.url ?? '';
+    final sharePwd = _share?.pwd ?? '';
     final colorPreset = widget.page._folderColors[widget.folder.id];
     final content = Column(
       mainAxisSize: MainAxisSize.min,
@@ -6993,7 +6995,7 @@ class _FolderInfoSheetState extends ConsumerState<_FolderInfoSheet> {
             PropertyDetailRow(
               label: l10n.accessPassword,
               value: _hasPwd
-                  ? l10n.propertyPasswordEnabled
+                  ? (sharePwd.isEmpty ? l10n.unknownValue : sharePwd)
                   : l10n.propertyPasswordDisabled,
             ),
           ],

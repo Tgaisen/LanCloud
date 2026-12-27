@@ -89,7 +89,8 @@ void main() {
     expect(sheetText('分享链接'), findsOneWidget);
     expect(sheetText(FakeDriveClient.folderUrl), findsOneWidget);
     expect(sheetText('提取码'), findsOneWidget);
-    expect(sheetText('已启用'), findsOneWidget);
+    expect(sheetText('efgh'), findsOneWidget);
+    expect(sheetText('已启用'), findsNothing);
     expect(sheetText('时间'), findsNothing);
     expect(
       tester.getTopLeft(sheetText('分享链接')).dy,
