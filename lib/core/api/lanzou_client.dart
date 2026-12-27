@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 
 import '../upload_policy.dart';
 import 'acw_sc_v2.dart';
+import 'lanzou_mobile_share.dart';
 import 'models.dart';
 import 'public_share_url.dart';
 import 'share_page_probe.dart';
@@ -94,6 +95,9 @@ enum LoginStateValidation { valid, invalid, networkError, serverError }
 class LanzouClient {
   /// 全局请求间隔，避免触发风控（可在设置里调整）。
   static Duration requestInterval = const Duration(milliseconds: 300);
+
+  /// 移动下载验证页要求等待约 2 秒后再提交；测试可设为零避免真实等待。
+  static Duration mobileVerificationDelay = const Duration(milliseconds: 2200);
 
   /// 分享文件夹每页条数：分享页 JS 里是 `data.length < 50` 时隐藏「更多」，
   /// 所以不足 50 条就是最后一页。
@@ -241,13 +245,14 @@ class LanzouClient {
     bool followRedirects = true,
     String? referer,
     String? userAgent,
+    Map<String, String>? extraHeaders,
   }) => Options(
     responseType: ResponseType.plain,
     contentType: 'application/x-www-form-urlencoded',
     receiveTimeout: const Duration(seconds: 25),
     followRedirects: followRedirects,
     validateStatus: (s) => s != null && s < 500,
-    headers: {'Referer': ?referer, 'User-Agent': ?userAgent},
+    headers: {...?extraHeaders, 'Referer': ?referer, 'User-Agent': ?userAgent},
   );
 
   void _throwIfCancelled(CancelToken? cancelToken) {
@@ -1496,11 +1501,32 @@ class LanzouClient {
     for (final candidate in _shareUrlCandidates(shareUrl)) {
       _throwIfCancelled(cancelToken);
       try {
+        final document = await fetchSharePageDocument(
+          candidate,
+          cancelToken: cancelToken,
+        );
+        if (lanzouShareRestrictionMessage(document.html) != null) {
+          final mobile = await _resolveBlockedFileWithMobile(
+            document,
+            pwd,
+            withDescription: withDescription,
+            metadataOnly: true,
+            cancelToken: cancelToken,
+          );
+          return ShareFileDetails(
+            name: mobile.name,
+            size: mobile.size,
+            time: mobile.time,
+            desc: mobile.desc,
+            sharer: mobile.sharer,
+          );
+        }
         final page = await _loadFileSharePageOn(
           candidate,
           pwd,
           withDescription: withDescription,
           requirePassword: false,
+          prefetched: document,
           cancelToken: cancelToken,
         );
         return ShareFileDetails(
@@ -1569,6 +1595,15 @@ class LanzouClient {
       url,
       cancelToken: cancelToken,
     );
+    if (lanzouShareRestrictionMessage(document.html) != null) {
+      return _resolveBlockedFileWithMobile(
+        document,
+        pwd,
+        withDescription: withDescription,
+        metadataOnly: false,
+        cancelToken: cancelToken,
+      );
+    }
     return _resolveFileShareFromDocument(
       url,
       pwd,
@@ -1584,8 +1619,21 @@ class LanzouClient {
     SharePageDocument document, {
     bool withDescription = false,
     bool enforcePublicNetwork = false,
+    bool metadataOnlyMobile = false,
     CancelToken? cancelToken,
   }) async {
+    final restriction = lanzouShareRestrictionMessage(document.html);
+    if (restriction != null) throw LanzouException(restriction);
+    if (looksLikeLanzouMobileShareFile(document.html)) {
+      return await _resolveMobileFileShare(
+        document,
+        pwd,
+        withDescription: withDescription,
+        enforcePublicNetwork: enforcePublicNetwork,
+        metadataOnly: metadataOnlyMobile,
+        cancelToken: cancelToken,
+      );
+    }
     final page = await _loadFileSharePageOn(
       url,
       pwd,
@@ -1733,6 +1781,359 @@ class LanzouClient {
     );
   }
 
+  /// 桌面页被内容限制时改用移动模板；移动流程仍失败则优先把桌面提示原样抛出。
+  Future<DirectFile> _resolveBlockedFileWithMobile(
+    SharePageDocument desktop,
+    String pwd, {
+    bool withDescription = false,
+    required bool metadataOnly,
+    bool enforcePublicNetwork = false,
+    CancelToken? cancelToken,
+  }) async {
+    final desktopMessage = lanzouShareRestrictionMessage(desktop.html);
+    try {
+      final mobile = await fetchSharePageDocument(
+        desktop.uri.toString(),
+        userAgent: _kShareProbeMobileUserAgent,
+        enforcePublicNetwork: enforcePublicNetwork,
+        cancelToken: cancelToken,
+      );
+      final mobileMessage = lanzouShareRestrictionMessage(mobile.html);
+      if (mobileMessage != null) throw LanzouException(mobileMessage);
+      return await _resolveMobileFileShare(
+        mobile,
+        pwd,
+        withDescription: withDescription,
+        enforcePublicNetwork: enforcePublicNetwork,
+        metadataOnly: metadataOnly,
+        cancelToken: cancelToken,
+      );
+    } on NeedPasswordException {
+      rethrow;
+    } on WrongPasswordException {
+      rethrow;
+    } on LanzouException catch (error) {
+      if (error.code == null) rethrow;
+      if (desktopMessage != null) throw LanzouException(desktopMessage);
+      rethrow;
+    }
+  }
+
+  Future<DirectFile> _resolveMobileFileShare(
+    SharePageDocument sharePage,
+    String pwd, {
+    bool withDescription = false,
+    bool enforcePublicNetwork = false,
+    required bool metadataOnly,
+    CancelToken? cancelToken,
+  }) async {
+    final shareHtml = sharePage.html;
+    final restriction = lanzouShareRestrictionMessage(shareHtml);
+    if (restriction != null) throw LanzouException(restriction);
+    final needPwd =
+        shareHtml.contains('function down_p(') ||
+        shareHtml.contains('请输入密码') ||
+        shareHtml.contains('id="pwdload"') ||
+        shareHtml.contains("id='pwdload'");
+    if (needPwd && pwd.isEmpty) throw const NeedPasswordException();
+
+    final downloadPath = lanzouMobileDownloadPageUrl(shareHtml, sharePage.uri);
+    if (downloadPath == null) {
+      throw const LanzouException(
+        '分享页结构解析失败',
+        code: LanzouErrorCode.sharePageParseFailed,
+      );
+    }
+    final downloadPage = await fetchSharePageDocument(
+      downloadPath,
+      referer: sharePage.uri.toString(),
+      userAgent: _kShareProbeMobileUserAgent,
+      enforcePublicNetwork: enforcePublicNetwork,
+      cancelToken: cancelToken,
+    );
+    final downloadRestriction = lanzouShareRestrictionMessage(
+      downloadPage.html,
+    );
+    if (downloadRestriction != null) {
+      throw LanzouException(downloadRestriction);
+    }
+
+    final name = _mobileShareFileName(
+      shareHtml,
+      downloadPage.html,
+      sharePage.uri,
+    );
+    final size = _firstNonEmpty([
+      shareFileSizeFromHtml(downloadPage.html),
+      shareFileSizeFromHtml(shareHtml),
+    ]);
+    final time = _firstNonEmpty([
+      _mobileShareTimeFromHtml(downloadPage.html),
+      shareFileTimeFromHtml(downloadPage.html),
+      shareFileTimeFromHtml(shareHtml),
+    ]);
+    final sharer = _firstNonEmpty([
+      shareSharerFromHtml(downloadPage.html),
+      shareSharerFromHtml(shareHtml),
+    ]);
+    final desc = withDescription
+        ? _cleanShareText(
+            _match(downloadPage.html, [
+                  r'class="mdo">(.*?)</div>',
+                  r"class='mdo'>(.*?)</div>",
+                ]) ??
+                '',
+          )
+        : '';
+    if (metadataOnly) {
+      return DirectFile(
+        name: name,
+        url: '',
+        size: size,
+        time: time,
+        desc: desc,
+        sharer: sharer,
+      );
+    }
+
+    final jumps = lanzouMobileJumpUrls(downloadPage.html);
+    if (jumps.isEmpty) {
+      throw const LanzouException(
+        '下载参数解析失败',
+        code: LanzouErrorCode.downloadParameterParseFailed,
+      );
+    }
+    Object? lastError;
+    for (final jump in jumps) {
+      _throwIfCancelled(cancelToken);
+      try {
+        final direct = await _resolveMobileJump(
+          jump,
+          referer: downloadPage.uri.toString(),
+          enforcePublicNetwork: enforcePublicNetwork,
+          cancelToken: cancelToken,
+        );
+        await _primeDirectUrl(
+          direct,
+          enforcePublicNetwork: enforcePublicNetwork,
+          cancelToken: cancelToken,
+        );
+        return DirectFile(
+          name: name,
+          url: direct,
+          size: size,
+          time: time,
+          desc: desc,
+          sharer: sharer,
+        );
+      } catch (error) {
+        _throwIfCancelled(cancelToken);
+        lastError = error;
+      }
+    }
+    throw lastError is LanzouException
+        ? lastError
+        : LanzouException(
+            '解析移动版下载地址失败：$lastError',
+            code: LanzouErrorCode.downloadParameterParseFailed,
+            detail: '$lastError',
+          );
+  }
+
+  Future<String> _resolveMobileJump(
+    String jumpUrl, {
+    required String referer,
+    bool enforcePublicNetwork = false,
+    CancelToken? cancelToken,
+  }) async {
+    final jumpUri = await _ensureShareRequestUrl(
+      jumpUrl,
+      enforcePublicNetwork: enforcePublicNetwork,
+    );
+    var target = await _loadMobileJumpTarget(
+      jumpUri,
+      referer: referer,
+      enforcePublicNetwork: enforcePublicNetwork,
+      cancelToken: cancelToken,
+    );
+    final directOnFirstHop = target.directUrl;
+    if (directOnFirstHop != null) return directOnFirstHop;
+
+    for (var attempt = 0; attempt < 2; attempt++) {
+      final fields = lanzouMobileVerifyFields(target.html);
+      if (fields == null) {
+        throw const LanzouException(
+          '蓝奏验证页缺少下载参数',
+          code: LanzouErrorCode.downloadParameterParseFailed,
+        );
+      }
+      final delay = attempt == 0
+          ? mobileVerificationDelay
+          : mobileVerificationDelay == Duration.zero
+          ? Duration.zero
+          : const Duration(seconds: 2);
+      await _waitForRequestSlot(delay, cancelToken);
+      final origin = target.uri.origin;
+      final endpoint = await _ensureShareRequestUrl(
+        '$origin/file/ajax.php',
+        enforcePublicNetwork: enforcePublicNetwork,
+      );
+      final resp = await dio.post<String>(
+        endpoint.toString(),
+        data: <String, dynamic>{
+          'file': fields.file,
+          'el': '2',
+          'sign': fields.sign,
+        },
+        options: _options(
+          referer: target.uri.toString(),
+          userAgent: _desktopShareUserAgent,
+          extraHeaders: <String, String>{
+            'Origin': origin,
+            'X-Requested-With': 'XMLHttpRequest',
+          },
+        ),
+        cancelToken: cancelToken,
+      );
+      Map<String, dynamic>? map;
+      try {
+        map = _asMap(resp.data);
+      } catch (_) {
+        _throwIfCancelled(cancelToken);
+      }
+      final url = '${map?['url'] ?? ''}';
+      if (url.startsWith('http') && !url.contains('SignError')) {
+        return (await _ensureShareRequestUrl(
+          url,
+          enforcePublicNetwork: enforcePublicNetwork,
+        )).toString();
+      }
+      if (attempt == 0) {
+        // sign 过期或请求过早时必须重新拉验证页换一套 file/sign。
+        target = await _loadMobileJumpTarget(
+          jumpUri,
+          referer: referer,
+          enforcePublicNetwork: enforcePublicNetwork,
+          cancelToken: cancelToken,
+        );
+        final freshDirect = target.directUrl;
+        if (freshDirect != null) return freshDirect;
+      }
+    }
+    throw const LanzouException(
+      '蓝奏移动下载验证未返回直链',
+      code: LanzouErrorCode.downloadUrlFailed,
+    );
+  }
+
+  Future<({String? directUrl, String html, Uri uri})> _loadMobileJumpTarget(
+    Uri jumpUri, {
+    required String referer,
+    bool enforcePublicNetwork = false,
+    CancelToken? cancelToken,
+  }) async {
+    var current = jumpUri;
+    var currentReferer = referer;
+    var challenges = 0;
+    for (var attempt = 0; attempt < 5; attempt++) {
+      _throwIfCancelled(cancelToken);
+      _jar.putIfAbsent(current.host, () => {})['down_ip'] = '1';
+      final resp = await dio.get<String>(
+        current.toString(),
+        options: _options(
+          followRedirects: false,
+          referer: currentReferer,
+          userAgent: _desktopShareUserAgent,
+        ),
+        cancelToken: cancelToken,
+      );
+      final status = resp.statusCode ?? 0;
+      final location = resp.headers.value('location');
+      if (status >= 300 && status < 400 && location != null) {
+        final next = await _ensureShareRequestUrl(
+          current.resolve(location).toString(),
+          enforcePublicNetwork: enforcePublicNetwork,
+        );
+        if (_isIntermediateMobileDownloadTarget(next)) {
+          current = next;
+          currentReferer = resp.requestOptions.uri.toString();
+          continue;
+        }
+        return (directUrl: next.toString(), html: '', uri: next);
+      }
+      final html = resp.data ?? '';
+      if (html.contains('acw_sc__v2') && challenges < 1) {
+        final token = calcAcwScV2(html);
+        if (token.isNotEmpty) {
+          challenges += 1;
+          _jar.putIfAbsent(current.host, () => {})['acw_sc__v2'] = token;
+          currentReferer = resp.requestOptions.uri.toString();
+          continue;
+        }
+      }
+      return (directUrl: null, html: html, uri: current);
+    }
+    throw const LanzouException(
+      '蓝奏下载域重定向或验证次数过多',
+      code: LanzouErrorCode.downloadUrlFailed,
+    );
+  }
+
+  bool _isIntermediateMobileDownloadTarget(Uri uri) {
+    final lower = uri.toString().toLowerCase();
+    return lower.contains('lanrar.com/file/') ||
+        (lower.contains('lanrar') && uri.path.startsWith('/file'));
+  }
+
+  String _mobileShareFileName(
+    String shareHtml,
+    String downloadHtml,
+    Uri pageUri,
+  ) {
+    for (final html in [downloadHtml, shareHtml]) {
+      final title = _decodeShareHtmlText(
+        _match(html, [r'<title[^>]*>(.*?)</title>']) ?? '',
+      ).trim();
+      final lower = title.toLowerCase();
+      if (title.isNotEmpty &&
+          lower != '文件' &&
+          lower != '文件网盘' &&
+          lower != '蓝奏云' &&
+          lower != 'lanzou') {
+        return title;
+      }
+    }
+    final pathSegment = pageUri.pathSegments.isEmpty
+        ? ''
+        : pageUri.pathSegments.last;
+    return pathSegment;
+  }
+
+  String _mobileShareTimeFromHtml(String html) {
+    return _match(html, [
+          r'''class=["'][^"']*\bmt2\b[^"']*["'][^>]*>\s*(?:时间|上传时间)[：:]\s*</span>\s*([^<]+)''',
+        ])?.trim() ??
+        '';
+  }
+
+  String _decodeShareHtmlText(String value) => value
+      .replaceAll('&amp;', '&')
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&#39;', "'")
+      .trim();
+
+  String _firstNonEmpty(Iterable<String> values) {
+    for (final value in values) {
+      if (value.trim().isNotEmpty) return value.trim();
+    }
+    return '';
+  }
+
+  String get _desktopShareUserAgent =>
+      userAgent.isEmpty ? kUserAgent : userAgent;
+
   /// 加载分享页并解析属性弹窗所需的元信息。
   ///
   /// [requirePassword] 为 false 时，需要提取码的分享也能在未提供密码时返回
@@ -1757,6 +2158,8 @@ class LanzouClient {
     final base = uri.origin;
     final pageUrl = uri.toString();
     final html = document.html;
+    final restriction = lanzouShareRestrictionMessage(html);
+    if (restriction != null) throw LanzouException(restriction);
     if (html.contains('文件不存') || html.contains('文件取消')) {
       throw const LanzouException(
         '文件不存在或已取消分享',
@@ -2033,6 +2436,7 @@ class LanzouClient {
           probe.document,
           withDescription: withDescription,
           enforcePublicNetwork: enforcePublicNetwork,
+          metadataOnlyMobile: true,
           cancelToken: cancelToken,
         );
         return ResolvedLanzouFileShare(file);
@@ -2055,6 +2459,7 @@ class LanzouClient {
         fallback.document,
         withDescription: withDescription,
         enforcePublicNetwork: enforcePublicNetwork,
+        metadataOnlyMobile: true,
         cancelToken: cancelToken,
       );
       return ResolvedLanzouFileShare(file);
@@ -2079,21 +2484,35 @@ class LanzouClient {
       cancelToken: cancelToken,
     );
     final desktopKind = classifyLanzouSharePage(desktop.html);
+    final desktopRestriction = lanzouShareRestrictionMessage(desktop.html);
     if (desktopKind != LanzouSharePageKind.unknown) {
       return _SharePageProbe(kind: desktopKind, document: desktop);
     }
-    final mobile = await fetchSharePageDocument(
-      desktop.uri.toString(),
-      userAgent: _kShareProbeMobileUserAgent,
-      enforcePublicNetwork: enforcePublicNetwork,
-      cancelToken: cancelToken,
-    );
+    final SharePageDocument mobile;
+    try {
+      mobile = await fetchSharePageDocument(
+        desktop.uri.toString(),
+        userAgent: _kShareProbeMobileUserAgent,
+        enforcePublicNetwork: enforcePublicNetwork,
+        cancelToken: cancelToken,
+      );
+    } on DioException {
+      _throwIfCancelled(cancelToken);
+      if (desktopRestriction != null) {
+        return _SharePageProbe(
+          kind: LanzouSharePageKind.unknown,
+          document: desktop,
+          hasLanzouEvidence: true,
+        );
+      }
+      rethrow;
+    }
     final mobileKind = classifyLanzouSharePage(mobile.html);
     if (mobileKind == LanzouSharePageKind.folder) {
       return _SharePageProbe(kind: mobileKind, document: mobile);
     }
     if (mobileKind == LanzouSharePageKind.file) {
-      return _SharePageProbe(kind: mobileKind, document: desktop);
+      return _SharePageProbe(kind: mobileKind, document: mobile);
     }
     final hasEvidence =
         isOfficialLanzouShareHost(desktop.uri.host) ||
@@ -2144,6 +2563,8 @@ class LanzouClient {
     final base = uri.origin;
     final pageUrl = uri.toString();
     final html = document.html;
+    final restriction = lanzouShareRestrictionMessage(html);
+    if (restriction != null) throw LanzouException(restriction);
     if (html.contains('文件不存') ||
         html.contains('文件取消') ||
         html.contains('文件夹不存在')) {

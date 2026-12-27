@@ -1,3 +1,5 @@
+import 'lanzou_mobile_share.dart';
+
 /// 分享页的一次响应：保留跳转后的最终地址，供目录接口和相对资源解析使用。
 class SharePageDocument {
   const SharePageDocument({required this.uri, required this.html});
@@ -33,7 +35,11 @@ bool _hasFolderMarkers(String lower) {
 }
 
 bool _hasFileMarkers(String lower) {
-  return lower.contains('<iframe') ||
+  return lower.contains('id="ddown"') ||
+      lower.contains("id='ddown'") ||
+      lower.contains('id="downurl"') ||
+      lower.contains("id='downurl'") ||
+      lower.contains('<iframe') ||
       lower.contains('ajaxfile.php') ||
       lower.contains('ajaxfiles.php') ||
       lower.contains('ajaxm.php') ||
@@ -53,6 +59,7 @@ bool _hasFileMarkers(String lower) {
 /// 用于第三方短链、自定义域名：跳转后的页面必须仍是蓝奏页面，不能把任意
 /// 公网网页交给后续解析器。
 bool looksLikeLanzouSharePage(String html) {
+  if (looksLikeLanzouMobileShareFile(html)) return true;
   if (classifyLanzouSharePage(html) != LanzouSharePageKind.unknown) return true;
   final lower = html.toLowerCase();
   return lower.contains('蓝奏云') ||
