@@ -59,10 +59,11 @@ url: '$endpoint'
 }
 
 final class _RedirectAdapter implements HttpClientAdapter {
-  _RedirectAdapter(this.location, {this.body = '<div id="infos"></div>'});
+  _RedirectAdapter(this.location);
+
+  static const _body = '<div id="infos"></div>';
 
   final String location;
-  final String body;
   final List<Uri> requests = [];
 
   @override
@@ -83,7 +84,7 @@ final class _RedirectAdapter implements HttpClientAdapter {
       );
     }
     return ResponseBody.fromString(
-      body,
+      _body,
       200,
       headers: {
         Headers.contentTypeHeader: ['text/html; charset=utf-8'],
