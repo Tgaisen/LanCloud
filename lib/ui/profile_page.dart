@@ -351,6 +351,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
 
   _ProfileLayout? _lastLayout;
   bool _wideRouteSyncPending = false;
+  bool _restoringNarrowRoutes = false;
 
   /// 窄屏当前页面的顶栏变色进度，由该页自己的 ScrollTint 回报。
   final ValueNotifier<double> _singlePaneTint = ValueNotifier<double>(0);
@@ -493,6 +494,9 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
   void initState() {
     super.initState();
     _navigation = ref.read(navigationStateProvider);
+    if (widget.tabIndex != null) {
+      _navigation.activeTab.addListener(_onActiveTabChanged);
+    }
     _subPageProgress.addListener(_onSubPageProgress);
     // 账号切换或独立打开的页面销毁后，下一份「我的」页从默认账号层开始。
     // 放到首帧后同步，避免在父级构建期间通知外壳重建。
@@ -503,6 +507,19 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
 
   void _onSubPageProgress() {
     if (mounted) setState(() {});
+  }
+
+  bool get _isProfileViewActive =>
+      widget.tabIndex == null || _navigation.activeTab.value == widget.tabIndex;
+
+  void _onActiveTabChanged() {
+    if (!mounted || !_isProfileViewActive) return;
+    if (_layoutFor(context) != _ProfileLayout.compact ||
+        _narrowRoutes.isNotEmpty ||
+        !_hasActiveDetail) {
+      return;
+    }
+    unawaited(_restoreNarrowRoutes());
   }
 
   @override
@@ -530,6 +547,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
   @override
   void dispose() {
     _subPageProgress.removeListener(_onSubPageProgress);
+    _navigation.activeTab.removeListener(_onActiveTabChanged);
     _subPageProgress.dispose();
     final backupCompleter = _backupOptionsCompleter;
     if (backupCompleter != null && !backupCompleter.isCompleted) {
@@ -769,21 +787,35 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
     if (_wideRouteSyncPending && mounted) {
       setState(() => _wideRouteSyncPending = false);
     }
-    if (_narrowRoutes.isNotEmpty || !_hasActiveDetail) return;
+    if (_narrowRoutes.isNotEmpty ||
+        !_hasActiveDetail ||
+        !_isProfileViewActive) {
+      return;
+    }
     unawaited(_restoreNarrowRoutes());
   }
 
   Future<void> _restoreNarrowRoutes() async {
-    for (final snapshot in _snapshotStack()) {
-      if (!mounted || _layoutFor(context) != _ProfileLayout.compact) return;
-      _pushNarrowRoute(snapshot, instant: true);
-      // 同一帧连续压入多个 MaterialPageRoute 会让 Navigator 的路由安装与
-      // Hero/Semantics 清理交错；每层等下一帧再压入，宽窄恢复更稳定。
-      final nextFrame = Completer<void>();
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!nextFrame.isCompleted) nextFrame.complete();
-      });
-      await nextFrame.future;
+    if (_restoringNarrowRoutes) return;
+    _restoringNarrowRoutes = true;
+    try {
+      for (final snapshot in _snapshotStack()) {
+        if (!mounted ||
+            _layoutFor(context) != _ProfileLayout.compact ||
+            !_isProfileViewActive) {
+          return;
+        }
+        _pushNarrowRoute(snapshot, instant: true);
+        // 同一帧连续压入多个 MaterialPageRoute 会让 Navigator 的路由安装与
+        // Hero/Semantics 清理交错；每层等下一帧再压入，宽窄恢复更稳定。
+        final nextFrame = Completer<void>();
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!nextFrame.isCompleted) nextFrame.complete();
+        });
+        await nextFrame.future;
+      }
+    } finally {
+      _restoringNarrowRoutes = false;
     }
   }
 

@@ -678,6 +678,11 @@ class _RootShellState extends ConsumerState<RootShell>
       _index = i;
       if (reduced || !hasPager) _displayedIndex = i;
     });
+    // 切入「我的」时先通知页面恢复窄屏详情栈；瞬时路由在同帧安装，
+    // 避免页内首页先露出，也避免离屏时把路由误推到别的视图上。
+    if (viewId == _viewProfile) {
+      _navigation.activeTab.value = _viewProfile;
+    }
     _programmaticJump = true;
     if (hasPager) {
       // 系统要求少动效：直接跳页，不做左右滑动的切页动画
