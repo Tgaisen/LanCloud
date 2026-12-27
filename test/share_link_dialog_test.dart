@@ -31,29 +31,15 @@ class _FakeClient extends LanzouClient {
   CancelToken? activeCancelToken;
 
   @override
-  Future<DirectFile> resolveFileShare(
+  Future<LanzouShareResolution> resolvePublicShareLink(
     String shareUrl, {
     String pwd = '',
     bool withDescription = false,
+    bool enforcePublicNetwork = false,
     CancelToken? cancelToken,
   }) async {
     resolveCalls += 1;
-    methods.add('file');
-    activeCancelToken = cancelToken;
-    final pending = gate;
-    if (pending != null) await pending.future;
-    throw error;
-  }
-
-  @override
-  Future<FolderShareDetail> resolveFolderShare(
-    String shareUrl, {
-    String pwd = '',
-    bool withDescription = false,
-    CancelToken? cancelToken,
-  }) async {
-    resolveCalls += 1;
-    methods.add('folder');
+    methods.add('public');
     activeCancelToken = cancelToken;
     final pending = gate;
     if (pending != null) await pending.future;
@@ -228,7 +214,7 @@ void main() {
     expect(pwdField.controller!.text, 'abcd');
   });
 
-  testWidgets('打开链接：常见文件夹链接直接走文件夹解析，不先请求文件', (tester) async {
+  testWidgets('打开链接：文件夹链接只调用统一的页面解析', (tester) async {
     final client = await _pumpDialog(tester, const LanzouException('解析失败'));
     await tester.enterText(
       find.byType(TextField).first,
@@ -237,7 +223,7 @@ void main() {
     await tester.tap(find.text('解析'));
     await tester.pumpAndSettle();
 
-    expect(client.methods, ['folder']);
+    expect(client.methods, ['public']);
     expect(client.resolveCalls, 1);
   });
 }

@@ -173,6 +173,9 @@ class ShareFolderPaging {
     this.uid,
     this.puid,
     this.pwd = '',
+    this.endpoint,
+    this.fallbackEndpoints = const [],
+    this.enforcePublicNetwork = false,
   });
 
   final String base;
@@ -184,6 +187,15 @@ class ShareFolderPaging {
   final String? uid;
   final String? puid;
   final String pwd;
+
+  /// 分享页脚本给出的目录接口地址；成功后固定为实际可用的地址。
+  String? endpoint;
+
+  /// 页面源站或个性域名不可用时尝试的官方目录接口。
+  final List<String> fallbackEndpoints;
+
+  /// MCP 公开解析启用的逐跳公网地址校验。
+  final bool enforcePublicNetwork;
 }
 
 class DirectFile {
@@ -202,6 +214,22 @@ class DirectFile {
   final String time;
   final String desc;
   final String sharer;
+}
+
+sealed class LanzouShareResolution {
+  const LanzouShareResolution();
+}
+
+final class ResolvedLanzouFileShare extends LanzouShareResolution {
+  const ResolvedLanzouFileShare(this.file);
+
+  final DirectFile file;
+}
+
+final class ResolvedLanzouFolderShare extends LanzouShareResolution {
+  const ResolvedLanzouFolderShare(this.folder);
+
+  final FolderShareDetail folder;
 }
 
 /// 分享文件页上可直接展示的元信息；不包含会过期的下载直链。

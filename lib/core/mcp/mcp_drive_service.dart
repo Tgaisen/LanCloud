@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:cryptography/dart.dart';
 
 import '../api/models.dart';
+import '../api/public_share_url.dart';
 import '../upload_policy.dart';
 
 /// 账号列表所需的本地资料，不包含 Cookie 或原始 uid 的公开表示。
@@ -583,12 +584,10 @@ final class McpDriveService {
   }
 }
 
-final RegExp _lanShareHostPattern = RegExp(
-  r'^(?:[a-z0-9-]+\.)*lanzou[a-z]*\.(?:com|cn)$',
-  caseSensitive: false,
-);
-
-/// 校验并规范化公开蓝奏云分享链接，禁止任意主机的服务端请求。
+/// 校验并规范化公开蓝奏云分享链接。
+///
+/// 官方域名与公网自定义域名、短链都可进入解析；本机、私网字面量和非常规端口
+/// 在这里先拒绝，实际请求前还会做 DNS 与逐跳重定向检查。
 String normalizeMcpPublicShareUrl(String value) {
   final raw = value.trim();
   if (raw.isEmpty ||
@@ -597,20 +596,18 @@ String normalizeMcpPublicShareUrl(String value) {
     throw const McpDriveException('invalid_arguments', 'url 无效。');
   }
   final uri = Uri.tryParse(raw);
+  final host = uri?.host.toLowerCase() ?? '';
   if (uri == null ||
       (uri.scheme != 'http' && uri.scheme != 'https') ||
-      uri.host.isEmpty ||
+      host.isEmpty ||
       uri.userInfo.isNotEmpty ||
       uri.hasPort ||
-      !_lanShareHostPattern.hasMatch(uri.host) ||
+      !isPlausiblePublicShareHost(host) ||
       uri.path.isEmpty ||
       uri.path == '/') {
-    throw const McpDriveException('invalid_arguments', 'url 必须是蓝奏云分享链接。');
+    throw const McpDriveException('invalid_arguments', 'url 必须是可公开访问的蓝奏云分享链接。');
   }
-  return uri
-      .replace(scheme: 'https', host: uri.host.toLowerCase())
-      .removeFragment()
-      .toString();
+  return uri.replace(scheme: 'https', host: host).removeFragment().toString();
 }
 
 String _publicAccountId(String uid) {

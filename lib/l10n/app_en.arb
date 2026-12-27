@@ -1731,7 +1731,7 @@
   "mcpArgParentId": "Folder containing the item; the root folder is -1",
   "mcpArgItemId": "File or folder ID",
   "mcpArgKind": "Item type",
-  "mcpArgShareUrl": "Public LanZou share URL; only http or https URLs on LanZou domains are accepted",
+  "mcpArgShareUrl": "Public LanZou share URL; supports official domains and public custom-domain or short links that resolve to a LanZou page",
   "mcpArgSharePassword": "Share extraction code; omit when not required",
   "mcpArgItemPassword": "New extraction code; 2-6 characters for files and 2-12 for folders; an empty string disables the extraction code, which requires a LanZou membership",
   "mcpArgApprovalRequestId": "request_id of an approved sensitive request; omit on the first request",

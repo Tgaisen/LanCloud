@@ -3913,7 +3913,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpArgShareUrl =>
-      'Public LanZou share URL; only http or https URLs on LanZou domains are accepted';
+      'Public LanZou share URL; supports official domains and public custom-domain or short links that resolve to a LanZou page';
 
   @override
   String get mcpArgSharePassword =>
