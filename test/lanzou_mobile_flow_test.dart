@@ -25,7 +25,11 @@ const _mobileDownloadHtml = '''
 <div class="mf"><span class="mt2">时间:</span>2025-03-14
 <span class="mt2">分享者:</span>示例分享者
 <span class="mt2"><a href="/report">举报</a></span></div>
-<div class="mdo"><span>下载说明:</span><span>示例说明</span></div>
+<div class="mdo">
+<span>下载说明:</span>
+<span>1,建议使用最快的网络比如电信，联通，移动等。</span>
+<span>2,如果发现文件不能下载可以给我们反馈。</span>
+</div>
 <div class="mh"><a id="submit">下载( 10.3 M )</a></div>
 <script>
 var lanosso = '';
@@ -154,7 +158,7 @@ void main() {
     expect(file.size, '10.3M');
     expect(file.time, '2025-03-14');
     expect(file.sharer, '示例分享者');
-    expect(file.desc, contains('示例说明'));
+    expect(file.desc, isEmpty, reason: '蓝奏默认下载说明不应作为文件简介显示');
     expect(file.url, isEmpty, reason: '打开链接只取元信息，下载时再生成直链');
     expect(client.pageRequests, [
       'desktop:$_shareUrl',
@@ -177,7 +181,7 @@ void main() {
     expect(file.size, '10.3M');
     expect(file.time, '2025-03-14');
     expect(file.sharer, '示例分享者');
-    expect(file.desc, contains('示例说明'));
+    expect(file.desc, isEmpty, reason: '蓝奏默认下载说明不应作为文件简介显示');
     expect(file.url, 'https://93.184.216.34/cdn/file.apk');
     final verify = adapter.requests.singleWhere(
       (request) => request.method == 'POST',

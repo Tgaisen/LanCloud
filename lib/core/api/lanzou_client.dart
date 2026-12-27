@@ -1877,13 +1877,7 @@ class LanzouClient {
       shareSharerFromHtml(shareHtml),
     ]);
     final desc = withDescription
-        ? _cleanShareText(
-            _match(downloadPage.html, [
-                  r'class="mdo">(.*?)</div>',
-                  r"class='mdo'>(.*?)</div>",
-                ]) ??
-                '',
-          )
+        ? (tpDescriptionFromHtml(downloadPage.html) ?? '')
         : '';
     if (metadataOnly) {
       return DirectFile(
