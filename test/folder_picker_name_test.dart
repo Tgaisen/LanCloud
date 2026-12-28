@@ -44,14 +44,12 @@ class _FakeClient extends LanzouClient {
 class _MemoryPickerClient extends LanzouClient {
   _MemoryPickerClient(
     String uid, {
-    Map<String, List<LzFolder>> folders = const {},
-    Map<String, List<PathNode>> paths = const {},
-  }) : _folders = folders,
-       _paths = paths,
-       super(uid: uid);
+    this.folders = const {},
+    this.paths = const {},
+  }) : super(uid: uid);
 
-  final Map<String, List<LzFolder>> _folders;
-  final Map<String, List<PathNode>> _paths;
+  final Map<String, List<LzFolder>> folders;
+  final Map<String, List<PathNode>> paths;
   final List<String> requestedFolders = [];
 
   @override
@@ -61,10 +59,10 @@ class _MemoryPickerClient extends LanzouClient {
   }) async {
     requestedFolders.add(folderId);
     return (
-      folders: _folders[folderId] ?? const <LzFolder>[],
+      folders: folders[folderId] ?? const <LzFolder>[],
       path: folderId == '-1'
           ? const <PathNode>[]
-          : (_paths[folderId] ?? const <PathNode>[]),
+          : (paths[folderId] ?? const <PathNode>[]),
     );
   }
 }
