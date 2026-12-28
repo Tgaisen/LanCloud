@@ -60,6 +60,7 @@ class Icons {
   static const IconData done_all = Symbols.done_all;
   static const IconData download = Symbols.download;
   static const IconData download_done = Symbols.download_done;
+  static const IconData downloading = Symbols.downloading;
   static const IconData download_for_offline_outlined =
       Symbols.download_for_offline;
   static const IconData download_outlined = Symbols.download;

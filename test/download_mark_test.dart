@@ -184,7 +184,7 @@ void main() {
     expect(manager.marksRevision.value, before + 3);
   });
 
-  testWidgets('DownloadMarkIcon：有任务时显示，取消后消失', (tester) async {
+  testWidgets('DownloadMarkIcon：按状态显示四类图标与对应读屏文案，取消后消失', (tester) async {
     final handle = tester.ensureSemantics();
     final environment = AppEnvironment();
     addTearDown(environment.dispose);
@@ -212,13 +212,29 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.byIcon(Icons.download_done), findsOneWidget);
-    expect(find.bySemanticsLabel('已加入下载'), findsOneWidget);
+
+    const cases = <(TransferStatus, IconData, String)>[
+      (TransferStatus.queued, Icons.downloading, '等待中'),
+      (TransferStatus.resolving, Icons.downloading, '解析中'),
+      (TransferStatus.running, Icons.downloading, '下载中'),
+      (TransferStatus.resuming, Icons.downloading, '恢复中'),
+      (TransferStatus.paused, Icons.pause_circle_outline, '已暂停'),
+      (TransferStatus.saving, Icons.downloading, '正在保存'),
+      (TransferStatus.done, Icons.download_done, '已下载'),
+      (TransferStatus.failed, Icons.file_download_off, '下载失败'),
+    ];
+    for (final (status, icon, label) in cases) {
+      task.status = status;
+      manager.marksRevision.value += 1;
+      await tester.pump();
+      expect(find.byIcon(icon), findsOneWidget, reason: status.name);
+      expect(find.bySemanticsLabel(label), findsOneWidget, reason: status.name);
+    }
 
     manager.cancel('d1');
     await tester.pump();
-    expect(find.byIcon(Icons.download_done), findsNothing);
-    expect(find.bySemanticsLabel('已加入下载'), findsNothing);
+    expect(find.byIcon(Icons.file_download_off), findsNothing);
+    expect(find.bySemanticsLabel('下载失败'), findsNothing);
     handle.dispose();
   });
 
@@ -258,14 +274,14 @@ void main() {
     );
     await tester.pump();
     expect(
-      find.bySemanticsLabel('示例文件.pdf. PDF 文件\n副标题内容\n已加入下载'),
+      find.bySemanticsLabel('示例文件.pdf. PDF 文件\n副标题内容\n下载中'),
       findsOneWidget,
     );
 
     manager.cancel('d1');
     await tester.pump();
     expect(find.bySemanticsLabel('示例文件.pdf. PDF 文件\n副标题内容'), findsOneWidget);
-    expect(find.byIcon(Icons.download_done), findsNothing);
+    expect(find.byIcon(Icons.downloading), findsNothing);
     handle.dispose();
   });
 
@@ -277,7 +293,7 @@ void main() {
         ),
       ),
     );
-    expect(find.byIcon(Icons.download_done), findsNothing);
+    expect(find.byIcon(Icons.downloading), findsNothing);
   });
 
   testWidgets('下载菜单 Android 显示系统分享入口', (tester) async {

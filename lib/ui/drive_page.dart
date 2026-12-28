@@ -6574,17 +6574,7 @@ class _FileInfoSheetState extends ConsumerState<_FileInfoSheet> {
                 final resolving = _resolvingDownload;
                 final tooltip = resolving
                     ? l10n.resolving
-                    : switch (mark?.status) {
-                        TransferStatus.queued => l10n.waitingToDownload,
-                        TransferStatus.resolving => l10n.resolving,
-                        TransferStatus.running => l10n.downloading,
-                        TransferStatus.resuming => l10n.resumingDownload,
-                        TransferStatus.paused => l10n.paused,
-                        TransferStatus.saving => l10n.saving,
-                        TransferStatus.done => l10n.downloaded,
-                        TransferStatus.failed => l10n.downloadFailed,
-                        _ => l10n.download,
-                      };
+                    : downloadStatusLabel(l10n, mark?.status);
                 // 按钮组是 tonal 配色：选中容器 secondary、未选中
                 // secondaryContainer；进度环用各自配套的 on 色，和底色的
                 // 对比度才够（默认 primary 和选中态强调色太接近）
@@ -6613,10 +6603,8 @@ class _FileInfoSheetState extends ConsumerState<_FileInfoSheet> {
                           ? null
                           : ring(color: scheme.onSecondaryContainer),
                       checkedIconWidget: switch (mark?.status) {
-                        // 排队中：不确定态，等调度
-                        TransferStatus.queued => ring(
-                          color: scheme.onSecondary,
-                        ),
+                        // 排队中：静态 Downloading 图标，不显示不确定态圆环
+                        TransferStatus.queued => const Icon(Icons.downloading),
                         TransferStatus.resolving => ring(
                           color: scheme.onSecondary,
                         ),

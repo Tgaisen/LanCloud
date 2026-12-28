@@ -120,27 +120,54 @@ void main() {
     expect(toggleButton(tester, '下载').checked, isFalse);
   });
 
-  testWidgets('已加入下载但失败：属性弹窗显示「下载失败」+ 下载关闭图标', (tester) async {
+  testWidgets('已加入下载但排队或失败：属性与列表按状态切换图标', (tester) async {
     final app = FakeDriveApp(FakeDriveClient());
     final manager = buildTransferManagerForEnvironment(app.environment);
-    manager.tasks.add(
-      TransferTask(
-          id: 'd1',
-          kind: TransferKind.download,
-          name: 'a.zip',
-          accountUid: '',
-          refId: ':f1',
-        )
-        ..status = TransferStatus.failed
-        ..error = '网络错误',
-    );
+    final task =
+        TransferTask(
+            id: 'd1',
+            kind: TransferKind.download,
+            name: 'a.zip',
+            accountUid: '',
+            refId: ':f1',
+          )
+          ..status = TransferStatus.queued
+          ..error = '网络错误';
+    manager.tasks.add(task);
     await pumpDrive(tester, app, manager: manager);
     await tester.tap(find.text('a.zip'));
     await settleSheet(tester);
 
+    // 等待中：列表小标记与属性按钮都显示静态 Downloading，不再转不确定态环。
+    expect(toggleButton(tester, '等待中').checked, isTrue);
+    expect(
+      find.descendant(
+        of: find.byType(M3EBottomSheet),
+        matching: find.byIcon(Icons.downloading),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(M3EBottomSheet),
+        matching: find.byType(M3eCircularProgressIndicator),
+      ),
+      findsNothing,
+    );
+
+    // 转为失败：列表小标记和属性按钮一起换成下载关闭图标。
+    task.status = TransferStatus.failed;
+    manager.marksRevision.value += 1;
+    await tester.pump();
     expect(toggleButton(tester, '下载失败').checked, isTrue);
-    // 弹窗里的图标位换成「下载关闭」（列表徽标仍是 download_done）
-    expect(find.byIcon(Icons.file_download_off), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(M3EBottomSheet),
+        matching: find.byIcon(Icons.file_download_off),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byIcon(Icons.file_download_off), findsNWidgets(2));
   });
 
   testWidgets('网盘文件属性弹窗：点下载先显示解析中环，解析失败恢复原状', (tester) async {
