@@ -281,7 +281,12 @@ class TransferManager extends ChangeNotifier {
           refId: '${row['ref'] ?? ''}'.isEmpty ? null : '${row['ref']}',
         );
         task.total = (row['total'] as int?) ?? 0;
-        task.received = (row['received'] as int?) ?? 0;
+        // 保存阶段的中转文件已经是完整下载结果；复制进度只用于中断诊断，
+        // 恢复到界面时按满进度展示，避免把尚未发布误认为下载未完成。数据库
+        // 里的 saving 行保持原样，实际继续导出时再切回正常的复制进度。
+        task.received = recoveringSaving
+            ? task.total
+            : (row['received'] as int?) ?? 0;
         task.status = status;
         task.exporting = recoveringSaving;
         task.error = error.isEmpty ? null : error;

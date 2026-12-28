@@ -111,7 +111,7 @@ void main() {
   testWidgets('暂停的下载显示静态进度与继续按钮', (tester) async {
     final app = AppEnvironment();
     final manager = buildTransferManagerForEnvironment(app);
-    manager.tasks.add(
+    manager.tasks.addAll([
       TransferTask(
           id: 'd1',
           kind: TransferKind.download,
@@ -121,7 +121,17 @@ void main() {
         ..status = TransferStatus.paused
         ..total = 100
         ..received = 40,
-    );
+      TransferTask(
+          id: 'd2',
+          kind: TransferKind.download,
+          name: 'publishing.zip',
+          accountUid: '',
+        )
+        ..status = TransferStatus.paused
+        ..total = 100
+        ..received = 100
+        ..exporting = true,
+    ]);
     await tester.pumpWidget(
       transferTestHost(
         app: app,
@@ -142,15 +152,28 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
 
-    expect(find.textContaining('已暂停'), findsOneWidget);
-    expect(find.byTooltip('继续下载'), findsOneWidget);
-    expect(find.byTooltip('取消任务'), findsOneWidget);
+    expect(find.textContaining('已暂停'), findsNWidgets(2));
+    expect(find.text('已暂停 · 100 B / 100 B'), findsOneWidget);
+    expect(find.byTooltip('继续下载'), findsNWidgets(2));
+    expect(find.byTooltip('取消任务'), findsNWidgets(2));
     expect(find.byTooltip('更多操作'), findsNothing);
-    final progress = tester.widget<M3eLinearProgressIndicator>(
-      find.byType(M3eLinearProgressIndicator),
+    Finder progressIn(String name) => find.descendant(
+      of: find.ancestor(
+        of: find.text(name),
+        matching: find.byType(Md3ListItem),
+      ),
+      matching: find.byType(M3eLinearProgressIndicator),
     );
-    expect(progress.value, closeTo(0.4, 0.001));
-    expect(progress.wavy, isFalse);
+    final pausedProgress = tester.widget<M3eLinearProgressIndicator>(
+      progressIn('paused.zip'),
+    );
+    expect(pausedProgress.value, closeTo(0.4, 0.001));
+    expect(pausedProgress.wavy, isFalse);
+    final publishingProgress = tester.widget<M3eLinearProgressIndicator>(
+      progressIn('publishing.zip'),
+    );
+    expect(publishingProgress.value, 1);
+    expect(publishingProgress.wavy, isFalse);
   });
 
   testWidgets('恢复解析期间显示恢复中且暂停按钮禁用', (tester) async {

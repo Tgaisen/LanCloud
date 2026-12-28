@@ -1918,7 +1918,15 @@ class _TransferTile extends StatelessWidget {
           : '';
     }
     if (task.status == TransferStatus.pending) return formatBytes(task.total);
-    if (task.received >= task.total) return formatBytes(task.total);
+    if (task.received >= task.total) {
+      final total = formatBytes(task.total);
+      // 保存阶段重启后的暂停代表“下载已完成，只待本地发布”，保留两个完整
+      // 数值让用户一眼看出字节已齐全；真正继续导出后会重新显示复制进度。
+      if (task.status == TransferStatus.paused && task.exporting) {
+        return '$total / $total';
+      }
+      return total;
+    }
     return '${formatBytes(task.received)} / ${formatBytes(task.total)}';
   }
 

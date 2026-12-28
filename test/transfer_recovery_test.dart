@@ -257,12 +257,15 @@ void main() {
       final task = manager.tasks.single;
       expect(task.status, TransferStatus.paused);
       expect(task.error, isNull);
-      expect(task.received, 256);
+      expect(task.received, payload.length);
       expect(task.total, payload.length);
+      expect(task.progress, 1);
 
       expect(await manager.resume(task.id), isNull);
       await sharedDownloads.started.future;
       expect(task.status, TransferStatus.saving);
+      expect(task.received, 256);
+      expect(task.progress, closeTo(256 / payload.length, 0.0001));
       expect(resolved, 0);
       expect(downloader.calls, 0);
 
