@@ -359,7 +359,7 @@ void main() {
     app.dispose();
   });
 
-  testWidgets('上传多选栏为上传/改名/目录/删除/重试，下载多选栏为分享/删除/重试', (tester) async {
+  testWidgets('上传多选栏为上传/改名/目录/删除/重试，下载多选栏为分享/上传至网盘/删除/重试', (tester) async {
     final (app, _) = await hostWithTasks(tester, [
       task('u1', 'waiting.txt', status: TransferStatus.pending),
       task(
@@ -395,7 +395,7 @@ void main() {
           .widgetList<BatchAction>(find.byType(BatchAction))
           .map((action) => action.label)
           .toList(),
-      ['分享', '删除', '重试'],
+      ['分享', '上传至网盘', '删除', '重试'],
     );
     await tester.tap(find.byTooltip('退出多选'));
     await tester.pumpAndSettle();
@@ -425,7 +425,7 @@ void main() {
             .widgetList<BatchAction>(find.byType(BatchAction))
             .map((action) => action.label)
             .toList(),
-        ['删除', '重试'],
+        ['上传至网盘', '删除', '重试'],
       );
       expect(find.byTooltip('分享'), findsNothing);
 

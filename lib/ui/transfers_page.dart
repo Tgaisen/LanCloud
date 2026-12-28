@@ -22,7 +22,9 @@ import '../l10n/l10n.dart';
 import 'app_icons.dart';
 import 'common.dart';
 import 'drive_page.dart';
+import 'file_upload_flow.dart';
 import 'file_open_feedback.dart';
+import 'folder_picker_memory.dart';
 import 'm3e.dart';
 import 'reduce_motion.dart';
 import 'scroll_tint.dart';
@@ -36,6 +38,7 @@ import 'transfer_rename_dialogs.dart';
 enum _TransferMenuAction {
   open,
   share,
+  uploadToDrive,
   pause,
   resume,
   cancel,
@@ -177,6 +180,11 @@ bool _isSkippedUpload(TransferTask task) =>
 
 bool _isPendingUpload(TransferTask task) =>
     task.kind == TransferKind.upload && task.status == TransferStatus.pending;
+
+bool _isUploadableDownload(TransferTask task) =>
+    task.kind == TransferKind.download &&
+    task.status == TransferStatus.done &&
+    (task.savedPath?.isNotEmpty ?? false);
 
 bool _isPausableDownload(TransferTask task) =>
     task.kind == TransferKind.download &&
@@ -508,7 +516,9 @@ class _TransfersPageState extends ConsumerState<TransfersPage>
     final picked = await showFolderPicker(
       context,
       client: client,
+      purpose: FolderPickerPurpose.upload,
       initialFolderId: initialFolderId,
+      rememberSelection: false,
       confirmLabel: context.l10n.uploadHere,
     );
     if (picked == null || !mounted) return const <String>{};
@@ -572,16 +582,38 @@ class _TransfersPageState extends ConsumerState<TransfersPage>
     ref.read(transferManagerProvider).startUploads(ids);
   }
 
+  Future<void> _uploadDownloadTasks(Iterable<TransferTask> tasks) async {
+    final uploadable = tasks
+        .where(_isUploadableDownload)
+        .toList(growable: false);
+    if (uploadable.isEmpty || !mounted) return;
+    final result = await uploadFilesToDrive(context, [
+      for (final task in uploadable)
+        UploadFileSource(name: task.name, path: task.savedPath!),
+    ], clientResolver: _activeUploadClient);
+    if (!mounted || result.canceled) return;
+    showFileUploadSummary(context, result);
+  }
+
+  Future<void> _uploadSelectedDownloads() async {
+    final tasks = ref
+        .read(transferManagerProvider)
+        .tasks
+        .where(
+          (task) => _selected.contains(task.id) && _isUploadableDownload(task),
+        )
+        .toList(growable: false);
+    if (tasks.isEmpty) return;
+    _exitSelection();
+    await _uploadDownloadTasks(tasks);
+  }
+
   Future<void> _shareSelected() async {
     final tasks = ref
         .read(transferManagerProvider)
         .tasks
         .where(
-          (task) =>
-              _selected.contains(task.id) &&
-              task.kind == TransferKind.download &&
-              task.status == TransferStatus.done &&
-              (task.savedPath?.isNotEmpty ?? false),
+          (task) => _selected.contains(task.id) && _isUploadableDownload(task),
         )
         .toList(growable: false);
     if (tasks.isEmpty) return;
@@ -805,6 +837,12 @@ class _TransfersPageState extends ConsumerState<TransfersPage>
             label: l10n.cancelDownload,
             icon: Icons.close,
           ),
+        if (_isUploadableDownload(task))
+          M3eMenuItem(
+            value: _TransferMenuAction.uploadToDrive,
+            label: l10n.uploadToDrive,
+            icon: Icons.cloud_upload_outlined,
+          ),
         if (pending)
           M3eMenuItem(
             value: _TransferMenuAction.cancel,
@@ -851,6 +889,8 @@ class _TransfersPageState extends ConsumerState<TransfersPage>
           mime: _shareMimeFor(task.name),
           capabilities: capabilities,
         );
+      case _TransferMenuAction.uploadToDrive:
+        await _uploadDownloadTasks([task]);
       case _TransferMenuAction.pause:
         manager.pause(task.id);
       case _TransferMenuAction.resume:
@@ -977,13 +1017,19 @@ class _TransfersPageState extends ConsumerState<TransfersPage>
               )
               .length
         : 0;
+    final uploadCount = !uploadTab
+        ? tasks
+              .where(
+                (task) =>
+                    _selected.contains(task.id) && _isUploadableDownload(task),
+              )
+              .length
+        : 0;
     final shareCount = !uploadTab
         ? tasks
               .where(
                 (task) =>
-                    _selected.contains(task.id) &&
-                    task.status == TransferStatus.done &&
-                    (task.savedPath?.isNotEmpty ?? false),
+                    _selected.contains(task.id) && _isUploadableDownload(task),
               )
               .length
         : 0;
@@ -1215,6 +1261,14 @@ class _TransfersPageState extends ConsumerState<TransfersPage>
                           icon: Icons.share_outlined,
                           label: l10n.share,
                           onPressed: shareCount == 0 ? null : _shareSelected,
+                        ),
+                      if (!uploadTab)
+                        BatchAction(
+                          icon: Icons.cloud_upload_outlined,
+                          label: l10n.uploadToDrive,
+                          onPressed: uploadCount == 0
+                              ? null
+                              : _uploadSelectedDownloads,
                         ),
                       BatchAction(
                         icon: Icons.delete_outline,

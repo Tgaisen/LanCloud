@@ -2561,6 +2561,12 @@ abstract class AppLocalizations {
   /// **'删除此条记录'**
   String get deleteRecord;
 
+  /// No description provided for @uploadToDrive.
+  ///
+  /// In zh, this message translates to:
+  /// **'上传至网盘'**
+  String get uploadToDrive;
+
   /// No description provided for @delete.
   ///
   /// In zh, this message translates to:
@@ -5441,29 +5447,11 @@ abstract class AppLocalizations {
   /// **'已从备份恢复'**
   String get restoreDone;
 
-  /// No description provided for @dropFilesCount.
-  ///
-  /// In zh, this message translates to:
-  /// **'收到 {count} 个文件'**
-  String dropFilesCount(int count);
-
   /// No description provided for @dropLinksCount.
   ///
   /// In zh, this message translates to:
   /// **'收到 {count} 个链接'**
   String dropLinksCount(int count);
-
-  /// No description provided for @dropUploadConfirm.
-  ///
-  /// In zh, this message translates to:
-  /// **'是否上传到当前目录（{path}）？'**
-  String dropUploadConfirm(String path);
-
-  /// No description provided for @dropPickAnotherFolder.
-  ///
-  /// In zh, this message translates to:
-  /// **'更换目录'**
-  String get dropPickAnotherFolder;
 
   /// No description provided for @dropAddFavorites.
   ///
@@ -5507,16 +5495,10 @@ abstract class AppLocalizations {
   /// **'继续'**
   String get dropContinue;
 
-  /// No description provided for @dropHoverUpload.
-  ///
-  /// In zh, this message translates to:
-  /// **'松开后上传所选文件到该目录'**
-  String dropHoverUpload(String path);
-
   /// No description provided for @dropHoverPickFolder.
   ///
   /// In zh, this message translates to:
-  /// **'松开后上传所选文件'**
+  /// **'松开后选择目标文件夹并上传'**
   String get dropHoverPickFolder;
 
   /// No description provided for @dropHoverFavorite.

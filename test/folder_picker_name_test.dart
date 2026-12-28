@@ -10,6 +10,7 @@ import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/ui/app_icons.dart';
 import 'package:lancloud/ui/common.dart';
 import 'package:lancloud/ui/drive_page.dart';
+import 'package:lancloud/ui/folder_picker_memory.dart';
 import 'package:lancloud/ui/m3e.dart';
 
 import 'package:lancloud/l10n/delegates.dart';
@@ -36,12 +37,43 @@ class _FakeClient extends LanzouClient {
   }
 }
 
+class _MemoryPickerClient extends LanzouClient {
+  _MemoryPickerClient(
+    String uid, {
+    Map<String, List<LzFolder>> folders = const {},
+    Map<String, List<PathNode>> paths = const {},
+  }) : _folders = folders,
+       _paths = paths,
+       super(uid: uid);
+
+  final Map<String, List<LzFolder>> _folders;
+  final Map<String, List<PathNode>> _paths;
+  final List<String> requestedFolders = [];
+
+  @override
+  Future<({List<LzFolder> folders, List<PathNode> path})> listFolders(
+    String folderId, {
+    CancelToken? cancelToken,
+  }) async {
+    requestedFolders.add(folderId);
+    return (
+      folders: _folders[folderId] ?? const <LzFolder>[],
+      path: folderId == '-1'
+          ? const <PathNode>[]
+          : (_paths[folderId] ?? const <PathNode>[]),
+    );
+  }
+}
+
 Future<Future<FolderPickResult?>> pumpPicker(
   WidgetTester tester, {
   String? initialName,
-  String initialFolderId = '-1',
+  String? initialFolderId,
   LanzouClient? client,
   ListHomeSettingsState? sortSettings,
+  FolderPickerMemory? memory,
+  FolderPickerPurpose purpose = FolderPickerPurpose.upload,
+  bool rememberSelection = true,
 }) async {
   late Future<FolderPickResult?> result;
   final pickerClient = client ?? _FakeClient();
@@ -51,6 +83,8 @@ Future<Future<FolderPickResult?>> pumpPicker(
     ProviderScope(
       overrides: [
         listHomeSettingsStateProvider.overrideWithValue(pickerSortSettings),
+        if (memory != null)
+          folderPickerMemoryProvider.overrideWithValue(memory),
       ],
       child: MaterialApp(
         localizationsDelegates: appLocalizationsDelegates,
@@ -64,9 +98,11 @@ Future<Future<FolderPickResult?>> pumpPicker(
                   result = showFolderPicker(
                     context,
                     client: pickerClient,
+                    purpose: purpose,
                     confirmLabel: '上传到此',
                     initialName: initialName,
                     initialFolderId: initialFolderId,
+                    rememberSelection: rememberSelection,
                   );
                 },
                 child: const Text('open'),
@@ -156,6 +192,7 @@ void main() {
     );
 
     expect(find.byType(M3eIconButton), findsNWidgets(2));
+    expect(find.byIcon(Icons.chevron_right), findsNothing);
 
     final sortButton = find.byTooltip('排序');
     final newFolderButton = find.byTooltip('新建文件夹');
@@ -276,6 +313,153 @@ void main() {
     expect(
       find.byKey(const ValueKey('m3e-menu-selected-check-升序')),
       findsOneWidget,
+    );
+  });
+
+  testWidgets('上传与移动独立记忆，并且按账号隔离', (tester) async {
+    final folders = <String, List<LzFolder>>{
+      '-1': <LzFolder>[
+        LzFolder(id: 'upload', name: '上传目录', desc: ''),
+        LzFolder(id: 'move', name: '移动目录', desc: ''),
+      ],
+    };
+    final paths = <String, List<PathNode>>{
+      'upload': <PathNode>[PathNode(id: 'upload', name: '上传目录')],
+      'move': <PathNode>[PathNode(id: 'move', name: '移动目录')],
+    };
+    final memory = FolderPickerMemory();
+    final client = _MemoryPickerClient('u1', folders: folders, paths: paths);
+
+    Future<void> settle() async {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    final upload = await pumpPicker(tester, client: client, memory: memory);
+    await tester.tap(find.text('上传目录'));
+    await settle();
+    await tester.tap(find.text('上传到此'));
+    await settle();
+    expect((await upload)?.folderId, 'upload');
+
+    final move = await pumpPicker(
+      tester,
+      client: client,
+      memory: memory,
+      purpose: FolderPickerPurpose.move,
+    );
+    await tester.tap(find.text('移动目录'));
+    await settle();
+    await tester.tap(find.text('上传到此'));
+    await settle();
+    expect((await move)?.folderId, 'move');
+
+    final reopenUpload = await pumpPicker(
+      tester,
+      client: client,
+      memory: memory,
+    );
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(await reopenUpload, isNull);
+
+    final reopenMove = await pumpPicker(
+      tester,
+      client: client,
+      memory: memory,
+      purpose: FolderPickerPurpose.move,
+    );
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(await reopenMove, isNull);
+    expect(client.requestedFolders, [
+      '-1',
+      'upload',
+      '-1',
+      'move',
+      'upload',
+      'move',
+    ]);
+
+    final otherAccount = _MemoryPickerClient(
+      'u2',
+      folders: folders,
+      paths: paths,
+    );
+    final other = await pumpPicker(
+      tester,
+      client: otherAccount,
+      memory: memory,
+    );
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(await other, isNull);
+    expect(otherAccount.requestedFolders, ['-1']);
+  });
+
+  testWidgets('记忆中的目录失效时清除记忆并回退根目录', (tester) async {
+    final memory = FolderPickerMemory()
+      ..remember(
+        accountUid: '1',
+        purpose: FolderPickerPurpose.upload,
+        folderId: 'gone',
+      );
+    final client = _MemoryPickerClient(
+      '1',
+      folders: {
+        '-1': <LzFolder>[LzFolder(id: 'fresh', name: '新目录', desc: '')],
+      },
+    );
+
+    final first = await pumpPicker(tester, client: client, memory: memory);
+    await tester.pumpAndSettle();
+    expect(client.requestedFolders, ['gone', '-1']);
+    expect(
+      memory.targetFor(accountUid: '1', purpose: FolderPickerPurpose.upload),
+      isNull,
+    );
+    expect(find.text('根目录'), findsOneWidget);
+    expect(find.text('新目录'), findsOneWidget);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(await first, isNull);
+
+    final second = await pumpPicker(tester, client: client, memory: memory);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(await second, isNull);
+    expect(client.requestedFolders, ['gone', '-1', '-1']);
+  });
+
+  testWidgets('显式指定目录且不记入会话时不会覆盖上传记忆', (tester) async {
+    final memory = FolderPickerMemory()
+      ..remember(
+        accountUid: '1',
+        purpose: FolderPickerPurpose.upload,
+        folderId: 'upload',
+      );
+    final client = _MemoryPickerClient(
+      '1',
+      folders: {
+        '-1': <LzFolder>[LzFolder(id: 'upload', name: '上传目录', desc: '')],
+      },
+    );
+
+    final result = await pumpPicker(
+      tester,
+      client: client,
+      memory: memory,
+      initialFolderId: '-1',
+      rememberSelection: false,
+    );
+    await tester.tap(find.text('上传到此'));
+    await tester.pumpAndSettle();
+
+    expect(client.requestedFolders, ['-1']);
+    expect((await result)?.folderId, '-1');
+    expect(
+      memory.targetFor(accountUid: '1', purpose: FolderPickerPurpose.upload),
+      'upload',
     );
   });
 }

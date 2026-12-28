@@ -39,6 +39,7 @@ import 'common.dart';
 import 'download_mark.dart';
 import 'duplicate_file_sheet.dart';
 import 'folder_color_picker.dart';
+import 'folder_picker_memory.dart';
 import 'm3e.dart';
 import 'reduce_motion.dart';
 import 'rename_dialogs.dart';
@@ -2735,6 +2736,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
     final target = await showFolderPicker(
       context,
       client: client,
+      purpose: FolderPickerPurpose.move,
       excludeIds: fileIds.toSet(),
     );
     if (target == null || !mounted) return;
@@ -3389,6 +3391,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
     final target = await showFolderPicker(
       context,
       client: client,
+      purpose: FolderPickerPurpose.move,
       excludeIds: {file.id},
     );
     if (target == null || !mounted) return false;
@@ -7020,19 +7023,27 @@ class FolderPickResult {
 }
 
 /// 目标文件夹选择弹窗（移动 / 上传共用）。
+///
+/// 上传和移动分别记住当前账号本次运行最后一次确认的目录；显式传入
+/// [initialFolderId] 时从该目录开始，[rememberSelection] 为 false 时不更新记忆。
 Future<FolderPickResult?> showFolderPicker(
   BuildContext context, {
   required LanzouClient client,
+  required FolderPickerPurpose purpose,
   Set<String> excludeIds = const {},
   String? confirmLabel,
   String? initialName,
-  String initialFolderId = '-1',
-}) {
-  final sortSettings = ProviderScope.containerOf(
-    context,
-    listen: false,
-  ).read(listHomeSettingsStateProvider);
-  return showDialog<FolderPickResult>(
+  String? initialFolderId,
+  bool rememberSelection = true,
+}) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final sortSettings = container.read(listHomeSettingsStateProvider);
+  final memory = container.read(folderPickerMemoryProvider);
+  final remembered = initialFolderId == null
+      ? memory.targetFor(accountUid: client.uid, purpose: purpose)
+      : null;
+  final startFolderId = initialFolderId ?? remembered ?? '-1';
+  final result = await showDialog<FolderPickResult>(
     context: context,
     builder: (_) => FolderPickerDialog(
       client: client,
@@ -7040,9 +7051,20 @@ Future<FolderPickResult?> showFolderPicker(
       excludeIds: excludeIds,
       confirmLabel: confirmLabel,
       initialName: initialName,
-      initialFolderId: initialFolderId,
+      initialFolderId: startFolderId,
+      onInitialFolderUnavailable: remembered == null
+          ? null
+          : () => memory.forget(accountUid: client.uid, purpose: purpose),
     ),
   );
+  if (result != null && rememberSelection) {
+    memory.remember(
+      accountUid: client.uid,
+      purpose: purpose,
+      folderId: result.folderId,
+    );
+  }
+  return result;
 }
 
 /// 目标文件夹选择弹窗：路径栏可横滑点击，支持新建文件夹；
@@ -7056,6 +7078,7 @@ class FolderPickerDialog extends StatefulWidget {
     this.confirmLabel,
     this.initialName,
     this.initialFolderId = '-1',
+    this.onInitialFolderUnavailable,
   });
 
   final LanzouClient client;
@@ -7068,6 +7091,9 @@ class FolderPickerDialog extends StatefulWidget {
   /// 上传时预填的文件名；为 null 表示移动模式，不显示名称输入框。
   final String? initialName;
   final String initialFolderId;
+
+  /// 仅当初始目录来自会话记忆且服务端无法定位时调用，用来清除失效记忆。
+  final VoidCallback? onInitialFolderUnavailable;
 
   @override
   State<FolderPickerDialog> createState() => _FolderPickerDialogState();
@@ -7094,7 +7120,10 @@ class _FolderPickerDialogState extends State<FolderPickerDialog> {
     super.initState();
     _sortMode = widget.sortSettings.folderPickerSortMode;
     _sortAscending = widget.sortSettings.folderPickerSortAscending;
-    _load(widget.initialFolderId.isEmpty ? '-1' : widget.initialFolderId);
+    _load(
+      widget.initialFolderId.isEmpty ? '-1' : widget.initialFolderId,
+      validatingInitial: true,
+    );
   }
 
   @override
@@ -7103,15 +7132,24 @@ class _FolderPickerDialogState extends State<FolderPickerDialog> {
     super.dispose();
   }
 
-  Future<void> _load(String folderId) async {
+  bool _pathMatchesFolder(List<PathNode> path, String folderId) =>
+      path.isNotEmpty && path.last.id == folderId;
+
+  Future<void> _load(String folderId, {bool validatingInitial = false}) async {
+    final targetId = folderId.isEmpty ? '-1' : folderId;
     setState(() {
-      _folderId = folderId;
+      _folderId = targetId;
       _loading = true;
       _error = null;
     });
     try {
-      final result = await widget.client.listFolders(folderId);
+      final result = await widget.client.listFolders(targetId);
       if (!mounted) return;
+      if (targetId != '-1' && !_pathMatchesFolder(result.path, targetId)) {
+        if (validatingInitial) widget.onInitialFolderUnavailable?.call();
+        await _load('-1');
+        return;
+      }
       setState(() {
         _folders = result.folders;
         _path = result.path;
@@ -7119,6 +7157,23 @@ class _FolderPickerDialogState extends State<FolderPickerDialog> {
       });
     } catch (e) {
       if (!mounted) return;
+      if (validatingInitial && targetId != '-1') {
+        try {
+          final root = await widget.client.listFolders('-1');
+          if (!mounted) return;
+          widget.onInitialFolderUnavailable?.call();
+          setState(() {
+            _folderId = '-1';
+            _folders = root.folders;
+            _path = root.path;
+            _loading = false;
+            _error = null;
+          });
+          return;
+        } catch (_) {
+          if (!mounted) return;
+        }
+      }
       setState(() {
         _loading = false;
         _error = context.l10n.lanzouError(e);
@@ -7370,7 +7425,6 @@ class _FolderPickerDialogState extends State<FolderPickerDialog> {
     return ListTile(
       leading: Icon(Icons.folder_outlined, color: scheme.onSurfaceVariant),
       title: Text(folder.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-      trailing: Icon(Icons.chevron_right, color: scheme.outline),
       onTap: () => _load(folder.id),
     );
   }

@@ -1343,6 +1343,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deleteRecord => '删除此条记录';
 
   @override
+  String get uploadToDrive => '上传至网盘';
+
+  @override
   String get delete => '删除';
 
   @override
@@ -2897,22 +2900,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get restoreDone => '已从备份恢复';
 
   @override
-  String dropFilesCount(int count) {
-    return '收到 $count 个文件';
-  }
-
-  @override
   String dropLinksCount(int count) {
     return '收到 $count 个链接';
   }
-
-  @override
-  String dropUploadConfirm(String path) {
-    return '是否上传到当前目录（$path）？';
-  }
-
-  @override
-  String get dropPickAnotherFolder => '更换目录';
 
   @override
   String get dropAddFavorites => '添加收藏';
@@ -2936,12 +2926,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dropContinue => '继续';
 
   @override
-  String dropHoverUpload(String path) {
-    return '松开后上传所选文件到该目录';
-  }
-
-  @override
-  String get dropHoverPickFolder => '松开后上传所选文件';
+  String get dropHoverPickFolder => '松开后选择目标文件夹并上传';
 
   @override
   String get dropHoverFavorite => '松开后收藏所选链接';

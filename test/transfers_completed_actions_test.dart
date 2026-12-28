@@ -1,15 +1,18 @@
 import 'dart:io';
 
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/core/app_environment.dart';
+import 'package:lancloud/core/data/account_store.dart';
 import 'package:lancloud/core/file_open_result.dart';
 import 'package:lancloud/core/platform_capabilities.dart';
 import 'package:lancloud/core/transfer/transfer_issue.dart';
 import 'package:lancloud/core/transfer/transfer_manager.dart';
+import 'package:lancloud/core/upload_policy.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/ui/app_icons.dart' as app_icons;
 import 'package:lancloud/ui/common.dart';
@@ -19,6 +22,29 @@ import 'package:lancloud/ui/transfers_page.dart';
 import 'package:lancloud/l10n/delegates.dart';
 
 import 'support/transfer_page_test_support.dart';
+
+class _UploadSourcePickerClient extends FolderPickerClient {
+  int fetchCount = 0;
+
+  @override
+  Future<
+    ({
+      String? nickname,
+      String? username,
+      String level,
+      LanzouUploadPolicy uploadPolicy,
+    })
+  >
+  fetchAccountInfo({bool refresh = false, CancelToken? cancelToken}) async {
+    fetchCount += 1;
+    return (
+      nickname: null,
+      username: null,
+      level: '',
+      uploadPolicy: LanzouUploadPolicy.fallback,
+    );
+  }
+}
 
 void main() {
   testWidgets('Android 外接鼠标：右键菜单仅对带 ⋯ 的已结束任务开放', (tester) async {
@@ -133,8 +159,14 @@ void main() {
     expect(find.byTooltip('分享').hitTestable(), findsNothing);
 
     await openTransferRowMenu(tester, 'tool.apk');
-    // 完成项：打开 / 分享 / 删除此条记录 / 删除记录与文件，且不给「重试」
-    expect(transferMenuLabels(tester), ['打开', '分享', '删除此条记录', '删除记录与文件']);
+    // 完成项：打开 / 分享 / 上传至网盘 / 删除此条记录 / 删除记录与文件，且不给「重试」
+    expect(transferMenuLabels(tester), [
+      '打开',
+      '分享',
+      '上传至网盘',
+      '删除此条记录',
+      '删除记录与文件',
+    ]);
 
     await tester.tap(transferMenuItem('打开'));
     await tester.pumpAndSettle();
@@ -177,7 +209,13 @@ void main() {
     await pumpTransferUi(tester);
 
     await openTransferRowMenu(tester, 'windows.zip');
-    expect(transferMenuLabels(tester), ['打开', '打开所在文件夹', '删除此条记录', '删除记录与文件']);
+    expect(transferMenuLabels(tester), [
+      '打开',
+      '打开所在文件夹',
+      '上传至网盘',
+      '删除此条记录',
+      '删除记录与文件',
+    ]);
     app.dispose();
   });
 
@@ -196,7 +234,7 @@ void main() {
     await pumpTransferUi(tester);
 
     await openTransferRowMenu(tester, 'ios.zip');
-    expect(transferMenuLabels(tester), ['打开', '删除此条记录', '删除记录与文件']);
+    expect(transferMenuLabels(tester), ['打开', '上传至网盘', '删除此条记录', '删除记录与文件']);
     app.dispose();
   });
 
@@ -481,6 +519,137 @@ void main() {
 
     await pumpLocale(const Locale('en'));
     expect(find.text('This type of file cannot be uploaded'), findsOneWidget);
+    app.dispose();
+  });
+
+  testWidgets('已完成下载可从菜单上传至网盘，content URI 会先复制到缓存', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('lancloud-reupload-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final staged = File('${dir.path}${Platform.pathSeparator}saf.zip')
+      ..writeAsStringSync('archive');
+    final client = _UploadSourcePickerClient();
+    final (app, manager) = await hostWithTasks(tester, [
+      task(
+        'd1',
+        'saf.zip',
+        status: TransferStatus.done,
+        kind: TransferKind.download,
+      )..savedPath = 'content://downloads/saf.zip',
+    ], uploadClient: client);
+    app.settingsState.store.autoStartUploads = false;
+    app.accountState.store.accounts.add(
+      Account(uid: 'u1', cookie: 'phpdisk_info=x'),
+    );
+    app.accountState.store.activeUid = 'u1';
+
+    final channelCalls = <MethodCall>[];
+    const channel = MethodChannel('lancloud/drag_drop');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          channelCalls.add(call);
+          return call.method == 'copyToCache' ? staged.path : null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null),
+    );
+
+    await tester.tap(find.text('下载').hitTestable());
+    await pumpTransferUi(tester);
+    await openTransferRowMenu(tester, 'saf.zip');
+    await tester.tap(transferMenuItem('上传至网盘'));
+    await tester.pumpAndSettle();
+    expect(find.text('选择目标文件夹'), findsOneWidget);
+    expect(find.text('saf.zip'), findsWidgets);
+
+    await tester.tap(find.text('上传到此'));
+    await tester.pumpAndSettle();
+
+    final uploads = manager.tasks
+        .where((task) => task.kind == TransferKind.upload)
+        .toList(growable: false);
+    expect(uploads, hasLength(1));
+    expect(uploads.single.name, 'saf.zip');
+    expect(uploads.single.folderId, '-1');
+    expect(uploads.single.localFilePath, staged.path);
+    expect(client.fetchCount, 1);
+    expect(channelCalls, hasLength(1));
+    expect(channelCalls.single.method, 'copyToCache');
+    expect(channelCalls.single.arguments['uri'], 'content://downloads/saf.zip');
+    app.dispose();
+  });
+
+  testWidgets('下载多选上传只处理已完成项，并忽略未完成或失败项', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('lancloud-reupload-many-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final first = File('${dir.path}${Platform.pathSeparator}one.txt')
+      ..writeAsStringSync('one');
+    final second = File('${dir.path}${Platform.pathSeparator}two.txt')
+      ..writeAsStringSync('two');
+    final ignored = File('${dir.path}${Platform.pathSeparator}bad.txt')
+      ..writeAsStringSync('bad');
+    final client = _UploadSourcePickerClient();
+    final (app, manager) = await hostWithTasks(tester, [
+      task(
+        'd1',
+        'one.txt',
+        status: TransferStatus.done,
+        kind: TransferKind.download,
+      )..savedPath = first.path,
+      task(
+        'd2',
+        'two.txt',
+        status: TransferStatus.done,
+        kind: TransferKind.download,
+      )..savedPath = second.path,
+      task(
+        'd3',
+        'bad.txt',
+        status: TransferStatus.failed,
+        kind: TransferKind.download,
+      )..savedPath = ignored.path,
+    ], uploadClient: client);
+    app.settingsState.store.autoStartUploads = false;
+    app.accountState.store.accounts.add(
+      Account(uid: 'u1', cookie: 'phpdisk_info=x'),
+    );
+    app.accountState.store.activeUid = 'u1';
+
+    await tester.tap(find.text('下载').hitTestable());
+    await pumpTransferUi(tester);
+    await tester.longPress(find.text('one.txt'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('two.txt'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('bad.txt'));
+    await tester.pumpAndSettle();
+
+    final uploadAction = find.ancestor(
+      of: find.byTooltip('上传至网盘'),
+      matching: find.byType(BatchAction),
+    );
+    expect(uploadAction, findsOneWidget);
+    await tester.tap(uploadAction);
+    await tester.pumpAndSettle();
+    expect(find.text('选择目标文件夹'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+
+    await tester.tap(find.text('上传到此'));
+    await tester.pumpAndSettle();
+
+    final uploads = manager.tasks
+        .where((task) => task.kind == TransferKind.upload)
+        .toList(growable: false);
+    expect(
+      uploads.map((task) => task.name),
+      unorderedEquals(['one.txt', 'two.txt']),
+    );
+    expect(
+      uploads.map((task) => task.localFilePath),
+      unorderedEquals([first.path, second.path]),
+    );
+    expect(uploads.every((task) => task.folderId == '-1'), isTrue);
+    expect(selectionBarOpacity(tester), 0);
     app.dispose();
   });
 }
