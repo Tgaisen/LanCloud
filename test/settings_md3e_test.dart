@@ -344,5 +344,9 @@ void main() {
     // 页面容器直接提供 16dp 可见留白；上外边距同为 16dp。
     expect(hintRect.left, closeTo(16, 0.01));
     expect(hintRect.top, closeTo(hintRect.left, 0.01));
+    expect(
+      tester.getRect(find.byType(SegmentedList).first).top - hintRect.bottom,
+      closeTo(16, 0.01),
+    );
   });
 }

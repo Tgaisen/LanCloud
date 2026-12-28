@@ -1429,8 +1429,8 @@ class AdvancedContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          // 页面容器负责左右留白，提示卡与下方列表之间保留 8dp。
-          padding: const EdgeInsets.only(bottom: 8),
+          // 页面容器负责左右留白，提示卡与下方列表之间保留 16dp。
+          padding: const EdgeInsets.only(bottom: kPageContentBlockGap),
           child: InfoHintCard(text: l10n.advancedHint),
         ),
         SegmentedList(

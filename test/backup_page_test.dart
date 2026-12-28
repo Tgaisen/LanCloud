@@ -48,6 +48,14 @@ void main() {
       tester.getRect(webdavHint).bottom,
       lessThan(tester.getRect(find.widgetWithText(ListTile, 'WebDAV 账号')).top),
     );
+    final webdavList = find.ancestor(
+      of: find.widgetWithText(ListTile, 'WebDAV 账号'),
+      matching: find.byType(SegmentedList),
+    );
+    expect(
+      tester.getRect(webdavList).top - tester.getRect(webdavHint).bottom,
+      closeTo(16, 0.01),
+    );
     final backupNowTile = tester.widget<ListTile>(
       find.widgetWithText(ListTile, '立即备份'),
     );

@@ -122,6 +122,11 @@ void main() {
     expect(serviceHintRect.left, closeTo(16, 0.01));
     expect(serviceHintRect.top, closeTo(serviceHintRect.left, 0.01));
     expect(
+      tester.getRect(find.byType(SegmentedList).first).top -
+          serviceHintRect.bottom,
+      closeTo(16, 0.01),
+    );
+    expect(
       tester.getTopLeft(find.text('访问权限')).dy,
       lessThan(tester.getTopLeft(find.text('工具')).dy),
     );
@@ -776,6 +781,16 @@ void main() {
     expect(controller.status, McpServerStatus.error);
     expect(controller.error, McpServerError.notificationPermission);
     expect(find.text('需要允许通知权限才能显示 MCP 前台服务通知，请在系统设置中允许后重试'), findsOneWidget);
+    final hints = find.byType(InfoHintCard);
+    expect(hints, findsNWidgets(2));
+    final firstHintRect = tester.getRect(hints.at(0));
+    final errorHintRect = tester.getRect(hints.at(1));
+    expect(errorHintRect.top - firstHintRect.bottom, closeTo(16, 0.01));
+    expect(
+      tester.getRect(find.byType(SegmentedList).first).top -
+          errorHintRect.bottom,
+      closeTo(16, 0.01),
+    );
 
     foreground.grantOnRequest = true;
     await tester.ensureVisible(find.text('重试启动'));

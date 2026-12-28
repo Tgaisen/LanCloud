@@ -1146,6 +1146,9 @@ class M3ePickHighlight extends InheritedWidget {
 /// 列表组不再隐式叠加外边距，因此这里的数值就是用户看到的卡片或内容边缘。
 const double kPageContentHorizontalPadding = 16;
 
+/// 同一页面内相邻内容块的统一垂直间距。
+const double kPageContentBlockGap = 16;
+
 const EdgeInsets kM3eSectionPagePadding = EdgeInsets.fromLTRB(
   kPageContentHorizontalPadding,
   0,

@@ -544,8 +544,11 @@ class _BackupContentState extends ConsumerState<BackupContent> {
         M3eSectionHeader(l10n.webdavSection),
         if (backupSetupStatus != null)
           Padding(
-            // 页面容器负责左右留白，提示卡与标题、列表之间各保留 8dp。
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            // 标题自带下边距，这里补足标题到提示卡；提示卡到列表统一为 16dp。
+            padding: const EdgeInsets.only(
+              top: 8,
+              bottom: kPageContentBlockGap,
+            ),
             child: InfoHintCard(text: backupSetupStatus),
           ),
         SegmentedList(
