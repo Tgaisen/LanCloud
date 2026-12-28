@@ -336,6 +336,14 @@ void main() {
         DioTransferDownloader.metadataPathFor(partialFile.path),
       );
       expect(await metadata.exists(), isTrue);
+      // 所有分片提交完成后，完整清单与文件长度共同构成可本地导出的依据。
+      expect(
+        await DioTransferDownloader.isCompleteLocalFile(
+          partialFile.path,
+          expectedTotal: payload.length,
+        ),
+        isTrue,
+      );
       await DioTransferDownloader.deleteState(partialFile.path);
       expect(await partialFile.exists(), isFalse);
       expect(await metadata.exists(), isFalse);
@@ -397,6 +405,15 @@ void main() {
         DioTransferDownloader.metadataPathFor(partialFile.path),
       );
       expect(await metadata.exists(), isTrue);
+      // 分片文件会预分配成完整长度；检查点尚未提交完时不能误判为已下载。
+      expect(await partialFile.length(), payload.length);
+      expect(
+        await DioTransferDownloader.isCompleteLocalFile(
+          partialFile.path,
+          expectedTotal: payload.length,
+        ),
+        isFalse,
+      );
 
       failPartialResponse = false;
       final result =
@@ -422,6 +439,13 @@ void main() {
       expect(await partialFile.readAsBytes(), payload);
       expect(result.total, payload.length);
       expect(result.resumed, isTrue);
+      expect(
+        await DioTransferDownloader.isCompleteLocalFile(
+          partialFile.path,
+          expectedTotal: payload.length,
+        ),
+        isTrue,
+      );
     });
 
     test('should 在探测不支持 Range 时回退单流下载', () async {

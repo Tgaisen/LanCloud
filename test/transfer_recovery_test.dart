@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/core/api/models.dart';
 import 'package:lancloud/core/data/settings_store.dart';
+import 'package:lancloud/core/download_target.dart';
 import 'package:lancloud/core/transfer/transfer_dependencies.dart';
 import 'package:lancloud/core/transfer/transfer_manager.dart';
 import 'package:lancloud/core/transfer/transfer_settings_port.dart';
@@ -202,27 +203,74 @@ void main() {
       expect(await partial.exists(), isFalse);
     });
 
-    test('should 将应用中退出时残留的保存状态恢复为失败', () async {
+    test('should 将退出时的保存任务恢复为暂停且只重做本地导出', () async {
+      final tempDir = Directory.systemTemp.createTempSync(
+        'lancloud-transfer-restore-saving',
+      );
+      addTearDown(() async {
+        try {
+          await tempDir.delete(recursive: true);
+        } catch (_) {}
+      });
+      final payload = List<int>.generate(2048, (index) => index % 193);
+      final staging = File('${tempDir.path}/d-saving.part');
+      await staging.writeAsBytes(payload);
+      final store = FakeTransferStore(<Map<String, Object?>>[
+        <String, Object?>{
+          'id': 'd-saving',
+          'kind': 'download',
+          'name': 'archive.zip',
+          'status': 'saving',
+          'total': payload.length,
+          'received': 256,
+          'referer': 'https://example.com/share',
+          'pwd': '',
+          'account': 'u1',
+        },
+      ]);
+      final downloader = PausingDownloader(payload);
+      final sharedDownloads = BlockingSharedDownloads(payload.length);
       final manager = TransferManager.withDependencies(
         TransferDependencies(
-          store: FakeTransferStore([
-            {
-              'id': 'd1',
-              'kind': 'download',
-              'name': 'archive.zip',
-              'status': 'saving',
-            },
-          ]),
+          store: store,
           accounts: FakeTransferAccountPort(),
-          download: const FakeTransferDownloadPort(''),
+          download: FakeTransferDownloadPort(
+            tempDir.path,
+            mode: DownloadTargetMode.sharedDownloads,
+          ),
           settings: StoreTransferSettingsPort(SettingsStore()),
         ),
+        downloader: downloader,
+        sharedDownloads: sharedDownloads,
       );
       addTearDown(manager.dispose);
+      var resolved = 0;
+      manager.debugResolveShare = (url, pwd) async {
+        resolved += 1;
+        return DirectFile(
+          name: 'archive.zip',
+          url: 'https://cdn.example/should-not-request',
+        );
+      };
 
       await waitForTransferCondition(() => manager.tasks.isNotEmpty);
-      expect(manager.tasks.single.status, TransferStatus.failed);
-      expect(manager.tasks.single.error, '应用已退出，任务中断');
+      final task = manager.tasks.single;
+      expect(task.status, TransferStatus.paused);
+      expect(task.error, isNull);
+      expect(task.received, 256);
+      expect(task.total, payload.length);
+
+      expect(await manager.resume(task.id), isNull);
+      await sharedDownloads.started.future;
+      expect(task.status, TransferStatus.saving);
+      expect(resolved, 0);
+      expect(downloader.calls, 0);
+
+      sharedDownloads.release.complete();
+      await waitForTransferCondition(() => task.status == TransferStatus.done);
+      expect(task.savedPath, 'content://saved/archive.zip');
+      expect(await staging.exists(), isFalse);
+      expect(store.saved.last['status'], 'done');
     });
   });
 }
