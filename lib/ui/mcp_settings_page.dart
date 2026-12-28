@@ -724,9 +724,9 @@ class _McpCallHistorySheet extends ConsumerWidget {
               child: SheetNestedScrollView(
                 slivers: [
                   SliverPadding(
-                    // 标题自带 8dp 下边距，这里再留 8dp，使卡片上外边距
-                    // 与左右 16dp 一致。
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                    // 顶部 8dp 与标题下边距合成 16dp；底部 12dp 与
+                    // SheetListGroup 自带的 4dp 顶边距合成 16dp。
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                     sliver: SliverToBoxAdapter(
                       child: InfoHintCard(text: l10n.mcpHistoryHint),
                     ),
@@ -818,7 +818,8 @@ class _McpToolListSheet extends ConsumerWidget {
                 slivers: [
                   if (hint != null)
                     SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                      // 横向 16dp；与下方 SheetListGroup 的可见间距同为 16dp。
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                       sliver: SliverToBoxAdapter(
                         child: InfoHintCard(text: hint),
                       ),

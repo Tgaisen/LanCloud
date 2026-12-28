@@ -226,6 +226,17 @@ void main() {
       tester.widget<SheetListGroup>(find.byType(SheetListGroup)).margin,
       SheetListGroup.endMargin,
     );
+    final toolHintRect = tester.getRect(
+      find.descendant(
+        of: find.byType(MeasuredSheet),
+        matching: find.byType(InfoHintCard),
+      ),
+    );
+    final firstToolRect = tester.getRect(find.widgetWithText(ListTile, '列出账号'));
+    expect(toolHintRect.left, closeTo(16, 0.01));
+    expect(firstToolRect.left, closeTo(toolHintRect.left, 0.01));
+    expect(firstToolRect.right, closeTo(toolHintRect.right, 0.01));
+    expect(firstToolRect.top - toolHintRect.bottom, closeTo(16, 0.01));
     expect(find.text('列出账号'), findsOneWidget);
     expect(
       tester.widget<ListTile>(find.widgetWithText(ListTile, '列出账号')).leading,
@@ -684,6 +695,14 @@ void main() {
     expect(find.text('仅显示本次运行中的调用记录'), findsOneWidget);
     expect(find.byType(InfoHintCard), findsOneWidget);
     expect(find.text('list_accounts'), findsOneWidget);
+    final historyHintRect = tester.getRect(find.byType(InfoHintCard));
+    final firstHistoryRect = tester.getRect(
+      find.widgetWithText(ListTile, 'list_accounts'),
+    );
+    expect(historyHintRect.left, closeTo(16, 0.01));
+    expect(firstHistoryRect.left, closeTo(historyHintRect.left, 0.01));
+    expect(firstHistoryRect.right, closeTo(historyHintRect.right, 0.01));
+    expect(firstHistoryRect.top - historyHintRect.bottom, closeTo(16, 0.01));
     expect(
       tester.getTopLeft(find.byType(InfoHintCard)).dy,
       lessThan(tester.getTopLeft(find.text('list_accounts')).dy),
