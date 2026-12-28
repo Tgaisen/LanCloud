@@ -72,6 +72,13 @@ bool _usesDesktopMotion(BuildContext context) {
       platform == TargetPlatform.macOS;
 }
 
+/// 「我的」页内层级转场是否使用横向 Shared Axis：
+/// PC 沿用桌面动效；移动端仅在 list-detail 两栏态的右窗格内启用，
+/// 单栏态继续用 Cupertino。
+bool _usesSharedAxisPaneMotion(BuildContext context, _ProfileLayout layout) {
+  return layout == _ProfileLayout.large || _usesDesktopMotion(context);
+}
+
 Widget _sharedAxisPaneTransitionBuilder(
   Widget child,
   Animation<double> primaryAnimation,
@@ -385,7 +392,8 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
 
   LicensePackageGroup? _licensePackage;
 
-  /// 大宽屏左栏切类别使用 Top level；层级前进 / 返回使用平台对应的页间动画。
+  /// 大宽屏左栏切类别使用 Top level；层级前进 / 返回在 list-detail 右窗格
+  /// 与 PC 端用 Shared Axis，移动端单栏态用 Cupertino。
   _ProfilePaneTransition _paneTransition = _ProfilePaneTransition.topLevel;
 
   /// 设置类别详情顶栏上的搜索状态：搜索只针对当前类别。
@@ -649,12 +657,13 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
 
   PageTransitionSwitcherTransitionBuilder _paneTransitionBuilder(
     BuildContext context,
-    _ProfilePaneTransition transition,
-  ) {
+    _ProfilePaneTransition transition, {
+    required _ProfileLayout layout,
+  }) {
     if (transition == _ProfilePaneTransition.topLevel) {
       return topLevelTransitionBuilder;
     }
-    return _usesDesktopMotion(context)
+    return _usesSharedAxisPaneMotion(context, layout)
         ? _sharedAxisPaneTransitionBuilder
         : _cupertinoPaneTransitionBuilder;
   }
@@ -1630,6 +1639,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
                       transitionBuilder: _paneTransitionBuilder(
                         context,
                         _paneTransition,
+                        layout: _ProfileLayout.large,
                       ),
                       child: KeyedSubtree(
                         key: switcherKey,
@@ -1698,6 +1708,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
         _paneTransition == _ProfilePaneTransition.topLevel
             ? _ProfilePaneTransition.forward
             : _paneTransition,
+        layout: _ProfileLayout.medium,
       ),
       child: KeyedSubtree(key: childKey, child: child),
     );
@@ -1807,7 +1818,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
       return _ProfilePaneReveal(
         showingTop: showingTop,
         duration: _paneTransitionDuration(context, topLevel: false),
-        transitionBuilder: _usesDesktopMotion(context)
+        transitionBuilder: _usesSharedAxisPaneMotion(context, layout)
             ? _sharedAxisPaneTransitionBuilder
             : _cupertinoPaneTransitionBuilder,
         bottom: bottom,

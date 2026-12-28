@@ -633,8 +633,18 @@ void main() {
     expect(find.byType(BackupOptionsPage), findsNothing);
   });
 
-  testWidgets('大屏移动端：右栏下级页面使用 Cupertino，类别切换仍用 Top level', (tester) async {
+  testWidgets('大屏移动端：右栏下级页面使用横向 Shared Axis，类别切换仍用 Top level', (tester) async {
     await pumpTwoPane(tester, platform: TargetPlatform.android);
+
+    Finder inPane(Finder matching) => find.descendant(
+      of: find.byType(PageTransitionSwitcher),
+      matching: matching,
+    );
+    List<SharedAxisTransition> paneTransitions() => tester
+        .widgetList<SharedAxisTransition>(
+          inPane(find.byType(SharedAxisTransition)),
+        )
+        .toList();
 
     await tester.tap(find.text('传输与连接'));
     await tester.pump();
@@ -646,21 +656,70 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(advancedTile);
     await tester.pump();
-    expect(find.byType(CupertinoPageTransition), findsWidgets);
-    expect(find.byType(SharedAxisTransition), findsNothing);
+    expect(inPane(find.byType(CupertinoPageTransition)), findsNothing);
+    expect(inPane(find.byType(SharedAxisTransition)), findsNWidgets(2));
+    for (final transition in paneTransitions()) {
+      expect(transition.transitionType, SharedAxisTransitionType.horizontal);
+      expect(transition.fillColor, Colors.transparent);
+    }
     expect(
       find.descendant(
-        of: find.byType(CupertinoPageTransition),
+        of: inPane(find.byType(SharedAxisTransition)),
         matching: find.byType(AppBar),
       ),
-      findsWidgets,
+      findsNWidgets(2),
+    );
+    expect(
+      tester
+          .widget<PageTransitionSwitcher>(find.byType(PageTransitionSwitcher))
+          .reverse,
+      isFalse,
     );
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('返回'));
     await tester.pump();
-    expect(find.byType(CupertinoPageTransition), findsWidgets);
-    expect(find.byType(SharedAxisTransition), findsNothing);
+    expect(inPane(find.byType(CupertinoPageTransition)), findsNothing);
+    expect(inPane(find.byType(SharedAxisTransition)), findsNWidgets(2));
+    for (final transition in paneTransitions()) {
+      expect(transition.transitionType, SharedAxisTransitionType.horizontal);
+      expect(transition.fillColor, Colors.transparent);
+    }
+    expect(
+      tester
+          .widget<PageTransitionSwitcher>(find.byType(PageTransitionSwitcher))
+          .reverse,
+      isTrue,
+    );
     await tester.pumpAndSettle();
+
+    // 备份选项由右窗格内的 [_ProfilePaneReveal] 接管，也必须同样使用 Shared Axis。
+    await tester.tap(find.text('隐私与数据'));
+    await tester.pumpAndSettle();
+    final backupTile = find.widgetWithText(ListTile, '备份与恢复');
+    await tester.ensureVisible(backupTile);
+    await tester.pumpAndSettle();
+    await tester.tap(backupTile);
+    await tester.pumpAndSettle();
+
+    final immediateBackupTile = find.widgetWithText(ListTile, '立即备份');
+    await tester.ensureVisible(immediateBackupTile);
+    await tester.pumpAndSettle();
+    await tester.tap(immediateBackupTile);
+    await tester.pump();
+    expect(find.byType(BackupOptionsPage), findsOneWidget);
+    expect(inPane(find.byType(CupertinoPageTransition)), findsNothing);
+    // 外层窗格稳定后仍保留 1 个 SharedAxis，内部备份选项显隐再叠 2 个。
+    expect(inPane(find.byType(SharedAxisTransition)), findsAtLeastNWidgets(2));
+    for (final transition in paneTransitions()) {
+      expect(transition.transitionType, SharedAxisTransitionType.horizontal);
+      expect(transition.fillColor, Colors.transparent);
+    }
+    await tester.pumpAndSettle();
+    expect(find.byType(BackupOptionsPage), findsOneWidget);
+
+    await tester.tap(find.byTooltip('返回'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BackupOptionsPage), findsNothing);
   });
 }
