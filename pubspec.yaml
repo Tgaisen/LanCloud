@@ -42,7 +42,7 @@ dependencies:
 
   dio: ^5.11.1
   mcp_dart: ^2.4.5
-  sqflite: ^2.4.6
+  sqflite: ^2.4.8
   # 桌面端（Windows）用 FFI 实现跑 SQLite；Android/iOS 仍走 sqflite 原生实现
   sqflite_common_ffi: ^2.4.8
   # Windows 注册表（「清除数据」的注册表项目）：win32 API + FFI 字符串工具
@@ -59,7 +59,7 @@ dependencies:
   open_filex: ^5.0.0
   url_launcher: ^6.3.2
   # 精确锁定：webview_all 仍快速迭代，升级前需重新验证 WebView 兼容性。
-  webview_all: 1.5.5
+  webview_all: 1.5.6
   qr: ^4.0.1
   material_symbols_icons: ^4.2960.0
   flutter_local_notifications: ^23.2.0
