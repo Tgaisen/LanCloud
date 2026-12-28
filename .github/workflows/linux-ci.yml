@@ -2,7 +2,20 @@ name: "CI: Linux"
 
 on:
   workflow_call:
+    # Release 调用方传 7 天，与 Android/Windows 发布产物一致；普通 CI 用默认 3 天。
+    inputs:
+      artifact_retention_days:
+        description: 构建产物在 Actions 中的保留天数（1-90）
+        required: false
+        type: number
+        default: 3
   workflow_dispatch:
+    inputs:
+      artifact_retention_days:
+        description: 构建产物在 Actions 中的保留天数（1-90）
+        required: false
+        type: number
+        default: 3
 
 permissions:
   contents: read
@@ -76,12 +89,28 @@ jobs:
           dbus-run-session -- xvfb-run -a timeout 15s /usr/bin/lancloud ||
             smoke_status=$?
           test "$smoke_status" -eq 124
+      - name: 写入 DEB 构建摘要
+        shell: bash
+        run: |
+          package="$(find outputs -maxdepth 1 -name 'LanCloud_linux_*_amd64.deb' -print -quit)"
+          test -n "$package"
+          bytes="$(stat -c %s "$package")"
+          size_mb="$(awk -v bytes="$bytes" 'BEGIN { printf "%.2f", bytes / 1048576 }')"
+          digest="$(sha256sum "$package" | awk '{ print $1 }')"
+          {
+            echo '### Linux DEB 产物'
+            echo
+            echo '| 文件 | 大小 | SHA-256 |'
+            echo '| --- | ---: | --- |'
+            printf '| `%s` | %s MB | `%s` |\n' \
+              "$(basename "$package")" "$size_mb" "$digest"
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
           name: linux-deb
           path: outputs/LanCloud_linux_*_amd64.deb
           if-no-files-found: error
-          retention-days: 3
+          retention-days: ${{ inputs.artifact_retention_days }}
           compression-level: 0
 
   rpm:
@@ -158,10 +187,26 @@ jobs:
                 smoke_status=$?
               test "$smoke_status" -eq 124
             '
+      - name: 写入 RPM 构建摘要
+        shell: bash
+        run: |
+          package="$(find outputs -maxdepth 1 -name 'LanCloud_linux_*_x86_64.rpm' -print -quit)"
+          test -n "$package"
+          bytes="$(stat -c %s "$package")"
+          size_mb="$(awk -v bytes="$bytes" 'BEGIN { printf "%.2f", bytes / 1048576 }')"
+          digest="$(sha256sum "$package" | awk '{ print $1 }')"
+          {
+            echo '### Linux RPM 产物'
+            echo
+            echo '| 文件 | 大小 | SHA-256 |'
+            echo '| --- | ---: | --- |'
+            printf '| `%s` | %s MB | `%s` |\n' \
+              "$(basename "$package")" "$size_mb" "$digest"
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
           name: linux-rpm
           path: outputs/LanCloud_linux_*_x86_64.rpm
           if-no-files-found: error
-          retention-days: 3
+          retention-days: ${{ inputs.artifact_retention_days }}
           compression-level: 0

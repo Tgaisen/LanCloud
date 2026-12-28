@@ -12,8 +12,8 @@
 | 修改版本号 | `docs/VERSIONING.md` |
 | 修改网络或协议逻辑 | `docs/PROTOCOL.md` |
 | 升级 Flutter、Material 组件栈或 Android 构建工具 | `docs/FLUTTER_3_50_UPGRADE.md` |
-| 修改 Android 选择器、权限、深链或分享接收 | `docs/DEVICE_ACCEPTANCE.md` |
-| 修改 Linux 平台壳、构建或桌面能力 | `docs/LINUX_BUILD.md`、`docs/LINUX_ACCEPTANCE.md` |
+| 修改 Android 选择器、权限、深链或分享接收 | `docs/MANUAL_ACCEPTANCE.md` |
+| 修改 Linux 平台壳、构建或桌面能力 | `docs/MANUAL_ACCEPTANCE.md`、`docs/PLATFORM_COMPATIBILITY.md` |
 | 修改发布流程或发布说明 | `docs/CI_RELEASE.md`、`docs/RELEASE_NOTES.md` |
 
 ## 工具链
@@ -60,7 +60,7 @@ tools\agent.cmd gen-l10n      # 修改 arb 后
   探测留在 `PlatformSupport` 或专用适配器。输入形态用 `PointerSupport` 与可用
   宽度判断。业务 UI 不直接写 `Platform.is*`。
 - 当前交付平台是 Android、Windows、Linux；Linux 功能未经完整验证，仍需按
-  `docs/LINUX_ACCEPTANCE.md` 记录人工验收。iOS 只保留 Flutter 平台壳，没有
+  `docs/MANUAL_ACCEPTANCE.md` 记录人工验收。iOS 只保留 Flutter 平台壳，没有
   `macos/` 或 `web/`。HarmonyOS NEXT 已搁置，不创建 `ohos/`，也不提前接入相关
   插件或发布配置。
 

@@ -181,6 +181,8 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/linux-ci.yml
+    with:
+      artifact_retention_days: 7
 
   release:
     name: 创建 Release
