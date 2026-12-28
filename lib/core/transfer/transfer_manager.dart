@@ -190,6 +190,12 @@ class TransferManager extends ChangeNotifier {
     }
     task.received = received;
     if (total > 0) task.total = total;
+    // 下载断点本身由临时文件 / 分片清单保存；这里把界面同频的进度一并落库，
+    // 进程退出后恢复为暂停时才能直接显示退出前的进度。上传进度不可续传，
+    // 保持只在状态变化时写入。
+    if (task.kind == TransferKind.download) {
+      unawaited(_persist(task));
+    }
     notifyListeners();
     _syncTaskNotification(task);
   }
@@ -241,8 +247,17 @@ class TransferManager extends ChangeNotifier {
             status == TransferStatus.resolving ||
             status == TransferStatus.resuming ||
             status == TransferStatus.saving) {
-          status = TransferStatus.failed;
-          error = NotificationService.i18n?.taskInterrupted ?? '应用已退出，任务中断';
+          // 可断点续传的下载阶段在进程退出后进入暂停：临时文件与分片清单仍在，
+          // 用户回到应用后可接着下载。保存阶段已经进入最终目录导出，仍按中断
+          // 失败处理，避免把未完整写出的目标文件当作可继续的下载进度。
+          if (kind == TransferKind.download &&
+              status != TransferStatus.saving) {
+            status = TransferStatus.paused;
+            error = '';
+          } else {
+            status = TransferStatus.failed;
+            error = NotificationService.i18n?.taskInterrupted ?? '应用已退出，任务中断';
+          }
         }
         final task = TransferTask(
           id: '${row['id']}',
