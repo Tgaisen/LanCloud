@@ -576,6 +576,7 @@ void main() {
     expect(channelCalls, hasLength(1));
     expect(channelCalls.single.method, 'copyToCache');
     expect(channelCalls.single.arguments['uri'], 'content://downloads/saf.zip');
+    expect(find.text('已加入 1 个上传任务'), findsOneWidget);
     app.dispose();
   });
 
@@ -650,6 +651,7 @@ void main() {
     );
     expect(uploads.every((task) => task.folderId == '-1'), isTrue);
     expect(selectionBarOpacity(tester), 0);
+    expect(find.text('已加入 2 个上传任务'), findsOneWidget);
     app.dispose();
   });
 }

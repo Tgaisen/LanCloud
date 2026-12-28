@@ -1282,11 +1282,11 @@
   "dropBatchFavorite": "Favorite all",
   "dropMixedTitle": "This drop contains multiple content types and must be handled separately",
   "dropContinue": "Continue",
-  "dropHoverPickFolder": "Drop to choose a folder and upload",
+  "dropHoverPickFolder": "Drop to upload files",
   "dropHoverFavorite": "Drop to add to favorites",
   "dropHoverOpenLink": "Drop to open the link",
   "dropHoverMixed": "Drop to handle the types separately",
-  "dropUploaded": "Uploaded {count} file(s)",
+  "dropUploaded": "Added {count} upload tasks",
   "@dropUploaded": {
     "placeholders": {
       "count": {

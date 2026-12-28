@@ -3058,7 +3058,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dropContinue => 'Continue';
 
   @override
-  String get dropHoverPickFolder => 'Drop to choose a folder and upload';
+  String get dropHoverPickFolder => 'Drop to upload files';
 
   @override
   String get dropHoverFavorite => 'Drop to add to favorites';
@@ -3071,7 +3071,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String dropUploaded(int count) {
-    return 'Uploaded $count file(s)';
+    return 'Added $count upload tasks';
   }
 
   @override

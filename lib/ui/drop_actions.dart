@@ -10,6 +10,7 @@ import '../core/favorites/favorite_monitor.dart';
 import '../core/lanzou_link.dart';
 import '../l10n/l10n.dart';
 import 'app_icons.dart';
+import 'common.dart';
 import 'file_upload_flow.dart';
 import 'share_page.dart';
 
@@ -185,37 +186,44 @@ class DropHoverBanner extends ConsumerWidget {
                   curve: Curves.easeOut,
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                    child: Material(
-                      elevation: 3,
-                      borderRadius: BorderRadius.circular(16),
-                      color: scheme.inverseSurface,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.trackpad_input,
-                              size: 20,
-                              color: scheme.onInverseSurface,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                hover == null
-                                    ? ''
-                                    : _hintText(
-                                        l10n,
-                                        hover,
-                                        favoritesVisible: favoritesVisible,
-                                      ),
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(color: scheme.onInverseSurface),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: kSnackBarMaxWidth,
+                      ),
+                      child: Material(
+                        elevation: 3,
+                        borderRadius: BorderRadius.circular(16),
+                        color: scheme.inverseSurface,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.trackpad_input,
+                                size: 20,
+                                color: scheme.onInverseSurface,
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  hover == null
+                                      ? ''
+                                      : _hintText(
+                                          l10n,
+                                          hover,
+                                          favoritesVisible: favoritesVisible,
+                                        ),
+                                  style: Theme.of(context).textTheme.bodyMedium
+                                      ?.copyWith(
+                                        color: scheme.onInverseSurface,
+                                      ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),

@@ -9,11 +9,11 @@
 | --- | --- | --- | --- |
 | `tools\agent.cmd format` | 全部 Dart 文件 | 478 files，0 changed | 2.8 s |
 | `tools\agent.cmd analyze` | 全量 | No issues found | 7.6 s |
-| `tools\agent.cmd test` | 全量（`--full`） | 1341 tests，全部通过 | 3 min 25 s |
+| `tools\agent.cmd test` | 全量（`--full`） | 1342 tests，全部通过 | 3 min 23 s |
 
 全量分析 0 issue 是硬基线（2026-12-20 全量实测）。增量通过不能替代全量
 结论；若测试红灯只在本次改动后出现，先修本次问题，再判断是否需要更新基线。
-`integration_test` 需要设备或桌面环境，单独运行，不计入上表的 1341 项。
+`integration_test` 需要设备或桌面环境，单独运行，不计入上表的 1342 项。
 
 `test` 只按 `lib/`、`test/` 的 Dart 改动映射受影响用例；仅涉及文档、CI、平台壳层
 或工具脚本时跳过，干净工作区显式调用或传入 `--full` 时仍跑全量。`pubspec.*`、

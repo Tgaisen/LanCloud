@@ -5498,7 +5498,7 @@ abstract class AppLocalizations {
   /// No description provided for @dropHoverPickFolder.
   ///
   /// In zh, this message translates to:
-  /// **'松开后选择目标文件夹并上传'**
+  /// **'松开后上传文件'**
   String get dropHoverPickFolder;
 
   /// No description provided for @dropHoverFavorite.
@@ -5522,7 +5522,7 @@ abstract class AppLocalizations {
   /// No description provided for @dropUploaded.
   ///
   /// In zh, this message translates to:
-  /// **'已上传 {count} 个文件'**
+  /// **'已加入 {count} 个上传任务'**
   String dropUploaded(int count);
 
   /// No description provided for @dropSkippedUploads.

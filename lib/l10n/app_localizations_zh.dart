@@ -2926,7 +2926,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dropContinue => '继续';
 
   @override
-  String get dropHoverPickFolder => '松开后选择目标文件夹并上传';
+  String get dropHoverPickFolder => '松开后上传文件';
 
   @override
   String get dropHoverFavorite => '松开后收藏所选链接';
@@ -2939,7 +2939,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String dropUploaded(int count) {
-    return '已上传 $count 个文件';
+    return '已加入 $count 个上传任务';
   }
 
   @override

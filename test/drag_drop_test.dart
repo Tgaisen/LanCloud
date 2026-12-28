@@ -22,6 +22,7 @@ import 'package:lancloud/core/transfer/transfer_manager_provider.dart';
 import 'package:lancloud/core/upload_policy.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/l10n/app_localizations_zh.dart';
+import 'package:lancloud/ui/common.dart' show kSnackBarMaxWidth;
 import 'package:lancloud/ui/desktop_drop_target.dart';
 import 'package:lancloud/ui/drive_page.dart';
 import 'package:lancloud/ui/drop_actions.dart';
@@ -498,5 +499,30 @@ void main() {
     expect(manager.tasks.single.name, 'note.txt');
     expect(manager.tasks.single.folderId, '-1');
     expect(manager.tasks.single.localFilePath, file.path);
+  });
+
+  testWidgets('文件拖拽提示使用兜底文案，并与 SnackBar 保持相同最大宽度', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1000, 700);
+    addTearDown(tester.view.reset);
+    final environment = AppEnvironment();
+    addTearDown(environment.dispose);
+    final hover = DragDropChannel.instance.hover;
+    hover.value = const DropHover(files: 1);
+    addTearDown(() => hover.value = null);
+
+    await tester.pumpWidget(
+      _host(environment, const Scaffold(body: DropHoverBanner())),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('松开后上传文件'), findsOneWidget);
+    final material = find.descendant(
+      of: find.byType(DropHoverBanner),
+      matching: find.byType(Material),
+    );
+    expect(tester.getSize(material).width, kSnackBarMaxWidth);
+    expect(tester.getCenter(material).dx, 500);
   });
 }

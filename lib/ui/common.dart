@@ -39,6 +39,9 @@ final RouteObserver<PageRoute<dynamic>> topBarRouteObserver =
 /// 大屏（平板 / 桌面）布局阈值：≥640dp 时用侧栏 + 圆角内容卡片。
 const double kLargeLayoutBreakpoint = 640;
 
+/// SnackBar 与顶部拖拽提示在大屏上的最大宽度。
+const double kSnackBarMaxWidth = 600;
+
 /// M3 Compact 窗口宽度上限：条目动作菜单在小屏移动端改为底部面板。
 ///
 /// 这是组件呈现的断点，不复用 [kLargeLayoutBreakpoint]：后者控制应用外壳的

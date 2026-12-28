@@ -61,10 +61,6 @@ import 'ui/app_icons.dart';
 import 'ui/top_level_transition.dart';
 import 'ui/update_prompt.dart';
 
-/// SnackBar 在大屏上的最大宽度。小屏不设置固定宽度，继续使用浮动 SnackBar
-/// 的默认左右安全边距；否则固定宽度会被屏幕约束压到贴边。
-const double kSnackBarMaxWidth = 600;
-
 /// M3 浮动 SnackBar 的默认左右安全边距。
 const double _kSnackBarMinHorizontalInset = 15;
 
