@@ -40,6 +40,7 @@ import 'mcp_settings_page.dart';
 import 'navigation_appearance_settings_tile.dart';
 import 'notification_settings_tile.dart';
 import 'page_behavior_settings_tile.dart';
+import 'predictive_back_transitions.dart';
 import 'recent_limit_settings_tile.dart';
 import 'request_interval_settings_tile.dart';
 import 'show_cookie_settings_tile.dart';
@@ -804,7 +805,7 @@ class _SettingsCategoryPageState extends ConsumerState<SettingsCategoryPage>
       return;
     }
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      LanCloudPageRoute<void>(
         builder: (_) => switch (sub) {
           ProfileSubPage.advanced => const _AdvancedPage(),
           ProfileSubPage.backup => const BackupPage(),
@@ -1362,7 +1363,7 @@ class _SettingsCategoryPageState extends ConsumerState<SettingsCategoryPage>
         widget.onOpenSubPage!(ProfileSubPage.advanced);
         return;
       }
-      final route = MaterialPageRoute<void>(
+      final route = LanCloudPageRoute<void>(
         builder: (_) => const _AdvancedPage(),
       );
       if (widget.embedded) {
@@ -1378,7 +1379,7 @@ class _SettingsCategoryPageState extends ConsumerState<SettingsCategoryPage>
       return;
     }
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(
+      LanCloudPageRoute<void>(
         builder: (_) => SettingsCategoryPage(category: target),
       ),
     );

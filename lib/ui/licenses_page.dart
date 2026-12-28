@@ -6,6 +6,7 @@ import '../l10n/l10n.dart';
 import 'app_icons.dart';
 import 'common.dart';
 import 'm3e.dart';
+import 'predictive_back_transitions.dart';
 
 /// 开源许可页。
 ///
@@ -123,7 +124,7 @@ Widget _packageTile(
         return;
       }
       Navigator.of(context).push(
-        MaterialPageRoute<void>(
+        LanCloudPageRoute<void>(
           builder: (_) => _PackageLicensePage(package: package),
         ),
       );

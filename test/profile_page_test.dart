@@ -175,11 +175,26 @@ void main() {
     await tester.pumpAndSettle();
     Finder appBarTitle(String text) =>
         find.descendant(of: find.byType(AppBar), matching: find.text(text));
+    const expectedBarrierColor = Color(0x18000000);
+    Color? activeBarrierColor() {
+      final barriers = tester.widgetList<AnimatedModalBarrier>(
+        find.byType(AnimatedModalBarrier),
+      );
+      expect(barriers, hasLength(1));
+      return barriers.single.color.value;
+    }
 
     await tester.tap(find.text('传输与连接'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 150));
     expect(find.byType(CupertinoPageTransition), findsWidgets);
+    expect(
+      ModalRoute.of(tester.element(find.text('下载目录')))?.barrierColor,
+      expectedBarrierColor,
+    );
+    final forwardBarrier = activeBarrierColor()!;
+    expect(forwardBarrier.a, greaterThan(0));
+    expect(forwardBarrier.a, lessThan(expectedBarrierColor.a));
     expect(find.text('网页版'), findsOneWidget);
     expect(find.text('下载目录'), findsOneWidget);
     // 新页面的 AppBar 随整页从右侧进入。
@@ -188,17 +203,22 @@ void main() {
     expect(find.text('网页版'), findsNothing);
     expect(find.text('下载目录'), findsOneWidget);
     expect(appBarTitle('传输与连接'), findsOneWidget);
+    expect(activeBarrierColor()!.a, closeTo(expectedBarrierColor.a, 1e-6));
 
     await tester.tap(find.byTooltip('返回'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 150));
     expect(find.byType(CupertinoPageTransition), findsWidgets);
+    final backwardBarrier = activeBarrierColor()!;
+    expect(backwardBarrier.a, greaterThan(0));
+    expect(backwardBarrier.a, lessThan(expectedBarrierColor.a));
     expect(find.text('网页版'), findsOneWidget);
     expect(find.text('下载目录'), findsOneWidget);
     expect(tester.getTopLeft(appBarTitle('传输与连接')).dx, greaterThan(0));
     await tester.pumpAndSettle();
     expect(find.text('网页版'), findsOneWidget);
     expect(find.text('下载目录'), findsNothing);
+    expect(find.byType(AnimatedModalBarrier), findsNothing);
   });
 
   testWidgets('窄屏桌面窗口：「我的」详情沿用水平 Shared Axis 整页转场', (tester) async {
@@ -228,6 +248,11 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 150));
     expect(find.byType(SharedAxisTransition), findsWidgets);
+    expect(
+      ModalRoute.of(tester.element(find.text('下载目录')))?.barrierColor,
+      isNull,
+    );
+    expect(find.byType(AnimatedModalBarrier), findsNothing);
     expect(
       find.ancestor(
         of: find.text('网页版'),

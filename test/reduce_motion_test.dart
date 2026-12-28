@@ -202,7 +202,7 @@ void main() {
             body: Center(
               child: TextButton(
                 onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
+                  LanCloudPageRoute<void>(
                     builder: (_) => const Scaffold(
                       body: Align(
                         alignment: Alignment.topLeft,
@@ -228,6 +228,11 @@ void main() {
     await tester.pump();
     await tester.pump();
     final firstFrame = tester.getTopLeft(find.text('第二页'));
+    expect(
+      ModalRoute.of(tester.element(find.text('第二页')))?.barrierColor,
+      isNull,
+    );
+    expect(find.byType(AnimatedModalBarrier), findsNothing);
 
     await tester.pumpAndSettle();
     expect(

@@ -12,6 +12,7 @@ import 'app_icons.dart';
 import 'common.dart';
 import 'm3e.dart';
 import 'onboarding_layout.dart';
+import 'predictive_back_transitions.dart';
 import 'restore_page.dart';
 import 'system_ui.dart';
 import 'web_login_page.dart';
@@ -60,8 +61,9 @@ class LoginEntries extends StatelessWidget {
   final VoidCallback? onRestore;
 
   Future<void> _webLogin(BuildContext context) async {
-    final ok = await Navigator.of(context)
-        .push<bool>(MaterialPageRoute(builder: (_) => const WebLoginPage()));
+    final ok = await Navigator.of(
+      context,
+    ).push<bool>(LanCloudPageRoute<bool>(builder: (_) => const WebLoginPage()));
     if (!context.mounted || ok != true) return;
     // 弹窗场景：登录成功后关闭弹窗；页面场景：外壳会自动切到主界面
     if (Navigator.of(context).canPop()) Navigator.of(context).pop(true);
@@ -284,7 +286,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
   Future<void> _restoreThroughRoute() async {
     final result = await Navigator.of(context).push<RestorePageResult>(
-      MaterialPageRoute(builder: (_) => const RestorePage()),
+      LanCloudPageRoute<RestorePageResult>(builder: (_) => const RestorePage()),
     );
     if (!mounted) return;
     // 完整恢复会由 RootShell 自动切到主界面；仅恢复数据时仍停留在这里。

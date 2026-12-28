@@ -5,6 +5,7 @@ import '../l10n/l10n.dart';
 import 'app_icons.dart';
 import 'common.dart';
 import 'm3e.dart';
+import 'predictive_back_transitions.dart';
 
 /// “备份选项”页面结果。
 class BackupOptionsResult {
@@ -62,7 +63,7 @@ Future<BackupOptionsResult?> showBackupOptionsPage(
   Future<bool> Function()? verifySensitive,
 }) {
   return Navigator.of(context).push<BackupOptionsResult>(
-    MaterialPageRoute<BackupOptionsResult>(
+    LanCloudPageRoute<BackupOptionsResult>(
       builder: (_) => BackupOptionsPage(
         initialSections: initialSections,
         confirmLabel: confirmLabel,

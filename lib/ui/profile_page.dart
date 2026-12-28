@@ -28,6 +28,7 @@ import 'login_page.dart';
 import 'licenses_page.dart';
 import 'm3e.dart';
 import 'mcp_settings_page.dart';
+import 'predictive_back_transitions.dart';
 import 'reduce_motion.dart';
 import 'scroll_tint.dart';
 import 'settings_page.dart';
@@ -108,7 +109,7 @@ Widget _cupertinoPaneTransitionBuilder(
 
 /// 移动端沿用应用主题里的 Cupertino 路由转场；PC 端（含 macOS）统一使用
 /// 横向 Shared Axis，并让前一页也采用同样转场，而不是混入桌面 Zoom。
-class _ProfileDetailRoute extends MaterialPageRoute<void> {
+class _ProfileDetailRoute extends LanCloudPageRoute<void> {
   _ProfileDetailRoute({
     required this.usesDesktopMotion,
     this.instant = false,
@@ -591,7 +592,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
   }) {
     final account = ref.read(accountStateProvider).store.active;
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      LanCloudPageRoute<void>(
         builder: (_) => WebPage(
           title: title,
           url: url,

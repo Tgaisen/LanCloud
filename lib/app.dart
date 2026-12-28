@@ -790,7 +790,7 @@ class _RootShellState extends ConsumerState<RootShell>
     Navigator.of(context).push(
       // 大屏（横屏 / 平板）下独立打开的标签页也套 MD3E 卡片：
       // 顶栏高度与外壳里一致，顶栏收起进度共用 NavigationState.topBarHide
-      MaterialPageRoute<void>(
+      LanCloudPageRoute<void>(
         builder: (_) => Md3ePageFrame(
           topBarHeight: _topBarHeightFor(viewId),
           hide: _navigation.topBarHide,

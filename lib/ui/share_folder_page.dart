@@ -17,6 +17,7 @@ import 'app_icons.dart';
 import 'common.dart';
 import 'download_mark.dart';
 import 'm3e.dart';
+import 'predictive_back_transitions.dart';
 import 'reduce_motion.dart';
 import 'search_options_button.dart';
 import 'share_file_sheet.dart';
@@ -652,7 +653,7 @@ class _ShareFolderPageState extends ConsumerState<ShareFolderPage> {
       pwd = result.pwd;
     }
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      LanCloudPageRoute<void>(
         builder: (_) =>
             ShareFolderPage(folder: detail!, link: sub.url, pwd: pwd),
       ),

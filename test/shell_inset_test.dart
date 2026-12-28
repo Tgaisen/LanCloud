@@ -484,7 +484,16 @@ void main() {
     );
     addTearDown(transfers.dispose);
 
-    await tester.pumpWidget(_rootShellHost(environment, transfers));
+    await tester.pumpWidget(
+      _rootShellHost(
+        environment,
+        transfers,
+        theme: ThemeData(
+          platform: TargetPlatform.android,
+          pageTransitionsTheme: kLanCloudPageTransitionsTheme,
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
     environment.navigation
       ..topBarHide.value = 0.6
@@ -494,6 +503,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(TransfersPage), findsOneWidget);
+    final transfersRoute = ModalRoute.of(
+      tester.element(find.byType(TransfersPage)),
+    );
+    expect(transfersRoute, isA<LanCloudPageRoute<void>>());
+    expect(
+      transfersRoute?.barrierColor,
+      kLanCloudCupertinoPageTransitionBarrierColor,
+    );
     expect(environment.navigation.topBarHide.value, 0);
     expect(environment.navigation.barsHide.value, 0);
     final transfersAppBar = find
@@ -522,6 +539,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(FavoritesPage), findsOneWidget);
+    final favoritesRoute = ModalRoute.of(
+      tester.element(find.byType(FavoritesPage)),
+    );
+    expect(favoritesRoute, isA<LanCloudPageRoute<void>>());
+    expect(
+      favoritesRoute?.barrierColor,
+      kLanCloudCupertinoPageTransitionBarrierColor,
+    );
     expect(clipTop(), closeTo(frameCardTop(), 0.01));
   });
 
@@ -1458,6 +1483,20 @@ void main() {
       matching: find.text('传输与连接'),
     );
     final initialDetailLeft = tester.getTopLeft(detailTitle).dx;
+    const expectedBarrierColor = Color(0x18000000);
+    double barrierAlpha() {
+      final barriers = tester.widgetList<AnimatedModalBarrier>(
+        find.byType(AnimatedModalBarrier),
+      );
+      expect(barriers, hasLength(1));
+      return barriers.single.color.value!.a;
+    }
+
+    expect(
+      ModalRoute.of(tester.element(detailTitle))?.barrierColor,
+      expectedBarrierColor,
+    );
+    expect(barrierAlpha(), closeTo(expectedBarrierColor.a, 1e-6));
 
     await _profileBackGesture(tester, 'startBackGesture', _profileBackEvent(0));
     await _profileBackGesture(
@@ -1473,11 +1512,15 @@ void main() {
       tester.getTopLeft(homeLabel.last).dx,
       lessThan(initialHomeLeft - 40),
     );
+    final draggingBarrierAlpha = barrierAlpha();
+    expect(draggingBarrierAlpha, greaterThan(0));
+    expect(draggingBarrierAlpha, lessThan(expectedBarrierColor.a));
 
     await _profileBackGesture(tester, 'cancelBackGesture');
     await _pumpProfileMotion(tester);
     expect(detailTitle, findsOneWidget);
     expect(tester.getTopLeft(detailTitle).dx, closeTo(initialDetailLeft, 0.5));
+    expect(barrierAlpha(), closeTo(expectedBarrierColor.a, 1e-6));
 
     await _profileBackGesture(tester, 'startBackGesture', _profileBackEvent(0));
     await _profileBackGesture(
@@ -1490,6 +1533,7 @@ void main() {
     expect(find.text('网页版'), findsOneWidget);
     expect(find.text('首页').hitTestable(), findsOneWidget);
     expect(environment.navigation.profileDetailActive, isFalse);
+    expect(find.byType(AnimatedModalBarrier), findsNothing);
   });
 
   testWidgets('外壳 + 小屏底栏：留白 = 底栏总高度（含系统导航栏）', (tester) async {

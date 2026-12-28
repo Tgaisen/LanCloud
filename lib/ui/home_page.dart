@@ -22,6 +22,7 @@ import 'common.dart';
 import 'drive_page.dart';
 import 'folder_color_picker.dart';
 import 'm3e.dart';
+import 'predictive_back_transitions.dart';
 import 'qr_scan.dart';
 import 'scroll_tint.dart';
 import 'share_file_sheet.dart';
@@ -466,7 +467,7 @@ class _HomePageState extends ConsumerState<HomePage>
           _navigation.switchTab(1);
         } else {
           await Navigator.of(context).push(
-            MaterialPageRoute<void>(
+            LanCloudPageRoute<void>(
               // 大屏下独立打开的网盘页同样套 MD3E 卡片
               builder: (_) => Md3ePageFrame(
                 topBarHeight:

@@ -14,6 +14,7 @@ import '../l10n/l10n.dart';
 import 'app_icons.dart';
 import 'common.dart';
 import 'm3e.dart';
+import 'predictive_back_transitions.dart';
 import 'share_file_sheet.dart';
 import 'share_folder_page.dart';
 import 'share_password_dialog.dart';
@@ -108,7 +109,7 @@ Future<bool> openShareFolderWithLoading(
   );
   if (!context.mounted) return false;
   await navigator.push(
-    MaterialPageRoute<void>(
+    LanCloudPageRoute<void>(
       builder: (_) =>
           ShareFolderPage(folder: folder!, link: url, pwd: currentPwd),
     ),
@@ -240,7 +241,7 @@ class _ShareLinkDialogState extends ConsumerState<ShareLinkDialog> {
           if (!mounted) return;
           navigator.pop();
           await navigator.push(
-            MaterialPageRoute<void>(
+            LanCloudPageRoute<void>(
               builder: (_) =>
                   ShareFolderPage(folder: folder, link: link, pwd: pwd),
             ),

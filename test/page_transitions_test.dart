@@ -48,7 +48,7 @@ Future<void> pumpSecondPage(
     ),
   );
   navigatorKey.currentState!.push(
-    MaterialPageRoute<void>(
+    LanCloudPageRoute<void>(
       builder: (_) => const Scaffold(body: SizedBox.expand(key: _secondPage)),
     ),
   );
@@ -97,13 +97,18 @@ void main() {
     await tester.pumpAndSettle();
 
     navigatorKey.currentState!.push(
-      MaterialPageRoute<void>(
+      LanCloudPageRoute<void>(
         builder: (_) => const Scaffold(body: SizedBox.expand(key: _secondPage)),
       ),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 150));
     expect(find.byType(SharedAxisTransition), findsWidgets);
+    expect(
+      ModalRoute.of(tester.element(find.byKey(_secondPage)))?.barrierColor,
+      isNull,
+    );
+    expect(find.byType(AnimatedModalBarrier), findsNothing);
     expect(find.byKey(_firstPage), findsOneWidget);
     expect(find.byKey(_secondPage), findsOneWidget);
     expect(pageDx(tester, _secondPage), greaterThan(0));
@@ -174,10 +179,27 @@ void main() {
   testWidgets('Android：侧滑返回跟手滑动，上一页按 1/3 视差让位', (tester) async {
     await pumpSecondPage(tester);
     final double width = tester.getSize(find.byKey(_secondPage)).width;
+    double barrierAlpha() => tester
+        .widget<AnimatedModalBarrier>(find.byType(AnimatedModalBarrier))
+        .color
+        .value!
+        .a;
+    final settledBarrierAlpha = barrierAlpha();
+    expect(
+      ModalRoute.of(tester.element(find.byKey(_secondPage)))?.barrierColor,
+      kLanCloudCupertinoPageTransitionBarrierColor,
+    );
+    expect(
+      settledBarrierAlpha,
+      closeTo(kLanCloudCupertinoPageTransitionBarrierColor.a, 1e-6),
+    );
     expect(pageDx(tester, _secondPage), 0, reason: '静止时二级页面盖住整屏');
 
     await backGesture(tester, 'startBackGesture', backEvent(0));
     await backGesture(tester, 'updateBackGestureProgress', backEvent(0.4));
+    final draggingBarrierAlpha = barrierAlpha();
+    expect(draggingBarrierAlpha, greaterThan(0));
+    expect(draggingBarrierAlpha, lessThan(settledBarrierAlpha));
 
     // 手指往回拖了 40%：新页面跟着滑出 40%（线性跟手，不是松手才动）
     expect(
