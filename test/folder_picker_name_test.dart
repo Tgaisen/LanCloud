@@ -4,12 +4,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/core/api/lanzou_client.dart';
 import 'package:lancloud/core/api/models.dart';
+import 'package:lancloud/core/data/app_db.dart';
+import 'package:lancloud/core/data/app_db_provider.dart';
 import 'package:lancloud/core/data/settings_store.dart';
+import 'package:lancloud/core/folder_colors.dart';
 import 'package:lancloud/core/list_home_settings_state.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/ui/app_icons.dart';
 import 'package:lancloud/ui/common.dart';
 import 'package:lancloud/ui/drive_page.dart';
+import 'package:lancloud/ui/folder_color_picker.dart';
 import 'package:lancloud/ui/folder_picker_memory.dart';
 import 'package:lancloud/ui/m3e.dart';
 
@@ -82,6 +86,7 @@ Future<Future<FolderPickResult?>> pumpPicker(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        appDbProvider.overrideWithValue(AppDb.instance),
         listHomeSettingsStateProvider.overrideWithValue(pickerSortSettings),
         if (memory != null)
           folderPickerMemoryProvider.overrideWithValue(memory),
@@ -461,5 +466,89 @@ void main() {
       memory.targetFor(accountUid: '1', purpose: FolderPickerPurpose.upload),
       'upload',
     );
+  });
+
+  testWidgets('目标文件夹列表使用 Md3ListItem，显示自定义颜色与快速访问标记', (tester) async {
+    final client = _FakeClient(
+      folders: [
+        LzFolder(id: 'colored', name: '彩色目录', desc: ''),
+        LzFolder(id: 'plain', name: '普通目录', desc: ''),
+      ],
+    );
+    final sortSettings = ListHomeSettingsState(SettingsStore());
+    Future<
+      ({
+        Map<String, FolderColorPreset> folderColors,
+        Set<String> pinnedFolderIds,
+      })
+    >
+    loadMetadata() async => (
+      folderColors: const {'colored': FolderColorPreset.red},
+      pinnedFolderIds: const {'colored'},
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('zh'),
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => FolderPickerDialog(
+                    client: client,
+                    sortSettings: sortSettings,
+                    excludeIds: const {},
+                    loadMetadata: loadMetadata,
+                  ),
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.byType(Md3ListItem), findsNWidgets(2));
+    final coloredRow = find.ancestor(
+      of: find.text('彩色目录'),
+      matching: find.byType(Md3ListItem),
+    );
+    final plainRow = find.ancestor(
+      of: find.text('普通目录'),
+      matching: find.byType(Md3ListItem),
+    );
+    final coloredIcon = tester.widget<Icon>(
+      find.descendant(of: coloredRow, matching: find.byIcon(Icons.folder)),
+    );
+    expect(
+      coloredIcon.color,
+      folderColorValue(tester.element(coloredRow), FolderColorPreset.red),
+    );
+    expect(coloredIcon.fill, 1);
+    expect(
+      find.descendant(of: coloredRow, matching: find.byIcon(Icons.keep)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: plainRow, matching: find.byIcon(Icons.keep)),
+      findsNothing,
+    );
+    expect(
+      tester
+          .widget<Icon>(
+            find.descendant(of: plainRow, matching: find.byIcon(Icons.folder)),
+          )
+          .fill,
+      0,
+    );
+    expect(find.byIcon(Icons.chevron_right), findsNothing);
   });
 }
