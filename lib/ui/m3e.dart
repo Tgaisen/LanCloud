@@ -2246,6 +2246,9 @@ List<M3eMenuSection<T>> _resolveM3eMenuSections<T>({
 /// 弹出，并忽略 [alignEnd]；上下 / 左右空间不够时自动翻到鼠标另一侧。
 /// 选中返回那一项的 [M3eMenuItem.value]，点别处 / 按返回收起返回 null。
 ///
+/// [requestFocus] 默认为真；文本右键菜单传 false 以保留文本框已有焦点，避免
+/// 失焦隐藏选区高亮，并在菜单关闭重新获焦时触发桌面的聚焦全选。
+///
 /// 观感跟主题走：容器 surfaceContainerLow、16dp 圆角、项高 48dp、图标 24dp，
 /// 颜色由 ambient `ColorScheme` 推出，所以深浅色切换跟着变。
 ///
@@ -2263,6 +2266,7 @@ Future<T?> showM3eMenu<T>({
   bool alignEnd = false,
   Listenable? closeOn,
   bool Function()? closeWhen,
+  bool requestFocus = true,
 }) {
   final resolvedSections = _resolveM3eMenuSections(
     items: items,
@@ -2280,6 +2284,7 @@ Future<T?> showM3eMenu<T>({
       sections: resolvedSections,
       alignEnd: alignEnd,
       reduceMotion: reduceMotion,
+      requestFocus: requestFocus,
       barrierLabel: barrierLabel,
       closeOn: closeOn,
       closeWhen: closeWhen,
@@ -2436,6 +2441,7 @@ class _M3eTextContextMenuLauncherState
       pointerPosition: widget.pointerPosition,
       items: items,
       closeOn: closeSignal,
+      requestFocus: false,
     );
     ContextMenuController.removeAny();
     int? selectedIndex;
@@ -2699,6 +2705,7 @@ class _M3eMenuRoute<T, R> extends PopupRoute<R> {
     required this.sections,
     required this.alignEnd,
     required this.reduceMotion,
+    bool requestFocus = true,
     required this.barrierLabel,
     required this.onActivate,
     this.selectionMode,
@@ -2709,7 +2716,8 @@ class _M3eMenuRoute<T, R> extends PopupRoute<R> {
     this.closeOn,
     this.closeWhen,
   }) : _selectedValue = initialSelectedValue,
-       _selectedValues = Set<T>.of(initialSelectedValues);
+       _selectedValues = Set<T>.of(initialSelectedValues),
+       super(requestFocus: requestFocus);
 
   final Rect anchor;
   final Offset? pointerPosition;

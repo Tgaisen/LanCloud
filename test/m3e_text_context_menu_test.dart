@@ -5,14 +5,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/ui/m3e.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
-List<String> _mockClipboard(WidgetTester tester) {
+List<String> _mockClipboard(
+  WidgetTester tester, {
+  String clipboardText = 'clipboard',
+}) {
   final List<String> written = <String>[];
   tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
     SystemChannels.platform,
     (MethodCall call) async {
       switch (call.method) {
         case 'Clipboard.getData':
-          return <String, Object?>{'text': 'clipboard'};
+          return <String, Object?>{'text': clipboardText};
         case 'Clipboard.hasStrings':
           return <String, Object?>{'value': true};
         case 'Clipboard.setData':
@@ -74,7 +77,9 @@ void main() {
       final TextEditingController controller = TextEditingController(
         text: 'hello world',
       );
+      final FocusNode focusNode = FocusNode();
       addTearDown(controller.dispose);
+      addTearDown(focusNode.dispose);
 
       await tester.pumpWidget(
         MaterialApp(
@@ -84,6 +89,7 @@ void main() {
                 width: 320,
                 child: TextField(
                   controller: controller,
+                  focusNode: focusNode,
                   contextMenuBuilder: m3eEditableTextContextMenuBuilder,
                 ),
               ),
@@ -109,6 +115,14 @@ void main() {
       expect(find.byKey(const ValueKey('m3e-menu-card')), findsOneWidget);
       expect(find.byType(DesktopTextSelectionToolbar), findsNothing);
       expect(find.text(copyLabel), findsOneWidget);
+      expect(focusNode.hasFocus, isTrue, reason: '菜单不能抢走文本框焦点，否则选区高亮会消失');
+      expect(
+        tester
+            .state<EditableTextState>(find.byType(EditableText))
+            .renderEditable
+            .selectionColor,
+        isNotNull,
+      );
       expect(
         tester.getRect(find.byKey(const ValueKey('m3e-menu-card'))).topLeft,
         pointer,
@@ -118,6 +132,66 @@ void main() {
 
       expect(clipboard, ['hello']);
       expect(find.byKey(const ValueKey('m3e-menu-card')), findsNothing);
+    });
+  });
+
+  testWidgets('Windows TextField 粘贴只替换当前选区或插入光标处', (tester) async {
+    await _runOnPlatform(TargetPlatform.windows, () async {
+      _useDesktopSurface(tester);
+      _mockClipboard(tester, clipboardText: 'X');
+      final TextEditingController controller = TextEditingController(
+        text: 'hello world',
+      );
+      final FocusNode focusNode = FocusNode();
+      addTearDown(controller.dispose);
+      addTearDown(focusNode.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 320,
+                child: TextField(
+                  controller: controller,
+                  focusNode: focusNode,
+                  contextMenuBuilder: m3eEditableTextContextMenuBuilder,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      controller.selection = const TextSelection(
+        baseOffset: 0,
+        extentOffset: 5,
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      final Offset pointer =
+          tester.getTopLeft(find.byType(TextField)) + const Offset(24, 24);
+      final String pasteLabel = MaterialLocalizations.of(
+        tester.element(find.byType(TextField)),
+      ).pasteButtonLabel;
+
+      await _rightClickAt(tester, pointer);
+      expect(find.text(pasteLabel), findsOneWidget);
+      await _tapMenuAction(tester, pasteLabel);
+
+      expect(controller.text, 'X world');
+      expect(controller.selection, const TextSelection.collapsed(offset: 1));
+      expect(focusNode.hasFocus, isTrue);
+
+      controller.selection = const TextSelection.collapsed(offset: 4);
+      await tester.pump(const Duration(milliseconds: 50));
+      await _rightClickAt(tester, pointer);
+      expect(find.text(pasteLabel), findsOneWidget);
+      await _tapMenuAction(tester, pasteLabel);
+
+      expect(controller.text, 'X woXrld');
+      expect(controller.selection, const TextSelection.collapsed(offset: 5));
+      expect(focusNode.hasFocus, isTrue);
     });
   });
 
