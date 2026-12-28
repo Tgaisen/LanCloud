@@ -59,7 +59,8 @@ Widget _cupertinoTransition(
 
 /// 引导流程的页间转场宿主。
 ///
-/// 与「我的」页一致：PC 使用横向 Shared Axis，移动端使用 Cupertino。
+/// 与「我的」页一致：PC 或宽屏（含移动端）使用横向 Shared Axis，
+/// 仅移动端紧凑单栏保留 Cupertino。
 /// 切换器下面固定一层不透明背景，避免新旧页面同时淡出时露出黑色底层。
 class OnboardingPageTransitionSwitcher extends StatelessWidget {
   const OnboardingPageTransitionSwitcher({
@@ -83,6 +84,7 @@ class OnboardingPageTransitionSwitcher extends StatelessWidget {
     final backgroundColor =
         backdropColor ??
         (wide ? scheme.surfaceContainer : theme.scaffoldBackgroundColor);
+    final useSharedAxis = wide || _usesDesktopOnboardingMotion(context);
     return ColoredBox(
       color: backgroundColor,
       child: PageTransitionSwitcher(
@@ -90,7 +92,7 @@ class OnboardingPageTransitionSwitcher extends StatelessWidget {
         reverse: reverse,
         layoutBuilder: (entries) =>
             Stack(fit: StackFit.expand, children: entries),
-        transitionBuilder: _usesDesktopOnboardingMotion(context)
+        transitionBuilder: useSharedAxis
             ? _sharedAxisTransition
             : _cupertinoTransition,
         child: child,

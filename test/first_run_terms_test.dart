@@ -1,4 +1,5 @@
 import 'package:animations/animations.dart' show SharedAxisTransition;
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransition;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -77,59 +78,90 @@ void main() {
     expect(find.byType(Image), findsNothing);
   });
 
-  testWidgets('引导页切换宿主用不透明背景承接双页 Shared Axis 转场', (tester) async {
-    tester.view.physicalSize = const Size(1200, 800);
+  testWidgets('引导页切换宿主：PC 与移动端宽屏用 Shared Axis，移动端窄屏保留 Cupertino', (
+    tester,
+  ) async {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final showStart = ValueNotifier(false);
     addTearDown(showStart.dispose);
+    final scenarios = <({TargetPlatform platform, Size size, bool sharedAxis})>[
+      (
+        platform: TargetPlatform.windows,
+        size: const Size(1200, 800),
+        sharedAxis: true,
+      ),
+      (
+        platform: TargetPlatform.android,
+        size: const Size(1200, 800),
+        sharedAxis: true,
+      ),
+      (
+        platform: TargetPlatform.android,
+        size: const Size(400, 800),
+        sharedAxis: false,
+      ),
+    ];
 
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: ThemeData(platform: TargetPlatform.windows),
-        localizationsDelegates: appLocalizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        locale: const Locale('zh'),
-        home: ValueListenableBuilder<bool>(
-          valueListenable: showStart,
-          builder: (context, start, _) {
-            final scheme = Theme.of(context).colorScheme;
-            return OnboardingPageTransitionSwitcher(
-              child: KeyedSubtree(
-                key: ValueKey(start),
-                child: Scaffold(
-                  backgroundColor: scheme.surfaceContainer,
-                  body: Center(child: Text(start ? '开始使用' : '欢迎使用')),
+    for (final scenario in scenarios) {
+      tester.view.physicalSize = scenario.size;
+      showStart.value = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(platform: scenario.platform),
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('zh'),
+          home: ValueListenableBuilder<bool>(
+            valueListenable: showStart,
+            builder: (context, start, _) {
+              final scheme = Theme.of(context).colorScheme;
+              return OnboardingPageTransitionSwitcher(
+                child: KeyedSubtree(
+                  key: ValueKey(start),
+                  child: Scaffold(
+                    backgroundColor: scheme.surfaceContainer,
+                    body: Center(child: Text(start ? '开始使用' : '欢迎使用')),
+                  ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    showStart.value = true;
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 150));
-    expect(find.byType(SharedAxisTransition), findsWidgets);
-    expect(find.text('欢迎使用'), findsOneWidget);
-    expect(find.text('开始使用'), findsOneWidget);
-    final scheme = Theme.of(tester.element(find.text('欢迎使用'))).colorScheme;
-    expect(
-      find.ancestor(
-        of: find.text('欢迎使用'),
-        matching: find.byWidgetPredicate(
-          (widget) =>
-              widget is ColoredBox && widget.color == scheme.surfaceContainer,
-        ),
-      ),
-      findsWidgets,
-    );
+      showStart.value = true;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      if (scenario.sharedAxis) {
+        expect(find.byType(SharedAxisTransition), findsWidgets);
+        expect(find.byType(CupertinoPageTransition), findsNothing);
+      } else {
+        expect(find.byType(CupertinoPageTransition), findsWidgets);
+        expect(find.byType(SharedAxisTransition), findsNothing);
+      }
+      expect(find.text('欢迎使用'), findsOneWidget);
+      expect(find.text('开始使用'), findsOneWidget);
+      if (scenario.size.width >= kOnboardingWideBreakpoint) {
+        final scheme = Theme.of(tester.element(find.text('欢迎使用'))).colorScheme;
+        expect(
+          find.ancestor(
+            of: find.text('欢迎使用'),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is ColoredBox &&
+                  widget.color == scheme.surfaceContainer,
+            ),
+          ),
+          findsWidgets,
+        );
+      }
 
-    await tester.pumpAndSettle();
-    expect(find.text('欢迎使用'), findsNothing);
-    expect(find.text('开始使用'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.text('欢迎使用'), findsNothing);
+      expect(find.text('开始使用'), findsOneWidget);
+    }
   });
 
   testWidgets('窄屏英文大字号下协议行仍整体居中且可正常勾选', (tester) async {

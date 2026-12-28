@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:animations/animations.dart' show SharedAxisTransition;
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransition;
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -197,7 +198,7 @@ void main() {
     await tester.pumpWidget(
       host(
         const LoginPage(firstRun: true),
-        theme: ThemeData(platform: TargetPlatform.windows),
+        theme: ThemeData(platform: TargetPlatform.android),
       ),
     );
     await tester.pumpAndSettle();
@@ -276,6 +277,7 @@ void main() {
 
     // 阶段切换时，右卡片、AppBar 与正文属于同一整页视觉，一起位移。
     expect(find.byType(SharedAxisTransition), findsWidgets);
+    expect(find.byType(CupertinoPageTransition), findsNothing);
     expect(cardFinder, findsNWidgets(2));
     final stageAppBars = find.byType(AppBar);
     expect(stageAppBars, findsNWidgets(2));
@@ -337,6 +339,8 @@ void main() {
     await tester.tap(find.widgetWithText(ListTile, '从已有备份恢复'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 150));
+    expect(find.byType(SharedAxisTransition), findsWidgets);
+    expect(find.byType(CupertinoPageTransition), findsNothing);
     final openingCards = find.byKey(cardKey);
     expect(openingCards, findsNWidgets(2));
     final openingRects = [
@@ -361,6 +365,8 @@ void main() {
     await tester.tap(find.byIcon(app_icons.Icons.arrow_back));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 150));
+    expect(find.byType(SharedAxisTransition), findsWidgets);
+    expect(find.byType(CupertinoPageTransition), findsNothing);
     final closingCards = find.byKey(cardKey);
     expect(closingCards, findsNWidgets(2));
     final closingRects = [
