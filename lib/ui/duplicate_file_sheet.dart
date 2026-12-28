@@ -126,7 +126,8 @@ class _SameNamedFilesSheetState extends State<_SameNamedFilesSheet> {
   }
 
   Widget _incompleteNotice(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+    // 标题自带 8dp 下边距，这里再留 8dp，使卡片上外边距与左右 16dp 一致。
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
     child: InfoHintCard(text: context.l10n.sameNamedFilesIncomplete),
   );
 

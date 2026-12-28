@@ -115,6 +115,12 @@ void main() {
     expect(find.text('工具列表'), findsOneWidget);
     expect(find.text('工具调用记录'), findsOneWidget);
     expect(find.text('暂无记录'), findsOneWidget);
+    final serviceHint = find.byType(InfoHintCard);
+    expect(serviceHint, findsOneWidget);
+    final serviceHintRect = tester.getRect(serviceHint);
+    // 页面外边距 16 + 卡片左右 4 = 20；上外边距同样为 16 + 4 = 20。
+    expect(serviceHintRect.left, closeTo(20, 0.01));
+    expect(serviceHintRect.top, closeTo(serviceHintRect.left, 0.01));
     expect(
       tester.getTopLeft(find.text('访问权限')).dy,
       lessThan(tester.getTopLeft(find.text('工具')).dy),

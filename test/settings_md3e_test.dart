@@ -340,5 +340,9 @@ void main() {
       tester.widget<Text>(find.text(message)).style?.color,
       scheme.onSecondaryContainer,
     );
+    final hintRect = tester.getRect(find.byType(InfoHintCard));
+    // 页面外边距 16 + 卡片左右 4 = 20；上外边距同样为 16 + 4 = 20。
+    expect(hintRect.left, closeTo(20, 0.01));
+    expect(hintRect.top, closeTo(hintRect.left, 0.01));
   });
 }

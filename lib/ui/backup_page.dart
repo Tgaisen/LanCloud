@@ -542,6 +542,12 @@ class _BackupContentState extends ConsumerState<BackupContent> {
           ],
         ),
         M3eSectionHeader(l10n.webdavSection),
+        if (backupSetupStatus != null)
+          Padding(
+            // 与左右外边距一致（4dp）；下方 8dp 与列表组的 4dp 外边距衔接。
+            padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+            child: InfoHintCard(text: backupSetupStatus),
+          ),
         SegmentedList(
           children: [
             ListTile(
@@ -605,34 +611,15 @@ class _BackupContentState extends ConsumerState<BackupContent> {
               ),
           ],
         ),
-        if (backupSetupStatus != null ||
-            (store.configured &&
-                store.backupSections.isNotEmpty &&
-                store.lastBackupError.isNotEmpty))
+        if (store.configured &&
+            store.backupSections.isNotEmpty &&
+            store.lastBackupError.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (backupSetupStatus != null)
-                  Text(
-                    backupSetupStatus,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                if (store.configured &&
-                    store.backupSections.isNotEmpty &&
-                    store.lastBackupError.isNotEmpty)
-                  Padding(
-                    padding: EdgeInsets.only(
-                      top: backupSetupStatus == null ? 0 : 4,
-                    ),
-                    child: Text(
-                      l10n.backupFailed(store.lastBackupError),
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: scheme.error),
-                    ),
-                  ),
-              ],
+            child: Text(
+              l10n.backupFailed(store.lastBackupError),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: scheme.error),
             ),
           ),
       ],

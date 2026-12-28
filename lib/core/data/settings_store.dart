@@ -68,7 +68,7 @@ class SettingsStore {
   String? downloadDirTree;
   String? downloadDirLabel;
   String language = 'system';
-  bool gridView = true;
+  bool gridView = false;
 
   /// 网盘页是否允许显示预览窗格；空间不足时界面仍会暂时隐藏它。
   bool drivePreviewPane = true;
@@ -194,7 +194,7 @@ class SettingsStore {
     downloadDir = prefs.getString(_keyDownloadDir);
     downloadDirTree = prefs.getString(_keyDownloadDirTree);
     downloadDirLabel = prefs.getString(_keyDownloadDirLabel);
-    gridView = prefs.getBool(_keyGridView) ?? true;
+    gridView = prefs.getBool(_keyGridView) ?? false;
     drivePreviewPane = prefs.getBool(_keyDrivePreviewPane) ?? true;
     launchPage = prefs.getString(_keyLaunchPage) ?? 'home';
     homeFolderOpenMode = prefs.getString(_keyHomeFolderOpen) ?? 'drive';

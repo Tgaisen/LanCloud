@@ -71,6 +71,13 @@ void main() {
     );
     expect(find.text('未选择备份内容'), findsOneWidget);
     expect(
+      find.ancestor(
+        of: find.text('未选择备份内容'),
+        matching: find.byType(InfoHintCard),
+      ),
+      findsOneWidget,
+    );
+    expect(
       tester
           .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, '自动备份'))
           .onChanged,

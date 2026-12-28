@@ -288,12 +288,26 @@ ThemeData buildLanCloudTheme({
   // Material Symbols 可变轴：weight 400 / grade 0 / optical size 24（fill 0）。
   // 必须用 copyWith 保留主题默认图标颜色——直接传一个"只有轴、没有颜色"的
   // IconThemeData 会让 IconButton 前景色变成 null，深色模式下图标画成黑色。
+  final iconTheme = theme.iconTheme.copyWith(
+    fill: 0,
+    weight: 400,
+    grade: 0,
+    opticalSize: 24,
+  );
   return theme.copyWith(
-    iconTheme: theme.iconTheme.copyWith(
-      fill: 0,
-      weight: 400,
-      grade: 0,
-      opticalSize: 24,
+    iconTheme: iconTheme,
+    // NavigationRail 内部用 IconTheme(...) 直接替换主题图标样式，默认的
+    // selected/unselectedIconTheme 只带 size 与颜色，会丢掉 Material Symbols
+    // 的可变轴，导致大屏侧栏图标比其它地方偏细。这里显式沿用同一套轴。
+    navigationRailTheme: theme.navigationRailTheme.copyWith(
+      selectedIconTheme: iconTheme.copyWith(
+        size: 24,
+        color: scheme.onSecondaryContainer,
+      ),
+      unselectedIconTheme: iconTheme.copyWith(
+        size: 24,
+        color: scheme.onSurfaceVariant,
+      ),
     ),
   );
 }

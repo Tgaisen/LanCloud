@@ -184,12 +184,14 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('共 1 组 3 个同名文件'), findsOneWidget);
-    final segmentedList = tester.widget<SegmentedSliverList>(
-      find.byType(SegmentedSliverList).first,
-    );
-    final scheme = Theme.of(
-      tester.element(find.byType(SegmentedSliverList).first),
-    ).colorScheme;
+    final sheetList = find
+        .descendant(
+          of: find.byType(M3EBottomSheet),
+          matching: find.byType(SegmentedSliverList),
+        )
+        .first;
+    final segmentedList = tester.widget<SegmentedSliverList>(sheetList);
+    final scheme = Theme.of(tester.element(sheetList)).colorScheme;
     expect(segmentedList.color, scheme.surfaceContainer);
 
     final deleteButton = tester.widget<M3eIconButton>(

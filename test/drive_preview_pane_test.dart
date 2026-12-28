@@ -384,6 +384,8 @@ void main() {
 
   testWidgets('瞬间改变窗口宽度时，预览悬停层与临时隐藏、恢复同步显隐', (tester) async {
     final app = FakeDriveApp(FakeDriveClient());
+    // 该用例验证网格卡片上的预览悬停底色。
+    app.environment.cachePageSettings.store.gridView = true;
     await pumpDrive(tester, app, viewSize: const Size(1000, 800));
 
     await tester.tap(find.text('a.zip'));

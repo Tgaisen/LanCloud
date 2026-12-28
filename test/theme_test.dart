@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/app.dart';
+import 'package:lancloud/ui/app_icons.dart' as app_icons;
+import 'package:lancloud/ui/m3e.dart';
 import 'package:lancloud/ui/system_ui.dart';
 
 void main() {
@@ -28,6 +30,72 @@ void main() {
       expect(theme.iconTheme.weight, 400);
       expect(theme.iconTheme.grade, 0);
       expect(theme.iconTheme.opticalSize, 24);
+    }
+  });
+
+  testWidgets('大屏导航轨图标沿用 Material Symbols 可变轴，避免比其它图标偏细', (tester) async {
+    for (final brightness in [Brightness.light, Brightness.dark]) {
+      final theme = buildLanCloudTheme(
+        brightness: brightness,
+        seed: const Color(0xFF2E6BE6),
+        oledDark: false,
+      );
+      final scheme = theme.colorScheme;
+      final selectedIconTheme = theme.navigationRailTheme.selectedIconTheme!;
+      final unselectedIconTheme =
+          theme.navigationRailTheme.unselectedIconTheme!;
+      for (final iconTheme in [selectedIconTheme, unselectedIconTheme]) {
+        expect(iconTheme.size, 24);
+        expect(iconTheme.fill, 0);
+        expect(iconTheme.weight, 400);
+        expect(iconTheme.grade, 0);
+        expect(iconTheme.opticalSize, 24);
+      }
+      expect(selectedIconTheme.color, scheme.onSecondaryContainer);
+      expect(unselectedIconTheme.color, scheme.onSurfaceVariant);
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildLanCloudTheme(
+          brightness: Brightness.light,
+          seed: const Color(0xFF2E6BE6),
+          oledDark: false,
+        ),
+        builder: (context, child) =>
+            M3eComponentStyles(child: child ?? const SizedBox.shrink()),
+        home: Scaffold(
+          body: NavigationRail(
+            selectedIndex: 0,
+            onDestinationSelected: (_) {},
+            destinations: const [
+              NavigationRailDestination(
+                icon: Icon(app_icons.Icons.home_outlined),
+                selectedIcon: Icon(app_icons.Icons.home_outlined, fill: 1),
+                label: Text('首页'),
+              ),
+              NavigationRailDestination(
+                icon: Icon(app_icons.Icons.settings_outlined),
+                label: Text('设置'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final selectedTheme = IconTheme.of(
+      tester.element(find.byIcon(app_icons.Icons.home_outlined)),
+    );
+    final unselectedTheme = IconTheme.of(
+      tester.element(find.byIcon(app_icons.Icons.settings_outlined)),
+    );
+    for (final iconTheme in [selectedTheme, unselectedTheme]) {
+      expect(iconTheme.size, 24);
+      expect(iconTheme.weight, 400);
+      expect(iconTheme.grade, 0);
+      expect(iconTheme.opticalSize, 24);
     }
   });
 

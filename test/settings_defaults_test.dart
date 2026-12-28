@@ -23,6 +23,18 @@ void main() {
     expect(store.searchRegex, isFalse);
   });
 
+  test('网盘默认使用列表视图，手动切换为网格后可持久化', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final store = SettingsStore();
+    await store.load();
+    expect(store.gridView, isFalse);
+
+    await store.setGridView(true);
+    final reloaded = SettingsStore();
+    await reloaded.load();
+    expect(reloaded.gridView, isTrue);
+  });
+
   test('收藏页与选择文件夹排序可独立持久化并进入设置备份', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final store = SettingsStore();

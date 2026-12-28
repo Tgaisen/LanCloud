@@ -30,6 +30,24 @@ void main() {
     expect(find.text('自动备份'), findsOneWidget);
     expect(find.text('未配置 WebDAV'), findsOneWidget);
     expect(find.textContaining('上次备份'), findsNothing);
+    final webdavHeader = find.ancestor(
+      of: find.text('WebDAV'),
+      matching: find.byType(M3eSectionHeader),
+    );
+    final webdavHint = find.ancestor(
+      of: find.text('未配置 WebDAV'),
+      matching: find.byType(InfoHintCard),
+    );
+    expect(webdavHeader, findsOneWidget);
+    expect(webdavHint, findsOneWidget);
+    expect(
+      tester.getRect(webdavHint).top,
+      greaterThan(tester.getRect(webdavHeader).bottom),
+    );
+    expect(
+      tester.getRect(webdavHint).bottom,
+      lessThan(tester.getRect(find.widgetWithText(ListTile, 'WebDAV 账号')).top),
+    );
     final backupNowTile = tester.widget<ListTile>(
       find.widgetWithText(ListTile, '立即备份'),
     );

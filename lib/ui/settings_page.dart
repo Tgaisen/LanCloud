@@ -1429,7 +1429,8 @@ class AdvancedContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+          // 上与左右外边距一致（4dp），下留 8dp 与列表组衔接。
+          padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
           child: InfoHintCard(text: l10n.advancedHint),
         ),
         SegmentedList(

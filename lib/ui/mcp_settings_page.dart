@@ -376,12 +376,13 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+              // 上与左右外边距一致（4dp），下留 8dp 与列表组衔接。
+              padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
               child: InfoHintCard(text: l10n.mcpServiceHint),
             ),
             if (isError && controller.usesForegroundService)
               Padding(
-                padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
                 child: InfoHintCard(
                   icon: Icons.error_outline,
                   text: mcpStatusLabel(l10n, controller),
@@ -723,7 +724,9 @@ class _McpCallHistorySheet extends ConsumerWidget {
               child: SheetNestedScrollView(
                 slivers: [
                   SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    // 标题自带 8dp 下边距，这里再留 8dp，使卡片上外边距
+                    // 与左右 16dp 一致。
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                     sliver: SliverToBoxAdapter(
                       child: InfoHintCard(text: l10n.mcpHistoryHint),
                     ),
@@ -815,7 +818,7 @@ class _McpToolListSheet extends ConsumerWidget {
                 slivers: [
                   if (hint != null)
                     SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                       sliver: SliverToBoxAdapter(
                         child: InfoHintCard(text: hint),
                       ),
