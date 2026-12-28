@@ -107,6 +107,7 @@ class _SingleRenameDialogState extends State<_SingleRenameDialog> {
             const SizedBox(height: 12),
           ],
           TextField(
+            contextMenuBuilder: m3eEditableTextContextMenuBuilder,
             key: ValueKey('${widget.keyPrefix}-field'),
             controller: _controller,
             autofocus: true,
@@ -227,6 +228,7 @@ class _BatchRenameDialogState extends State<_BatchRenameDialog> {
           const SizedBox(height: 12),
         ],
         TextField(
+          contextMenuBuilder: m3eEditableTextContextMenuBuilder,
           key: ValueKey('$prefix-search'),
           controller: _searchController,
           autofocus: true,
@@ -243,6 +245,7 @@ class _BatchRenameDialogState extends State<_BatchRenameDialog> {
         ),
         const SizedBox(height: 12),
         TextField(
+          contextMenuBuilder: m3eEditableTextContextMenuBuilder,
           key: ValueKey('$prefix-replacement'),
           controller: _replaceController,
           textInputAction: TextInputAction.done,

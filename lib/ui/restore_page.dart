@@ -442,10 +442,10 @@ class _RestorePageState extends ConsumerState<RestorePage> {
       leading: AppBarBackButton(onPressed: _busy ? () {} : _goBack),
       actions: [
         if (_busy && cancelToken != null)
-          IconButton(
+          AppBarIconAction(
             tooltip: l10n.cancel,
             onPressed: () => cancelToken.cancel('用户取消'),
-            icon: const Icon(Icons.close),
+            icon: Icons.close,
           ),
       ],
       bottom: _showProgress
@@ -682,6 +682,7 @@ class _RestorePageState extends ConsumerState<RestorePage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               TextField(
+                contextMenuBuilder: m3eEditableTextContextMenuBuilder,
                 controller: _url,
                 autocorrect: false,
                 keyboardType: TextInputType.url,
@@ -694,6 +695,7 @@ class _RestorePageState extends ConsumerState<RestorePage> {
               ),
               const SizedBox(height: 12),
               TextField(
+                contextMenuBuilder: m3eEditableTextContextMenuBuilder,
                 controller: _username,
                 autocorrect: false,
                 textInputAction: TextInputAction.next,
@@ -704,6 +706,7 @@ class _RestorePageState extends ConsumerState<RestorePage> {
               ),
               const SizedBox(height: 12),
               TextField(
+                contextMenuBuilder: m3eEditableTextContextMenuBuilder,
                 controller: _password,
                 obscureText: !_showPassword,
                 autocorrect: false,
@@ -726,6 +729,7 @@ class _RestorePageState extends ConsumerState<RestorePage> {
               ),
               const SizedBox(height: 12),
               TextField(
+                contextMenuBuilder: m3eEditableTextContextMenuBuilder,
                 controller: _path,
                 autocorrect: false,
                 keyboardType: TextInputType.url,

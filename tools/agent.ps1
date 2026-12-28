@@ -86,9 +86,15 @@ function Invoke-Flutter {
     [int]$Tail = 15,
     [int]$FailureTail = 160,
     [switch]$OnlyIssues,
-    [switch]$FailureDetails
+    [switch]$FailureDetails,
+    [System.Collections.Generic.List[string]]$OutputLines
   )
-  $lines = New-Object System.Collections.Generic.List[string]
+  $lines = $null
+  if ($null -ne $OutputLines) {
+    $lines = $OutputLines
+  } else {
+    $lines = New-Object System.Collections.Generic.List[string]
+  }
   & $flutter @FlutterArgs 2>&1 |
     ForEach-Object {
       Write-AgentOutputLine `
@@ -306,6 +312,94 @@ function Add-BuildTimeArg {
     [System.Globalization.CultureInfo]::InvariantCulture
   )
   @($filtered + "--dart-define=BUILD_TIME=$buildTime")
+}
+
+# 构建输出是否明确指向 Windows 文件占用 / 锁定。
+function Test-BuildOutputLocked {
+  param([System.Collections.Generic.List[string]]$Lines)
+  $pattern = '(?i)(being used by another process|used by another process|file is locked by|the process cannot access the file|ERROR_SHARING_VIOLATION|LNK1104:.*lancloud\.exe|无法访问.*进程|正由另一进程使用|另一个程序正在使用|文件被.*锁定)'
+  foreach ($line in @($Lines)) {
+    if ([string]::IsNullOrWhiteSpace($line)) { continue }
+    if ($line -match $pattern) {
+      return $true
+    }
+  }
+  return $false
+}
+
+# 只返回从当前仓库 build\windows 启动的实例，避免误关其他目录的同名应用。
+function Get-OpenProjectInstances {
+  param([Parameter(Mandatory = $true)][string]$ProjectRoot)
+  $buildRoot = [System.IO.Path]::GetFullPath((Join-Path $ProjectRoot 'build\windows'))
+  $buildPrefix = $buildRoot.TrimEnd([char[]]@('\', '/')) + [System.IO.Path]::DirectorySeparatorChar
+  $found = New-Object System.Collections.Generic.List[object]
+  foreach ($process in @(Get-Process -Name 'lancloud' -ErrorAction SilentlyContinue)) {
+    try {
+      $process.Refresh()
+      if ($process.HasExited) { continue }
+      $path = $process.Path
+    } catch {
+      continue
+    }
+    if ([string]::IsNullOrWhiteSpace($path)) { continue }
+    try {
+      $fullPath = [System.IO.Path]::GetFullPath($path)
+    } catch {
+      continue
+    }
+    if (!$fullPath.StartsWith($buildPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+      continue
+    }
+    $found.Add([pscustomobject]@{
+      Process = $process
+      Id = $process.Id
+      Path = $fullPath
+    })
+  }
+  return $found.ToArray()
+}
+
+# 先请求正常关闭；5 秒内未退出才强制结束，并确认进程是否已消失。
+function Stop-OpenProjectInstances {
+  param([object[]]$Instances)
+  $ids = @($Instances | ForEach-Object { $_.Id })
+  foreach ($instance in @($Instances)) {
+    try {
+      $instance.Process.Refresh()
+      if (!$instance.Process.HasExited) {
+        $null = $instance.Process.CloseMainWindow()
+      }
+    } catch { }
+  }
+  $graceDeadline = [datetime]::UtcNow.AddSeconds(5)
+  do {
+    $running = @($ids | Where-Object {
+      $null -ne (Get-Process -Id $_ -ErrorAction SilentlyContinue)
+    })
+    if ($running.Count -eq 0) { break }
+    Start-Sleep -Milliseconds 100
+  } while ([datetime]::UtcNow -lt $graceDeadline)
+
+  $forcedIds = New-Object System.Collections.Generic.List[int]
+  foreach ($id in @($ids)) {
+    if ($null -eq (Get-Process -Id $id -ErrorAction SilentlyContinue)) { continue }
+    Stop-Process -Id $id -Force -ErrorAction SilentlyContinue
+    $forcedIds.Add([int]$id)
+    $process = Get-Process -Id $id -ErrorAction SilentlyContinue
+    if ($null -ne $process) {
+      try { $null = $process.WaitForExit(3000) } catch { }
+    }
+  }
+
+  $remainingIds = @($ids | Where-Object {
+    $null -ne (Get-Process -Id $_ -ErrorAction SilentlyContinue)
+  })
+  $closedIds = @($ids | Where-Object { $remainingIds -notcontains $_ })
+  return [pscustomobject]@{
+    ClosedIds = $closedIds
+    ForcedIds = @($forcedIds.ToArray())
+    RemainingIds = $remainingIds
+  }
 }
 
 function Show-Help {
@@ -657,7 +751,29 @@ switch ($Verb) {
     if ($buildArgs -notcontains '--help' -and $buildArgs -notcontains '-h') {
       Write-Output '开始 Windows 构建（参考约 1–3 分钟；受缓存与构建模式影响）'
     }
-    Invoke-Flutter -FlutterArgs (@('build', 'windows', '--no-pub') + $buildArgs) -Tail 20 -FailureDetails
+    $buildOutput = New-Object System.Collections.Generic.List[string]
+    Invoke-Flutter -FlutterArgs (@('build', 'windows', '--no-pub') + $buildArgs) -Tail 20 -FailureDetails -OutputLines $buildOutput
+    if ($script:ExitCode -ne 0 -and (Test-BuildOutputLocked -Lines $buildOutput)) {
+      $instances = @(Get-OpenProjectInstances -ProjectRoot $root)
+      if ($instances.Count -eq 0) {
+        Write-Output '检测到构建文件被占用，但未找到从当前项目 build 目录运行的应用实例；不会关闭其他进程。'
+      } else {
+        Write-Output '检测到构建文件被已打开的项目实例占用，尝试关闭：'
+        foreach ($instance in $instances) {
+          Write-Output "  PID $($instance.Id)：$($instance.Path)"
+        }
+        $closed = Stop-OpenProjectInstances -Instances $instances
+        if ($closed.ForcedIds.Count -gt 0) {
+          Write-Output "项目实例未在 5 秒内退出，已强制关闭 PID $($closed.ForcedIds -join '、')"
+        }
+        if ($closed.RemainingIds.Count -eq 0) {
+          Write-Output "已关闭项目实例 PID $($closed.ClosedIds -join '、')，继续 Windows 构建"
+          Invoke-Flutter -FlutterArgs (@('build', 'windows', '--no-pub') + $buildArgs) -Tail 20 -FailureDetails
+        } else {
+          Write-Output "未能关闭项目实例 PID $($closed.RemainingIds -join '、')；请手动关闭后重试。"
+        }
+      }
+    }
   }
   'package-android' {
     $scriptArgs = @($Rest | Where-Object { $_ })

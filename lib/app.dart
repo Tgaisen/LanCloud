@@ -6,12 +6,10 @@ import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dynamic_color/dynamic_color.dart';
-import 'package:path/path.dart' as p;
 
 import 'core/account_state.dart';
 import 'core/agreements.dart';
 import 'core/app_runtime_state.dart';
-import 'core/api/lanzou_client_registry.dart';
 import 'core/backup/backup_service_provider.dart';
 import 'core/cache_page_settings_state.dart';
 import 'core/data/app_db_provider.dart';
@@ -39,6 +37,7 @@ import 'ui/android_window_insets.dart';
 import 'ui/drive_page.dart';
 import 'ui/desktop_drop_target.dart';
 import 'ui/drop_actions.dart';
+import 'ui/file_upload_flow.dart';
 import 'ui/file_open_feedback.dart';
 import 'ui/first_run_terms.dart';
 import 'ui/favorites_page.dart';
@@ -61,10 +60,6 @@ import 'ui/transfer_running_count.dart';
 import 'ui/app_icons.dart';
 import 'ui/top_level_transition.dart';
 import 'ui/update_prompt.dart';
-
-/// SnackBar 在大屏上的最大宽度。小屏不设置固定宽度，继续使用浮动 SnackBar
-/// 的默认左右安全边距；否则固定宽度会被屏幕约束压到贴边。
-const double kSnackBarMaxWidth = 600;
 
 /// M3 浮动 SnackBar 的默认左右安全边距。
 const double _kSnackBarMinHorizontalInset = 15;
@@ -244,6 +239,11 @@ ThemeData buildLanCloudTheme({
         : null,
     appBarTheme: AppBarTheme(
       scrolledUnderElevation: 0,
+      // 右侧操作统一再留 4dp；配合 AppBarIconAction / AppBarTextAction
+      // 自身的 4dp 内缩，所有平台右侧视觉留白均为 8dp。
+      actionsPadding: const EdgeInsetsDirectional.only(
+        end: kAppBarActionsEndPadding,
+      ),
       backgroundColor: (brightness == Brightness.dark && oledDark)
           ? Colors.black
           : null,
@@ -489,7 +489,6 @@ class _RootShellState extends ConsumerState<RootShell>
   late final NavigationAppearanceSettingsState _appearance;
   late final CachePageSettingsState _cacheSettings;
   late final LanguageClipboardSettingsState _languageSettings;
-  late final LanzouClientRegistry _clients;
   late final DriveState _drive;
   // 横竖屏切换跨越 640px 布局阈值时，PageView 会在 Scaffold.body 与
   // Row/NavigationRail 两个不同深度的父级之间移动；ValueKey 无法跨父级
@@ -678,6 +677,11 @@ class _RootShellState extends ConsumerState<RootShell>
       _index = i;
       if (reduced || !hasPager) _displayedIndex = i;
     });
+    // 切入「我的」时先通知页面恢复窄屏详情栈；瞬时路由在同帧安装，
+    // 避免页内首页先露出，也避免离屏时把路由误推到别的视图上。
+    if (viewId == _viewProfile) {
+      _navigation.activeTab.value = _viewProfile;
+    }
     _programmaticJump = true;
     if (hasPager) {
       // 系统要求少动效：直接跳页，不做左右滑动的切页动画
@@ -864,7 +868,6 @@ class _RootShellState extends ConsumerState<RootShell>
     _appearance = ref.read(navigationAppearanceSettingsStateProvider);
     _cacheSettings = ref.read(cachePageSettingsStateProvider);
     _languageSettings = ref.read(languageClipboardSettingsStateProvider);
-    _clients = ref.read(lanzouClientRegistryProvider);
     _drive = ref.read(driveStateProvider);
     _ids = _enabledIds(
       showTransfers: _appearance.navShowTransfers,
@@ -975,7 +978,6 @@ class _RootShellState extends ConsumerState<RootShell>
     final outcome = await handleExternalDrop(
       context,
       payload,
-      onDrivePage: _drive.driveVisible,
       onFavoritesPage: _drive.favoritesVisible,
     );
     if (!mounted || outcome == null) return;
@@ -1043,52 +1045,23 @@ class _RootShellState extends ConsumerState<RootShell>
       WindowFrame.setDark(Theme.of(context).brightness == Brightness.dark);
 
   Future<void> _handleSharedFiles(List<String> files) async {
-    final store = _accounts.store;
-    final uid = store.activeUid;
-    final client = uid == null
-        ? null
-        : _clients.clientFor(uid, cookie: store.byUid(uid)?.cookie);
-    if (client == null || uid == null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(context.l10n.notLoggedIn)));
+    final result = await uploadFilesToDrive(context, [
+      for (final path in files) UploadFileSource.fromPath(path),
+    ]);
+    if (!mounted || result.canceled) return;
+    if (result.failed > 0) {
+      showFileUploadSummary(context, result);
       return;
-    }
-    final target = await showFolderPicker(
-      context,
-      client: client,
-      confirmLabel: context.l10n.uploadHere,
-      initialName: files.length == 1 ? p.basename(files.first) : null,
-    );
-    if (target == null || !mounted) return;
-    await client.fetchAccountInfo();
-    if (!mounted) return;
-    final transfers = ref.read(transferManagerProvider);
-    var added = 0;
-    var skipped = 0;
-    for (final path in files) {
-      final editedName = target.fileName;
-      final name =
-          files.length == 1 && editedName != null && editedName.isNotEmpty
-          ? editedName
-          : p.basename(path);
-      final result = transfers.addUpload(
-        name: name,
-        folderId: target.folderId,
-        folderName: target.folderId == '-1' ? '' : target.name,
-        path: path,
-      );
-      if (result.accepted) {
-        added += 1;
-      } else {
-        skipped += 1;
-      }
     }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          skipped > 0
-              ? context.l10n.shareReceivedFilesSkipped(files.length, skipped)
-              : context.l10n.shareReceivedFiles(added),
+          result.skippedUploads > 0
+              ? context.l10n.shareReceivedFilesSkipped(
+                  files.length,
+                  result.skippedUploads,
+                )
+              : context.l10n.shareReceivedFiles(result.uploaded),
         ),
       ),
     );

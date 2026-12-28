@@ -87,6 +87,9 @@ void main() {
   testWidgets('打开链接：解析中在按钮内显示小尺寸 MD3E 环形进度条', (tester) async {
     final gate = Completer<void>();
     await _pumpDialog(tester, const NeedPasswordException(), gate: gate);
+    final pwdField = tester.widget<TextField>(find.byType(TextField).last);
+    final pwdPrefix = pwdField.decoration!.prefixIcon! as Icon;
+    expect(pwdPrefix.icon, app_icons.Icons.lock);
     await tester.enterText(
       find.byType(TextField).first,
       'https://wwa.lanzoua.com/iabcdefg',

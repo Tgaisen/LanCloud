@@ -7,6 +7,7 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ContentValues
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -1075,6 +1076,15 @@ class MainActivity : FlutterFragmentActivity() {
         "${Environment.DIRECTORY_DOWNLOADS}/LanCloud",
     ).absolutePath
 
+    /// 导出副本期间使用的临时名：带任务标识，进程退出后重试可识别并清理旧副本。
+    private fun exportStagingName(jobId: String): String {
+        val token = jobId
+            .replace(Regex("[^A-Za-z0-9._-]"), "_")
+            .take(64)
+            .ifEmpty { System.nanoTime().toString() }
+        return "lancloud-export-$token.part"
+    }
+
     private fun saveToSharedDownloads(call: MethodCall, result: MethodChannel.Result) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             result.error(
@@ -1126,10 +1136,51 @@ class MainActivity : FlutterFragmentActivity() {
                 .substringAfterLast('\\')
                 .ifBlank { "download" }
             val relativePath = "${Environment.DIRECTORY_DOWNLOADS}/LanCloud/"
-            val targetName = uniqueMediaStoreName(relativePath, safeName)
+            val stagingName = exportStagingName(jobId)
+            // 上一次导出若被进程强杀，可能留下同任务的隐藏 pending 项；先清掉它，
+            // 再从完整的中转文件重拷，不发布任何半截文件。
+            val pendingIds = mutableListOf<Long>()
+            try {
+                val pendingUri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    MediaStore.setIncludePending(MediaStore.Downloads.EXTERNAL_CONTENT_URI)
+                } else {
+                    MediaStore.Downloads.EXTERNAL_CONTENT_URI
+                }
+                contentResolver.query(
+                    pendingUri,
+                    arrayOf(
+                        MediaStore.MediaColumns._ID,
+                        MediaStore.MediaColumns.DISPLAY_NAME,
+                    ),
+                    "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND " +
+                        "${MediaStore.MediaColumns.IS_PENDING} = 1",
+                    arrayOf(relativePath),
+                    null,
+                )?.use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val id = cursor.getLong(0)
+                        val name = cursor.getString(1).orEmpty()
+                        if (name == stagingName || name.endsWith(stagingName)) {
+                            pendingIds.add(id)
+                        }
+                    }
+                }
+            } catch (_: Exception) {}
+            for (id in pendingIds) {
+                try {
+                    contentResolver.delete(
+                        ContentUris.withAppendedId(
+                            MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                            id,
+                        ),
+                        null,
+                        null,
+                    )
+                } catch (_: Exception) {}
+            }
             val total = source.length()
             val values = ContentValues().apply {
-                put(MediaStore.MediaColumns.DISPLAY_NAME, targetName)
+                put(MediaStore.MediaColumns.DISPLAY_NAME, stagingName)
                 put(MediaStore.MediaColumns.MIME_TYPE, mime)
                 put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
@@ -1161,9 +1212,12 @@ class MainActivity : FlutterFragmentActivity() {
             if (jobId.isNotEmpty()) {
                 postSharedDownloadsProgress(jobId, copied, total)
             }
+            // 复制完整后才定名并发布，避免中断时在公共目录留下半截成品。
+            val targetName = uniqueMediaStoreName(relativePath, safeName)
             val finalized = contentResolver.update(
                 item,
                 ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, targetName)
                     put(MediaStore.MediaColumns.IS_PENDING, 0)
                 },
                 null,
@@ -1433,6 +1487,7 @@ class MainActivity : FlutterFragmentActivity() {
         jobId: String,
         result: MethodChannel.Result,
     ) {
+        var created: Uri? = null
         try {
             val source = File(sourcePath)
             if (!source.exists()) {
@@ -1443,32 +1498,47 @@ class MainActivity : FlutterFragmentActivity() {
             val treeDocId = DocumentsContract.getTreeDocumentId(treeUri)
             val parentDocUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, treeDocId)
             val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, treeDocId)
-            val existing = mutableSetOf<String>()
+            val stagingName = exportStagingName(jobId)
+            // 进程上次在复制中途退出时，目标目录里可能留有同任务的临时文档。
+            // 先按任务标识清掉它，再从完整中转文件重拷。
+            val staleIds = mutableListOf<String>()
             try {
                 contentResolver.query(
                     childrenUri,
-                    arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+                    arrayOf(
+                        DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    ),
                     null,
                     null,
                     null,
                 )?.use { cursor ->
                     while (cursor.moveToNext()) {
-                        cursor.getString(0)?.let { existing.add(it) }
+                        val id = cursor.getString(0)
+                        if (cursor.getString(1) == stagingName && !id.isNullOrEmpty()) {
+                            staleIds.add(id)
+                        }
                     }
                 }
-            } catch (_: Exception) {
-                // 查询失败时按原名创建，重名交给系统处理
+            } catch (_: Exception) {}
+            for (id in staleIds) {
+                try {
+                    DocumentsContract.deleteDocument(
+                        contentResolver,
+                        DocumentsContract.buildDocumentUriUsingTree(treeUri, id),
+                    )
+                } catch (_: Exception) {}
             }
-            val targetName = uniqueSafName(existing, fileName)
-            val created = DocumentsContract.createDocument(
+            val pending = DocumentsContract.createDocument(
                 contentResolver,
                 parentDocUri,
                 mime,
-                targetName,
+                stagingName,
             ) ?: throw IOException("createDocument returned null")
+            created = pending
             val total = source.length()
             var copied = 0L
-            contentResolver.openOutputStream(created)?.use { output ->
+            contentResolver.openOutputStream(pending)?.use { output ->
                 FileInputStream(source).use { input ->
                     val buffer = ByteArray(128 * 1024)
                     var lastTick = 0L
@@ -1486,12 +1556,41 @@ class MainActivity : FlutterFragmentActivity() {
                 }
             } ?: throw IOException("openOutputStream returned null")
             if (jobId.isNotEmpty()) postSafProgress(jobId, copied, total)
+
+            // 复制完成后再按目标目录当前状态选最终名称并重命名；中途退出只会
+            // 留下带任务标识的临时文档，不会被误当成已下载成品。
+            val existing = mutableSetOf<String>()
+            try {
+                contentResolver.query(
+                    childrenUri,
+                    arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+                    null,
+                    null,
+                    null,
+                )?.use { cursor ->
+                    while (cursor.moveToNext()) {
+                        cursor.getString(0)
+                            ?.takeUnless { it == stagingName }
+                            ?.let { existing.add(it) }
+                    }
+                }
+            } catch (_: Exception) {}
+            val targetName = uniqueSafName(existing, fileName)
+            val published = DocumentsContract.renameDocument(
+                contentResolver,
+                pending,
+                targetName,
+            ) ?: throw IOException("renameDocument returned null")
+            created = published
+            val savedName = queryDisplayName(published) ?: targetName
             runOnUiThread {
-                result.success(mapOf("uri" to created.toString(), "name" to targetName))
+                result.success(mapOf("uri" to published.toString(), "name" to savedName))
             }
         } catch (e: SecurityException) {
+            created?.let { runCatching { DocumentsContract.deleteDocument(contentResolver, it) } }
             postSafError(result, "perm_denied", e.message)
         } catch (e: Exception) {
+            created?.let { runCatching { DocumentsContract.deleteDocument(contentResolver, it) } }
             postSafError(result, "export_failed", e.message)
         }
     }

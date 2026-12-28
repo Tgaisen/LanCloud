@@ -128,6 +128,7 @@ class _BackupUnlockDialogState extends State<_BackupUnlockDialog> {
               ),
               const SizedBox(height: 16),
               TextField(
+                contextMenuBuilder: m3eEditableTextContextMenuBuilder,
                 key: const ValueKey('backup-unlock-passphrase'),
                 controller: _passphrase,
                 autofocus: true,

@@ -331,6 +331,7 @@ class FakeTransferStore implements TransferStore {
   FakeTransferStore([this.rows = const <Map<String, Object?>>[]]);
 
   final List<Map<String, Object?>> rows;
+  final List<Map<String, Object?>> saved = <Map<String, Object?>>[];
 
   @override
   Future<List<Map<String, Object?>>> loadTransfers() async => rows;
@@ -352,7 +353,25 @@ class FakeTransferStore implements TransferStore {
     String pwd = '',
     String localPath = '',
     String account = '',
-  }) async {}
+  }) async {
+    saved.add(<String, Object?>{
+      'id': id,
+      'kind': kind,
+      'name': name,
+      'status': status,
+      'total': total,
+      'received': received,
+      'error': error,
+      'saved_path': savedPath,
+      'ref': ref,
+      'folder_id': folderId,
+      'folder_name': folderName,
+      'referer': referer,
+      'pwd': pwd,
+      'local_path': localPath,
+      'account': account,
+    });
+  }
 
   @override
   Future<void> deleteTransfer(String id) async {}

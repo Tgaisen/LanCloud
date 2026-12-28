@@ -210,6 +210,7 @@ class _BuildInfoRow extends StatelessWidget {
         const SizedBox(height: 2),
         SelectableText(
           value.isEmpty ? '—' : value,
+          contextMenuBuilder: m3eEditableTextContextMenuBuilder,
           style: theme.textTheme.bodyMedium,
         ),
       ],
@@ -234,6 +235,7 @@ Future<void> showRelatedInfoDialog(BuildContext context) async {
       title: Text(l10n.relatedInfo),
       content: SelectableText(
         text,
+        contextMenuBuilder: m3eEditableTextContextMenuBuilder,
         style: Theme.of(dialogContext).textTheme.bodyMedium
             ?.copyWith(height: 1.6),
       ),

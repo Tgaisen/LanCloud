@@ -96,10 +96,11 @@ void main() {
     expect(
       tester.getRect(viewButton).right,
       closeTo(
-        tester.view.physicalSize.width / tester.view.devicePixelRatio,
+        tester.view.physicalSize.width / tester.view.devicePixelRatio -
+            kAppBarActionsEndPadding,
         0.5,
       ),
-      reason: '小屏路径栏最后一个按钮与 AppBar actions 一样贴右边缘',
+      reason: '小屏路径栏最后一个按钮与 AppBar actions 一样保留 end 4dp',
     );
     expect(find.byType(M3eConnectedButtonGroup<String>), findsNothing);
 

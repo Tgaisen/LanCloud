@@ -48,6 +48,7 @@ class Icons {
   static const IconData contrast = Symbols.contrast;
   static const IconData contract = Symbols.contract;
   static const IconData copy = Symbols.content_copy;
+  static const IconData cut = Symbols.content_cut;
   static const IconData create_new_folder_outlined = Symbols.create_new_folder;
   static const IconData dark_mode_outlined = Symbols.dark_mode;
   static const IconData dashboard = Symbols.dashboard;
@@ -59,6 +60,7 @@ class Icons {
   static const IconData done_all = Symbols.done_all;
   static const IconData download = Symbols.download;
   static const IconData download_done = Symbols.download_done;
+  static const IconData downloading = Symbols.downloading;
   static const IconData download_for_offline_outlined =
       Symbols.download_for_offline;
   static const IconData download_outlined = Symbols.download;
@@ -101,7 +103,9 @@ class Icons {
   static const IconData link = Symbols.link;
   static const IconData link_outlined = Symbols.link;
   static const IconData wallpaper_outlined = Symbols.wallpaper;
+  static const IconData lock = Symbols.lock;
   static const IconData lock_outline = Symbols.lock;
+  static const IconData lock_reset = Symbols.lock_reset;
   static const IconData notifications_outlined = Symbols.notifications;
   static const IconData login = Symbols.login;
   static const IconData logout = Symbols.logout;
@@ -115,6 +119,7 @@ class Icons {
   static const IconData open_in_browser = Symbols.open_in_browser;
   static const IconData open_in_new = Symbols.open_in_new;
   static const IconData palette_outlined = Symbols.palette;
+  static const IconData paste = Symbols.content_paste;
   static const IconData photo_library_outlined = Symbols.photo_library;
   static const IconData photo_camera_outlined = Symbols.photo_camera;
   static const IconData password = Symbols.password;

@@ -445,22 +445,16 @@ void main() {
           )
           ..status = TransferStatus.queued
           ..total = 100;
-    // 先不开态渲染（排队中的不确定态环会一直转，pumpAndSettle 等不到静止）
+    // 先渲染无任务状态，再注入任务，模拟打开属性后下载才进入队列。
     await _pumpSheet(tester, app, manager: manager);
     manager.tasks.add(task);
     manager.marksRevision.value += 1;
     await tester.pump();
 
-    // 等待中：不确定态环
+    // 等待中：静态 Downloading 图标，不再显示不确定态环。
     expect(find.byTooltip('等待中'), findsOneWidget);
-    expect(
-      tester
-          .widget<M3eCircularProgressIndicator>(
-            find.byType(M3eCircularProgressIndicator),
-          )
-          .value,
-      isNull,
-    );
+    expect(find.byIcon(Icons.downloading), findsOneWidget);
+    expect(find.byType(M3eCircularProgressIndicator), findsNothing);
 
     // 下载中：确定态环
     task.status = TransferStatus.running;

@@ -39,6 +39,7 @@ import 'common.dart';
 import 'download_mark.dart';
 import 'duplicate_file_sheet.dart';
 import 'folder_color_picker.dart';
+import 'folder_picker_memory.dart';
 import 'm3e.dart';
 import 'reduce_motion.dart';
 import 'rename_dialogs.dart';
@@ -397,6 +398,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
   List<PathNode> _path = [];
   List<LzFolder> _folders = [];
   Map<String, FolderColorPreset> _folderColors = const {};
+  Set<String> _pinnedFolderIds = const {};
   List<LzFile> _files = [];
   int _page = 1;
   bool _hasMore = false;
@@ -490,7 +492,9 @@ class _DrivePageState extends ConsumerState<DrivePage>
     _drive = ref.read(driveStateProvider);
     _db = ref.read(appDbProvider);
     _db.folderColorRevision.addListener(_onFolderColorsChanged);
+    _db.revision.addListener(_onPinnedFoldersChanged);
     unawaited(_loadFolderColors());
+    unawaited(_loadPinnedFolders());
     _cacheSettings = ref.read(cachePageSettingsStateProvider);
     _listHome = ref.read(listHomeSettingsStateProvider);
     _appearance = ref.read(navigationAppearanceSettingsStateProvider);
@@ -520,6 +524,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _db.folderColorRevision.removeListener(_onFolderColorsChanged);
+    _db.revision.removeListener(_onPinnedFoldersChanged);
     _drive.removeDriveProbe(_dropProbe);
     _keyboardUp.dispose();
     _drive.folderRequest.removeListener(_onDriveFolderRequest);
@@ -1279,6 +1284,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
 
   Future<void> _load({bool force = false, bool animateEnter = false}) async {
     unawaited(_loadFolderColors());
+    unawaited(_loadPinnedFolders());
     final client = _activeClient();
     if (client == null) return;
     _cancelListingRequest();
@@ -1686,14 +1692,14 @@ class _DrivePageState extends ConsumerState<DrivePage>
     ),
     title: Text(context.l10n.selectedCount(count)),
     actions: [
-      IconButton(
+      AppBarIconAction(
         tooltip: context.l10n.selectAll,
-        icon: const Icon(Icons.select_all),
+        icon: Icons.select_all,
         onPressed: _selectAll,
       ),
-      IconButton(
+      AppBarIconAction(
         tooltip: context.l10n.invertSelection,
-        icon: const Icon(Icons.flip),
+        icon: Icons.flip,
         onPressed: _invertSelection,
       ),
     ],
@@ -1861,19 +1867,31 @@ class _DrivePageState extends ConsumerState<DrivePage>
     final activeUid = ref.read(accountStateProvider).store.activeUid ?? '';
     try {
       final pinned = await db.isPinned(activeUid, folder.id);
+      final nextPinned = !pinned;
       if (pinned) {
         await db.removePin(folder.id);
-        return false;
+      } else {
+        final isCurrent = _path.isNotEmpty && _path.last.id == folder.id;
+        final parents = isCurrent ? _path.sublist(0, _path.length - 1) : _path;
+        await db.addPin(
+          account: activeUid,
+          name: folder.name,
+          ref: folder.id,
+          path: parents.map((node) => node.name).join('/'),
+        );
       }
-      final isCurrent = _path.isNotEmpty && _path.last.id == folder.id;
-      final parents = isCurrent ? _path.sublist(0, _path.length - 1) : _path;
-      await db.addPin(
-        account: activeUid,
-        name: folder.name,
-        ref: folder.id,
-        path: parents.map((node) => node.name).join('/'),
-      );
-      return true;
+      if (mounted && (_accounts.store.activeUid ?? '') == activeUid) {
+        setState(() {
+          final next = Set<String>.of(_pinnedFolderIds);
+          if (nextPinned) {
+            next.add(folder.id);
+          } else {
+            next.remove(folder.id);
+          }
+          _pinnedFolderIds = Set.unmodifiable(next);
+        });
+      }
+      return nextPinned;
     } catch (_) {
       return null;
     }
@@ -2735,6 +2753,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
     final target = await showFolderPicker(
       context,
       client: client,
+      purpose: FolderPickerPurpose.move,
       excludeIds: fileIds.toSet(),
     );
     if (target == null || !mounted) return;
@@ -3389,6 +3408,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
     final target = await showFolderPicker(
       context,
       client: client,
+      purpose: FolderPickerPurpose.move,
       excludeIds: {file.id},
     );
     if (target == null || !mounted) return false;
@@ -3483,6 +3503,10 @@ class _DrivePageState extends ConsumerState<DrivePage>
     unawaited(_loadFolderColors());
   }
 
+  void _onPinnedFoldersChanged() {
+    unawaited(_loadPinnedFolders());
+  }
+
   /// 读取当前账号的文件夹颜色；账号在读取期间切换时丢弃旧结果。
   Future<void> _loadFolderColors() async {
     final uid = _accounts.store.activeUid ?? '';
@@ -3492,6 +3516,23 @@ class _DrivePageState extends ConsumerState<DrivePage>
       setState(() => _folderColors = Map.unmodifiable(colors));
     } catch (_) {
       // 本地读取失败时按跟随主题显示，不影响网盘目录本身。
+    }
+  }
+
+  /// 读取当前账号加入快速访问的文件夹；账号在读取期间切换时丢弃旧结果。
+  Future<void> _loadPinnedFolders() async {
+    final uid = _accounts.store.activeUid ?? '';
+    try {
+      final pins = await _db.pins(uid);
+      if (!mounted || (_accounts.store.activeUid ?? '') != uid) return;
+      final next = <String>{for (final pin in pins) pin.ref};
+      if (next.length == _pinnedFolderIds.length &&
+          next.containsAll(_pinnedFolderIds)) {
+        return;
+      }
+      setState(() => _pinnedFolderIds = Set.unmodifiable(next));
+    } catch (_) {
+      // 本地读取失败时只是不显示快速访问小标记，不影响目录本身。
     }
   }
 
@@ -4519,6 +4560,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
           searching: _searching,
           title: Text(context.l10n.tabDrive),
           searchField: TextField(
+            contextMenuBuilder: m3eEditableTextContextMenuBuilder,
             controller: _searchController,
             autofocus: true,
             decoration: InputDecoration(
@@ -4531,15 +4573,15 @@ class _DrivePageState extends ConsumerState<DrivePage>
         actions: _searching
             ? [SearchOptionsButton(settings: _searchSettings)]
             : [
-                IconButton(
+                AppBarIconAction(
                   tooltip: context.l10n.search,
-                  icon: const Icon(Icons.search),
+                  icon: Icons.search,
                   onPressed: () => setState(() => _searching = true),
                 ),
                 Builder(
-                  builder: (BuildContext anchorContext) => IconButton(
+                  builder: (BuildContext anchorContext) => AppBarIconAction(
                     tooltip: context.l10n.menu,
-                    icon: const Icon(Icons.more_vert),
+                    icon: Icons.more_vert,
                     onPressed: () => _showDriveMenu(anchorContext),
                   ),
                 ),
@@ -4627,9 +4669,9 @@ class _DrivePageState extends ConsumerState<DrivePage>
     final grid = _cacheSettings.gridView;
     final compact = MediaQuery.sizeOf(context).width < kLargeLayoutBreakpoint;
     return Padding(
-      // 小屏独立图标按钮、大屏切换视图按钮组，以及预览开关，都与 AppBar
-      // actions 一样贴同一右边缘，使最右侧 48dp 触控目标的中心上下对齐。
-      padding: EdgeInsets.zero,
+      // 与 AppBar actions 共用末尾 4dp 留白：M3eIconButton 的 40dp 容器在
+      // 48dp 槽位中已有 4dp 内缩，补上后视觉右缘同为 8dp，48dp 槽位也上下对齐。
+      padding: const EdgeInsetsDirectional.only(end: kAppBarActionsEndPadding),
       child: Row(
         children: [
           Expanded(
@@ -5018,6 +5060,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
     final selected = _selectedFolders.contains(folder.id);
     final highlighted = selected || previewed;
     final colorPreset = _folderColors[folder.id];
+    final quickAccess = _pinnedFolderIds.contains(folder.id);
     final removing = _removingFolders.contains(folder.id);
     final pulsing = _pulsingFolders.contains(folder.id);
     if (grid) {
@@ -5036,6 +5079,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
         child: _FolderTile(
           folder: folder,
           colorPreset: colorPreset,
+          quickAccess: quickAccess,
           selected: selected,
           previewed: previewed,
           selecting: _selecting,
@@ -5056,6 +5100,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
       child: _FolderRow(
         folder: folder,
         colorPreset: colorPreset,
+        quickAccess: quickAccess,
         selected: selected,
         previewed: previewed,
         selecting: _selecting,
@@ -5405,10 +5450,50 @@ class _Listing {
   final bool canceled;
 }
 
+/// 文件夹状态小标记：快速访问 Keep 与密码锁并排显示，没有标记时不占位。
+class _FolderStatusBadges extends StatelessWidget {
+  const _FolderStatusBadges({
+    required this.quickAccess,
+    required this.hasPassword,
+    required this.iconSize,
+  });
+
+  final bool quickAccess;
+  final bool hasPassword;
+  final double iconSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (quickAccess)
+          Icon(
+            Icons.keep,
+            size: iconSize,
+            color: scheme.onSurfaceVariant,
+            semanticLabel: l10n.quickAccess,
+          ),
+        if (quickAccess && hasPassword) const SizedBox(width: 4),
+        if (hasPassword)
+          Icon(
+            Icons.lock_outline,
+            size: iconSize,
+            color: scheme.onSurfaceVariant,
+            semanticLabel: l10n.accessPasswordSet,
+          ),
+      ],
+    );
+  }
+}
+
 class _FolderTile extends StatelessWidget {
   const _FolderTile({
     required this.folder,
     required this.colorPreset,
+    required this.quickAccess,
     required this.selected,
     required this.previewed,
     required this.selecting,
@@ -5419,6 +5504,7 @@ class _FolderTile extends StatelessWidget {
 
   final LzFolder folder;
   final FolderColorPreset? colorPreset;
+  final bool quickAccess;
   final bool selected;
 
   /// 单条预览目标：用与悬停相同的轻量色层，不显示多选的勾选图标。
@@ -5528,13 +5614,13 @@ class _FolderTile extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
-                    if (folder.hasPwd)
+                    if (quickAccess || folder.hasPwd)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
-                        child: Icon(
-                          Icons.lock_outline,
-                          size: 14,
-                          semanticLabel: l10n.accessPasswordSet,
+                        child: _FolderStatusBadges(
+                          quickAccess: quickAccess,
+                          hasPassword: folder.hasPwd,
+                          iconSize: 14,
                         ),
                       ),
                   ],
@@ -5725,6 +5811,7 @@ class _FolderRow extends StatelessWidget {
   const _FolderRow({
     required this.folder,
     required this.colorPreset,
+    required this.quickAccess,
     required this.selected,
     required this.previewed,
     required this.selecting,
@@ -5737,6 +5824,7 @@ class _FolderRow extends StatelessWidget {
 
   final LzFolder folder;
   final FolderColorPreset? colorPreset;
+  final bool quickAccess;
   final bool selected;
 
   /// 单条预览目标：只叠一层轻量色层，保持普通行形，不切换成多选样式。
@@ -5792,14 +5880,13 @@ class _FolderRow extends StatelessWidget {
               ? null
               : (Offset position) =>
                     onMenu(rowContext, pointerPosition: position),
-          badge: folder.hasPwd
+          badge: quickAccess || folder.hasPwd
               ? Padding(
                   padding: const EdgeInsets.only(left: 4),
-                  child: Icon(
-                    Icons.lock_outline,
-                    size: 16,
-                    color: scheme.onSurfaceVariant,
-                    semanticLabel: l10n.accessPasswordSet,
+                  child: _FolderStatusBadges(
+                    quickAccess: quickAccess,
+                    hasPassword: folder.hasPwd,
+                    iconSize: 16,
                   ),
                 )
               : null,
@@ -5973,6 +6060,7 @@ class _ItemFormDialogState extends State<_ItemFormDialog> {
         mainAxisSize: MainAxisSize.min,
         children: [
           TextField(
+            contextMenuBuilder: m3eEditableTextContextMenuBuilder,
             controller: _name,
             autofocus: true,
             onChanged: (_) {
@@ -5986,6 +6074,7 @@ class _ItemFormDialogState extends State<_ItemFormDialog> {
           ),
           const SizedBox(height: 12),
           TextField(
+            contextMenuBuilder: m3eEditableTextContextMenuBuilder,
             controller: _desc,
             // 蓝奏云的文件夹简介支持换行，输入框也要能录入多行
             minLines: 2,
@@ -6033,6 +6122,7 @@ class _EditDescDialogState extends State<_EditDescDialog> {
       context,
       title: Text(context.l10n.editDesc),
       content: TextField(
+        contextMenuBuilder: m3eEditableTextContextMenuBuilder,
         controller: _controller,
         maxLines: 3,
         autofocus: true,
@@ -6086,6 +6176,7 @@ class _FolderNameDialogState extends State<_FolderNameDialog> {
       context,
       title: Text(context.l10n.newFolder),
       content: TextField(
+        contextMenuBuilder: m3eEditableTextContextMenuBuilder,
         controller: _controller,
         autofocus: true,
         onChanged: (_) {
@@ -6445,6 +6536,8 @@ class _FileInfoSheetState extends ConsumerState<_FileInfoSheet> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final file = _currentFile;
+    final shareUrl = _share?.url ?? '';
+    final sharePwd = _share?.pwd ?? '';
     final scheme = Theme.of(context).colorScheme;
     final transfers = ref.read(transferManagerProvider);
     return Column(
@@ -6481,17 +6574,7 @@ class _FileInfoSheetState extends ConsumerState<_FileInfoSheet> {
                 final resolving = _resolvingDownload;
                 final tooltip = resolving
                     ? l10n.resolving
-                    : switch (mark?.status) {
-                        TransferStatus.queued => l10n.waitingToDownload,
-                        TransferStatus.resolving => l10n.resolving,
-                        TransferStatus.running => l10n.downloading,
-                        TransferStatus.resuming => l10n.resumingDownload,
-                        TransferStatus.paused => l10n.paused,
-                        TransferStatus.saving => l10n.saving,
-                        TransferStatus.done => l10n.downloaded,
-                        TransferStatus.failed => l10n.downloadFailed,
-                        _ => l10n.download,
-                      };
+                    : downloadStatusLabel(l10n, mark?.status);
                 // 按钮组是 tonal 配色：选中容器 secondary、未选中
                 // secondaryContainer；进度环用各自配套的 on 色，和底色的
                 // 对比度才够（默认 primary 和选中态强调色太接近）
@@ -6520,10 +6603,8 @@ class _FileInfoSheetState extends ConsumerState<_FileInfoSheet> {
                           ? null
                           : ring(color: scheme.onSecondaryContainer),
                       checkedIconWidget: switch (mark?.status) {
-                        // 排队中：不确定态，等调度
-                        TransferStatus.queued => ring(
-                          color: scheme.onSecondary,
-                        ),
+                        // 排队中：静态 Downloading 图标，不显示不确定态圆环
+                        TransferStatus.queued => const Icon(Icons.downloading),
                         TransferStatus.resolving => ring(
                           color: scheme.onSecondary,
                         ),
@@ -6619,9 +6700,13 @@ class _FileInfoSheetState extends ConsumerState<_FileInfoSheet> {
               value: '${file.downs}',
             ),
             PropertyDetailRow(
+              label: l10n.shareLink,
+              value: shareUrl.isEmpty ? l10n.unknownValue : shareUrl,
+            ),
+            PropertyDetailRow(
               label: l10n.accessPassword,
               value: file.hasPwd
-                  ? l10n.propertyPasswordEnabled
+                  ? (sharePwd.isEmpty ? l10n.unknownValue : sharePwd)
                   : l10n.propertyPasswordDisabled,
             ),
           ],
@@ -6885,6 +6970,8 @@ class _FolderInfoSheetState extends ConsumerState<_FolderInfoSheet> {
     final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
     final folder = _folder;
+    final shareUrl = _share?.url ?? '';
+    final sharePwd = _share?.pwd ?? '';
     final colorPreset = widget.page._folderColors[widget.folder.id];
     final content = Column(
       mainAxisSize: MainAxisSize.min,
@@ -6981,9 +7068,13 @@ class _FolderInfoSheetState extends ConsumerState<_FolderInfoSheet> {
               value: _fileCount?.toString() ?? l10n.unknownValue,
             ),
             PropertyDetailRow(
+              label: l10n.shareLink,
+              value: shareUrl.isEmpty ? l10n.unknownValue : shareUrl,
+            ),
+            PropertyDetailRow(
               label: l10n.accessPassword,
               value: _hasPwd
-                  ? l10n.propertyPasswordEnabled
+                  ? (sharePwd.isEmpty ? l10n.unknownValue : sharePwd)
                   : l10n.propertyPasswordDisabled,
             ),
           ],
@@ -7002,20 +7093,50 @@ class FolderPickResult {
   final String? fileName;
 }
 
+typedef FolderPickerMetadataLoader =
+    Future<
+      ({
+        Map<String, FolderColorPreset> folderColors,
+        Set<String> pinnedFolderIds,
+      })
+    >
+    Function();
+
+Future<
+  ({Map<String, FolderColorPreset> folderColors, Set<String> pinnedFolderIds})
+>
+_loadFolderPickerMetadata(AppDb db, String accountUid) async {
+  final colors = await db.folderColors(accountUid);
+  final pins = await db.pins(accountUid);
+  return (
+    folderColors: colors,
+    pinnedFolderIds: <String>{for (final pin in pins) pin.ref},
+  );
+}
+
 /// 目标文件夹选择弹窗（移动 / 上传共用）。
+///
+/// 上传和移动分别记住当前账号本次运行最后一次确认的目录；显式传入
+/// [initialFolderId] 时从该目录开始，[rememberSelection] 为 false 时不更新记忆。
 Future<FolderPickResult?> showFolderPicker(
   BuildContext context, {
   required LanzouClient client,
+  required FolderPickerPurpose purpose,
   Set<String> excludeIds = const {},
   String? confirmLabel,
   String? initialName,
-  String initialFolderId = '-1',
-}) {
-  final sortSettings = ProviderScope.containerOf(
-    context,
-    listen: false,
-  ).read(listHomeSettingsStateProvider);
-  return showDialog<FolderPickResult>(
+  String? initialFolderId,
+  bool rememberSelection = true,
+}) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final sortSettings = container.read(listHomeSettingsStateProvider);
+  final memory = container.read(folderPickerMemoryProvider);
+  final db = container.read(appDbProvider);
+  final remembered = initialFolderId == null
+      ? memory.targetFor(accountUid: client.uid, purpose: purpose)
+      : null;
+  final startFolderId = initialFolderId ?? remembered ?? '-1';
+  final result = await showDialog<FolderPickResult>(
     context: context,
     builder: (_) => FolderPickerDialog(
       client: client,
@@ -7023,9 +7144,21 @@ Future<FolderPickResult?> showFolderPicker(
       excludeIds: excludeIds,
       confirmLabel: confirmLabel,
       initialName: initialName,
-      initialFolderId: initialFolderId,
+      initialFolderId: startFolderId,
+      loadMetadata: () => _loadFolderPickerMetadata(db, client.uid),
+      onInitialFolderUnavailable: remembered == null
+          ? null
+          : () => memory.forget(accountUid: client.uid, purpose: purpose),
     ),
   );
+  if (result != null && rememberSelection) {
+    memory.remember(
+      accountUid: client.uid,
+      purpose: purpose,
+      folderId: result.folderId,
+    );
+  }
+  return result;
 }
 
 /// 目标文件夹选择弹窗：路径栏可横滑点击，支持新建文件夹；
@@ -7039,6 +7172,8 @@ class FolderPickerDialog extends StatefulWidget {
     this.confirmLabel,
     this.initialName,
     this.initialFolderId = '-1',
+    this.loadMetadata,
+    this.onInitialFolderUnavailable,
   });
 
   final LanzouClient client;
@@ -7052,6 +7187,12 @@ class FolderPickerDialog extends StatefulWidget {
   final String? initialName;
   final String initialFolderId;
 
+  /// 读取当前账号的文件夹颜色与快速访问记录，用于列表项的外观和标记。
+  final FolderPickerMetadataLoader? loadMetadata;
+
+  /// 仅当初始目录来自会话记忆且服务端无法定位时调用，用来清除失效记忆。
+  final VoidCallback? onInitialFolderUnavailable;
+
   @override
   State<FolderPickerDialog> createState() => _FolderPickerDialogState();
 }
@@ -7060,6 +7201,8 @@ class _FolderPickerDialogState extends State<FolderPickerDialog> {
   String _folderId = '-1';
   List<LzFolder> _folders = [];
   List<PathNode> _path = [];
+  Map<String, FolderColorPreset> _folderColors = const {};
+  Set<String> _pinnedFolderIds = const {};
   bool _loading = true;
   String? _error;
   String _sortMode = 'time';
@@ -7077,7 +7220,11 @@ class _FolderPickerDialogState extends State<FolderPickerDialog> {
     super.initState();
     _sortMode = widget.sortSettings.folderPickerSortMode;
     _sortAscending = widget.sortSettings.folderPickerSortAscending;
-    _load(widget.initialFolderId.isEmpty ? '-1' : widget.initialFolderId);
+    _load(
+      widget.initialFolderId.isEmpty ? '-1' : widget.initialFolderId,
+      validatingInitial: true,
+    );
+    unawaited(_loadFolderMetadata());
   }
 
   @override
@@ -7086,15 +7233,39 @@ class _FolderPickerDialogState extends State<FolderPickerDialog> {
     super.dispose();
   }
 
-  Future<void> _load(String folderId) async {
+  bool _pathMatchesFolder(List<PathNode> path, String folderId) =>
+      path.isNotEmpty && path.last.id == folderId;
+
+  Future<void> _loadFolderMetadata() async {
+    final loader = widget.loadMetadata;
+    if (loader == null) return;
+    try {
+      final metadata = await loader();
+      if (!mounted) return;
+      setState(() {
+        _folderColors = Map.unmodifiable(metadata.folderColors);
+        _pinnedFolderIds = Set.unmodifiable(metadata.pinnedFolderIds);
+      });
+    } catch (_) {
+      // 颜色或快速访问记录读取失败时按默认外观继续选目录。
+    }
+  }
+
+  Future<void> _load(String folderId, {bool validatingInitial = false}) async {
+    final targetId = folderId.isEmpty ? '-1' : folderId;
     setState(() {
-      _folderId = folderId;
+      _folderId = targetId;
       _loading = true;
       _error = null;
     });
     try {
-      final result = await widget.client.listFolders(folderId);
+      final result = await widget.client.listFolders(targetId);
       if (!mounted) return;
+      if (targetId != '-1' && !_pathMatchesFolder(result.path, targetId)) {
+        if (validatingInitial) widget.onInitialFolderUnavailable?.call();
+        await _load('-1');
+        return;
+      }
       setState(() {
         _folders = result.folders;
         _path = result.path;
@@ -7102,6 +7273,23 @@ class _FolderPickerDialogState extends State<FolderPickerDialog> {
       });
     } catch (e) {
       if (!mounted) return;
+      if (validatingInitial && targetId != '-1') {
+        try {
+          final root = await widget.client.listFolders('-1');
+          if (!mounted) return;
+          widget.onInitialFolderUnavailable?.call();
+          setState(() {
+            _folderId = '-1';
+            _folders = root.folders;
+            _path = root.path;
+            _loading = false;
+            _error = null;
+          });
+          return;
+        } catch (_) {
+          if (!mounted) return;
+        }
+      }
       setState(() {
         _loading = false;
         _error = context.l10n.lanzouError(e);
@@ -7224,6 +7412,7 @@ class _FolderPickerDialogState extends State<FolderPickerDialog> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: TextField(
+                    contextMenuBuilder: m3eEditableTextContextMenuBuilder,
                     controller: _nameController,
                     onChanged: (_) {
                       if (_nameError != null) {
@@ -7348,11 +7537,25 @@ class _FolderPickerDialogState extends State<FolderPickerDialog> {
 
   /// 目录列表交给共享 MD3E 分段列表组负责底色、圆角和按压形变。
   Widget _folderTile(LzFolder folder) {
-    final scheme = Theme.of(context).colorScheme;
-    return ListTile(
-      leading: Icon(Icons.folder_outlined, color: scheme.onSurfaceVariant),
-      title: Text(folder.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-      trailing: Icon(Icons.chevron_right, color: scheme.outline),
+    final l10n = context.l10n;
+    final colorPreset = _folderColors[folder.id];
+    final quickAccess = _pinnedFolderIds.contains(folder.id);
+    return Md3ListItem(
+      icon: Icons.folder,
+      iconColor: folderColorValue(context, colorPreset),
+      iconFill: colorPreset == null ? 0 : 1,
+      title: folder.name,
+      semanticsType: folderSemanticsLabel(l10n, colorPreset),
+      badge: quickAccess
+          ? const Padding(
+              padding: EdgeInsets.only(left: 4, right: 8),
+              child: _FolderStatusBadges(
+                quickAccess: true,
+                hasPassword: false,
+                iconSize: 16,
+              ),
+            )
+          : null,
       onTap: () => _load(folder.id),
     );
   }

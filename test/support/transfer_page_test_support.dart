@@ -6,6 +6,7 @@ import 'package:lancloud/core/api/models.dart';
 import 'package:lancloud/core/api/lanzou_client.dart';
 import 'package:lancloud/core/account_state.dart';
 import 'package:lancloud/core/app_environment.dart';
+import 'package:lancloud/core/data/app_db_provider.dart';
 import 'package:lancloud/core/list_home_settings_state.dart';
 import 'package:lancloud/core/navigation_appearance_settings_state.dart';
 import 'package:lancloud/core/navigation_state.dart';
@@ -32,6 +33,7 @@ Widget transferTestHost({
     overrides: [
       transferManagerProvider.overrideWithValue(manager),
       accountStateProvider.overrideWithValue(app.accountState),
+      appDbProvider.overrideWithValue(app.db),
       listHomeSettingsStateProvider.overrideWithValue(app.listHomeSettings),
       navigationAppearanceSettingsStateProvider.overrideWithValue(
         app.navigationAppearanceSettings,

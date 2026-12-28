@@ -68,6 +68,11 @@ tools\agent.cmd gen-l10n      # 修改 arb 后
 
 - 注释、提交信息、UI 文案用中文，标识符用英文。用户可见文案使用
   `AppLocalizations.of(context)!.xxx`；模板是 `app_zh.arb`，中英文同步修改。
+- 文本输入与可选内容必须显式接入桌面右键菜单：`TextField`、`TextFormField`、
+  `SelectableText` 传 `contextMenuBuilder: m3eEditableTextContextMenuBuilder`，
+  `SelectionArea` 传 `contextMenuBuilder: m3eSelectableRegionContextMenuBuilder`；
+  builder 定义在 `lib/ui/m3e.dart`，遗漏或配错会被
+  `test/text_context_menu_usage_guard_test.dart` 拦截。
 - 文档和测试示例使用仓库相对路径、环境变量或明确的合成占位数据，不写入真实
   本机用户名、家目录、设备名、账号或网盘目录标识，也不放本机日志和截图路径。
   需要验证平台绝对路径时，使用明显虚构的通用路径。

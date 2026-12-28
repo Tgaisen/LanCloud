@@ -759,6 +759,7 @@
     }
   },
   "deleteRecord": "删除此条记录",
+  "uploadToDrive": "上传至网盘",
   "delete": "删除",
   "folderInfo": "修改信息",
   "folderInfoSubtitle": "修改名称与简介",
@@ -1666,14 +1667,6 @@
   "restoreKeepFavorites": "保留原收藏夹内容",
   "restoreKeepFavoritesHint": "取消勾选将丢失原收藏夹数据",
   "restoreDone": "已从备份恢复",
-  "dropFilesCount": "收到 {count} 个文件",
-  "@dropFilesCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "dropLinksCount": "收到 {count} 个链接",
   "@dropLinksCount": {
     "placeholders": {
@@ -1682,15 +1675,6 @@
       }
     }
   },
-  "dropUploadConfirm": "是否上传到当前目录（{path}）？",
-  "@dropUploadConfirm": {
-    "placeholders": {
-      "path": {
-        "type": "String"
-      }
-    }
-  },
-  "dropPickAnotherFolder": "更换目录",
   "dropAddFavorites": "添加收藏",
   "dropAddFavoritesHint": "解析成功后直接加入收藏",
   "dropOpenLinks": "打开",
@@ -1698,19 +1682,11 @@
   "dropBatchFavorite": "批量收藏",
   "dropMixedTitle": "当前拖拽内容包含多种类型，需分开处理",
   "dropContinue": "继续",
-  "dropHoverUpload": "松开后上传所选文件到该目录",
-  "@dropHoverUpload": {
-    "placeholders": {
-      "path": {
-        "type": "String"
-      }
-    }
-  },
-  "dropHoverPickFolder": "松开后上传所选文件",
+  "dropHoverPickFolder": "松开后上传文件",
   "dropHoverFavorite": "松开后收藏所选链接",
   "dropHoverOpenLink": "松开后打开所选链接",
   "dropHoverMixed": "松开后处理所选内容",
-  "dropUploaded": "已上传 {count} 个文件",
+  "dropUploaded": "已加入 {count} 个上传任务",
   "@dropUploaded": {
     "placeholders": {
       "count": {
@@ -1945,7 +1921,7 @@
   "mcpPortInvalid": "请输入 1024 到 65535 之间的端口",
   "mcpAccessSection": "访问权限",
   "mcpAllowLan": "允许局域网访问",
-  "mcpAllowLanSubtitle": "允许同一局域网内的设备通过访问令牌连接；仅接受私有和链路本地地址",
+  "mcpAllowLanSubtitle": "允许局域网中的私有和链路本地地址",
   "mcpWriteAccess": "网盘写入操作",
   "mcpWriteAccessSupportingText": "允许创建网盘写入请求，包括新建/重命名文件夹、重命名/移动文件、修改简介及提取码",
   "mcpAllowedWriteOperations": "允许的写入操作",
