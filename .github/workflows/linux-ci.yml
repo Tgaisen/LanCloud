@@ -102,7 +102,7 @@ jobs:
             echo
             echo '| 文件 | 大小 | SHA-256 |'
             echo '| --- | ---: | --- |'
-            printf '| `%s` | %s MB | `%s` |\n' \
+            printf "| \`%s\` | %s MB | \`%s\` |\n" \
               "$(basename "$package")" "$size_mb" "$digest"
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
@@ -200,7 +200,7 @@ jobs:
             echo
             echo '| 文件 | 大小 | SHA-256 |'
             echo '| --- | ---: | --- |'
-            printf '| `%s` | %s MB | `%s` |\n' \
+            printf "| \`%s\` | %s MB | \`%s\` |\n" \
               "$(basename "$package")" "$size_mb" "$digest"
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
