@@ -7,9 +7,9 @@
 
 | 命令 | 范围 | 结果 | 耗时 |
 | --- | --- | --- | --- |
-| `tools\agent.cmd format` | 全部 Dart 文件 | 481 files，2 changed | 3.0 s |
-| `tools\agent.cmd analyze` | 全量 | No issues found | 7.6 s |
-| `tools\agent.cmd test` | 全量（`--full`） | 1347 tests，全部通过 | 3 min 55 s |
+| `tools\agent.cmd format` | 全部 Dart 文件 | 481 files，2 changed | 6.9 s |
+| `tools\agent.cmd analyze` | 增量（3 files） | No issues found | 13.6 s |
+| `tools\agent.cmd test --full` | 全量 | 1350 tests，全部通过 | 4 min 03 s |
 
 全量分析 0 issue 是硬基线（2026-12-20 全量实测）。增量通过不能替代全量
 结论；若测试红灯只在本次改动后出现，先修本次问题，再判断是否需要更新基线。

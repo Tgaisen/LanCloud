@@ -227,6 +227,70 @@ class SecondaryPageStateProbeState extends State<SecondaryPageStateProbe> {
 }
 
 void main() {
+  testWidgets('连续滚动不会重置顶栏渐变，作用域与回调都逐帧过渡', (tester) async {
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    var tint = 0.0;
+    var scopeTint = 0.0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ScrollTint(
+            onTintChanged: (value) => tint = value,
+            child: Builder(
+              builder: (context) {
+                scopeTint = ScrollTint.of(context);
+                return ListView.builder(
+                  controller: scroll,
+                  itemCount: 40,
+                  itemBuilder: (context, index) =>
+                      SizedBox(height: 60, child: Text('row $index')),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final leaving = <(double, double)>[];
+    for (var i = 1; i <= 5; i++) {
+      scroll.jumpTo(i * 20);
+      await tester.pump(const Duration(milliseconds: 16));
+      leaving.add((tint, scopeTint));
+    }
+    expect(
+      leaving.any((v) => v.$1 > 0 && v.$1 < 1),
+      isTrue,
+      reason: '连续滚动通知不能反复重置动画，回调应收到中间进度',
+    );
+    expect(
+      leaving.any((v) => v.$2 > 0 && v.$2 < 1),
+      isTrue,
+      reason: '普通页面读取的 ScrollTint.of 也应随动画过渡',
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tint, 1.0);
+    expect(scopeTint, 1.0);
+
+    scroll.jumpTo(0);
+    final returning = <(double, double)>[];
+    for (var i = 1; i <= 5; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      returning.add((tint, scopeTint));
+    }
+    expect(
+      returning.any((v) => v.$1 > 0 && v.$1 < 1),
+      isTrue,
+      reason: '回到顶部同样应平滑渐变，不能瞬间切换',
+    );
+    expect(returning.any((v) => v.$2 > 0 && v.$2 < 1), isTrue);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tint, 0.0);
+    expect(scopeTint, 0.0);
+  });
+
   testWidgets('独立二级页面跨宽窄布局保持搜索与多选状态', (tester) async {
     final app = AppEnvironment();
     addTearDown(app.dispose);

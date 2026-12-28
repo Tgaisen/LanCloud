@@ -18,6 +18,26 @@ import 'package:lancloud/l10n/delegates.dart';
 import 'support/transfer_page_test_support.dart';
 
 void main() {
+  testWidgets('上传 / 下载切换组窄屏铺满、宽屏限宽后居中', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    for (final (:width, :expectedWidth) in [
+      (width: 400.0, expectedWidth: 368.0),
+      (width: 1000.0, expectedWidth: kSnackBarMaxWidth),
+    ]) {
+      tester.view.physicalSize = Size(width, 800);
+      final (app, _) = await host(tester);
+      final rect = tester.getRect(find.byType(M3eConnectedButtonGroup<int>));
+      expect(rect.width, closeTo(expectedWidth, 0.01));
+      expect(rect.center.dx, closeTo(width / 2, 0.01));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      app.dispose();
+    }
+  });
+
   testWidgets('批量删除：幸存条目复用元素，不重播出现动画', (tester) async {
     final app = AppEnvironment();
     final manager = buildTransferManagerForEnvironment(app);

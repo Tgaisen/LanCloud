@@ -1143,25 +1143,34 @@ class _TransfersPageState extends ConsumerState<TransfersPage>
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                           // 多选期间也可以切换上传 / 下载：切换后自动退出多选
-                          child: SizedBox(
-                            width: double.infinity,
-                            child: M3eConnectedButtonGroup<int>(
-                              // 下载更高频，固定在左侧并作为默认页面。
-                              values: const [1, 0],
-                              selected: _tab,
-                              onSelected: (value) {
-                                if (value == _tab) return;
-                                if (_selecting) _exitSelection();
-                                setState(() => _tab = value);
-                              },
-                              labelOf: (value) => Text(
-                                value == 1 ? l10n.download : l10n.upload,
+                          child: Align(
+                            alignment: Alignment.center,
+                            heightFactor: 1,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                maxWidth: kSnackBarMaxWidth,
                               ),
-                              iconOf: (value) => Icon(
-                                value == 1 ? Icons.download : Icons.upload,
+                              child: SizedBox(
+                                width: double.infinity,
+                                child: M3eConnectedButtonGroup<int>(
+                                  // 下载更高频，固定在左侧并作为默认页面。
+                                  values: const [1, 0],
+                                  selected: _tab,
+                                  onSelected: (value) {
+                                    if (value == _tab) return;
+                                    if (_selecting) _exitSelection();
+                                    setState(() => _tab = value);
+                                  },
+                                  labelOf: (value) => Text(
+                                    value == 1 ? l10n.download : l10n.upload,
+                                  ),
+                                  iconOf: (value) => Icon(
+                                    value == 1 ? Icons.download : Icons.upload,
+                                  ),
+                                  semanticLabel:
+                                      '${l10n.download} / ${l10n.upload}',
+                                ),
                               ),
-                              semanticLabel:
-                                  '${l10n.download} / ${l10n.upload}',
                             ),
                           ),
                         ),

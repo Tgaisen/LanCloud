@@ -24,7 +24,8 @@ class ScrollTint extends StatefulWidget {
   /// 完全收起所需的滚动距离，与底栏高度一致可实现 1:1 跟随。
   final double hideDistance;
 
-  /// 顶栏底色目标状态变化（0 在顶部 / 1 离开顶部）；宿主自行合成背景时使用。
+  /// 顶栏底色渐变进度（0 在顶部 / 1 离开顶部），随 50ms 动画逐帧回报；
+  /// 宿主自行合成背景时使用。
   final ValueChanged<double>? onTintChanged;
 
   static double of(BuildContext context) =>
@@ -38,6 +39,7 @@ class _ScrollTintState extends State<ScrollTint>
     with SingleTickerProviderStateMixin {
   double _lastPixels = 0;
   double _hide = 0;
+  bool _tintTarget = false;
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 50),
@@ -46,6 +48,7 @@ class _ScrollTintState extends State<ScrollTint>
   @override
   void initState() {
     super.initState();
+    _controller.addListener(_reportTint);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) widget.onTintChanged?.call(_controller.value);
     });
@@ -53,8 +56,26 @@ class _ScrollTintState extends State<ScrollTint>
 
   @override
   void dispose() {
+    _controller.removeListener(_reportTint);
     _controller.dispose();
     super.dispose();
+  }
+
+  void _reportTint() {
+    widget.onTintChanged?.call(_controller.value);
+  }
+
+  /// 只在目标状态真正变化时改变方向。连续滚动会逐帧派发通知；若每次
+  /// 都调用 forward/reverse，会把刚开始的 50ms 动画反复重置，导致拖动
+  /// 期间不变色、松手停止滚动后才开始过渡。
+  void _setTintTarget(bool tinted) {
+    if (_tintTarget == tinted) return;
+    _tintTarget = tinted;
+    if (tinted) {
+      _controller.forward();
+    } else {
+      _controller.reverse();
+    }
   }
 
   bool _onNotification(ScrollNotification notification) {
@@ -81,14 +102,7 @@ class _ScrollTintState extends State<ScrollTint>
         widget.onBarsHidden!(hide);
       }
     }
-    if (notification.metrics.pixels > 0) {
-      _controller.forward();
-    } else {
-      _controller.reverse();
-    }
-    // 新挂载的滚动视图可能正好为 0：控制器没有动画可播，也要让宿主知道
-    // 当前页面已回到顶部。
-    widget.onTintChanged?.call(notification.metrics.pixels > 0 ? 1 : 0);
+    _setTintTarget(notification.metrics.pixels > 0);
     return false;
   }
 
@@ -100,12 +114,7 @@ class _ScrollTintState extends State<ScrollTint>
     if (axis != AxisDirection.down && axis != AxisDirection.up) {
       return false;
     }
-    if (notification.metrics.pixels > 0) {
-      _controller.forward();
-    } else {
-      _controller.reverse();
-    }
-    widget.onTintChanged?.call(notification.metrics.pixels > 0 ? 1 : 0);
+    _setTintTarget(notification.metrics.pixels > 0);
     return false;
   }
 
