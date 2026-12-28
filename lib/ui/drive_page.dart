@@ -4519,6 +4519,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
           searching: _searching,
           title: Text(context.l10n.tabDrive),
           searchField: TextField(
+            contextMenuBuilder: m3eEditableTextContextMenuBuilder,
             controller: _searchController,
             autofocus: true,
             decoration: InputDecoration(
@@ -5973,6 +5974,7 @@ class _ItemFormDialogState extends State<_ItemFormDialog> {
         mainAxisSize: MainAxisSize.min,
         children: [
           TextField(
+            contextMenuBuilder: m3eEditableTextContextMenuBuilder,
             controller: _name,
             autofocus: true,
             onChanged: (_) {
@@ -5986,6 +5988,7 @@ class _ItemFormDialogState extends State<_ItemFormDialog> {
           ),
           const SizedBox(height: 12),
           TextField(
+            contextMenuBuilder: m3eEditableTextContextMenuBuilder,
             controller: _desc,
             // 蓝奏云的文件夹简介支持换行，输入框也要能录入多行
             minLines: 2,
@@ -6033,6 +6036,7 @@ class _EditDescDialogState extends State<_EditDescDialog> {
       context,
       title: Text(context.l10n.editDesc),
       content: TextField(
+        contextMenuBuilder: m3eEditableTextContextMenuBuilder,
         controller: _controller,
         maxLines: 3,
         autofocus: true,
@@ -6086,6 +6090,7 @@ class _FolderNameDialogState extends State<_FolderNameDialog> {
       context,
       title: Text(context.l10n.newFolder),
       content: TextField(
+        contextMenuBuilder: m3eEditableTextContextMenuBuilder,
         controller: _controller,
         autofocus: true,
         onChanged: (_) {
@@ -7236,6 +7241,7 @@ class _FolderPickerDialogState extends State<FolderPickerDialog> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: TextField(
+                    contextMenuBuilder: m3eEditableTextContextMenuBuilder,
                     controller: _nameController,
                     onChanged: (_) {
                       if (_nameError != null) {

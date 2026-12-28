@@ -679,6 +679,7 @@ class _ShareFolderPageState extends ConsumerState<ShareFolderPage> {
       searching: _searching,
       title: Text(folder.name),
       searchField: TextField(
+        contextMenuBuilder: m3eEditableTextContextMenuBuilder,
         controller: _search,
         autofocus: true,
         decoration: InputDecoration(

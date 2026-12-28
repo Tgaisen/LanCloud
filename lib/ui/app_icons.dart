@@ -48,6 +48,7 @@ class Icons {
   static const IconData contrast = Symbols.contrast;
   static const IconData contract = Symbols.contract;
   static const IconData copy = Symbols.content_copy;
+  static const IconData cut = Symbols.content_cut;
   static const IconData create_new_folder_outlined = Symbols.create_new_folder;
   static const IconData dark_mode_outlined = Symbols.dark_mode;
   static const IconData dashboard = Symbols.dashboard;
@@ -117,6 +118,7 @@ class Icons {
   static const IconData open_in_browser = Symbols.open_in_browser;
   static const IconData open_in_new = Symbols.open_in_new;
   static const IconData palette_outlined = Symbols.palette;
+  static const IconData paste = Symbols.content_paste;
   static const IconData photo_library_outlined = Symbols.photo_library;
   static const IconData photo_camera_outlined = Symbols.photo_camera;
   static const IconData password = Symbols.password;

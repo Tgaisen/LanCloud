@@ -824,6 +824,7 @@ class _WebdavAccountDialogState extends State<WebdavAccountDialog> {
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
+                contextMenuBuilder: m3eEditableTextContextMenuBuilder,
                 controller: _url,
                 keyboardType: TextInputType.url,
                 onChanged: (_) {
@@ -840,6 +841,7 @@ class _WebdavAccountDialogState extends State<WebdavAccountDialog> {
               ),
               const SizedBox(height: 12),
               TextField(
+                contextMenuBuilder: m3eEditableTextContextMenuBuilder,
                 controller: _user,
                 onChanged: (_) {
                   if (_userError != null) setState(() => _userError = null);
@@ -852,6 +854,7 @@ class _WebdavAccountDialogState extends State<WebdavAccountDialog> {
               ),
               const SizedBox(height: 12),
               TextField(
+                contextMenuBuilder: m3eEditableTextContextMenuBuilder,
                 controller: _pwd,
                 obscureText: !_showPassword,
                 autocorrect: false,
@@ -883,6 +886,7 @@ class _WebdavAccountDialogState extends State<WebdavAccountDialog> {
               ),
               const SizedBox(height: 12),
               TextField(
+                contextMenuBuilder: m3eEditableTextContextMenuBuilder,
                 controller: _path,
                 keyboardType: TextInputType.url,
                 onChanged: (_) {

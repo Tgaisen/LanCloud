@@ -868,6 +868,7 @@ class _SettingsCategoryPageState extends ConsumerState<SettingsCategoryPage>
             searching: _searching,
             title: Text(widget.category.label(l10n)),
             searchField: TextField(
+              contextMenuBuilder: m3eEditableTextContextMenuBuilder,
               controller: _search,
               autofocus: true,
               decoration: InputDecoration(

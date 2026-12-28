@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:m3e_core/m3e_core.dart' as core;
 import 'package:material_ui/material_ui.dart' hide Icons;
 
+import '../core/platform_capabilities.dart';
 import 'app_icons.dart';
 import 'reduce_motion.dart';
 
@@ -2159,7 +2160,7 @@ class _M3eButtonPalette {
 
 /// ────────────────────────────── 弹出菜单 ──────────────────────────────
 
-/// [showM3eMenu] 里的一项：图标 + 文案 + 选中后返回的值。
+/// [showM3eMenu] 里的一项：可选图标 + 文案 + 选中后返回的值。
 class M3eMenuItem<T> {
   const M3eMenuItem({
     required this.value,
@@ -2176,8 +2177,8 @@ class M3eMenuItem<T> {
   /// 菜单文案。
   final String label;
 
-  /// 行首图标。
-  final IconData icon;
+  /// 行首图标；为 null 时不显示图标，也不占据行首图标位。
+  final IconData? icon;
 
   /// 行首图标的 FILL 轴（0 = 描边、1 = 实心）。
   ///
@@ -2287,6 +2288,170 @@ Future<T?> showM3eMenu<T>({
       },
     ),
   );
+}
+
+/// [TextField] 与 [SelectableText] 的桌面右键菜单构建器。
+///
+/// 桌面平台把系统给出的剪切、复制、粘贴、全选等操作项映射到 [showM3eMenu]，
+/// 标签继续使用 Flutter 的本地化文案，可用状态与平台原有的判断保持一致。
+/// 移动端以及不支持的平台保持 Flutter 默认菜单；iOS 文本框仍走系统菜单。
+Widget m3eEditableTextContextMenuBuilder(
+  BuildContext context,
+  EditableTextState editableTextState,
+) {
+  if (!_usesM3eTextContextMenu) {
+    if (SystemContextMenu.isSupportedByField(editableTextState)) {
+      return SystemContextMenu.editableText(
+        editableTextState: editableTextState,
+      );
+    }
+    return AdaptiveTextSelectionToolbar.editableText(
+      editableTextState: editableTextState,
+    );
+  }
+  final RenderEditable renderEditable = editableTextState.renderEditable;
+  return _M3eTextContextMenuLauncher(
+    items: editableTextState.contextMenuButtonItems,
+    anchor: renderEditable.localToGlobal(Offset.zero) & renderEditable.size,
+    // contextMenuAnchors 与本应用菜单都使用全局坐标，右键时为鼠标位置。
+    pointerPosition: editableTextState.contextMenuAnchors.primaryAnchor,
+    controller: editableTextState.widget.controller,
+  );
+}
+
+/// [SelectionArea] 的桌面右键菜单构建器。
+///
+/// 与 [m3eEditableTextContextMenuBuilder] 使用同一套 MD3E 菜单与平台边界：
+/// 桌面走 [showM3eMenu]，移动端继续使用 Flutter 默认的选择菜单。
+Widget m3eSelectableRegionContextMenuBuilder(
+  BuildContext context,
+  SelectableRegionState selectableRegionState,
+) {
+  if (!_usesM3eTextContextMenu) {
+    return AdaptiveTextSelectionToolbar.selectableRegion(
+      selectableRegionState: selectableRegionState,
+    );
+  }
+  final RenderBox renderBox =
+      selectableRegionState.context.findRenderObject()! as RenderBox;
+  return _M3eTextContextMenuLauncher(
+    items: selectableRegionState.contextMenuButtonItems,
+    anchor: renderBox.localToGlobal(Offset.zero) & renderBox.size,
+    pointerPosition: selectableRegionState.contextMenuAnchors.primaryAnchor,
+  );
+}
+
+bool get _usesM3eTextContextMenu =>
+    PlatformCapabilities.current.inputStyle == PlatformInputStyle.pointerFirst;
+
+/// 把系统操作项转换成 MD3E 菜单行。空标签不显示；无法确定对应图标的自定义
+/// 操作保留文案、不显示图标。
+List<M3eMenuItem<int>> _m3eTextContextMenuItems(
+  BuildContext context,
+  List<ContextMenuButtonItem> actions,
+) {
+  final List<M3eMenuItem<int>> items = <M3eMenuItem<int>>[];
+  for (int index = 0; index < actions.length; index++) {
+    final ContextMenuButtonItem action = actions[index];
+    final String label = AdaptiveTextSelectionToolbar.getButtonLabel(
+      context,
+      action,
+    );
+    if (label.isEmpty) continue;
+    final IconData? icon = switch (action.kind) {
+      ContextMenuButtonKind.cut => Icons.cut,
+      ContextMenuButtonKind.copy => Icons.copy,
+      ContextMenuButtonKind.paste => Icons.paste,
+      ContextMenuButtonKind.selectAll => Icons.select_all,
+      ContextMenuButtonKind.delete => Icons.delete_outline,
+      ContextMenuButtonKind.lookUp ||
+      ContextMenuButtonKind.searchWeb => Icons.search,
+      ContextMenuButtonKind.share => Icons.share_outlined,
+      ContextMenuButtonKind.translate => Icons.translate,
+      // 自定义动作只有运行时标签，未来版本也可能新增内置类型；没有可靠对应
+      // 的 Material Symbols 时直接留空，不用通用图标代替。
+      _ => null,
+    };
+    items.add(
+      M3eMenuItem<int>(
+        value: index,
+        label: label,
+        icon: icon,
+        enabled: action.onPressed != null,
+      ),
+    );
+  }
+  return items;
+}
+
+/// 在系统上下文菜单的 Overlay 里占位，并在本帧结束后弹出 MD3E 菜单。
+///
+/// 弹层路由入栈后立即移除 Flutter 的占位菜单，避免它的点外部收起逻辑把点击
+/// MD3E 菜单项误判为点击文本外部；文本框内容变化时由监听器主动收起菜单。
+class _M3eTextContextMenuLauncher extends StatefulWidget {
+  const _M3eTextContextMenuLauncher({
+    required this.items,
+    required this.anchor,
+    required this.pointerPosition,
+    this.controller,
+  });
+
+  final List<ContextMenuButtonItem> items;
+  final Rect anchor;
+  final Offset pointerPosition;
+  final TextEditingController? controller;
+
+  @override
+  State<_M3eTextContextMenuLauncher> createState() =>
+      _M3eTextContextMenuLauncherState();
+}
+
+class _M3eTextContextMenuLauncherState
+    extends State<_M3eTextContextMenuLauncher> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+      _openMenu();
+    });
+  }
+
+  Future<void> _openMenu() async {
+    if (!mounted) return;
+    final List<ContextMenuButtonItem> actions = widget.items;
+    final List<M3eMenuItem<int>> items = _m3eTextContextMenuItems(
+      context,
+      actions,
+    );
+    if (items.isEmpty) {
+      ContextMenuController.removeAny();
+      return;
+    }
+    final ValueNotifier<int> closeSignal = ValueNotifier<int>(0);
+    void closeOnTextChange() => closeSignal.value += 1;
+    widget.controller?.addListener(closeOnTextChange);
+    final Future<int?> selection = showM3eMenu<int>(
+      context: context,
+      anchor: widget.anchor,
+      pointerPosition: widget.pointerPosition,
+      items: items,
+      closeOn: closeSignal,
+    );
+    ContextMenuController.removeAny();
+    int? selectedIndex;
+    try {
+      selectedIndex = await selection;
+    } finally {
+      widget.controller?.removeListener(closeOnTextChange);
+      closeSignal.dispose();
+    }
+    if (selectedIndex != null) {
+      actions[selectedIndex].onPressed?.call();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
 /// 大屏锚定菜单里的单选菜单。
@@ -2427,8 +2592,8 @@ class M3eMenuRow extends StatelessWidget {
     this.mutuallyExclusive = false,
   });
 
-  /// 行首图标。
-  final IconData icon;
+  /// 行首图标；为 null 时不显示。
+  final IconData? icon;
 
   /// 行首图标的 FILL 轴（0 = 描边、1 = 实心），见 [M3eMenuItem.iconFill]。
   final double iconFill;
@@ -2504,7 +2669,9 @@ class M3eMenuRow extends StatelessWidget {
           foregroundColor: emphasized ? scheme.onTertiaryContainer : null,
           iconColor: emphasized ? scheme.onTertiaryContainer : null,
         ),
-        leadingIcon: Icon(icon, size: 24, fill: iconFill),
+        leadingIcon: icon == null
+            ? null
+            : Icon(icon!, size: 24, fill: iconFill),
         trailingIcon: showSelectionIndicator
             ? SizedBox(
                 width: 24,
@@ -2731,7 +2898,7 @@ class _M3eMenuRoute<T, R> extends PopupRoute<R> {
   }
 
   /// 菜单宽度按内容算（M3：112–280dp），不跟锚点宽度绑定：
-  /// 逐项量「左右内边距 + 图标 + 图标与文案的间距 + 文案宽度」，取最宽的一项。
+  /// 逐项量「左右内边距 + 可选图标 + 图标与文案的间距 + 文案宽度」，取最宽的一项。
   /// 文案样式与 [MenuItemButton] 的默认一致（labelLarge）；量出来的宽度超过
   /// 280dp / 屏幕可用宽度时由行内省略号截断（见 [M3eMenuRow]）。
   double _contentWidth(BuildContext context, Size screen) {
@@ -2754,8 +2921,9 @@ class _M3eMenuRoute<T, R> extends PopupRoute<R> {
         textScaler: textScaler,
       )..layout();
       final double selectionWidth = _hasSelection ? 24 + gap : 0;
+      final double iconWidth = item.icon == null ? 0 : 24 + gap;
       final double row =
-          padding * 2 + 24 + gap + selectionWidth + painter.width;
+          padding * 2 + iconWidth + selectionWidth + painter.width;
       if (row > widest) widest = row;
     }
     return (widest + _itemInset * 2).clamp(

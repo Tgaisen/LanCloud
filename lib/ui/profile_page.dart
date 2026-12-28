@@ -1322,6 +1322,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
               child: Text(_paneTitle(l10n, snapshot)),
             ),
             searchField: TextField(
+              contextMenuBuilder: m3eEditableTextContextMenuBuilder,
               controller: searchController,
               autofocus: true,
               decoration: InputDecoration(

@@ -247,6 +247,7 @@ class _BackupOptionsPageState extends State<BackupOptionsPage> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: TextField(
+            contextMenuBuilder: m3eEditableTextContextMenuBuilder,
             key: const ValueKey('backup-options-passphrase'),
             controller: _passphrase,
             enabled: _encrypt,

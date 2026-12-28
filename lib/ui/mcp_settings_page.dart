@@ -251,6 +251,7 @@ class _McpPortDialogState extends State<_McpPortDialog> {
       context,
       title: Text(l10n.mcpPortDialogTitle),
       content: TextField(
+        contextMenuBuilder: m3eEditableTextContextMenuBuilder,
         controller: _controller,
         autofocus: true,
         keyboardType: TextInputType.number,

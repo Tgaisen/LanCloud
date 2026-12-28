@@ -257,6 +257,7 @@ class LicenseDetailContent extends StatelessWidget {
                 ),
                 // 许可证正文允许选中复制
                 child: SelectionArea(
+                  contextMenuBuilder: m3eSelectableRegionContextMenuBuilder,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

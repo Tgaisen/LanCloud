@@ -8,6 +8,7 @@ import '../core/api/models.dart';
 import '../l10n/l10n.dart';
 import 'app_icons.dart';
 import 'common.dart';
+import 'm3e.dart';
 
 /// 密码弹窗的结果：解析出的对象 + 这次用的提取码。
 typedef PasswordResult<T> = ({T value, String pwd});
@@ -138,6 +139,7 @@ class _SharePasswordDialogState<T> extends State<_SharePasswordDialog<T>> {
       context,
       title: Text(widget.title),
       content: TextField(
+        contextMenuBuilder: m3eEditableTextContextMenuBuilder,
         controller: _pwd,
         autofocus: true,
         decoration: errorState(

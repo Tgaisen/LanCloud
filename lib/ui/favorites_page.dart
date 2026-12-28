@@ -704,6 +704,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
+                contextMenuBuilder: m3eEditableTextContextMenuBuilder,
                 controller: titleController,
                 decoration: InputDecoration(
                   labelText: l10n.favoriteTitle,
@@ -712,6 +713,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
               ),
               const SizedBox(height: 12),
               TextField(
+                contextMenuBuilder: m3eEditableTextContextMenuBuilder,
                 controller: linkController,
                 onChanged: (_) {
                   if (linkError != null) {
@@ -726,6 +728,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
               ),
               const SizedBox(height: 12),
               TextField(
+                contextMenuBuilder: m3eEditableTextContextMenuBuilder,
                 controller: pwdController,
                 decoration: InputDecoration(labelText: l10n.passwordOptional),
               ),
@@ -1087,6 +1090,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
                       searching: _searching,
                       title: Text(l10n.myFavorites),
                       searchField: TextField(
+                        contextMenuBuilder: m3eEditableTextContextMenuBuilder,
                         controller: _search,
                         autofocus: true,
                         decoration: InputDecoration(

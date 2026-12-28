@@ -3987,6 +3987,8 @@ class PropertyHeaderCard extends StatelessWidget {
                               // 文件名 / 文件夹名支持选中复制；用 SelectionArea +
                               // Text，避免 SelectableText 自带独立滚动。
                               child: SelectionArea(
+                                contextMenuBuilder:
+                                    m3eSelectableRegionContextMenuBuilder,
                                 child: Text(
                                   title,
                                   maxLines: 2,
@@ -4133,6 +4135,7 @@ class PropertyDetailRow extends StatelessWidget {
                     key: ValueKey(value),
                     width: double.infinity,
                     child: SelectionArea(
+                      contextMenuBuilder: m3eSelectableRegionContextMenuBuilder,
                       child: Text(value, style: theme.textTheme.bodyMedium),
                     ),
                   ),
@@ -4159,7 +4162,10 @@ class _PropertyDescription extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final style = theme.textTheme.bodyMedium?.copyWith(height: 1.5);
-    return SelectionArea(child: Text(text, style: style));
+    return SelectionArea(
+      contextMenuBuilder: m3eSelectableRegionContextMenuBuilder,
+      child: Text(text, style: style),
+    );
   }
 }
 
@@ -5432,6 +5438,7 @@ Future<PasswordEditResult?> showPasswordDialog(
                   ),
                   const SizedBox(height: 12),
                   TextField(
+                    contextMenuBuilder: m3eEditableTextContextMenuBuilder,
                     controller: controller,
                     enabled: isEnabled,
                     maxLength: maxLength,
@@ -5534,6 +5541,7 @@ Future<BatchPasswordEditResult?> showBatchPasswordDialog(
                   ),
                   const SizedBox(height: 12),
                   TextField(
+                    contextMenuBuilder: m3eEditableTextContextMenuBuilder,
                     controller: folderController,
                     enabled: isEnabled,
                     maxLength: 12,
@@ -5555,6 +5563,7 @@ Future<BatchPasswordEditResult?> showBatchPasswordDialog(
                   ),
                   const SizedBox(height: 8),
                   TextField(
+                    contextMenuBuilder: m3eEditableTextContextMenuBuilder,
                     controller: fileController,
                     enabled: isEnabled,
                     maxLength: 6,
