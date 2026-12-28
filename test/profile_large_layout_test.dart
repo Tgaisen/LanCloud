@@ -80,12 +80,13 @@ void main() {
       tester.getSize(find.byType(TopBarOverlay)).width,
       detailPaneRect.width,
     );
-    // 右窗格本身铺满剩余空间，正文列最多 1000dp 并在窗格内居中。
+    // 右窗格本身铺满剩余空间，正文列最多 1000dp 并在窗格内居中；
+    // 列表组不再额外叠加外边距，隐式列表项即铺满正文列。
     final accountTile = find.widgetWithText(ListTile, '未登录');
     final accountRect = tester.getRect(accountTile);
     expect(
       accountRect.width,
-      moreOrLessEquals(centeredContentWidth(detailPaneRect) - 8, epsilon: 0.01),
+      moreOrLessEquals(centeredContentWidth(detailPaneRect), epsilon: 0.01),
     );
     expect(
       accountRect.center.dx,
@@ -107,7 +108,7 @@ void main() {
     final categoryRect = tester.getRect(categoryTile);
     expect(
       categoryRect.width,
-      moreOrLessEquals(centeredContentWidth(detailPaneRect) - 8, epsilon: 0.01),
+      moreOrLessEquals(centeredContentWidth(detailPaneRect), epsilon: 0.01),
     );
     expect(
       categoryRect.center.dx,
@@ -247,9 +248,9 @@ void main() {
     }
 
     final accountTile = find.widgetWithText(ListTile, '未登录');
-    // 正文列按 1000dp 上限居中；组自身的 4dp 外边距仍在列内，顶部留白不变。
-    expect(listLeftInset(accountTile), 4);
-    expect(listTopInset(accountTile), 20);
+    // 正文列按 1000dp 上限居中；列表组与外层容器共用 16dp 可见标尺。
+    expect(listLeftInset(accountTile), 0);
+    expect(listTopInset(accountTile), 16);
 
     // 传输与连接 → 高级覆盖项：在右窗格内打开（左窗格还在 == 不是整页 push）
     await tester.tap(find.text('传输与连接'));
@@ -353,8 +354,8 @@ void main() {
         (tester.widget<ListTile>(packageTile).title! as Text).data!;
     final packageLeft = tester.getRect(packageTile).left;
     final packageTop = tester.getRect(packageTile).top;
-    expect(listLeftInset(packageTile), 4);
-    expect(listTopInset(packageTile), 20);
+    expect(listLeftInset(packageTile), 0);
+    expect(listTopInset(packageTile), 16);
     await tester.tap(packageTile);
     await tester.pumpAndSettle();
     expect(appBarTitle(packageName), findsOneWidget);

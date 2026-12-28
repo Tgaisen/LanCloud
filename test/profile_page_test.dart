@@ -66,7 +66,7 @@ void main() {
           matching: find.byType(ListTile),
         )
         .first;
-    expect(tester.getTopLeft(accountHeader).dx, 20);
+    expect(tester.getTopLeft(accountHeader).dx, 16);
     expect(
       tester.getTopLeft(accountHeader).dx,
       closeTo(tester.getTopLeft(accountTile).dx, 0.01),

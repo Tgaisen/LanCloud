@@ -56,6 +56,17 @@ void main() {
       kProfileDetailPaneContentMaxWidth,
     );
     expect(await measure(400), 400 - kM3eSectionPagePadding.horizontal);
+
+    // 列表-详情右窗格：未到上限时保持普通页 16dp；超过后内容固定 1000dp，
+    // 两侧留白按窗格宽度继续扩大。
+    expect(centeredContentHorizontalPadding(856), 16);
+    expect(centeredContentHorizontalPadding(1000), 16);
+    expect(centeredContentHorizontalPadding(1032), 16);
+    expect(centeredContentHorizontalPadding(1040), 20);
+    expect(centeredContentHorizontalPadding(1200), 100);
+    expect(centeredContentWidth(856), 824);
+    expect(centeredContentWidth(1032), 1000);
+    expect(centeredContentWidth(1200), 1000);
   });
 
   testWidgets('MD3E 加载指示器 / 进度条能在框架主题下渲染', (tester) async {

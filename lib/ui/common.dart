@@ -218,7 +218,7 @@ double shellBodyCardGap(BuildContext context) =>
 const double kProfileTwoPaneBreakpoint = 840;
 
 /// 大屏「我的」右窗格的正文最大宽度：窗格铺满剩余空间，正文在窗格内居中。
-const double kProfileDetailPaneContentMaxWidth = 1000;
+const double kProfileDetailPaneContentMaxWidth = kListDetailPaneContentMaxWidth;
 
 /// 大屏（横屏 / 平板）下的 MD3E 正文卡片：body area 用 surface 底色、
 /// 四周 16dp 圆角，外圈留 8dp + 系统导航栏 inset；卡片外面（navigation area）
@@ -2674,8 +2674,8 @@ class SectionHeader extends StatelessWidget {
     );
     return Padding(
       padding: compact
-          ? const EdgeInsets.fromLTRB(4, 0, 4, 0)
-          : const EdgeInsets.fromLTRB(4, 16, 4, 8),
+          ? EdgeInsets.zero
+          : const EdgeInsets.fromLTRB(0, 16, 0, 8),
       child: stableActionHeight
           ? ConstrainedBox(
               constraints: const BoxConstraints(
@@ -3837,8 +3837,7 @@ class _SectionCardState extends State<SectionCard>
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final headerRow = Padding(
-      // 与分组（SegmentedList 自带 4dp 外边距）左对齐
-      padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
           Expanded(
@@ -4467,7 +4466,7 @@ class SegmentedList extends StatefulWidget {
   const SegmentedList({
     super.key,
     required this.children,
-    this.margin = const EdgeInsets.all(4),
+    this.margin = EdgeInsets.zero,
     this.padding = EdgeInsets.zero,
     this.color,
     this.selectedColor,
@@ -4485,6 +4484,8 @@ class SegmentedList extends StatefulWidget {
   });
 
   final List<Widget> children;
+
+  /// 组自身外边距。页面、弹窗与底部面板各自负责容器留白。
   final EdgeInsetsGeometry margin;
   final EdgeInsetsGeometry padding;
   final Color? color;
@@ -4995,7 +4996,7 @@ class SegmentedSliverList extends StatefulWidget {
     this.itemWrapperBuilder,
     this.findChildIndexCallback,
     this.trailing,
-    this.margin = const EdgeInsets.all(4),
+    this.margin = EdgeInsets.zero,
     this.color,
     this.selectedColor,
     this.outerRadius = 16,
@@ -5030,6 +5031,7 @@ class SegmentedSliverList extends StatefulWidget {
   /// 也会构建它的第一个子节点，转圈会一直在屏幕外重绘。
   final Widget? trailing;
 
+  /// 组自身外边距。页面、弹窗与底部面板各自负责容器留白。
   final EdgeInsetsGeometry margin;
   final Color? color;
   final Color? selectedColor;

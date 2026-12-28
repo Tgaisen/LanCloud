@@ -14,14 +14,17 @@ import 'reduce_motion.dart';
 const double kOnboardingWideBreakpoint = 840;
 
 /// 引导与恢复流程正文单列的最大宽度（应用设计值，不是 M3 固定 token）。
-const double kOnboardingContentMaxWidth = 1000;
+const double kOnboardingContentMaxWidth = kListDetailPaneContentMaxWidth;
 
 /// 引导流程操作按钮的统一最大宽度；窄于该宽度时随可用空间收缩。
 const double kOnboardingButtonMaxWidth = 360;
 
-/// 引导流程页面的水平留白：紧凑窗口 16dp，其余 24dp。
+/// 引导、恢复与列表-详情右窗格共用的水平留白。
+///
+/// 可用宽度较小时保持普通页的 16dp；正文达到 1000dp 后改为居中，
+/// 两侧留白随窗格继续变宽而扩大。
 double onboardingHorizontalPadding(double availableWidth) =>
-    availableWidth < 600 ? 16 : 24;
+    centeredContentHorizontalPadding(availableWidth);
 
 bool _usesDesktopOnboardingMotion(BuildContext context) {
   final platform = Theme.of(context).platform;

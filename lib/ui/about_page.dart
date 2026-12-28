@@ -42,7 +42,7 @@ class _AboutPageState extends State<AboutPage> {
       ),
       slivers: [
         M3eReadingSliverPadding(
-          padding: kM3eSectionPagePadding.copyWith(bottom: 32),
+          padding: kM3eSectionPagePadding,
           // 整块布局：避免懒布局估算导致滚动条滑块抖动（见 SliverColumn）
           sliver: SliverToBoxAdapter(child: AboutContent()),
         ),

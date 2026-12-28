@@ -1513,6 +1513,7 @@ class _TransferListSliver extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final compactHeader = useCompactSectionHeader(context);
     if (tasks.isEmpty) {
       return SliverFillRemaining(
         hasScrollBody: false,
@@ -1579,9 +1580,8 @@ class _TransferListSliver extends StatelessWidget {
       ]);
     }
     return SliverPadding(
-      // 与收藏页一致：外层 12 + SegmentedList 自带 4
-      // 底部留白与首页 / 网盘 / 收藏保持一致
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
+      // 紧凑标题由页面容器补足顶部 16dp；宽屏标题自带这一档。
+      padding: EdgeInsets.fromLTRB(16, compactHeader ? 16 : 0, 16, 16),
       sliver: SliverMainAxisGroup(
         slivers: [
           if (active.isNotEmpty) ...[
@@ -1589,7 +1589,7 @@ class _TransferListSliver extends StatelessWidget {
               child: SectionHeader(
                 title: l10n.inProgress,
                 count: active.length,
-                compact: useCompactSectionHeader(context),
+                compact: compactHeader,
                 actions: _sectionActions(
                   l10n: l10n,
                   key: 'transfers-select-active',
@@ -1634,7 +1634,7 @@ class _TransferListSliver extends StatelessWidget {
               child: SectionHeader(
                 title: l10n.pendingUploads,
                 count: pending.length,
-                compact: useCompactSectionHeader(context),
+                compact: compactHeader,
                 actions: _sectionActions(
                   l10n: l10n,
                   key: 'transfers-select-pending',
@@ -1688,7 +1688,7 @@ class _TransferListSliver extends StatelessWidget {
               child: SectionHeader(
                 title: l10n.skippedUploads,
                 count: skipped.length,
-                compact: useCompactSectionHeader(context),
+                compact: compactHeader,
                 actions: _sectionActions(
                   l10n: l10n,
                   key: 'transfers-select-skipped',
@@ -1737,7 +1737,7 @@ class _TransferListSliver extends StatelessWidget {
               child: SectionHeader(
                 title: l10n.failed,
                 count: failed.length,
-                compact: useCompactSectionHeader(context),
+                compact: compactHeader,
                 actions: _sectionActions(
                   l10n: l10n,
                   key: 'transfers-select-failed',
@@ -1786,7 +1786,7 @@ class _TransferListSliver extends StatelessWidget {
               child: SectionHeader(
                 title: l10n.finished,
                 count: completed.length,
-                compact: useCompactSectionHeader(context),
+                compact: compactHeader,
                 actions: _sectionActions(
                   l10n: l10n,
                   key: 'transfers-select-finished',

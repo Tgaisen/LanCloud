@@ -118,8 +118,8 @@ void main() {
     final serviceHint = find.byType(InfoHintCard);
     expect(serviceHint, findsOneWidget);
     final serviceHintRect = tester.getRect(serviceHint);
-    // 页面外边距 16 + 卡片左右 4 = 20；上外边距同样为 16 + 4 = 20。
-    expect(serviceHintRect.left, closeTo(20, 0.01));
+    // 页面容器直接提供 16dp 可见留白；上外边距同为 16dp。
+    expect(serviceHintRect.left, closeTo(16, 0.01));
     expect(serviceHintRect.top, closeTo(serviceHintRect.left, 0.01));
     expect(
       tester.getTopLeft(find.text('访问权限')).dy,

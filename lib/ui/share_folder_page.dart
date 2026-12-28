@@ -1015,7 +1015,8 @@ class _SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+      // 页面容器已经提供 16dp 左右留白，标题只需保留与列表的纵向节奏。
+      padding: const EdgeInsets.only(bottom: 8),
       child: Text(
         text,
         style: Theme.of(context).textTheme.titleSmall

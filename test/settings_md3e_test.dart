@@ -271,7 +271,7 @@ void main() {
     // M3E 强调排版：尺寸不变、字重更重（title small → w700）
     expect(header.style?.fontWeight, FontWeight.w700);
 
-    // 左右 4dp 的缩进正好和列表项（组外边距 4dp）对齐
+    // 标题与列表组都由页面容器对齐到同一个 16dp 可见标尺。
     final headerLeft = tester
         .getTopLeft(
           find.descendant(of: headerFinder, matching: find.byType(Text)),
@@ -341,8 +341,8 @@ void main() {
       scheme.onSecondaryContainer,
     );
     final hintRect = tester.getRect(find.byType(InfoHintCard));
-    // 页面外边距 16 + 卡片左右 4 = 20；上外边距同样为 16 + 4 = 20。
-    expect(hintRect.left, closeTo(20, 0.01));
+    // 页面容器直接提供 16dp 可见留白；上外边距同为 16dp。
+    expect(hintRect.left, closeTo(16, 0.01));
     expect(hintRect.top, closeTo(hintRect.left, 0.01));
   });
 }

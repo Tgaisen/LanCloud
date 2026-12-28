@@ -246,7 +246,7 @@ class _BackupOptionsPageState extends State<BackupOptionsPage> {
         ),
         const SizedBox(height: 12),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
+          padding: EdgeInsets.zero,
           child: TextField(
             contextMenuBuilder: m3eEditableTextContextMenuBuilder,
             key: const ValueKey('backup-options-passphrase'),
@@ -288,7 +288,7 @@ class _BackupOptionsPageState extends State<BackupOptionsPage> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+          padding: const EdgeInsets.only(top: 8),
           child: Text(
             _encrypt ? hint : l10n.backupEncryptionOff,
             style: theme.textTheme.bodySmall?.copyWith(
@@ -336,7 +336,7 @@ class _BackupOptionsPageState extends State<BackupOptionsPage> {
       ),
       slivers: [
         M3eReadingSliverPadding(
-          padding: kM3eSectionPagePadding.copyWith(bottom: 32),
+          padding: kM3eSectionPagePadding,
           sliver: SliverToBoxAdapter(child: _content(context)),
         ),
       ],

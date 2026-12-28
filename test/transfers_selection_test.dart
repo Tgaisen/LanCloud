@@ -190,7 +190,7 @@ void main() {
     );
 
     expect(header.compact, isFalse);
-    expect(padding.padding, const EdgeInsets.fromLTRB(4, 16, 4, 8));
+    expect(padding.padding, const EdgeInsets.fromLTRB(0, 16, 0, 8));
   });
 
   testWidgets('分栏标题密度跟随实际宽度而不是平台', (tester) async {

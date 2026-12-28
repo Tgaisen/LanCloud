@@ -1140,9 +1140,44 @@ class M3ePickHighlight extends InheritedWidget {
       enabled != oldWidget.enabled;
 }
 
-/// 设置类正文统一外边距：左右 16dp、顶部 8dp、底部 16dp。
-/// 标题自身再横向缩进 4dp，与 [SegmentedList] 的默认外边距对齐。
-const EdgeInsets kM3eSectionPagePadding = EdgeInsets.fromLTRB(16, 8, 16, 16);
+/// 普通页面正文统一的可见留白。
+///
+/// 页面容器负责左右和底部；首个内容块自己负责与顶栏之间的 16dp。
+/// 列表组不再隐式叠加外边距，因此这里的数值就是用户看到的卡片或内容边缘。
+const double kPageContentHorizontalPadding = 16;
+
+const EdgeInsets kM3eSectionPagePadding = EdgeInsets.fromLTRB(
+  kPageContentHorizontalPadding,
+  0,
+  kPageContentHorizontalPadding,
+  kPageContentHorizontalPadding,
+);
+
+/// 并排列表-详情布局右窗格的正文最大宽度。
+///
+/// 窗格较窄时仍由普通页面的 16dp 留白收缩内容；超过该宽度后内容居中，
+/// 左右留白随窗格变宽而同步增加。
+const double kListDetailPaneContentMaxWidth = 1000;
+
+/// 居中正文的水平留白：至少 [minPadding]，内容超过 [maxWidth] 后继续扩张。
+double centeredContentHorizontalPadding(
+  double availableWidth, {
+  double maxWidth = kListDetailPaneContentMaxWidth,
+  double minPadding = kPageContentHorizontalPadding,
+}) {
+  if (!availableWidth.isFinite) return minPadding;
+  return math.max(minPadding, (availableWidth - maxWidth) / 2);
+}
+
+/// 居中正文的可见宽度，与 [centeredContentHorizontalPadding] 使用同一规则。
+double centeredContentWidth(
+  double availableWidth, {
+  double maxWidth = kListDetailPaneContentMaxWidth,
+  double minPadding = kPageContentHorizontalPadding,
+}) {
+  if (!availableWidth.isFinite) return maxWidth;
+  return math.min(maxWidth, math.max(0, availableWidth - minPadding * 2));
+}
 
 /// 设置类独立整页的最大阅读宽度。
 ///
@@ -1152,7 +1187,8 @@ const double kM3eReadingMaxWidth = 680;
 
 /// 独立整页使用的受限宽 SliverPadding。
 ///
-/// 大屏右窗格已经是受控区域，嵌入内容应继续使用普通 [SliverPadding]。
+/// 大屏右窗格可通过 [maxWidth] 使用列表-详情的 1000dp 上限，
+/// 左右仍从这里传入的页面 gutter 起算。
 class M3eReadingSliverPadding extends StatelessWidget {
   const M3eReadingSliverPadding({
     super.key,
@@ -1193,24 +1229,36 @@ class M3eReadingSliverPadding extends StatelessWidget {
 /// **参考 M3 规范**：分区标题用 `title` 角色（typography 的角色分配里
 /// 「Category header」→ title），这里取 small 档（列表密度下够用）；
 /// 字重用 **emphasized**（同尺寸、更重）强化层级（M3E：强调排版解决的是
-/// 层级，不是装饰）；上下间距 16 / 8dp——都在 8dp 栅格上，标题离它下面
-/// 这一组更近（分组原则）；左右 4dp 与列表组的外边距对齐。
+/// 层级，不是装饰）；上下间距默认 16 / 8dp——都在 8dp 栅格上，标题离它下面
+/// 这一组更近（分组原则）；左右默认与页面容器给出的列表外沿对齐。
 ///
 /// **本应用的设计决定（非 M3 规范）**：颜色沿用既有的 primary
 /// （M3 没给分区标题指定颜色角色）。
 class M3eSectionHeader extends StatelessWidget {
-  const M3eSectionHeader(this.title, {super.key, this.horizontalInset = 4});
+  const M3eSectionHeader(
+    this.title, {
+    super.key,
+    this.horizontalInset = 0,
+    this.topPadding = 16,
+  });
 
   final String title;
 
-  /// 左右缩进：默认 4dp 与列表组自带的外边距（4dp）对齐；
-  /// 放在弹窗里（列表组外边距为 0）时传 0，与列表组外沿对齐。
+  /// 左右缩进：默认与页面容器给出的列表组外沿对齐。
   final double horizontalInset;
+
+  /// 上方留白。由页面容器统一承担顶部 gutter 时传 0，避免再次叠加。
+  final double topPadding;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(horizontalInset, 16, horizontalInset, 8),
+      padding: EdgeInsets.fromLTRB(
+        horizontalInset,
+        topPadding,
+        horizontalInset,
+        8,
+      ),
       child: Text(
         title,
         style: context.m3eEmphasizedTheme.titleSmall?.copyWith(

@@ -544,8 +544,8 @@ class _BackupContentState extends ConsumerState<BackupContent> {
         M3eSectionHeader(l10n.webdavSection),
         if (backupSetupStatus != null)
           Padding(
-            // 与左右外边距一致（4dp）；下方 8dp 与列表组的 4dp 外边距衔接。
-            padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+            // 页面容器负责左右留白，提示卡与标题、列表之间各保留 8dp。
+            padding: const EdgeInsets.symmetric(vertical: 8),
             child: InfoHintCard(text: backupSetupStatus),
           ),
         SegmentedList(
@@ -615,7 +615,7 @@ class _BackupContentState extends ConsumerState<BackupContent> {
             store.backupSections.isNotEmpty &&
             store.lastBackupError.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
+            padding: const EdgeInsets.only(top: 12),
             child: Text(
               l10n.backupFailed(store.lastBackupError),
               style: Theme.of(context).textTheme.bodySmall

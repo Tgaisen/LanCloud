@@ -133,7 +133,7 @@ class _SameNamedFilesSheetState extends State<_SameNamedFilesSheet> {
 
   Widget _groupHeader(BuildContext context, DuplicateFileGroup group) =>
       Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         child: SectionHeader(
           title: group.name,
           count: group.files.length,

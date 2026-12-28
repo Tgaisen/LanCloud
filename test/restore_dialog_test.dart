@@ -176,7 +176,7 @@ void main() {
 
     expect(
       tester.widget<InfoHintCard>(find.byType(InfoHintCard)).margin,
-      const EdgeInsets.only(left: 4, right: 4),
+      EdgeInsets.zero,
     );
     final includedRow = find
         .ancestor(of: find.text('包含内容'), matching: find.byType(MergeSemantics))

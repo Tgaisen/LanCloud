@@ -1,15 +1,15 @@
 # 回归基线
 
-> 最近实测：2026-12-28，Windows（增量门禁 + 全量回归）。
+> 最近实测：2026-12-29，Windows（增量门禁 + 全量回归）。
 >
 > 本文只保留最近一次验证结果，用于判断后续红灯是否由当前改动引入。增量结果写进
 > 当次交付说明，不再累积到仓库文档；需要旧数据时从 Git 历史查看。
 
 | 命令 | 范围 | 结果 | 耗时 |
 | --- | --- | --- | --- |
-| `tools\agent.cmd format` | 全部 Dart 文件 | 482 files，0 changed | 4.0 s |
-| `tools\agent.cmd analyze` | 增量（7 files） | No issues found | 10.1 s |
-| `tools\agent.cmd test --full` | 全量 | 1357 tests，全部通过 | 5 min 44 s |
+| `tools\agent.cmd format` | 全部 Dart 文件 | 482 files，0 changed | 4.4 s |
+| `tools\agent.cmd analyze` | 增量（20 files） | No issues found | 14.3 s |
+| `tools\agent.cmd test --full` | 全量 | 1358 tests，全部通过 | 4 min 00 s |
 
 全量分析 0 issue 是硬基线（2026-12-20 全量实测）。增量通过不能替代全量
 结论；若测试红灯只在本次改动后出现，先修本次问题，再判断是否需要更新基线。

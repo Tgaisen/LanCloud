@@ -30,7 +30,7 @@ void main() {
           )
           .first,
     );
-    expect(padding.padding, const EdgeInsets.fromLTRB(4, 16, 4, 8));
+    expect(padding.padding, const EdgeInsets.fromLTRB(0, 16, 0, 8));
   });
 
   testWidgets('分组标题的多个操作靠右并保持单行', (tester) async {
@@ -71,7 +71,7 @@ void main() {
     );
 
     expect(firstRect.center.dy, closeTo(secondRect.center.dy, 0.1));
-    expect(secondRect.right, closeTo(headerRect.right - 4, 0.1));
+    expect(secondRect.right, closeTo(headerRect.right, 0.1));
   });
 
   testWidgets('单行提示卡的文字在容器内垂直居中', (tester) async {

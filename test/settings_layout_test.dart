@@ -160,7 +160,7 @@ void main() {
           matching: find.byType(ListTile),
         )
         .first;
-    expect(tester.getTopLeft(header).dx, 20);
+    expect(tester.getTopLeft(header).dx, 16);
     expect(
       tester.getTopLeft(header).dx,
       closeTo(tester.getTopLeft(tile).dx, 0.01),

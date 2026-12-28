@@ -376,13 +376,13 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              // 上与左右外边距一致（4dp），下留 8dp 与列表组衔接。
-              padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+              // 页面容器负责左右和顶部留白，提示卡与列表之间保留 8dp。
+              padding: const EdgeInsets.only(bottom: 8),
               child: InfoHintCard(text: l10n.mcpServiceHint),
             ),
             if (isError && controller.usesForegroundService)
               Padding(
-                padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+                padding: const EdgeInsets.only(bottom: 8),
                 child: InfoHintCard(
                   icon: Icons.error_outline,
                   text: mcpStatusLabel(l10n, controller),

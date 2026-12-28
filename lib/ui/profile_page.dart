@@ -2107,7 +2107,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
           backupOptionsOpener: _openBackupOptionsInPane,
         ),
       ],
-      topPadding: 8,
+      topPadding: 0,
     );
   }
 
@@ -2117,7 +2117,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
     required ScrollController controller,
     required List<Widget> children,
     double? contentMaxWidth,
-    double topPadding = 8,
+    double topPadding = 0,
   }) {
     // 顶栏是「我的」页的浮层：正文顶上留出等高占位（与其它页一致），
     // 顶栏收起时随内容滚走；滑块也不要从顶栏下面露头。

@@ -619,12 +619,11 @@ class _HomePageState extends ConsumerState<HomePage>
                     // 顶栏不占布局，这里留出等高占位
                     SliverToBoxAdapter(child: SizedBox(height: headerHeight)),
                     // 入口按钮：横向滚动，左右边距用 padding 实现，
-                    // 这样滑到头也不会被裁掉；按钮间距 = 卡片边距（20dp），
-                    // 顶部留白与左右一致
+                    // 这样滑到头也不会被裁掉；页面边缘与下方卡片统一为 16dp。
                     SliverToBoxAdapter(
                       child: SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -668,8 +667,8 @@ class _HomePageState extends ConsumerState<HomePage>
                     ),
                     const SliverToBoxAdapter(child: SizedBox(height: 16)),
                     SliverPadding(
-                      // 底部留白交给最后一个 SectionCard 自带的 16dp
-                      //（它内部还带 4dp 分组外边距），与其他页面保持一致
+                      // 底部留白交给最后一个 SectionCard 自带的 16dp，
+                      // 列表组不再额外叠加外边距。
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                       // 整块布局：避免懒布局估算导致滚动条滑块抖动（见 SliverColumn）
                       sliver: SliverColumn(

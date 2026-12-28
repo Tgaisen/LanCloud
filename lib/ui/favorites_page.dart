@@ -967,8 +967,14 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
                         )
                       else
                         SliverPadding(
-                          // 底部留白与首页 / 网盘 / 传输保持一致
-                          padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
+                          // 紧凑标题不带顶部内边距，由页面补足 16dp；宽屏标题
+                          // 自己承担这一档，避免再次叠加。
+                          padding: EdgeInsets.fromLTRB(
+                            16,
+                            useCompactSectionHeader(context) ? 16 : 0,
+                            16,
+                            16,
+                          ),
                           sliver: SliverMainAxisGroup(
                             slivers: [
                               if (folders.isNotEmpty) ...[

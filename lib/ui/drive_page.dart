@@ -4796,7 +4796,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
             ? SizedBox(
                 height: viewportRest,
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(24, 16, 24, emptyBottom),
+                  padding: EdgeInsets.fromLTRB(16, 16, 16, emptyBottom),
                   child: EmptyHint(
                     icon: Icons.document_search,
                     text: context.l10n.previewPaneEmpty,
@@ -4917,8 +4917,8 @@ class _DrivePageState extends ConsumerState<DrivePage>
     return [
       if (grid && showFolders && folders.isNotEmpty)
         SliverPadding(
-          // 网格视图：顶部留白与左右一致（12dp）
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          // 网格与列表共用普通页的 16dp 可见留白。
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
           sliver: SliverGrid.builder(
             gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
               maxCrossAxisExtent: 150,
@@ -4938,7 +4938,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
         ),
       if (grid && files.isNotEmpty)
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
           sliver: SliverGrid.builder(
             gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
               maxCrossAxisExtent: 150,
@@ -4958,8 +4958,8 @@ class _DrivePageState extends ConsumerState<DrivePage>
         ),
       if (!grid && listItemCount > 0)
         SliverPadding(
-          // 外层 12 + SegmentedSliverList 自带 4：顶部与左右留白一致（16dp）。
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          // 列表组自身不再叠加外边距，页面容器直接给 16dp。
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
           // 列表视图始终单列：多栏浏览由显式网格模式承担，避免用户选了
           // 列表却在大窗口里被自动改成多列按钮卡片；其他页面仍按各自的
           // SegmentedSliverList(adaptive: true) 自适应多列。

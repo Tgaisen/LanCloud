@@ -191,6 +191,36 @@ void main() {
     expect(find.byType(Image), findsNothing);
   });
 
+  testWidgets('宽屏添加账号：左品牌列保持原几何，右窗格按 16 / 1000dp 规则留白', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1600, 800);
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(host(const LoginPage()));
+    await tester.pumpAndSettle();
+
+    final brandIcon = find.byType(M3eShapedIcon);
+    final loginHeader = find.widgetWithText(M3eSectionHeader, '登录');
+    final webLogin = find.widgetWithText(ListTile, '网页登录');
+    // 1600dp：原左栏从 240dp 起、宽 592dp；扣掉正文卡片右侧 8dp 后，
+    // 右窗格从 880dp 延伸到 1592dp，可用 712dp，不足 1032dp，
+    // 因此左右各留普通页的 16dp，内容宽 680dp。
+    expect(tester.getTopLeft(brandIcon).dx, closeTo(240, 0.01));
+    expect(tester.getTopLeft(loginHeader).dx, closeTo(896, 0.01));
+    expect(tester.getSize(loginHeader).width, closeTo(680, 0.01));
+    expect(tester.getSize(webLogin).width, closeTo(680, 0.01));
+
+    tester.view.physicalSize = const Size(2400, 800);
+    await tester.pumpAndSettle();
+
+    // 2400dp：左栏仍从原居中行位置 640dp 起；右窗格可用 1112dp，
+    // 内容保持 1000dp，左右各扩张到 56dp。
+    expect(tester.getTopLeft(brandIcon).dx, closeTo(640, 0.01));
+    expect(tester.getTopLeft(loginHeader).dx, closeTo(1336, 0.01));
+    expect(tester.getSize(loginHeader).width, closeTo(1000, 0.01));
+    expect(tester.getSize(webLogin).width, closeTo(1000, 0.01));
+  });
+
   testWidgets('大屏登录页使用登录 / 恢复两个列表组，并可进入备份来源选择', (tester) async {
     tester.view.physicalSize = const Size(1200, 800);
     tester.view.devicePixelRatio = 1;
@@ -227,12 +257,12 @@ void main() {
     expect(find.text('恢复'), findsOneWidget);
     final loginHeader = find.widgetWithText(M3eSectionHeader, '登录');
     expect(loginHeader, findsOneWidget);
-    expect(tester.getSize(loginHeader).width, 808);
+    expect(tester.getSize(loginHeader).width, 824);
     final restore = find.widgetWithText(ListTile, '从已有备份恢复');
     expect(restore, findsOneWidget);
     expect(tester.widget<ListTile>(restore).subtitle, isNull);
     expect(find.widgetWithText(OutlinedButton, '从已有备份恢复'), findsNothing);
-    expect(tester.getSize(restore).width, moreOrLessEquals(800, epsilon: 0.01));
+    expect(tester.getSize(restore).width, moreOrLessEquals(824, epsilon: 0.01));
 
     await tester.tap(restore);
     await tester.pumpAndSettle();
@@ -253,7 +283,7 @@ void main() {
     expect(find.text('请选择备份来源'), findsOneWidget);
     final restoreHeader = find.widgetWithText(M3eSectionHeader, '请选择备份来源');
     expect(restoreHeader, findsOneWidget);
-    expect(tester.getSize(restoreHeader).width, 808);
+    expect(tester.getSize(restoreHeader).width, 824);
     expect(find.text('本地备份文件'), findsOneWidget);
     expect(find.text('WebDAV 云端'), findsOneWidget);
     expect(

@@ -305,7 +305,7 @@ void main() {
       ),
     );
     expect(contentBox, findsOneWidget);
-    expect(tester.getSize(contentBox).width, 808);
+    expect(tester.getSize(contentBox).width, 824);
     expect(tester.widget<M3eButton>(next).onPressed, isNull);
     expect(tester.widget<M3eButton>(exit).onPressed, isNotNull);
     expect(tester.widget<M3eButton>(next).style, M3EButtonStyle.filled);
@@ -371,6 +371,16 @@ void main() {
     await exitPress.cancel();
     await tester.pumpAndSettle();
     expect(radiusOf(exit), moreOrLessEquals(12, epsilon: 0.5));
+
+    // 超宽窗口：右卡片超过 1032dp 后，正文保持 1000dp 并随宽度居中扩张留白。
+    tester.view.physicalSize = const Size(1800, 900);
+    await tester.pumpAndSettle();
+    final ultraCardRect = tester.getRect(cardFinder);
+    expect(tester.getSize(contentBox).width, closeTo(1000, 0.01));
+    expect(
+      tester.getTopLeft(contentBox).dx,
+      closeTo(ultraCardRect.left + (ultraCardRect.width - 1000) / 2, 0.01),
+    );
 
     await tester.tap(next);
     await tester.pumpAndSettle();
