@@ -122,14 +122,14 @@ class _WebPageState extends State<WebPage> {
         title: Text(widget.title),
         leading: const AppBarBackButton(),
         actions: [
-          IconButton(
+          AppBarIconAction(
             tooltip: l10n.refresh,
-            icon: const Icon(Icons.refresh),
+            icon: Icons.refresh,
             onPressed: _preparing ? null : _reload,
           ),
-          IconButton(
+          AppBarIconAction(
             tooltip: l10n.openLink,
-            icon: const Icon(Icons.open_in_browser),
+            icon: Icons.open_in_browser,
             onPressed: () => openExternalUrl(Uri.parse(widget.url)),
           ),
         ],

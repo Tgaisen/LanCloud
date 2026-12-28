@@ -692,15 +692,15 @@ class _ShareFolderPageState extends ConsumerState<ShareFolderPage> {
     actions: _searching
         ? [SearchOptionsButton(settings: _searchSettings)]
         : [
-            IconButton(
+            AppBarIconAction(
               tooltip: l10n.search,
-              icon: const Icon(Icons.search),
+              icon: Icons.search,
               onPressed: () => setState(() => _searching = true),
             ),
             Builder(
-              builder: (BuildContext anchorContext) => IconButton(
+              builder: (BuildContext anchorContext) => AppBarIconAction(
                 tooltip: l10n.moreActions,
-                icon: const Icon(Icons.more_vert),
+                icon: Icons.more_vert,
                 onPressed: () => _showMenu(anchorContext),
               ),
             ),
@@ -719,14 +719,14 @@ class _ShareFolderPageState extends ConsumerState<ShareFolderPage> {
     ),
     title: Text(l10n.selectedCount(_selected.length)),
     actions: [
-      IconButton(
+      AppBarIconAction(
         tooltip: l10n.selectAll,
-        icon: const Icon(Icons.select_all),
+        icon: Icons.select_all,
         onPressed: _selectAll,
       ),
-      IconButton(
+      AppBarIconAction(
         tooltip: l10n.invertSelection,
-        icon: const Icon(Icons.flip),
+        icon: Icons.flip,
         onPressed: _invertSelection,
       ),
     ],

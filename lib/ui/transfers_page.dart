@@ -1130,9 +1130,9 @@ class _TransfersPageState extends ConsumerState<TransfersPage>
                           : const AppBarBackButton(),
                       title: Text(l10n.transfers),
                       actions: [
-                        IconButton(
+                        AppBarIconAction(
                           tooltip: l10n.multiSelect,
-                          icon: const Icon(Icons.checklist),
+                          icon: Icons.checklist,
                           onPressed: () => _enterSelection(),
                         ),
                       ],
@@ -1215,14 +1215,14 @@ class _TransfersPageState extends ConsumerState<TransfersPage>
                           ),
                           title: Text(l10n.selectedCount(selectedCount)),
                           actions: [
-                            IconButton(
+                            AppBarIconAction(
                               tooltip: l10n.selectAll,
-                              icon: const Icon(Icons.select_all),
+                              icon: Icons.select_all,
                               onPressed: _selectAll,
                             ),
-                            IconButton(
+                            AppBarIconAction(
                               tooltip: l10n.invertSelection,
-                              icon: const Icon(Icons.flip),
+                              icon: Icons.flip,
                               onPressed: _invertSelection,
                             ),
                           ],

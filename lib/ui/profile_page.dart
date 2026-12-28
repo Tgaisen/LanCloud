@@ -1363,16 +1363,13 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
     if (snapshot.deepPage == _ProfileDeepPage.backupOptions &&
         backupController != null) {
       return [
-        Padding(
-          padding: const EdgeInsets.only(right: 12),
-          child: ListenableBuilder(
-            listenable: backupController,
-            builder: (context, _) => TextButton(
-              onPressed: backupController.canConfirm
-                  ? backupController.confirm
-                  : null,
-              child: Text(_backupConfirmLabel),
-            ),
+        ListenableBuilder(
+          listenable: backupController,
+          builder: (context, _) => AppBarTextAction(
+            label: _backupConfirmLabel,
+            onPressed: backupController.canConfirm
+                ? backupController.confirm
+                : null,
           ),
         ),
       ];
@@ -1382,9 +1379,9 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
         snapshot.deepPage == null &&
         snapshot.detail.settingsCategory != null) {
       return [
-        IconButton(
+        AppBarIconAction(
           tooltip: l10n.searchSettings,
-          icon: const Icon(Icons.search),
+          icon: Icons.search,
           onPressed: onStartSearch,
         ),
       ];

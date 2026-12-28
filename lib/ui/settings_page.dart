@@ -881,9 +881,9 @@ class _SettingsCategoryPageState extends ConsumerState<SettingsCategoryPage>
           actions: _searching
               ? const <Widget>[]
               : [
-                  IconButton(
+                  AppBarIconAction(
                     tooltip: l10n.searchSettings,
-                    icon: const Icon(Icons.search),
+                    icon: Icons.search,
                     onPressed: () => setState(() => _searching = true),
                   ),
                 ],

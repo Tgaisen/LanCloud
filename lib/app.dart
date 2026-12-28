@@ -239,6 +239,11 @@ ThemeData buildLanCloudTheme({
         : null,
     appBarTheme: AppBarTheme(
       scrolledUnderElevation: 0,
+      // 右侧操作统一再留 4dp；配合 AppBarIconAction / AppBarTextAction
+      // 自身的 4dp 内缩，所有平台右侧视觉留白均为 8dp。
+      actionsPadding: const EdgeInsetsDirectional.only(
+        end: kAppBarActionsEndPadding,
+      ),
       backgroundColor: (brightness == Brightness.dark && oledDark)
           ? Colors.black
           : null,

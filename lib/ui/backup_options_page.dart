@@ -327,12 +327,9 @@ class _BackupOptionsPageState extends State<BackupOptionsPage> {
         leading: const AppBarBackButton(),
         title: Text(widget.title ?? l10n.backupOptions),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: TextButton(
-              onPressed: _sections.isEmpty ? null : _submit,
-              child: Text(widget.confirmLabel),
-            ),
+          AppBarTextAction(
+            label: widget.confirmLabel,
+            onPressed: _sections.isEmpty ? null : _submit,
           ),
         ],
       ),

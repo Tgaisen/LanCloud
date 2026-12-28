@@ -22,6 +22,7 @@ import 'package:lancloud/core/transfer/transfer_manager_provider.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/l10n/app_localizations_zh.dart';
 import 'package:lancloud/l10n/delegates.dart';
+import 'package:lancloud/ui/common.dart';
 import 'package:lancloud/ui/drive_page.dart';
 import 'package:lancloud/ui/m3e.dart';
 // 应用用的是自己的 Symbols 图标集，和框架的 Icons 同名，按应用代码的习惯隐藏后者
@@ -461,7 +462,16 @@ Future<void> pumpDrive(
         platformCapabilitiesProvider.overrideWithValue(capabilities),
       ],
       child: MaterialApp(
-        theme: ThemeData(visualDensity: density),
+        theme: ThemeData(
+          visualDensity: density,
+          // 与应用主题一致：配合 AppBar 操作自身的 4dp 内缩，
+          // 最右侧视觉留白保持 8dp，路径栏按钮才能与 AppBar 上下对齐。
+          appBarTheme: const AppBarTheme(
+            actionsPadding: EdgeInsetsDirectional.only(
+              end: kAppBarActionsEndPadding,
+            ),
+          ),
+        ),
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         locale: locale,

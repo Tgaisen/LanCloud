@@ -1692,14 +1692,14 @@ class _DrivePageState extends ConsumerState<DrivePage>
     ),
     title: Text(context.l10n.selectedCount(count)),
     actions: [
-      IconButton(
+      AppBarIconAction(
         tooltip: context.l10n.selectAll,
-        icon: const Icon(Icons.select_all),
+        icon: Icons.select_all,
         onPressed: _selectAll,
       ),
-      IconButton(
+      AppBarIconAction(
         tooltip: context.l10n.invertSelection,
-        icon: const Icon(Icons.flip),
+        icon: Icons.flip,
         onPressed: _invertSelection,
       ),
     ],
@@ -4573,15 +4573,15 @@ class _DrivePageState extends ConsumerState<DrivePage>
         actions: _searching
             ? [SearchOptionsButton(settings: _searchSettings)]
             : [
-                IconButton(
+                AppBarIconAction(
                   tooltip: context.l10n.search,
-                  icon: const Icon(Icons.search),
+                  icon: Icons.search,
                   onPressed: () => setState(() => _searching = true),
                 ),
                 Builder(
-                  builder: (BuildContext anchorContext) => IconButton(
+                  builder: (BuildContext anchorContext) => AppBarIconAction(
                     tooltip: context.l10n.menu,
-                    icon: const Icon(Icons.more_vert),
+                    icon: Icons.more_vert,
                     onPressed: () => _showDriveMenu(anchorContext),
                   ),
                 ),
@@ -4669,9 +4669,9 @@ class _DrivePageState extends ConsumerState<DrivePage>
     final grid = _cacheSettings.gridView;
     final compact = MediaQuery.sizeOf(context).width < kLargeLayoutBreakpoint;
     return Padding(
-      // 小屏独立图标按钮、大屏切换视图按钮组，以及预览开关，都与 AppBar
-      // actions 一样贴同一右边缘，使最右侧 48dp 触控目标的中心上下对齐。
-      padding: EdgeInsets.zero,
+      // 与 AppBar actions 共用末尾 4dp 留白：M3eIconButton 的 40dp 容器在
+      // 48dp 槽位中已有 4dp 内缩，补上后视觉右缘同为 8dp，48dp 槽位也上下对齐。
+      padding: const EdgeInsetsDirectional.only(end: kAppBarActionsEndPadding),
       child: Row(
         children: [
           Expanded(

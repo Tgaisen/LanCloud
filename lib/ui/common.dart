@@ -51,6 +51,17 @@ const double kCompactMenuBreakpoint = 600;
 /// 网盘页路径栏高度（顶栏的 bottom 部分）。
 const double kDrivePathBarHeight = 48;
 
+/// AppBar 右侧操作的可见容器边长。
+///
+/// 图标按钮与文字按钮统一保持在 40dp，外层通过 48dp 点击目标扩展可点区域。
+const double kAppBarActionVisualSize = 40;
+
+/// AppBar 操作自身相对 48dp 槽位的内缩，以及操作区整体的末尾留白。
+///
+/// 两者相加得到 8dp 视觉右留白；相邻操作各占 4dp，视觉间距同样是 8dp。
+const double kAppBarActionInset = 4;
+const double kAppBarActionsEndPadding = kAppBarActionInset;
+
 /// 传输页上传 / 下载切换栏高度（顶栏的 bottom 部分）。
 const double kTransfersTabBarHeight = 58;
 
@@ -539,8 +550,81 @@ class AppBarBackButton extends StatelessWidget {
         style: IconButton.styleFrom(
           backgroundColor: scheme.secondaryContainer,
           foregroundColor: scheme.onSecondaryContainer,
+          visualDensity: VisualDensity.standard,
+          tapTargetSize: MaterialTapTargetSize.padded,
         ),
         icon: const Icon(Icons.arrow_back),
+      ),
+    );
+  }
+}
+
+/// AppBar 右侧的图标操作。
+///
+/// 桌面端默认 `MaterialTapTargetSize.shrinkWrap`，移动端默认 `padded`；如果直接
+/// 使用裸 [IconButton]，同一条 AppBar 在两端会出现不同的右留白和按钮间距。
+/// 这里显式固定为 40dp 可见容器 + 48dp 点击目标，让所有平台共用同一套布局。
+/// 配合 [AppBarTheme.actionsPadding] 的 4dp 末尾留白，视觉右缘距 AppBar 右边
+/// 8dp，相邻操作的可见容器之间也相距 8dp。
+class AppBarIconAction extends StatelessWidget {
+  const AppBarIconAction({
+    super.key,
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  /// 悬停提示，同时充当读屏名称。
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: tooltip,
+      icon: Icon(icon),
+      onPressed: onPressed,
+      style: IconButton.styleFrom(
+        minimumSize: const Size.square(kAppBarActionVisualSize),
+        padding: const EdgeInsets.all(8),
+        visualDensity: VisualDensity.standard,
+        tapTargetSize: MaterialTapTargetSize.padded,
+      ),
+    );
+  }
+}
+
+/// AppBar 右侧的文字操作。
+///
+/// 与 [AppBarIconAction] 共用 40dp 可视高度和 48dp 点击目标。文字按钮宽度大于
+/// 48dp，不会产生图标按钮那样的水平透明输入内缩，因此在外层补 4dp 水平留白；
+/// 再叠加 [AppBarTheme.actionsPadding] 的 4dp 末尾留白，右缘与图标操作同为
+/// 8dp。保留 TextButton 默认内边距，随系统字号缩放。
+class AppBarTextAction extends StatelessWidget {
+  const AppBarTextAction({
+    super.key,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.symmetric(
+        horizontal: kAppBarActionInset,
+      ),
+      child: TextButton(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(
+          minimumSize: const Size(64, kAppBarActionVisualSize),
+          visualDensity: VisualDensity.standard,
+          tapTargetSize: MaterialTapTargetSize.padded,
+        ),
+        child: Text(label),
       ),
     );
   }
@@ -1438,12 +1522,9 @@ class TopBarOverlay extends StatelessWidget {
 ///       appBar: AppBar(
 ///         backgroundColor: Colors.transparent,
 ///         scrolledUnderElevation: 0,
-///         leading: IconButton(
-///           icon: const Icon(Icons.arrow_back),
-///           onPressed: () => Navigator.of(context).pop(),
-///         ),
+///         leading: const AppBarBackButton(),
 ///         title: Text(l10n.fooTitle),
-///         actions: const [/* IconButton... */],
+///         actions: [/* AppBarIconAction / AppBarTextAction... */],
 ///       ),
 ///       // 内容：直接给 slivers，顶部不用自己留顶栏占位
 ///       slivers: [

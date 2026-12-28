@@ -442,10 +442,10 @@ class _RestorePageState extends ConsumerState<RestorePage> {
       leading: AppBarBackButton(onPressed: _busy ? () {} : _goBack),
       actions: [
         if (_busy && cancelToken != null)
-          IconButton(
+          AppBarIconAction(
             tooltip: l10n.cancel,
             onPressed: () => cancelToken.cancel('用户取消'),
-            icon: const Icon(Icons.close),
+            icon: Icons.close,
           ),
       ],
       bottom: _showProgress

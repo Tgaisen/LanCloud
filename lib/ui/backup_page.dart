@@ -65,13 +65,13 @@ class _BackupPageState extends State<BackupPage> {
             title: Text(l10n.backupAndRestore),
             actions: [
               if (busy && cancel != null)
-                IconButton(
+                AppBarIconAction(
                   tooltip: l10n.cancel,
                   onPressed: () {
                     _cancel.value = null;
                     cancel();
                   },
-                  icon: const Icon(Icons.close),
+                  icon: Icons.close,
                 ),
             ],
             bottom: busy ? kBackupProgressBar : null,
