@@ -7,6 +7,7 @@ import 'package:lancloud/core/theme_settings_state.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/l10n/app_localizations_zh.dart';
 import 'package:lancloud/l10n/delegates.dart';
+import 'package:lancloud/ui/common.dart' show kSnackBarMaxWidth;
 import 'package:lancloud/ui/m3e.dart';
 import 'package:lancloud/ui/theme_settings_tile.dart';
 import 'package:material_ui/material_ui.dart';
@@ -72,6 +73,33 @@ void main() {
       tester.widget<M3eConnectedButtonGroup<String>>(group).selected,
       'dark',
     );
+  });
+
+  testWidgets('主题模式按钮组限宽后靠选项右侧，窄屏仍铺满', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tester.view.physicalSize = const Size(1000, 600);
+    await _pump(
+      tester,
+      (_) => const ThemeSettingsTile(type: ThemeSettingsTileType.mode),
+    );
+
+    Rect groupRect() =>
+        tester.getRect(find.byType(M3eConnectedButtonGroup<String>));
+    final wideTile = tester.getRect(find.byType(ListTile));
+    final wideGroup = groupRect();
+    expect(wideGroup.width, kSnackBarMaxWidth);
+    expect(wideGroup.right, closeTo(wideTile.right - 24, 0.01));
+    expect(wideGroup.left, greaterThan(wideTile.left + 24));
+
+    tester.view.physicalSize = const Size(400, 600);
+    await tester.pumpAndSettle();
+    final narrowTile = tester.getRect(find.byType(ListTile));
+    final narrowGroup = groupRect();
+    // M3 ListTile：左右内边距 16 / 24，前导图标 24，图文间距 16。
+    expect(narrowGroup.width, closeTo(narrowTile.width - 80, 0.01));
+    expect(narrowGroup.width, lessThan(kSnackBarMaxWidth));
+    expect(narrowGroup.right, closeTo(narrowTile.right - 24, 0.01));
   });
 
   testWidgets('纯黑深色开关使用 Riverpod 状态，并局部刷新', (tester) async {

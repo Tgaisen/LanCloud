@@ -24,8 +24,32 @@ bool shouldSkipDriveBatchDownload({
   required TransferManager transfers,
 }) => transfers.downloadMarkOf(ref) != null;
 
-/// 「已加入下载」小标记：有匹配任务（已取消的不算）时显示一个 `download_done`
-/// 小图标，位置风格和网盘文件的密码锁图标一致。
+/// 下载状态文案：属性按钮的 tooltip 和列表小标记的读屏名称共用，避免图标
+/// 已经细分后仍把暂停、失败等状态统一读成「已加入下载」。
+String downloadStatusLabel(AppLocalizations l10n, TransferStatus? status) =>
+    switch (status) {
+      TransferStatus.queued => l10n.waitingToDownload,
+      TransferStatus.resolving => l10n.resolving,
+      TransferStatus.running => l10n.downloading,
+      TransferStatus.resuming => l10n.resumingDownload,
+      TransferStatus.paused => l10n.paused,
+      TransferStatus.saving => l10n.saving,
+      TransferStatus.done => l10n.downloaded,
+      TransferStatus.failed => l10n.downloadFailed,
+      _ => l10n.download,
+    };
+
+/// 列表小标记的图标：进行中与保存阶段统一用静态 `Downloading`，暂停、完成、
+/// 失败各自区分；保存也归入进行中，不单独增加第五种图标。
+IconData _downloadMarkIcon(TransferStatus status) => switch (status) {
+  TransferStatus.paused => Icons.pause_circle_outline,
+  TransferStatus.done => Icons.download_done,
+  TransferStatus.failed => Icons.file_download_off,
+  _ => Icons.downloading,
+};
+
+/// 「已加入下载」小标记：有匹配任务（已取消的不算）时按任务状态显示小图标，
+/// 位置风格和网盘文件的密码锁图标一致。
 ///
 /// 只监听 [TransferManager.marksRevision]（低频）：下载进度更新不会让长列表
 /// 重建；进度可视化在属性弹窗里做（见 [showDownloadTaskMenu] 的入口）。
@@ -69,11 +93,9 @@ class DownloadMarkIcon extends StatelessWidget {
         return Padding(
           padding: EdgeInsetsDirectional.only(start: gap, end: trailingGap),
           child: Icon(
-            task.status == TransferStatus.saving
-                ? Icons.save
-                : Icons.download_done,
+            _downloadMarkIcon(task.status),
             // 只在实际存在未取消的下载任务时读屏；图标本身不再单列名称。
-            semanticLabel: context.l10n.addedToDownloads,
+            semanticLabel: downloadStatusLabel(context.l10n, task.status),
             size: size,
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),

@@ -704,6 +704,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
+                contextMenuBuilder: m3eEditableTextContextMenuBuilder,
                 controller: titleController,
                 decoration: InputDecoration(
                   labelText: l10n.favoriteTitle,
@@ -712,6 +713,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
               ),
               const SizedBox(height: 12),
               TextField(
+                contextMenuBuilder: m3eEditableTextContextMenuBuilder,
                 controller: linkController,
                 onChanged: (_) {
                   if (linkError != null) {
@@ -726,6 +728,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
               ),
               const SizedBox(height: 12),
               TextField(
+                contextMenuBuilder: m3eEditableTextContextMenuBuilder,
                 controller: pwdController,
                 decoration: InputDecoration(labelText: l10n.passwordOptional),
               ),
@@ -1087,6 +1090,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
                       searching: _searching,
                       title: Text(l10n.myFavorites),
                       searchField: TextField(
+                        contextMenuBuilder: m3eEditableTextContextMenuBuilder,
                         controller: _search,
                         autofocus: true,
                         decoration: InputDecoration(
@@ -1099,26 +1103,26 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
                     actions: _searching
                         ? [SearchOptionsButton(settings: _searchSettings)]
                         : [
-                            IconButton(
+                            AppBarIconAction(
                               tooltip: l10n.search,
-                              icon: const Icon(Icons.search),
+                              icon: Icons.search,
                               onPressed: () =>
                                   setState(() => _searching = true),
                             ),
                             Builder(
                               builder: (BuildContext anchorContext) =>
-                                  IconButton(
+                                  AppBarIconAction(
                                     tooltip: l10n.sort,
-                                    icon: const Icon(Icons.sort),
+                                    icon: Icons.sort,
                                     onPressed: () =>
                                         _showSortMenu(anchorContext),
                                   ),
                             ),
                             Builder(
                               builder: (BuildContext anchorContext) =>
-                                  IconButton(
+                                  AppBarIconAction(
                                     tooltip: l10n.menu,
-                                    icon: const Icon(Icons.more_vert),
+                                    icon: Icons.more_vert,
                                     onPressed: () => _showMenu(
                                       anchorContext,
                                       checking: checking,
@@ -1164,14 +1168,14 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
                           ),
                           title: Text(l10n.selectedCount(selectedCount)),
                           actions: [
-                            IconButton(
+                            AppBarIconAction(
                               tooltip: l10n.selectAll,
-                              icon: const Icon(Icons.select_all),
+                              icon: Icons.select_all,
                               onPressed: _selectAll,
                             ),
-                            IconButton(
+                            AppBarIconAction(
                               tooltip: l10n.invertSelection,
-                              icon: const Icon(Icons.flip),
+                              icon: Icons.flip,
                               onPressed: _invertSelection,
                             ),
                           ],

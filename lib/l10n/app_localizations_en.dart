@@ -1407,6 +1407,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deleteRecord => 'Remove this record';
 
   @override
+  String get uploadToDrive => 'Upload to cloud drive';
+
+  @override
   String get delete => 'Delete';
 
   @override
@@ -3021,17 +3024,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restoreDone => 'Restored from backup';
 
   @override
-  String dropFilesCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count files',
-      one: '1 file',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String dropLinksCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -3041,14 +3033,6 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String dropUploadConfirm(String path) {
-    return 'Upload to the current folder: $path?';
-  }
-
-  @override
-  String get dropPickAnotherFolder => 'Change folder';
 
   @override
   String get dropAddFavorites => 'Add to favorites';
@@ -3074,12 +3058,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dropContinue => 'Continue';
 
   @override
-  String dropHoverUpload(String path) {
-    return 'Drop to upload to $path';
-  }
-
-  @override
-  String get dropHoverPickFolder => 'Drop to choose a target folder';
+  String get dropHoverPickFolder => 'Drop to upload files';
 
   @override
   String get dropHoverFavorite => 'Drop to add to favorites';
@@ -3092,7 +3071,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String dropUploaded(int count) {
-    return 'Uploaded $count file(s)';
+    return 'Added $count upload tasks';
   }
 
   @override
@@ -3452,7 +3431,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpAllowLanSubtitle =>
-      'Allow devices on the same LAN to connect with the access token; only private and link-local addresses are accepted';
+      'Allow private and link-local addresses on the local network';
 
   @override
   String get mcpWriteAccess => 'Drive write operations';

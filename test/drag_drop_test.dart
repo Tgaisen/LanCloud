@@ -1,31 +1,94 @@
 import 'dart:io';
 
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/core/account_state.dart';
+import 'package:lancloud/core/api/lanzou_client.dart';
 import 'package:lancloud/core/api/lanzou_client_registry.dart';
+import 'package:lancloud/core/api/models.dart';
 import 'package:lancloud/core/app_environment.dart';
+import 'package:lancloud/core/data/account_store.dart';
 import 'package:lancloud/core/data/app_db_provider.dart';
 import 'package:lancloud/core/drag_drop.dart';
 import 'package:lancloud/core/drive_state.dart';
 import 'package:lancloud/core/lanzou_link.dart';
+import 'package:lancloud/core/list_home_settings_state.dart';
 import 'package:lancloud/core/platform_capabilities.dart';
+import 'package:lancloud/core/transfer/transfer_manager.dart';
+import 'package:lancloud/core/transfer/transfer_manager_provider.dart';
+import 'package:lancloud/core/upload_policy.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/l10n/app_localizations_zh.dart';
+import 'package:lancloud/ui/common.dart' show kSnackBarMaxWidth;
 import 'package:lancloud/ui/desktop_drop_target.dart';
+import 'package:lancloud/ui/drive_page.dart';
 import 'package:lancloud/ui/drop_actions.dart';
 import 'package:lancloud/ui/share_page.dart';
 
 import 'package:lancloud/l10n/delegates.dart';
 
-Widget _host(AppEnvironment environment, Widget home) => ProviderScope(
+import 'support/transfer_test_support.dart';
+
+class _PickerUploadClient extends LanzouClient {
+  _PickerUploadClient() : super(uid: 'u1');
+
+  final List<String> requestedFolders = [];
+  int fetchCount = 0;
+
+  @override
+  Future<({List<LzFolder> folders, List<PathNode> path})> listFolders(
+    String folderId, {
+    CancelToken? cancelToken,
+  }) async {
+    requestedFolders.add(folderId);
+    return (
+      folders: const <LzFolder>[],
+      path: folderId == '-1'
+          ? const <PathNode>[]
+          : <PathNode>[PathNode(id: folderId, name: '目标目录')],
+    );
+  }
+
+  @override
+  Future<
+    ({
+      String? nickname,
+      String? username,
+      String level,
+      LanzouUploadPolicy uploadPolicy,
+    })
+  >
+  fetchAccountInfo({bool refresh = false, CancelToken? cancelToken}) async {
+    fetchCount += 1;
+    return (
+      nickname: null,
+      username: null,
+      level: '',
+      uploadPolicy: LanzouUploadPolicy.fallback,
+    );
+  }
+}
+
+Widget _host(
+  AppEnvironment environment,
+  Widget home, {
+  LanzouClientRegistry? clientRegistry,
+  TransferManager? manager,
+}) => ProviderScope(
   overrides: [
     accountStateProvider.overrideWithValue(environment.accountState),
-    lanzouClientRegistryProvider.overrideWithValue(environment.clientRegistry),
+    lanzouClientRegistryProvider.overrideWithValue(
+      clientRegistry ?? environment.clientRegistry,
+    ),
     appDbProvider.overrideWithValue(environment.db),
     driveStateProvider.overrideWithValue(environment.drive),
+    listHomeSettingsStateProvider.overrideWithValue(
+      environment.listHomeSettings,
+    ),
+    if (manager != null) transferManagerProvider.overrideWithValue(manager),
   ],
   child: MaterialApp(
     localizationsDelegates: appLocalizationsDelegates,
@@ -109,9 +172,7 @@ void main() {
     );
   });
 
-  test('拖拽目标：按「内容类型 + 当前视图」决定', () {
-    expect(dropFileTarget(onDrivePage: true), DropFileTarget.currentFolder);
-    expect(dropFileTarget(onDrivePage: false), DropFileTarget.folderPicker);
+  test('拖拽链接目标：按当前视图决定', () {
     expect(dropLinkTarget(onFavoritesPage: true), DropLinkTarget.favorites);
     expect(dropLinkTarget(onFavoritesPage: false), DropLinkTarget.linkDialog);
   });
@@ -190,7 +251,6 @@ void main() {
                     const DropPayload(
                       texts: ['https://wwa.lanzoua.com/iabc123'],
                     ),
-                    onDrivePage: false,
                     onFavoritesPage: false,
                   );
                 },
@@ -232,7 +292,6 @@ void main() {
                             'https://wwa.lanzoua.com/iabc456',
                       ],
                     ),
-                    onDrivePage: false,
                     onFavoritesPage: true,
                   );
                 },
@@ -268,7 +327,6 @@ void main() {
                 onPressed: () => handleExternalDrop(
                   context,
                   const DropPayload(texts: ['普通文本']),
-                  onDrivePage: false,
                   onFavoritesPage: false,
                 ),
                 child: const Text('drop'),
@@ -304,7 +362,6 @@ void main() {
                     texts: ['https://wwa.lanzoua.com/iabc123'],
                     files: [DropFile(uri: 'content://a/1', name: 'a.zip')],
                   ),
-                  onDrivePage: false,
                   onFavoritesPage: true,
                 ),
                 child: const Text('drop'),
@@ -349,7 +406,6 @@ void main() {
                             'https://wwa.lanzoua.com/iabc456',
                       ],
                     ),
-                    onDrivePage: false,
                     onFavoritesPage: false,
                   );
                 },
@@ -371,5 +427,102 @@ void main() {
     await tester.tap(find.text(l10n.cancel));
     await tester.pumpAndSettle();
     expect(outcome?.canceled, isTrue);
+  });
+
+  testWidgets('拖入文件时总是先弹出选择目标文件夹，再加入上传任务', (tester) async {
+    final environment = AppEnvironment();
+    addTearDown(environment.dispose);
+    environment.accountState.store.accounts.add(
+      Account(uid: 'u1', cookie: 'phpdisk_info=x'),
+    );
+    environment.accountState.store.activeUid = 'u1';
+    environment.settingsState.store.autoStartUploads = false;
+    final client = _PickerUploadClient();
+    final registry = LanzouClientRegistry(factory: (_) => client);
+    final manager = buildTransferManagerForEnvironment(
+      environment,
+      store: const EmptyTransferStore(),
+    );
+    addTearDown(manager.dispose);
+
+    final dir = Directory.systemTemp.createTempSync('lancloud-drop-upload-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File('${dir.path}${Platform.pathSeparator}note.txt')
+      ..writeAsStringSync('hello');
+    DropOutcome? outcome;
+
+    await tester.pumpWidget(
+      _host(
+        environment,
+        Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () async {
+                  outcome = await handleExternalDrop(
+                    context,
+                    DropPayload(
+                      files: [
+                        DropFile(
+                          uri: 'content://share/note.txt',
+                          name: 'note.txt',
+                          path: file.path,
+                        ),
+                      ],
+                    ),
+                    onFavoritesPage: false,
+                  );
+                },
+                child: const Text('drop'),
+              ),
+            ),
+          ),
+        ),
+        clientRegistry: registry,
+        manager: manager,
+      ),
+    );
+
+    await tester.tap(find.text('drop'));
+    await tester.pumpAndSettle();
+    expect(find.byType(FolderPickerDialog), findsOneWidget);
+    expect(find.text('选择目标文件夹'), findsOneWidget);
+    expect(find.text('note.txt'), findsOneWidget);
+
+    await tester.tap(find.text('上传到此'));
+    await tester.pumpAndSettle();
+
+    expect(client.requestedFolders, ['-1']);
+    expect(client.fetchCount, 1);
+    expect(outcome?.uploaded, 1);
+    expect(manager.tasks, hasLength(1));
+    expect(manager.tasks.single.name, 'note.txt');
+    expect(manager.tasks.single.folderId, '-1');
+    expect(manager.tasks.single.localFilePath, file.path);
+  });
+
+  testWidgets('文件拖拽提示使用兜底文案，并与 SnackBar 保持相同最大宽度', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1000, 700);
+    addTearDown(tester.view.reset);
+    final environment = AppEnvironment();
+    addTearDown(environment.dispose);
+    final hover = DragDropChannel.instance.hover;
+    hover.value = const DropHover(files: 1);
+    addTearDown(() => hover.value = null);
+
+    await tester.pumpWidget(
+      _host(environment, const Scaffold(body: DropHoverBanner())),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('松开后上传文件'), findsOneWidget);
+    final material = find.descendant(
+      of: find.byType(DropHoverBanner),
+      matching: find.byType(Material),
+    );
+    expect(tester.getSize(material).width, kSnackBarMaxWidth);
+    expect(tester.getCenter(material).dx, 500);
   });
 }

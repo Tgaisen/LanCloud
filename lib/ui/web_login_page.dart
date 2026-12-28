@@ -150,9 +150,9 @@ class _WebLoginPageState extends ConsumerState<WebLoginPage> {
         title: Text(l10n.webLogin),
         leading: const AppBarBackButton(),
         actions: [
-          TextButton(
+          AppBarTextAction(
+            label: _checking ? l10n.checking : l10n.finishLogin,
             onPressed: _checking ? null : _tryCapture,
-            child: Text(_checking ? l10n.checking : l10n.finishLogin),
           ),
         ],
       ),

@@ -62,6 +62,7 @@ Future<String?> showUserAgentEditor(
       dialogContext,
       title: Text(l10n.userAgent),
       content: TextFormField(
+        contextMenuBuilder: m3eEditableTextContextMenuBuilder,
         initialValue: current,
         maxLines: 2,
         autofocus: true,

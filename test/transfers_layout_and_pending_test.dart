@@ -18,6 +18,26 @@ import 'package:lancloud/l10n/delegates.dart';
 import 'support/transfer_page_test_support.dart';
 
 void main() {
+  testWidgets('上传 / 下载切换组窄屏铺满、宽屏限宽后居中', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    for (final (:width, :expectedWidth) in [
+      (width: 400.0, expectedWidth: 368.0),
+      (width: 1000.0, expectedWidth: kSnackBarMaxWidth),
+    ]) {
+      tester.view.physicalSize = Size(width, 800);
+      final (app, _) = await host(tester);
+      final rect = tester.getRect(find.byType(M3eConnectedButtonGroup<int>));
+      expect(rect.width, closeTo(expectedWidth, 0.01));
+      expect(rect.center.dx, closeTo(width / 2, 0.01));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      app.dispose();
+    }
+  });
+
   testWidgets('批量删除：幸存条目复用元素，不重播出现动画', (tester) async {
     final app = AppEnvironment();
     final manager = buildTransferManagerForEnvironment(app);
@@ -359,7 +379,7 @@ void main() {
     app.dispose();
   });
 
-  testWidgets('上传多选栏为上传/改名/目录/删除/重试，下载多选栏为分享/删除/重试', (tester) async {
+  testWidgets('上传多选栏为上传/改名/目录/删除/重试，下载多选栏为分享/上传至网盘/删除/重试', (tester) async {
     final (app, _) = await hostWithTasks(tester, [
       task('u1', 'waiting.txt', status: TransferStatus.pending),
       task(
@@ -395,7 +415,7 @@ void main() {
           .widgetList<BatchAction>(find.byType(BatchAction))
           .map((action) => action.label)
           .toList(),
-      ['分享', '删除', '重试'],
+      ['分享', '上传至网盘', '删除', '重试'],
     );
     await tester.tap(find.byTooltip('退出多选'));
     await tester.pumpAndSettle();
@@ -425,7 +445,7 @@ void main() {
             .widgetList<BatchAction>(find.byType(BatchAction))
             .map((action) => action.label)
             .toList(),
-        ['删除', '重试'],
+        ['上传至网盘', '删除', '重试'],
       );
       expect(find.byTooltip('分享'), findsNothing);
 

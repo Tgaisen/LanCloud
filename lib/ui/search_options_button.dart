@@ -18,9 +18,9 @@ class SearchOptionsButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Builder(
-      builder: (anchorContext) => IconButton(
+      builder: (anchorContext) => AppBarIconAction(
         tooltip: context.l10n.searchOptions,
-        icon: const Icon(app_icons.Icons.tune),
+        icon: app_icons.Icons.tune,
         onPressed: () => showSearchOptionsMenu(
           context,
           anchorContext: anchorContext,

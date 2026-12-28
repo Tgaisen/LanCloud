@@ -135,17 +135,21 @@ Widget _profileShellHost(
   AppEnvironment environment,
   TransferManager transfers, {
   ThemeData? theme,
-}) => ProfileTestProviders.value(
-  value: environment,
-  transferManager: transfers,
-  child: MaterialApp(
-    theme: theme,
-    localizationsDelegates: appLocalizationsDelegates,
-    supportedLocales: AppLocalizations.supportedLocales,
-    locale: const Locale('zh'),
-    home: const _ProfileShellHarness(),
-  ),
-);
+}) {
+  // 该轻量外壳只显示「我的」，同步激活视图编号以匹配真实 RootShell。
+  environment.navigation.activeTab.value = 4;
+  return ProfileTestProviders.value(
+    value: environment,
+    transferManager: transfers,
+    child: MaterialApp(
+      theme: theme,
+      localizationsDelegates: appLocalizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      locale: const Locale('zh'),
+      home: const _ProfileShellHarness(),
+    ),
+  );
+}
 
 Widget _favoritesHost(
   AppEnvironment environment,
@@ -1159,6 +1163,83 @@ void main() {
     // 大宽屏顶层类别没有返回按钮；它的返回语义由外壳统一处理。
     expect(find.byTooltip('返回'), findsNothing);
     expect(environment.navigation.profileDetailActive, isTrue);
+  });
+
+  testWidgets('「我的」在别视图时缩窄不弹出详情，切回后再恢复当前层级', (tester) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final environment = AppEnvironment();
+    addTearDown(environment.dispose);
+    environment.runtimeState.ready.value = true;
+    environment.accountState.store.accounts.add(
+      Account(uid: '100002', cookie: 'c', nickname: '示例'),
+    );
+    environment.accountState.store.activeUid = '100002';
+    final transfers = buildTransferManagerForEnvironment(
+      environment,
+      store: const EmptyTransferStore(),
+    );
+    addTearDown(transfers.dispose);
+
+    await tester.pumpWidget(
+      _rootShellHost(
+        environment,
+        transfers,
+        theme: ThemeData(
+          platform: TargetPlatform.windows,
+          pageTransitionsTheme: kLanCloudPageTransitionsTheme,
+        ),
+      ),
+    );
+    await _pumpProfileMotion(tester);
+
+    Finder railItem(String label) => find.descendant(
+      of: find.byType(NavigationRail),
+      matching: find.text(label),
+    );
+
+    await tester.tap(railItem('我的'));
+    await _pumpProfileMotion(tester);
+    await tester.tap(find.text('传输与连接'));
+    await _pumpProfileMotion(tester);
+    final advancedTile = find.widgetWithText(ListTile, '高级覆盖项');
+    await tester.ensureVisible(advancedTile);
+    await _pumpProfileMotion(tester);
+    await tester.tap(advancedTile);
+    await _pumpProfileMotion(tester);
+    expect(find.text('网盘接口域名'), findsOneWidget);
+
+    // 切到首页后再缩窄：不能把离屏「我的」的详情路由推到根导航器上。
+    await tester.tap(railItem('首页'));
+    await _pumpProfileMotion(tester);
+    expect(environment.navigation.activeTab.value, 0);
+    tester.view.physicalSize = const Size(400, 800);
+    await _pumpProfileMotion(tester);
+    expect(environment.navigation.activeTab.value, 0);
+    expect(find.text('网盘接口域名'), findsNothing);
+    expect(
+      tester.state<NavigatorState>(find.byType(Navigator).first).canPop(),
+      isFalse,
+    );
+
+    // 真正切回「我的」时，再瞬时恢复并显示之前停留的二级页。
+    await tester.tap(find.text('我的').hitTestable());
+    await _pumpProfileMotion(tester);
+    expect(environment.navigation.activeTab.value, 4);
+    expect(find.text('网盘接口域名'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(AppBar), matching: find.text('高级覆盖项')),
+      findsOneWidget,
+    );
+    expect(
+      tester.state<NavigatorState>(find.byType(Navigator).first).canPop(),
+      isTrue,
+    );
+
+    // 推进假时钟清理首页初始化的数据库锁计时器。
+    await tester.pump(const Duration(seconds: 11));
+    await _pumpProfileMotion(tester);
   });
 
   testWidgets('大宽屏顶层类别无返回按钮，返回键回启动页，缩成中宽屏恢复层级返回', (tester) async {

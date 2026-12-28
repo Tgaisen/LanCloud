@@ -22,7 +22,7 @@ double descOpacity(WidgetTester tester) => tester
     .widget<Opacity>(
       find
           .ancestor(
-            of: find.byType(SelectionArea),
+            of: find.byKey(const ValueKey('property-description-card')),
             matching: find.byType(Opacity),
           )
           .first,
@@ -41,8 +41,22 @@ void main() {
       ),
     );
 
-    // 简介用 SelectionArea + Text：能选中复制，又不会自带上下滚动
-    expect(find.byType(SelectionArea), findsOneWidget);
+    // 名称与简介都用 SelectionArea + Text：能选中复制，又不会自带上下滚动
+    expect(find.byType(SelectionArea), findsNWidgets(2));
+    expect(
+      find.ancestor(
+        of: find.text('测试文件夹'),
+        matching: find.byType(SelectionArea),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.ancestor(
+        of: find.text('这是简介，应该可以被选中复制'),
+        matching: find.byType(SelectionArea),
+      ),
+      findsOneWidget,
+    );
     expect(find.byType(SelectableText), findsNothing);
     // 没有副标题时，标题与 42dp 图标块垂直居中。
     expect(

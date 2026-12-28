@@ -25,9 +25,10 @@ void main() {
       });
       final payload = List<int>.generate(128, (index) => index);
       final downloader = BurstProgressDownloader(payload);
+      final store = FakeTransferStore();
       final manager = TransferManager.withDependencies(
         TransferDependencies(
-          store: FakeTransferStore(),
+          store: store,
           accounts: FakeTransferAccountPort(),
           download: FakeTransferDownloadPort(tempDir.path),
           settings: StoreTransferSettingsPort(
@@ -55,10 +56,17 @@ void main() {
 
       expect(task.received, 1);
       expect(notifications, beforeBurst + 1);
+      final progressSaves = store.saved
+          .where((row) => row['status'] == 'running' && row['received'] == 1)
+          .toList();
+      expect(progressSaves, hasLength(1));
+      expect(progressSaves.single['total'], payload.length);
 
       downloader.finish.complete();
       await waitForTransferCondition(() => task.status == TransferStatus.done);
       expect(task.received, payload.length);
+      expect(store.saved.last['status'], 'done');
+      expect(store.saved.last['received'], payload.length);
     });
 
     test('should 在直链失效后重新解析并继续原临时文件', () async {

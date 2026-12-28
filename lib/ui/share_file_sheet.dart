@@ -439,17 +439,7 @@ class _ShareFileInfoSheetState extends ConsumerState<ShareFileInfoSheet> {
                   final resolving = _resolvingDownload;
                   final tooltip = resolving
                       ? l10n.resolving
-                      : switch (mark?.status) {
-                          TransferStatus.queued => l10n.waitingToDownload,
-                          TransferStatus.resolving => l10n.resolving,
-                          TransferStatus.running => l10n.downloading,
-                          TransferStatus.resuming => l10n.resumingDownload,
-                          TransferStatus.paused => l10n.paused,
-                          TransferStatus.saving => l10n.saving,
-                          TransferStatus.done => l10n.downloaded,
-                          TransferStatus.failed => l10n.downloadFailed,
-                          _ => l10n.download,
-                        };
+                      : downloadStatusLabel(l10n, mark?.status);
                   M3eCircularProgressIndicator ring({
                     required Color color,
                     double? value,
@@ -473,8 +463,9 @@ class _ShareFileInfoSheetState extends ConsumerState<ShareFileInfoSheet> {
                             ? null
                             : ring(color: scheme.onSecondaryContainer),
                         checkedIconWidget: switch (mark?.status) {
-                          TransferStatus.queued => ring(
-                            color: scheme.onSecondary,
+                          // 排队中：静态 Downloading 图标，不显示不确定态圆环
+                          TransferStatus.queued => const Icon(
+                            Icons.downloading,
                           ),
                           TransferStatus.resolving => ring(
                             color: scheme.onSecondary,

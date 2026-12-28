@@ -365,6 +365,7 @@ class _ShareLinkDialogState extends ConsumerState<ShareLinkDialog> {
         mainAxisSize: MainAxisSize.min,
         children: [
           TextField(
+            contextMenuBuilder: m3eEditableTextContextMenuBuilder,
             controller: _linkController,
             // 手动打开时直接聚焦链接框；带链接进来会立即解析，不弹键盘。
             autofocus: widget.initialLink == null,
@@ -384,13 +385,14 @@ class _ShareLinkDialogState extends ConsumerState<ShareLinkDialog> {
           ),
           const SizedBox(height: 12),
           TextField(
+            contextMenuBuilder: m3eEditableTextContextMenuBuilder,
             controller: _pwdController,
             decoration: errorState(
               context,
               InputDecoration(
                 border: const OutlineInputBorder(),
                 labelText: l10n.passwordOptional,
-                prefixIcon: const Icon(Icons.password),
+                prefixIcon: const Icon(Icons.lock),
               ),
               _pwdError,
             ),

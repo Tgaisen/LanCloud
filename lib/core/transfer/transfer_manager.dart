@@ -104,6 +104,9 @@ class TransferTask {
   String? error;
   String? savedPath;
   String? partialPath;
+
+  /// 正在导出到最终目录；从 `saving` 恢复后也保持为 true，用于识别只需重做
+  /// 本地导出的任务。跨进程由数据库里的 `saving` 状态重新建立。
   bool exporting = false;
   bool autoRefreshTried = false;
 
@@ -168,6 +171,9 @@ class TransferManager extends ChangeNotifier {
   final List<TransferTask> tasks = [];
   final List<void Function(TransferTask)> _taskListeners = [];
   final Map<String, Future<void>> _activeStarts = {};
+
+  /// `resume` / `retry` 已确认中转文件完整、等待调度直接进入导出阶段的任务。
+  final Set<String> _localExportReady = <String>{};
   final Set<String> _notificationsNeedResync = {};
   int _seq = 0;
   bool _resettingForDataReset = false;
@@ -190,6 +196,12 @@ class TransferManager extends ChangeNotifier {
     }
     task.received = received;
     if (total > 0) task.total = total;
+    // 下载断点本身由临时文件 / 分片清单保存；这里把界面同频的进度一并落库，
+    // 进程退出后恢复为暂停时才能直接显示退出前的进度。上传进度不可续传，
+    // 保持只在状态变化时写入。
+    if (task.kind == TransferKind.download) {
+      unawaited(_persist(task));
+    }
     notifyListeners();
     _syncTaskNotification(task);
   }
@@ -230,6 +242,8 @@ class TransferManager extends ChangeNotifier {
           (s) => s.name == originalStatus,
           orElse: () => TransferStatus.failed,
         );
+        final recoveringSaving =
+            kind == TransferKind.download && status == TransferStatus.saving;
         if (status == TransferStatus.canceled) {
           _notifications.cancelTransferTask('${row['id']}');
           await _dependencies.store.deleteTransfer('${row['id']}');
@@ -241,8 +255,15 @@ class TransferManager extends ChangeNotifier {
             status == TransferStatus.resolving ||
             status == TransferStatus.resuming ||
             status == TransferStatus.saving) {
-          status = TransferStatus.failed;
-          error = NotificationService.i18n?.taskInterrupted ?? '应用已退出，任务中断';
+          // 下载在进程退出后统一进入暂停：未完成时续传，保存阶段则已把完整
+          // 文件放进应用专属中转目录，恢复后直接重试导出而不重新走网络。
+          if (kind == TransferKind.download) {
+            status = TransferStatus.paused;
+            error = '';
+          } else {
+            status = TransferStatus.failed;
+            error = NotificationService.i18n?.taskInterrupted ?? '应用已退出，任务中断';
+          }
         }
         final task = TransferTask(
           id: '${row['id']}',
@@ -260,14 +281,22 @@ class TransferManager extends ChangeNotifier {
           refId: '${row['ref'] ?? ''}'.isEmpty ? null : '${row['ref']}',
         );
         task.total = (row['total'] as int?) ?? 0;
-        task.received = (row['received'] as int?) ?? 0;
+        // 保存阶段的中转文件已经是完整下载结果；复制进度只用于中断诊断，
+        // 恢复到界面时按满进度展示，避免把尚未发布误认为下载未完成。数据库
+        // 里的 saving 行保持原样，实际继续导出时再切回正常的复制进度。
+        task.received = recoveringSaving
+            ? task.total
+            : (row['received'] as int?) ?? 0;
         task.status = status;
+        task.exporting = recoveringSaving;
         task.error = error.isEmpty ? null : error;
         final savedPath = '${row['saved_path'] ?? ''}';
         task.savedPath = savedPath.isEmpty ? null : savedPath;
         tasks.add(task);
         if (task.status.name != originalStatus) {
-          await _persist(task);
+          // 保存阶段保留数据库里的 `saving`：界面按暂停展示，但再次被杀后仍能
+          // 恢复为“只需本地导出”；用户点继续时新的状态才会覆盖它。
+          if (!recoveringSaving) await _persist(task);
           _notifications.cancelTransferTask(task.id);
         }
         if (task.kind == TransferKind.upload &&
@@ -504,7 +533,8 @@ class TransferManager extends ChangeNotifier {
     }
   }
 
-  /// 继续暂停的下载；断点位置由下载器读取 `.part` 文件长度确定。
+  /// 继续暂停的下载；未完成时由下载器读取断点继续，中转文件已完整时直接
+  /// 进入保存阶段，不再解析直链或请求网络。
   Future<String?> resume(String id) async {
     final task = _find(id);
     if (task == null ||
@@ -518,16 +548,23 @@ class TransferManager extends ChangeNotifier {
     _persist(task);
     notifyListeners();
     _syncTaskNotification(task);
-    final message = await _ensureDownloadUrl(task);
-    if (task.removed) return null;
-    if (message != null) {
-      task.status = TransferStatus.paused;
-      task.error = message;
-      _bumpMarks();
-      _persist(task);
-      notifyListeners();
-      _syncTaskNotification(task);
-      return message;
+    final localExport =
+        task.exporting && await _hasCompleteStagedDownload(task);
+    if (task.removed || task.status != TransferStatus.resuming) return null;
+    _localExportReady.remove(task.id);
+    if (localExport) _localExportReady.add(task.id);
+    if (!localExport) {
+      final message = await _ensureDownloadUrl(task);
+      if (task.removed) return null;
+      if (message != null) {
+        task.status = TransferStatus.paused;
+        task.error = message;
+        _bumpMarks();
+        _persist(task);
+        notifyListeners();
+        _syncTaskNotification(task);
+        return message;
+      }
     }
     if (task.status != TransferStatus.resuming) return null;
     task.autoRefreshTried = false;
@@ -557,7 +594,7 @@ class TransferManager extends ChangeNotifier {
   /// 重试失败任务。
   ///
   /// 下载任务在应用重启后只剩分享链接（[TransferTask.referer]）与密码，
-  /// 这里先重新解析出直链再入队；解析要走网络，所以是异步的。
+  /// 通常先重新解析出直链再入队；中转文件已经完整时跳过解析，直接重试导出。
   /// 返回需要提示给用户的错误信息；成功入队（或无需处理）返回 null。
   Future<String?> retry(String id) async {
     final task = _find(id);
@@ -570,9 +607,16 @@ class TransferManager extends ChangeNotifier {
       }
     }
     if (task.kind == TransferKind.download) {
-      final message = await _ensureDownloadUrl(task);
-      if (message != null) return message;
+      final localExport =
+          task.exporting && await _hasCompleteStagedDownload(task);
       if (task.removed || task.status != expectedStatus) return null;
+      _localExportReady.remove(task.id);
+      if (localExport) _localExportReady.add(task.id);
+      if (!localExport) {
+        final message = await _ensureDownloadUrl(task);
+        if (message != null) return message;
+        if (task.removed || task.status != expectedStatus) return null;
+      }
     }
     task.status = TransferStatus.queued;
     task.error = null;
@@ -906,6 +950,7 @@ class TransferManager extends ChangeNotifier {
   void removeTask(String id) {
     final task = _find(id);
     if (task == null) return;
+    _localExportReady.remove(id);
     task.removed = true;
     final active =
         task.status == TransferStatus.running ||
@@ -935,6 +980,7 @@ class TransferManager extends ChangeNotifier {
     for (final id in ids) {
       final task = _find(id);
       if (task == null) continue;
+      _localExportReady.remove(id);
       task.removed = true;
       final active =
           task.status == TransferStatus.running ||
@@ -1022,6 +1068,7 @@ class TransferManager extends ChangeNotifier {
     _resettingForDataReset = true;
     final running = _activeStarts.values.toList(growable: false);
     final cancelledTasks = List<TransferTask>.of(tasks);
+    _localExportReady.clear();
     for (final task in cancelledTasks) {
       task.removed = true;
       if (!task.cancelToken.isCancelled) {
@@ -1181,9 +1228,12 @@ class TransferManager extends ChangeNotifier {
     if (_resettingForDataReset) return;
     if (task.cancelToken.isCancelled) task.cancelToken = CancelToken();
     task.restartProgressWindow();
+    final localExport = _localExportReady.remove(task.id);
     final needsResolution =
-        task.kind == TransferKind.download && task.url.isEmpty;
-    task.status = needsResolution
+        task.kind == TransferKind.download && task.url.isEmpty && !localExport;
+    task.status = localExport
+        ? TransferStatus.saving
+        : needsResolution
         ? TransferStatus.resolving
         : TransferStatus.running;
     task.error = null;
@@ -1419,6 +1469,31 @@ class TransferManager extends ChangeNotifier {
     await AppCache.deleteTemporaryFile(task.localFilePath);
   }
 
+  /// 当前下载目标是否已经拿到完整的中转文件：是则剩下的只有本地导出。
+  Future<bool> _hasCompleteStagedDownload(TransferTask task) async {
+    if (task.kind != TransferKind.download || task.total <= 0) return false;
+    try {
+      final target = await _dependencies.download.targetMode();
+      final treeUri = target == DownloadTargetMode.safDirectory
+          ? _dependencies.download.safTreeUri
+          : null;
+      final staged =
+          treeUri != null || target == DownloadTargetMode.sharedDownloads;
+      if (!staged) return false;
+      final path = await _dependencies.download.partialFilePath(
+        task.id,
+        task.name,
+        staged: true,
+      );
+      return await DioTransferDownloader.isCompleteLocalFile(
+        path,
+        expectedTotal: task.total,
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _runDownload(TransferTask task) async {
     task.exporting = false;
     final previouslyKnownTotal = task.total;
@@ -1444,20 +1519,33 @@ class TransferManager extends ChangeNotifier {
     task.partialPath = path;
     var completed = false;
     try {
-      final dio = task.via?.dio ?? Dio();
-      final result = await _downloader.download(
-        dio: dio,
-        url: task.url,
-        partialPath: path,
-        expectedTotal: task.total,
-        cancelToken: task.cancelToken,
-        headers: <String, String>{
-          'User-Agent': kUserAgent,
-          if (task.referer.isNotEmpty) 'Referer': task.referer,
-        },
-        receiveTimeout: const Duration(hours: 2),
-        onProgress: (received, total) => _reportProgress(task, received, total),
-      );
+      final localComplete =
+          staged &&
+          await DioTransferDownloader.isCompleteLocalFile(
+            path,
+            expectedTotal: task.total,
+          );
+      final TransferDownloadResult result;
+      if (localComplete) {
+        // 中转文件已完整：上次退出发生在保存阶段或刚下载完尚未发布，只重做本地导出。
+        result = TransferDownloadResult(total: task.total, resumed: true);
+      } else {
+        final dio = task.via?.dio ?? Dio();
+        result = await _downloader.download(
+          dio: dio,
+          url: task.url,
+          partialPath: path,
+          expectedTotal: task.total,
+          cancelToken: task.cancelToken,
+          headers: <String, String>{
+            'User-Agent': kUserAgent,
+            if (task.referer.isNotEmpty) 'Referer': task.referer,
+          },
+          receiveTimeout: const Duration(hours: 2),
+          onProgress: (received, total) =>
+              _reportProgress(task, received, total),
+        );
+      }
       // 被风控拦截时会保存成校验页，这里识别并清理
       final file = File(path);
       if (await file.exists()) {

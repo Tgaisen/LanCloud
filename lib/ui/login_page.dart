@@ -209,6 +209,7 @@ class _CookieLoginDialogState extends ConsumerState<_CookieLoginDialog> {
                 ),
                 const SizedBox(height: 16),
                 TextField(
+                  contextMenuBuilder: m3eEditableTextContextMenuBuilder,
                   controller: _controller,
                   maxLines: 6,
                   minLines: 3,

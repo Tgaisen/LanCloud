@@ -519,6 +519,7 @@
   "deleteConfirmMessage": "Move {count} selected items to the recycle bin?",
   "deleteConfirmSingle": "Move \"{name}\" to the recycle bin?",
   "deleteRecord": "Remove this record",
+  "uploadToDrive": "Upload to cloud drive",
   "delete": "Delete",
   "folderInfo": "Edit info",
   "folderInfoSubtitle": "Change name and description",
@@ -1266,14 +1267,6 @@
   "restoreKeepFavorites": "Keep current favorites",
   "restoreKeepFavoritesHint": "Checked: keep existing favorites and append new ones (deduplicated). Unchecked: replace them with the backup.",
   "restoreDone": "Restored from backup",
-  "dropFilesCount": "{count, plural, =1{1 file} other{{count} files}}",
-  "@dropFilesCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "dropLinksCount": "{count, plural, =1{1 link} other{{count} links}}",
   "@dropLinksCount": {
     "placeholders": {
@@ -1282,15 +1275,6 @@
       }
     }
   },
-  "dropUploadConfirm": "Upload to the current folder: {path}?",
-  "@dropUploadConfirm": {
-    "placeholders": {
-      "path": {
-        "type": "String"
-      }
-    }
-  },
-  "dropPickAnotherFolder": "Change folder",
   "dropAddFavorites": "Add to favorites",
   "dropAddFavoritesHint": "Resolved shares are added to favorites directly",
   "dropOpenLinks": "Open",
@@ -1298,19 +1282,11 @@
   "dropBatchFavorite": "Favorite all",
   "dropMixedTitle": "This drop contains multiple content types and must be handled separately",
   "dropContinue": "Continue",
-  "dropHoverUpload": "Drop to upload to {path}",
-  "@dropHoverUpload": {
-    "placeholders": {
-      "path": {
-        "type": "String"
-      }
-    }
-  },
-  "dropHoverPickFolder": "Drop to choose a target folder",
+  "dropHoverPickFolder": "Drop to upload files",
   "dropHoverFavorite": "Drop to add to favorites",
   "dropHoverOpenLink": "Drop to open the link",
   "dropHoverMixed": "Drop to handle the types separately",
-  "dropUploaded": "Uploaded {count} file(s)",
+  "dropUploaded": "Added {count} upload tasks",
   "@dropUploaded": {
     "placeholders": {
       "count": {
@@ -1545,7 +1521,7 @@
   "mcpPortInvalid": "Enter a port from 1024 to 65535",
   "mcpAccessSection": "Access permissions",
   "mcpAllowLan": "Allow LAN access",
-  "mcpAllowLanSubtitle": "Allow devices on the same LAN to connect with the access token; only private and link-local addresses are accepted",
+  "mcpAllowLanSubtitle": "Allow private and link-local addresses on the local network",
   "mcpWriteAccess": "Drive write operations",
   "mcpWriteAccessSupportingText": "Allows creating drive write requests, including creating or renaming folders, renaming or moving files, and updating descriptions or extraction codes",
   "mcpAllowedWriteOperations": "Allowed write operations",

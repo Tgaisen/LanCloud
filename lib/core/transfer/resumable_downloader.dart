@@ -103,6 +103,33 @@ class DioTransferDownloader implements TransferDownloader {
     }
   }
 
+  /// 判断本地文件是否已经完整，可用于退出后直接进入保存 / 导出阶段。
+  ///
+  /// 分片下载会预先把 `.part` 扩展到完整长度，因此存在检查点时不能只看文件
+  /// 长度，还必须确认清单已提交完全部字节；单流下载没有检查点时按长度判断。
+  static Future<bool> isCompleteLocalFile(
+    String partialPath, {
+    required int expectedTotal,
+  }) async {
+    try {
+      final file = File(partialPath);
+      if (!await file.exists()) return false;
+      final length = await file.length();
+      final metadata = File(metadataPathFor(partialPath));
+      final pendingMetadata = File('${metadata.path}.tmp');
+      if (await metadata.exists() || await pendingMetadata.exists()) {
+        final manifest = await _readManifest(metadata);
+        return manifest != null &&
+            manifest.total == expectedTotal &&
+            length == manifest.total &&
+            manifest.isComplete;
+      }
+      return expectedTotal > 0 && length == expectedTotal;
+    } catch (_) {
+      return false;
+    }
+  }
+
   @override
   Future<TransferDownloadResult> download({
     required Dio dio,

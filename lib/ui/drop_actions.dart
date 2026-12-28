@@ -1,8 +1,6 @@
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../core/account_state.dart';
 import '../core/api/lanzou_client.dart';
 import '../core/api/lanzou_client_registry.dart';
 import '../core/data/app_db_provider.dart';
@@ -10,22 +8,11 @@ import '../core/drag_drop.dart';
 import '../core/drive_state.dart';
 import '../core/favorites/favorite_monitor.dart';
 import '../core/lanzou_link.dart';
-import '../core/transfer/transfer_manager.dart';
-import '../core/transfer/transfer_manager_provider.dart';
 import '../l10n/l10n.dart';
 import 'app_icons.dart';
 import 'common.dart';
-import 'drive_page.dart';
+import 'file_upload_flow.dart';
 import 'share_page.dart';
-
-/// 拖入文件的处理目标。
-enum DropFileTarget {
-  /// 网盘页：确认条 → 上传到当前所在目录
-  currentFolder,
-
-  /// 其它页面：走「选择目标文件夹」弹窗
-  folderPicker,
-}
 
 /// 拖入链接的处理目标。
 enum DropLinkTarget {
@@ -35,9 +22,6 @@ enum DropLinkTarget {
   /// 其它页面：打开「打开链接」弹窗
   linkDialog,
 }
-
-DropFileTarget dropFileTarget({required bool onDrivePage}) =>
-    onDrivePage ? DropFileTarget.currentFolder : DropFileTarget.folderPicker;
 
 DropLinkTarget dropLinkTarget({required bool onFavoritesPage}) =>
     onFavoritesPage ? DropLinkTarget.favorites : DropLinkTarget.linkDialog;
@@ -86,7 +70,6 @@ class DropOutcome {
 Future<DropOutcome?> handleExternalDrop(
   BuildContext context,
   DropPayload payload, {
-  required bool onDrivePage,
   required bool onFavoritesPage,
 }) async {
   final l10n = context.l10n;
@@ -112,11 +95,9 @@ Future<DropOutcome?> handleExternalDrop(
   var canceled = false;
   if (files.isNotEmpty) {
     if (!context.mounted) return null;
-    final fileOutcome = await _handleDroppedFiles(
-      context,
-      files,
-      target: dropFileTarget(onDrivePage: onDrivePage),
-    );
+    final fileOutcome = await _handleDroppedFiles(context, [
+      for (final file in files) UploadFileSource.fromDrop(file),
+    ]);
     if (fileOutcome == null) {
       // 文件这步被取消：混合拖拽里链接仍然要继续处理（两步分开走）
       canceled = true;
@@ -170,32 +151,22 @@ class DropHoverBanner extends ConsumerWidget {
   const DropHoverBanner({super.key});
 
   String _hintText(
-    ValueListenable<DriveLocation> location,
     AppLocalizations l10n,
     DropHover hover, {
-    required bool driveVisible,
     required bool favoritesVisible,
   }) {
     if (hover.isMixed) return l10n.dropHoverMixed;
-    if (hover.hasFiles) {
-      return driveVisible
-          ? l10n.dropHoverUpload(drivePathLabel(l10n, location.value))
-          : l10n.dropHoverPickFolder;
-    }
+    if (hover.hasFiles) return l10n.dropHoverPickFolder;
     return favoritesVisible ? l10n.dropHoverFavorite : l10n.dropHoverOpenLink;
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final drive = ref.watch(driveStateProvider);
-    final visibility = (drive: drive.driveVisible, fav: drive.favoritesVisible);
+    final favoritesVisible = ref.watch(driveStateProvider).favoritesVisible;
     final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
     return ListenableBuilder(
-      listenable: Listenable.merge([
-        DragDropChannel.instance.hover,
-        drive.location,
-      ]),
+      listenable: DragDropChannel.instance.hover,
       builder: (context, _) {
         final hover = DragDropChannel.instance.hover.value;
         final visible = hover != null && !hover.isEmpty;
@@ -215,39 +186,44 @@ class DropHoverBanner extends ConsumerWidget {
                   curve: Curves.easeOut,
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                    child: Material(
-                      elevation: 3,
-                      borderRadius: BorderRadius.circular(16),
-                      color: scheme.inverseSurface,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.trackpad_input,
-                              size: 20,
-                              color: scheme.onInverseSurface,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                hover == null
-                                    ? ''
-                                    : _hintText(
-                                        drive.location,
-                                        l10n,
-                                        hover,
-                                        driveVisible: visibility.drive,
-                                        favoritesVisible: visibility.fav,
-                                      ),
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(color: scheme.onInverseSurface),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: kSnackBarMaxWidth,
+                      ),
+                      child: Material(
+                        elevation: 3,
+                        borderRadius: BorderRadius.circular(16),
+                        color: scheme.inverseSurface,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.trackpad_input,
+                                size: 20,
+                                color: scheme.onInverseSurface,
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  hover == null
+                                      ? ''
+                                      : _hintText(
+                                          l10n,
+                                          hover,
+                                          favoritesVisible: favoritesVisible,
+                                        ),
+                                  style: Theme.of(context).textTheme.bodyMedium
+                                      ?.copyWith(
+                                        color: scheme.onInverseSurface,
+                                      ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -267,134 +243,14 @@ class DropHoverBanner extends ConsumerWidget {
 /// 返回 null 表示用户取消（未登录 / 取消选目录）。
 Future<DropOutcome?> _handleDroppedFiles(
   BuildContext context,
-  List<DropFile> files, {
-  required DropFileTarget target,
-}) async {
-  final container = ProviderScope.containerOf(context, listen: false);
-  final accounts = container.read(accountStateProvider).store;
-  final registry = container.read(lanzouClientRegistryProvider);
-  final l10n = context.l10n;
-  final uid = accounts.activeUid;
-  final client = uid == null
-      ? null
-      : registry.clientFor(uid, cookie: accounts.byUid(uid)?.cookie);
-  if (client == null || uid == null) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(l10n.notLoggedIn)));
-    return null;
-  }
-
-  String? folderId;
-  var folderName = '';
-  String? rename;
-  if (target == DropFileTarget.currentFolder) {
-    final location = container.read(driveStateProvider).location.value;
-    final choice = await _confirmUploadToCurrentFolder(
-      context,
-      files,
-      pathLabel: drivePathLabel(l10n, location),
-    );
-    if (choice == null || choice == _UploadChoice.cancel) return null;
-    if (choice == _UploadChoice.currentFolder) {
-      folderId = location.id;
-      final pathParts = location.path
-          .split('/')
-          .where((part) => part.isNotEmpty)
-          .toList(growable: false);
-      folderName = pathParts.isEmpty ? '' : pathParts.last;
-    }
-  }
-  if (folderId == null) {
-    if (!context.mounted) return null;
-    final picked = await showFolderPicker(
-      context,
-      client: client,
-      confirmLabel: l10n.uploadHere,
-      initialName: files.length == 1 ? files.first.name : null,
-    );
-    if (picked == null) return null;
-    folderId = picked.folderId;
-    folderName = picked.folderId == '-1' ? '' : picked.name;
-    rename = picked.fileName;
-  }
-
-  if (!context.mounted) return null;
-  await client.fetchAccountInfo();
-  if (!context.mounted) return null;
-  final transfers = container.read(transferManagerProvider);
-  var uploaded = 0;
-  var skippedUploads = 0;
-  var failed = 0;
-  for (final file in files) {
-    if (!context.mounted) break;
-    // 原生在 drop 那一刻已经复制到缓存；为空说明当时没读到，再试一次
-    var path = file.path;
-    if (path.isEmpty) {
-      path = await DragDropChannel.instance.copyToCache(file) ?? '';
-    }
-    if (path.isEmpty) {
-      // 读取失败（URI 权限过期 / 源应用异常）：计入汇总，不静默丢
-      failed += 1;
-      continue;
-    }
-    final name = files.length == 1 && rename != null && rename.isNotEmpty
-        ? rename
-        : (file.name.isEmpty ? 'file' : file.name);
-    final result = transfers.addUpload(
-      name: name,
-      folderId: folderId,
-      folderName: folderName,
-      path: path,
-    );
-    if (result.accepted) {
-      uploaded += 1;
-    } else {
-      skippedUploads += 1;
-    }
-  }
+  List<UploadFileSource> files,
+) async {
+  final result = await uploadFilesToDrive(context, files);
+  if (result.canceled) return null;
   return DropOutcome(
-    uploaded: uploaded,
-    skippedUploads: skippedUploads,
-    failed: failed,
-  );
-}
-
-enum _UploadChoice { currentFolder, pickFolder, cancel }
-
-Future<_UploadChoice?> _confirmUploadToCurrentFolder(
-  BuildContext context,
-  List<DropFile> files, {
-  required String pathLabel,
-}) {
-  final l10n = context.l10n;
-  return showDialog<_UploadChoice>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: Text(l10n.dropFilesCount(files.length)),
-      // 一行显示：只问目标目录，文件名清单不再展开（标题里已有数量）
-      content: Text(
-        l10n.dropUploadConfirm(pathLabel),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      actions: [
-        TextButton(
-          onPressed: () =>
-              Navigator.of(dialogContext).pop(_UploadChoice.cancel),
-          child: Text(l10n.cancel),
-        ),
-        TextButton(
-          onPressed: () =>
-              Navigator.of(dialogContext).pop(_UploadChoice.pickFolder),
-          child: Text(l10n.dropPickAnotherFolder),
-        ),
-        FilledButton(
-          onPressed: () =>
-              Navigator.of(dialogContext).pop(_UploadChoice.currentFolder),
-          child: Text(l10n.confirm),
-        ),
-      ],
-    ),
+    uploaded: result.uploaded,
+    skippedUploads: result.skippedUploads,
+    failed: result.failed,
   );
 }
 

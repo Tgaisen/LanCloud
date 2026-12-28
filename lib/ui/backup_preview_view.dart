@@ -6,6 +6,7 @@ import '../core/backup/backup_service.dart';
 import '../l10n/l10n.dart';
 import 'app_icons.dart';
 import 'common.dart';
+import 'm3e.dart';
 
 /// 备份副本摘要：时间、内容、账号与登录态提示。
 ///
@@ -203,6 +204,7 @@ class _PreviewTextRow extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             SelectionArea(
+              contextMenuBuilder: m3eSelectableRegionContextMenuBuilder,
               child: Text(value, style: theme.textTheme.bodyMedium),
             ),
             if (detail != null) ...[

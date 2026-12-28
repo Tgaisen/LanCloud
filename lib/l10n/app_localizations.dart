@@ -2561,6 +2561,12 @@ abstract class AppLocalizations {
   /// **'删除此条记录'**
   String get deleteRecord;
 
+  /// No description provided for @uploadToDrive.
+  ///
+  /// In zh, this message translates to:
+  /// **'上传至网盘'**
+  String get uploadToDrive;
+
   /// No description provided for @delete.
   ///
   /// In zh, this message translates to:
@@ -5441,29 +5447,11 @@ abstract class AppLocalizations {
   /// **'已从备份恢复'**
   String get restoreDone;
 
-  /// No description provided for @dropFilesCount.
-  ///
-  /// In zh, this message translates to:
-  /// **'收到 {count} 个文件'**
-  String dropFilesCount(int count);
-
   /// No description provided for @dropLinksCount.
   ///
   /// In zh, this message translates to:
   /// **'收到 {count} 个链接'**
   String dropLinksCount(int count);
-
-  /// No description provided for @dropUploadConfirm.
-  ///
-  /// In zh, this message translates to:
-  /// **'是否上传到当前目录（{path}）？'**
-  String dropUploadConfirm(String path);
-
-  /// No description provided for @dropPickAnotherFolder.
-  ///
-  /// In zh, this message translates to:
-  /// **'更换目录'**
-  String get dropPickAnotherFolder;
 
   /// No description provided for @dropAddFavorites.
   ///
@@ -5507,16 +5495,10 @@ abstract class AppLocalizations {
   /// **'继续'**
   String get dropContinue;
 
-  /// No description provided for @dropHoverUpload.
-  ///
-  /// In zh, this message translates to:
-  /// **'松开后上传所选文件到该目录'**
-  String dropHoverUpload(String path);
-
   /// No description provided for @dropHoverPickFolder.
   ///
   /// In zh, this message translates to:
-  /// **'松开后上传所选文件'**
+  /// **'松开后上传文件'**
   String get dropHoverPickFolder;
 
   /// No description provided for @dropHoverFavorite.
@@ -5540,7 +5522,7 @@ abstract class AppLocalizations {
   /// No description provided for @dropUploaded.
   ///
   /// In zh, this message translates to:
-  /// **'已上传 {count} 个文件'**
+  /// **'已加入 {count} 个上传任务'**
   String dropUploaded(int count);
 
   /// No description provided for @dropSkippedUploads.
@@ -6164,7 +6146,7 @@ abstract class AppLocalizations {
   /// No description provided for @mcpAllowLanSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'允许同一局域网内的设备通过访问令牌连接；仅接受私有和链路本地地址'**
+  /// **'允许局域网中的私有和链路本地地址'**
   String get mcpAllowLanSubtitle;
 
   /// No description provided for @mcpWriteAccess.
