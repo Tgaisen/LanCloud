@@ -227,7 +227,7 @@ class SecondaryPageStateProbeState extends State<SecondaryPageStateProbe> {
 }
 
 void main() {
-  testWidgets('连续滚动不会重置顶栏渐变，作用域与回调都逐帧过渡', (tester) async {
+  testWidgets('连续滚动不会重置顶栏渐变，200ms 缓动在滚动期间可见', (tester) async {
     final scroll = ScrollController();
     addTearDown(scroll.dispose);
     var tint = 0.0;
@@ -270,7 +270,18 @@ void main() {
       isTrue,
       reason: '普通页面读取的 ScrollTint.of 也应随动画过渡',
     );
-    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      leaving.where((v) => v.$1 > 0 && v.$1 < 1).length,
+      greaterThanOrEqualTo(2),
+      reason: '渐变应跨多帧缓出，不能在最初几帧内接近完成',
+    );
+    expect(
+      tint,
+      inExclusiveRange(0, 1),
+      reason: '持续滚动 80ms 时仍应处于过渡中，50ms 动画会已到终点',
+    );
+    expect(scopeTint, inExclusiveRange(0, 1));
+    await tester.pump(const Duration(milliseconds: 240));
     expect(tint, 1.0);
     expect(scopeTint, 1.0);
 
@@ -286,7 +297,13 @@ void main() {
       reason: '回到顶部同样应平滑渐变，不能瞬间切换',
     );
     expect(returning.any((v) => v.$2 > 0 && v.$2 < 1), isTrue);
-    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      returning.where((v) => v.$1 > 0 && v.$1 < 1).length,
+      greaterThanOrEqualTo(2),
+    );
+    expect(tint, inExclusiveRange(0, 1));
+    expect(scopeTint, inExclusiveRange(0, 1));
+    await tester.pump(const Duration(milliseconds: 240));
     expect(tint, 0.0);
     expect(scopeTint, 0.0);
   });

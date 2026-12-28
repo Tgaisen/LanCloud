@@ -1,7 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
-/// 顶栏滚动变色的公共实现：离开顶部即触发，50ms 过渡。
+/// 顶栏滚动变色的公共实现：离开顶部即触发，200ms 缓出过渡。
 /// 用法：页面外层包 [ScrollTint]，页面 AppBar 里读 [ScrollTint.of] 作为渐变进度。
+
+const Duration _kTintDuration = Duration(milliseconds: 200);
+const Curve _kTintCurve = Curves.easeOutCubic;
+
 class ScrollTint extends StatefulWidget {
   const ScrollTint({
     super.key,
@@ -24,7 +28,7 @@ class ScrollTint extends StatefulWidget {
   /// 完全收起所需的滚动距离，与底栏高度一致可实现 1:1 跟随。
   final double hideDistance;
 
-  /// 顶栏底色渐变进度（0 在顶部 / 1 离开顶部），随 50ms 动画逐帧回报；
+  /// 顶栏底色渐变进度（0 在顶部 / 1 离开顶部），随 200ms 动画逐帧回报；
   /// 宿主自行合成背景时使用。
   final ValueChanged<double>? onTintChanged;
 
@@ -42,7 +46,7 @@ class _ScrollTintState extends State<ScrollTint>
   bool _tintTarget = false;
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 50),
+    duration: _kTintDuration,
   );
 
   @override
@@ -65,17 +69,13 @@ class _ScrollTintState extends State<ScrollTint>
     widget.onTintChanged?.call(_controller.value);
   }
 
-  /// 只在目标状态真正变化时改变方向。连续滚动会逐帧派发通知；若每次
-  /// 都调用 forward/reverse，会把刚开始的 50ms 动画反复重置，导致拖动
-  /// 期间不变色、松手停止滚动后才开始过渡。
+  /// 只在目标状态真正变化时改变方向。连续滚动会逐帧派发通知；若每次都
+  /// 重启动画，会拖到松手停止滚动后才过渡。这里用 animateTo 从当前值
+  /// 平滑改向：既不会重置刚起步的动画，也不会在滚动中折返时突然跳色。
   void _setTintTarget(bool tinted) {
     if (_tintTarget == tinted) return;
     _tintTarget = tinted;
-    if (tinted) {
-      _controller.forward();
-    } else {
-      _controller.reverse();
-    }
+    _controller.animateTo(tinted ? 1 : 0, curve: _kTintCurve);
   }
 
   bool _onNotification(ScrollNotification notification) {
