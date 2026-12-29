@@ -32,6 +32,7 @@
   "lanzouDownloadUrlFailed": "Failed to get the download link: {detail}",
   "lanzouDirectLinkMissing": "Direct download link not found",
   "lanzouFolderShareUnavailable": "The folder does not exist or sharing has ended",
+  "lanzouFolderPasswordProtected": "This folder is password protected. Enter the password to continue viewing",
   "lanzouSharePageParseFailed": "Failed to parse the share page",
   "lanzouShareFileListFailed": "Failed to load the shared file list",
   "resolveFailed": "Failed to resolve: {error}",

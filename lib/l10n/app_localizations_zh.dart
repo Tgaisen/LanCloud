@@ -112,6 +112,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lanzouFolderShareUnavailable => '文件夹不存在或已取消分享';
 
   @override
+  String get lanzouFolderPasswordProtected => '文件夹受密码保护，请输入密码继续查看';
+
+  @override
   String get lanzouSharePageParseFailed => '分享页结构解析失败';
 
   @override

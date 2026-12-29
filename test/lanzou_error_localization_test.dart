@@ -26,6 +26,15 @@ void main() {
       en.lanzouError(const WrongPasswordException()),
       'Incorrect password',
     );
+    const protectedFolder = LanzouException(
+      'fallback',
+      code: LanzouErrorCode.folderPasswordProtected,
+    );
+    expect(zh.lanzouError(protectedFolder), '文件夹受密码保护，请输入密码继续查看');
+    expect(
+      en.lanzouError(protectedFolder),
+      'This folder is password protected. Enter the password to continue viewing',
+    );
     expect(
       en.lanzouError(
         const LanzouException(

@@ -14,6 +14,7 @@ class _ScriptedAdapter implements HttpClientAdapter {
   final List<String> bodies;
   final List<Map<String, dynamic>> requests = [];
   final List<Uri> uris = [];
+  final List<RequestOptions> requestOptions = [];
 
   @override
   Future<ResponseBody> fetch(
@@ -22,6 +23,7 @@ class _ScriptedAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     uris.add(options.uri);
+    requestOptions.add(options);
     requests.add(Map<String, dynamic>.from(options.data as Map));
     final body = bodies[(requests.length - 1).clamp(0, bodies.length - 1)];
     return ResponseBody.fromString(
@@ -115,6 +117,65 @@ void main() {
 
     expect(result.files.length, 50);
     expect(result.hasMore, isTrue);
+  });
+
+  test('目录请求提交页面完整字段并使用跨站移动请求头', () async {
+    final client = LanzouClient(uid: '0');
+    final adapter = _ScriptedAdapter(['{"zt":1,"text":[]}']);
+    client.dio.httpClientAdapter = adapter;
+    final paging = ShareFolderPaging(
+      base: 'https://share.example.com',
+      referer: 'https://share.example.com/b00pwd',
+      fid: '123',
+      lx: '2',
+      t: '1700000000',
+      k: 'abcdefghijklmnop',
+      uid: '1001',
+      puid: 'opaque-share-token',
+      pwd: 'pass1234',
+      endpoint: 'https://api.example.com/ajaxfolder.php?file=123',
+      formFields: const {
+        'ls': '1',
+        'vip': '1',
+        'pg': '999',
+        't': 'stale-token',
+        'pwd': '',
+      },
+    );
+
+    await client.fetchShareFolderFiles(paging, 2);
+
+    final body = adapter.requests.single;
+    expect(body['ls'], '1');
+    expect(body['vip'], '1');
+    expect(body['pwd'], 'pass1234');
+    expect(body['pg'], 2);
+    expect(body['t'], '1700000000');
+    final options = adapter.requestOptions.single;
+    expect(options.headers['Origin'], 'https://share.example.com');
+    expect(options.headers['Sec-Fetch-Site'], 'cross-site');
+    expect(options.headers['X-Requested-With'], 'XMLHttpRequest');
+    expect(options.headers['User-Agent'], contains('Mobile'));
+  });
+
+  test('文件夹受密码保护的服务端原文映射为专用文件夹提示', () async {
+    final client = LanzouClient(uid: '0');
+    client.dio.httpClientAdapter = _ScriptedAdapter([
+      '{"zt":6,"info":"文件受密码保护，请输入密码继续下载。"}',
+    ]);
+
+    await expectLater(
+      client.fetchShareFolderFiles(_paging(), 1),
+      throwsA(
+        isA<LanzouException>()
+            .having(
+              (error) => error.code,
+              'code',
+              LanzouErrorCode.folderPasswordProtected,
+            )
+            .having((error) => error.message, 'message', '文件夹受密码保护，请输入密码继续查看'),
+      ),
+    );
   });
 
   test('个性域名目录接口提示超时后改用官方回退地址', () async {

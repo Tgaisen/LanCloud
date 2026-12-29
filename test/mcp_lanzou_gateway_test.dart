@@ -301,6 +301,13 @@ void main() {
       ),
       (
         error: const LanzouException(
+          '文件夹受密码保护，请输入密码继续查看',
+          code: LanzouErrorCode.folderPasswordProtected,
+        ),
+        expectedCode: 'share_password_required',
+      ),
+      (
+        error: const LanzouException(
           '文件不存在',
           code: LanzouErrorCode.fileShareUnavailable,
         ),

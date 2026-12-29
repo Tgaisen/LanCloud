@@ -1,5 +1,19 @@
 /// 从蓝奏 `off1` 提示页提取服务端原文，例如风控或内容限制原因。
 String? lanzouShareRestrictionMessage(String html) {
+  final lower = html.toLowerCase();
+  // 正常目录/密码表单也会复用 off1 图形和提示节点；这类页面不是整页内容限制，
+  // 不能让隐藏的密码提示提前截断目录解析。
+  if (looksLikeLanzouMobileShareFile(html) ||
+      lower.contains('filemoreajax') ||
+      lower.contains('ajaxfolder.php') ||
+      lower.contains('id="infos"') ||
+      lower.contains("id='infos'") ||
+      lower.contains('id="pwdload"') ||
+      lower.contains("id='pwdload'") ||
+      lower.contains('id="passwddiv"') ||
+      lower.contains("id='passwddiv'")) {
+    return null;
+  }
   final match = RegExp(
     r'''class=["']off1["'][^>]*>\s*</div>\s*</div>\s*([^<]{2,160})<''',
     dotAll: true,

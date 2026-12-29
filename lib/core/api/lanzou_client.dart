@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 
 import '../upload_policy.dart';
 import 'acw_sc_v2.dart';
+import 'lanzou_folder_form.dart';
 import 'lanzou_mobile_share.dart';
 import 'models.dart';
 import 'public_share_url.dart';
@@ -22,6 +23,7 @@ const _kShareProbeMobileUserAgent =
 enum LanzouErrorCode {
   passwordRequired,
   wrongPassword,
+  folderPasswordProtected,
   invalidResponse,
   createFolderFailed,
   deleteFailed,
@@ -66,8 +68,19 @@ class LanzouException implements Exception {
 }
 
 class NeedPasswordException extends LanzouException {
-  const NeedPasswordException()
-    : super('该分享需要提取码', code: LanzouErrorCode.passwordRequired);
+  const NeedPasswordException({
+    String message = '该分享需要提取码',
+    LanzouErrorCode code = LanzouErrorCode.passwordRequired,
+  }) : super(message, code: code);
+}
+
+/// 文件夹需要提取码：仍按“需要密码”流程处理，但展示文件夹专用文案。
+class FolderPasswordException extends NeedPasswordException {
+  const FolderPasswordException()
+    : super(
+        message: '文件夹受密码保护，请输入密码继续查看',
+        code: LanzouErrorCode.folderPasswordProtected,
+      );
 }
 
 /// 提取码错误：分享需要密码，但填的密码不对。
@@ -2557,6 +2570,8 @@ class LanzouClient {
     final base = uri.origin;
     final pageUrl = uri.toString();
     final html = document.html;
+    final effectivePwd = _shareFolderPassword(pwd, shareUrl, uri);
+    final formFields = lanzouFolderFormFields(html);
     final restriction = lanzouShareRestrictionMessage(html);
     if (restriction != null) throw LanzouException(restriction);
     if (html.contains('文件不存') ||
@@ -2573,17 +2588,25 @@ class LanzouClient {
         lowerHtml.contains("id='pwdload'") ||
         lowerHtml.contains('down_p') ||
         html.contains('请输入密码');
-    if (needPwd && pwd.isEmpty) throw const NeedPasswordException();
-    final lx = _match(html, [r"'lx'\s*:\s*'?(\d)'?,"]);
-    final t = _match(html, [r"var [0-9a-z_]{6} = '(\d{10})';"]);
-    final k = _match(html, [r"var [0-9a-z_]{6} = '([0-9a-z]{15,})';"]);
-    final fid = _match(html, [
-      r"'fid'\s*:\s*'?(\d+)'?,",
-      r'filemoreajax\.php\?file=(\d+)',
-      r'ajaxfolder\.php\?file=(\d+)',
-    ]);
-    final uid = _match(html, [r"'uid'\s*:\s*'(\d+)'"]);
-    final puid = _match(html, [r"'puid'\s*:\s*'([^']+)'"]);
+    if (needPwd && effectivePwd.isEmpty) {
+      throw const FolderPasswordException();
+    }
+    final lx = formFields['lx'] ?? _match(html, [r"'lx'\s*:\s*'?(\d)'?,"]);
+    final t =
+        formFields['t'] ?? _match(html, [r"var [0-9a-z_]{6} = '(\d{10})';"]);
+    final k =
+        formFields['k'] ??
+        _match(html, [r"var [0-9a-z_]{6} = '([0-9a-z]{15,})';"]);
+    final fid =
+        formFields['fid'] ??
+        _match(html, [
+          r"'fid'\s*:\s*'?(\d+)'?,",
+          r'filemoreajax\.php\?file=(\d+)',
+          r'ajaxfolder\.php\?file=(\d+)',
+        ]);
+    final uid = formFields['uid'] ?? _match(html, [r"'uid'\s*:\s*'(\d+)'"]);
+    final puid =
+        formFields['puid'] ?? _match(html, [r"'puid'\s*:\s*'([^']+)'"]);
     if (lx == null || t == null || k == null || fid == null) {
       throw const LanzouException(
         '分享页结构解析失败',
@@ -2625,10 +2648,11 @@ class LanzouClient {
       k: k,
       uid: uid,
       puid: puid,
-      pwd: pwd,
+      pwd: effectivePwd,
       endpoint: endpoint,
       fallbackEndpoints: fallbackEndpoints,
       enforcePublicNetwork: enforcePublicNetwork,
+      formFields: formFields,
     );
     // 只取第一页：文件夹里文件很多时不再等全部加载完才进浏览页，
     // 后续分页由浏览页按「自动加载全部目录内容」设置与滚动位置继续拉取。
@@ -2699,6 +2723,16 @@ class LanzouClient {
         .toString();
   }
 
+  String _shareFolderPassword(String pwd, String shareUrl, Uri pageUri) {
+    final supplied = pwd.trim();
+    if (supplied.isNotEmpty) return supplied;
+    for (final uri in [pageUri, Uri.tryParse(_normalizeUrl(shareUrl))]) {
+      final value = uri?.queryParameters['pwd']?.trim() ?? '';
+      if (value.isNotEmpty) return value;
+    }
+    return '';
+  }
+
   /// 拉取分享文件夹的某一页文件（与网盘页一致：滑到底再加载下一页）。
   /// 返回该页文件与是否可能还有下一页；zt=2 表示已到底。
   ///
@@ -2742,9 +2776,14 @@ class LanzouClient {
             endpoint,
             enforcePublicNetwork: paging.enforcePublicNetwork,
           );
+          final pageOrigin = Uri.tryParse(paging.referer)?.origin ?? '';
+          final crossSite =
+              pageOrigin.isNotEmpty &&
+              target.origin.toLowerCase() != pageOrigin.toLowerCase();
           final resp = await dio.post<String>(
             target.toString(),
             data: <String, dynamic>{
+              ...paging.formFields,
               'lx': paging.lx,
               'fid': paging.fid,
               'uid': ?paging.uid,
@@ -2754,9 +2793,20 @@ class LanzouClient {
               't': paging.t,
               'k': paging.k,
               'up': 1,
-              if (paging.pwd.isNotEmpty) 'pwd': paging.pwd,
+              'pwd': paging.pwd,
             },
-            options: _options(referer: paging.referer),
+            options: _options(
+              referer: paging.referer,
+              userAgent: _kShareProbeMobileUserAgent,
+              extraHeaders: <String, String>{
+                'Accept': 'application/json, text/javascript, */*; q=0.01',
+                'X-Requested-With': 'XMLHttpRequest',
+                'sec-ch-ua-mobile': '?1',
+                'sec-ch-ua-platform': '"Android"',
+                if (pageOrigin.isNotEmpty) 'Origin': pageOrigin,
+                'Sec-Fetch-Site': crossSite ? 'cross-site' : 'same-origin',
+              },
+            ),
             cancelToken: cancelToken,
           );
           map = _asMap(resp.data);
@@ -2793,6 +2843,10 @@ class LanzouClient {
       }
       if (usedEndpoint != null) paging.endpoint = usedEndpoint;
       final zt = '${map['zt']}';
+      final info = '${map['info'] ?? ''}';
+      if (zt != '1' && info.contains('受密码保护')) {
+        throw const FolderPasswordException();
+      }
       if (zt == '1') {
         final files = <ShareFileItem>[];
         final text = map['text'];
@@ -2836,7 +2890,6 @@ class LanzouClient {
             ? const NeedPasswordException()
             : const WrongPasswordException();
       }
-      final info = '${map['info'] ?? ''}';
       // 「请刷新，重试N」是服务端的重试指令，不是真错误
       final hint = RegExp(r'重试\s*(\d+)').firstMatch(info);
       // 其它带信息的响应（文件不存在 / 提取码错误等）直接报错，不做无谓重试

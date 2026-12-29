@@ -246,6 +246,7 @@ McpDriveException _publicShareException(Object error) {
     final code = switch (error.code) {
       LanzouErrorCode.fileShareUnavailable ||
       LanzouErrorCode.folderShareUnavailable => 'share_unavailable',
+      LanzouErrorCode.folderPasswordProtected => 'share_password_required',
       LanzouErrorCode.sharePageParseFailed ||
       LanzouErrorCode.resolveShareFailed => 'share_parse_failed',
       _ => 'upstream_failed',

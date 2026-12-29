@@ -68,6 +68,7 @@ extension LanzouErrorL10n on AppLocalizations {
       LanzouErrorCode.downloadUrlFailed => lanzouDownloadUrlFailed(detail),
       LanzouErrorCode.directLinkMissing => lanzouDirectLinkMissing,
       LanzouErrorCode.folderShareUnavailable => lanzouFolderShareUnavailable,
+      LanzouErrorCode.folderPasswordProtected => lanzouFolderPasswordProtected,
       LanzouErrorCode.sharePageParseFailed => lanzouSharePageParseFailed,
       LanzouErrorCode.shareFileListFailed => lanzouShareFileListFailed,
       null => error.message,

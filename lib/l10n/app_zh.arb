@@ -53,6 +53,7 @@
   },
   "lanzouDirectLinkMissing": "未获取到直链",
   "lanzouFolderShareUnavailable": "文件夹不存在或已取消分享",
+  "lanzouFolderPasswordProtected": "文件夹受密码保护，请输入密码继续查看",
   "lanzouSharePageParseFailed": "分享页结构解析失败",
   "lanzouShareFileListFailed": "获取分享文件列表失败",
   "resolveFailed": "解析失败：{error}",

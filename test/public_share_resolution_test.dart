@@ -121,6 +121,20 @@ void main() {
     expect(client.lastPaging, isNull);
   });
 
+  test('目录链接查询参数里的 pwd 会作为未单独传入时的提取码', () async {
+    final uri = Uri.parse('https://share.example.com/b00pwd?pwd=from-query');
+    final html = '${_folderHtml(modernEndpoint: true)}<div id="pwdload"></div>';
+    final client = _ProbeClient(
+      desktop: SharePageDocument(uri: uri, html: html),
+      mobile: SharePageDocument(uri: uri, html: html),
+    );
+
+    final result = await client.resolvePublicShareLink(uri.toString());
+
+    expect(result, isA<ResolvedLanzouFolderShare>());
+    expect(client.lastPaging!.pwd, 'from-query');
+  });
+
   test('自定义域名文件夹用最终页面主机和新版绝对目录接口解析文件列表', () async {
     final finalUri = Uri.parse('https://pan.lanzoum.com/b00alias');
     final client = _ProbeClient(

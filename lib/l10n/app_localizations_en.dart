@@ -125,6 +125,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The folder does not exist or sharing has ended';
 
   @override
+  String get lanzouFolderPasswordProtected =>
+      'This folder is password protected. Enter the password to continue viewing';
+
+  @override
   String get lanzouSharePageParseFailed => 'Failed to parse the share page';
 
   @override

@@ -287,6 +287,12 @@ abstract class AppLocalizations {
   /// **'文件夹不存在或已取消分享'**
   String get lanzouFolderShareUnavailable;
 
+  /// No description provided for @lanzouFolderPasswordProtected.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件夹受密码保护，请输入密码继续查看'**
+  String get lanzouFolderPasswordProtected;
+
   /// No description provided for @lanzouSharePageParseFailed.
   ///
   /// In zh, this message translates to:
