@@ -33,6 +33,43 @@ void main() {
     }
   });
 
+  testWidgets('未显式指定边框的输入框使用描边，顶栏无边框搜索框保持原样', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildLanCloudTheme(
+          brightness: Brightness.light,
+          seed: const Color(0xFF2E6BE6),
+          oledDark: false,
+        ),
+        home: const Scaffold(
+          body: Column(
+            children: [
+              TextField(decoration: InputDecoration(labelText: '默认输入框')),
+              TextField(
+                decoration: InputDecoration(
+                  hintText: '无边框搜索框',
+                  border: InputBorder.none,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final decorators = tester.widgetList<InputDecorator>(
+      find.byType(InputDecorator),
+    );
+    final outlined = decorators.singleWhere(
+      (decorator) => decorator.decoration.labelText == '默认输入框',
+    );
+    final borderless = decorators.singleWhere(
+      (decorator) => decorator.decoration.hintText == '无边框搜索框',
+    );
+    expect(outlined.decoration.border, isA<OutlineInputBorder>());
+    expect(borderless.decoration.border, same(InputBorder.none));
+  });
+
   testWidgets('大屏导航轨图标沿用 Material Symbols 可变轴，避免比其它图标偏细', (tester) async {
     for (final brightness in [Brightness.light, Brightness.dark]) {
       final theme = buildLanCloudTheme(

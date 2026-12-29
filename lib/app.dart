@@ -263,6 +263,11 @@ ThemeData buildLanCloudTheme({
         borderRadius: BorderRadius.all(Radius.circular(12)),
       ),
     ),
+    // 未显式指定边框的文本输入框统一使用描边样式，避免回落到默认下划线；
+    // 顶栏搜索框仍通过 InputBorder.none 保持无边框。
+    inputDecorationTheme: const InputDecorationThemeData(
+      border: OutlineInputBorder(),
+    ),
     // MD3 扁平化：控件统一去阴影
     cardTheme: const CardThemeData(elevation: 0),
     navigationBarTheme: const NavigationBarThemeData(elevation: 0),
