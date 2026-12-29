@@ -756,8 +756,8 @@ class AppDb {
 
   /// 用户从收藏菜单把全部文件夹的更新标记一次性视为已读。
   ///
-  /// 保留现有首项快照，下一次检测仍能与最近一次已确认的内容比较；只清除
-  /// 未读状态，避免用户再从每条记录逐项打开后才能消掉 badge。
+  /// 检测命中时首项快照已经更新为当前内容，因此保留快照即可把它作为已确认
+  /// 基线：内容不变时再次检测不会命中，只有首项再次变化才重新标记。
   Future<int> clearFavoriteFolderUpdates() async {
     final database = await db;
     final changed = await database.update(

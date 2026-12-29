@@ -287,6 +287,41 @@ void main() {
     expect(await monitor.markAllFolderUpdatesRead(), 0);
   });
 
+  test('菜单消除后重复检查同一首项不再提示，后续变化仍提示', () async {
+    final favorite = await addFolder();
+    final monitor = container.read(favoriteMonitorProvider.notifier);
+    await monitor.checkFolder(favorite);
+
+    gateway.folder = _folder('B');
+    now = now.add(const Duration(minutes: 1));
+    final detected = await monitor.checkFolder(favorite);
+    expect(detected?.updated, 1);
+    expect(await monitor.markAllFolderUpdatesRead(), 1);
+
+    final repeated = await monitor.checkFolder(
+      (await db.favoriteByRef(favorite.ref))!,
+    );
+    var saved = await db.favoriteByRef(favorite.ref);
+    expect(repeated?.updated, 0);
+    expect(saved?.folderHasUpdate, isFalse);
+    expect(
+      reporter.events.where((event) => event.startsWith('updated:')),
+      hasLength(1),
+    );
+
+    gateway.folder = _folder('C');
+    now = now.add(const Duration(minutes: 1));
+    final changedAgain = await monitor.checkFolder(saved!);
+    saved = await db.favoriteByRef(favorite.ref);
+    expect(changedAgain?.updated, 1);
+    expect(saved?.folderHasUpdate, isTrue);
+    expect(container.read(favoriteUpdateCountProvider), 1);
+    expect(
+      reporter.events.where((event) => event.startsWith('updated:')),
+      hasLength(2),
+    );
+  });
+
   test('提取码错误和取消分享分别保存为提取码变更与失效', () async {
     final favorite = await addFolder();
     final monitor = container.read(favoriteMonitorProvider.notifier);
