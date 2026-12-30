@@ -7,6 +7,9 @@ import 'package:lancloud/core/api/models.dart';
 import 'package:lancloud/core/data/app_db.dart';
 import 'package:lancloud/core/data/app_db_provider.dart';
 import 'package:lancloud/core/data/settings_store.dart';
+import 'package:lancloud/core/drive_cache.dart';
+import 'package:lancloud/core/drive_mutation_service.dart';
+import 'package:lancloud/core/drive_state.dart';
 import 'package:lancloud/core/folder_colors.dart';
 import 'package:lancloud/core/list_home_settings_state.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
@@ -81,10 +84,13 @@ Future<Future<FolderPickResult?>> pumpPicker(
   final pickerClient = client ?? _FakeClient();
   final pickerSortSettings =
       sortSettings ?? ListHomeSettingsState(SettingsStore());
+  final driveState = DriveState();
+  addTearDown(driveState.dispose);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         appDbProvider.overrideWithValue(AppDb.instance),
+        driveStateProvider.overrideWithValue(driveState),
         listHomeSettingsStateProvider.overrideWithValue(pickerSortSettings),
         if (memory != null)
           folderPickerMemoryProvider.overrideWithValue(memory),
@@ -500,6 +506,7 @@ void main() {
                     client: client,
                     sortSettings: sortSettings,
                     excludeIds: const {},
+                    mutations: DriveMutationService(DriveCache()),
                     loadMetadata: loadMetadata,
                   ),
                 ),

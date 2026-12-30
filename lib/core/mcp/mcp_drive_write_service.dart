@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../api/lanzou_client.dart';
 import '../api/models.dart';
 import '../app_log.dart';
+import '../drive_cache.dart';
+import '../drive_mutation_service.dart';
 import '../rename_rule.dart';
 import 'mcp_drive_service.dart';
 
@@ -223,6 +225,7 @@ final class McpDriveWriteService extends ChangeNotifier {
     required McpDriveGateway gateway,
     required McpDriveService reads,
     McpDriveExecutor? executor,
+    DriveMutationSink? mutations,
     DateTime Function()? now,
     String Function()? planIdGenerator,
     Duration pendingTtl = const Duration(minutes: 10),
@@ -232,6 +235,7 @@ final class McpDriveWriteService extends ChangeNotifier {
     gateway,
     reads,
     executor ?? McpDriveExecutor(),
+    mutations,
     now ?? DateTime.now,
     planIdGenerator ?? _generateWriteRequestId,
     pendingTtl,
@@ -243,6 +247,7 @@ final class McpDriveWriteService extends ChangeNotifier {
     this._gateway,
     this._reads,
     this._executor,
+    this._mutations,
     this._now,
     this._planIdGenerator,
     this.pendingTtl,
@@ -253,6 +258,7 @@ final class McpDriveWriteService extends ChangeNotifier {
   final McpDriveGateway _gateway;
   final McpDriveService _reads;
   final McpDriveExecutor _executor;
+  final DriveMutationSink? _mutations;
   final DateTime Function() _now;
   final String Function() _planIdGenerator;
   final Duration pendingTtl;
@@ -718,6 +724,12 @@ final class McpDriveWriteService extends ChangeNotifier {
           final action = applying.actions[i];
           try {
             final resultId = await _executeAction(stored.accountUid, action);
+            final mutations = _mutations;
+            if (mutations != null) {
+              await mutations.record(
+                _mutationForAction(stored.accountUid, action),
+              );
+            }
             results.add(
               McpDrivePlanActionResult(
                 index: i,
@@ -905,6 +917,30 @@ final class McpDriveWriteService extends ChangeNotifier {
     }
     return null;
   }
+
+  DriveMutation _mutationForAction(String uid, McpDrivePlanAction action) =>
+      DriveMutation(
+        accountUid: uid,
+        kind: switch (action.kind) {
+          McpDriveChangeKind.createFolder => DriveMutationKind.createFolder,
+          McpDriveChangeKind.renameFolder => DriveMutationKind.renameFolder,
+          McpDriveChangeKind.renameFile => DriveMutationKind.renameFile,
+          McpDriveChangeKind.moveFile => DriveMutationKind.moveFile,
+          McpDriveChangeKind.updateFileDescription =>
+            DriveMutationKind.updateFileDescription,
+          McpDriveChangeKind.updateFolderDescription =>
+            DriveMutationKind.updateFolderDescription,
+          McpDriveChangeKind.updateFilePassword =>
+            DriveMutationKind.updateFilePassword,
+          McpDriveChangeKind.updateFolderPassword =>
+            DriveMutationKind.updateFolderPassword,
+        },
+        parentId: action.parentId,
+        targetFolderId: action.kind == McpDriveChangeKind.moveFile
+            ? action.targetFolderId
+            : null,
+        itemId: action.itemId,
+      );
 
   _StoredPlan? _requirePending(String planId) {
     final stored = _current;

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'drive_cache.dart';
+import 'drive_mutation_service.dart';
 
 /// 网盘页当前所在目录：id + 相对根目录的路径。
 class DriveLocation {
@@ -24,6 +25,9 @@ class DriveLocation {
 class DriveState {
   /// 按账号隔离的网盘目录内存/根快照缓存。
   final DriveCache cache = DriveCache();
+
+  /// 所有网盘写入共用的缓存失效入口。
+  late final DriveMutationService mutations = DriveMutationService(cache);
 
   /// 首页“目录打开方式 = 网盘页”时请求打开的目录 id（消费后置空）。
   final ValueNotifier<String?> folderRequest = ValueNotifier(null);
@@ -60,6 +64,7 @@ class DriveState {
   void dispose() {
     folderRequest.dispose();
     location.dispose();
+    cache.dispose();
   }
 }
 

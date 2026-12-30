@@ -61,6 +61,7 @@ TransferManager buildTransferManagerForEnvironment(
       accounts: dependencies.accounts,
       download: dependencies.download,
       settings: dependencies.settings,
+      mutations: dependencies.mutations,
     ),
     sharedDownloads: sharedDownloads,
   );
