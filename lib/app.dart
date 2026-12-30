@@ -1464,19 +1464,26 @@ class _RootShellState extends ConsumerState<RootShell>
                         Positioned(
                           left: 0,
                           top: 0,
-                          right: largeLayout ? 8 + systemPadding.right : 0,
+                          // 顶栏延伸到右侧安全区边缘；正文再通过下面的作用域
+                          // 让开卡片自身的 8dp，按钮无需再承担两层留白。
+                          right: largeLayout ? systemPadding.right : 0,
                           // 大屏正文只让系统导航栏，底部那 8dp 由页面自己让
                           //（见 _withBodyCardGap）——「我的」页两栏态的
                           // 左窗格是导航区，要一直通到窗口底边
                           bottom: largeLayout ? systemPadding.bottom : 0,
-                          // 卡片已经按 left/right inset 让过位了，
-                          // 页面内（AppBar / SafeArea / Scrollbar）不要再让一次
+                          // 安全区已经由外层让开，页面内不要再读一次；卡片留白
+                          // 只约束正文，不能进入 MediaQuery 让 AppBar 也跟着缩进。
                           child: MediaQuery.removePadding(
                             context: context,
                             removeLeft: largeLayout,
                             removeRight: largeLayout,
                             removeBottom: largeLayout,
-                            child: pageView!,
+                            child: Md3eBodyInsetScope(
+                              insets: largeLayout
+                                  ? const EdgeInsets.only(right: 8)
+                                  : EdgeInsets.zero,
+                              child: pageView!,
+                            ),
                           ),
                         ),
                       ],

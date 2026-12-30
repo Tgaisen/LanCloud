@@ -1562,13 +1562,21 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
     // 右窗格内容身份 = (类别, 二级页)：二级页进出同样走滑动切换
     final snapshot = _snapshotCurrent();
     final switcherKey = ValueKey(snapshot.switcherKey);
+    final cardInset = Md3eBodyInsetScope.of(context);
     return BodySideInset(
+      // 外层只让系统 inset；右窗格顶栏要延伸到卡片右侧留白，卡片边界由
+      // _ProfileDetailPaneSurface 自己处理。
+      includeBodyCardInset: false,
       child: Padding(
-        // 独立页面（不在外壳里）时让开系统导航栏；外壳里的卡片已经让过位
-        padding: EdgeInsets.only(bottom: shellBottomBarInset(context)),
+        // 独立打开时让开卡片左侧留白；外壳里左窗格本来就贴着侧栏。
+        // 底部仍由下方右窗格单独让位，保证左窗格通到窗口底边。
+        padding: EdgeInsets.only(
+          left: cardInset.left,
+          bottom: shellBottomBarInset(context),
+        ),
         // 两窗格之间的“底”用导航区色（M3：窗格=surface、导航区=
-        // surfaceContainer）。两张窗格卡片和外壳的内容卡片占同一个矩形
-        //（左边贴侧栏，右/下由外壳统一让开 8dp），不额外再缩一圈。
+        // surfaceContainer）。右窗格表面自己让开卡片右边与底边 8dp，
+        // 顶栏则保留到安全区边缘，避免按钮再叠一次卡片留白。
         child: ColoredBox(
           color: Theme.of(context).colorScheme.surfaceContainer,
           child: Row(
@@ -2556,6 +2564,7 @@ class _ProfileDetailPaneSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cardInset = Md3eBodyInsetScope.of(context);
     return ValueListenableBuilder<double>(
       valueListenable: hide,
       child: child,
@@ -2568,7 +2577,7 @@ class _ProfileDetailPaneSurface extends StatelessWidget {
             Positioned(
               key: const ValueKey('profile-detail-card'),
               left: 0,
-              right: 0,
+              right: cardInset.right,
               top: headerHeight * (1 - t),
               bottom: 0,
               child: ClipRRect(
@@ -2578,7 +2587,11 @@ class _ProfileDetailPaneSurface extends StatelessWidget {
                 ),
               ),
             ),
-            Positioned.fill(
+            Positioned(
+              left: 0,
+              top: 0,
+              right: cardInset.right,
+              bottom: 0,
               child: ClipPath(
                 key: const ValueKey('profile-detail-content-clip'),
                 clipper: _ProfileDetailContentClipper(

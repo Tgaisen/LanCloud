@@ -89,8 +89,9 @@ void main() {
       find.byKey(const ValueKey('md3e-card-background')),
     );
     expect(clip.top, closeTo(card.top!, 0.01));
-    expect(clip.left, 0);
-    expect(clip.right, clipSize.width);
+    // 顶栏已延伸到安全区边缘，正文裁剪范围必须与内缩后的卡片边界重合。
+    expect(clip.left, closeTo(card.left!, 0.01));
+    expect(clip.right, closeTo(clipSize.width - card.right!, 0.01));
     expect(clip.bottom, clipSize.height);
 
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -400));

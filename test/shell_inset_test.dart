@@ -302,6 +302,108 @@ void main() {
     expect(tester.getRect(panes.at(1)).bottom, 792);
   });
 
+  testWidgets('大屏顶栏按钮距窗口 8dp，正文与两栏详情卡片仍让开 8dp', (tester) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final environment = AppEnvironment();
+    addTearDown(environment.dispose);
+    environment.runtimeState.ready.value = true;
+    environment.settingsState.store.navShowTransfers = true;
+    environment.accountState.store.accounts.add(
+      Account(uid: '100002', cookie: 'c', nickname: '示例'),
+    );
+    environment.accountState.store.activeUid = '100002';
+    final transfers = buildTransferManagerForEnvironment(
+      environment,
+      store: const EmptyTransferStore(),
+    );
+    addTearDown(transfers.dispose);
+
+    await tester.pumpWidget(
+      _rootShellHost(
+        environment,
+        transfers,
+        theme: buildLanCloudTheme(
+          brightness: Brightness.light,
+          seed: const Color(0xFF6750A4),
+          oledDark: false,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Rect actionSurfaceRect(Finder action) => tester.getRect(
+      find.descendant(of: action, matching: find.byType(Material)).first,
+    );
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('传输'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final transfersAppBar = find
+        .descendant(
+          of: find.byType(TransfersPage),
+          matching: find.byType(AppBar),
+        )
+        .first;
+    final transfersAction = find.descendant(
+      of: transfersAppBar,
+      matching: find.byType(AppBarIconAction),
+    );
+    expect(transfersAction, findsOneWidget);
+    final transfersButton = actionSurfaceRect(transfersAction);
+    expect(transfersButton.size, const Size(40, 40));
+    expect(1200 - transfersButton.right, closeTo(8, 0.01));
+
+    final transferClipFinder = find.descendant(
+      of: find.byType(TransfersPage),
+      matching: find.byKey(const ValueKey('shell-body-content-clip')),
+    );
+    final transferClip = tester.widget<ClipPath>(transferClipFinder);
+    final transferClipRect = tester.getRect(transferClipFinder);
+    final transferBodyBounds = transferClip.clipper!
+        .getClip(tester.getSize(transferClipFinder))
+        .getBounds();
+    expect(transferClipRect.width - transferBodyBounds.right, closeTo(8, 0.01));
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('我的'),
+      ),
+    );
+    await _pumpProfileMotion(tester);
+    await tester.tap(find.text('传输与连接'));
+    await _pumpProfileMotion(tester);
+
+    final profileAppBar = find
+        .descendant(of: find.byType(ProfilePage), matching: find.byType(AppBar))
+        .first;
+    final profileAction = find.descendant(
+      of: profileAppBar,
+      matching: find.byType(AppBarIconAction),
+    );
+    expect(profileAction, findsOneWidget);
+    final profileButton = actionSurfaceRect(profileAction);
+    expect(profileButton.size, const Size(40, 40));
+    expect(1200 - profileButton.right, closeTo(8, 0.01));
+    expect(
+      tester
+          .widget<Positioned>(find.byKey(const ValueKey('profile-detail-card')))
+          .right,
+      8,
+    );
+
+    // 外壳首页初始化会挂 10 秒数据库锁计时器，结束时推进假时钟清理。
+    await tester.pump(const Duration(seconds: 11));
+    await _pumpProfileMotion(tester);
+  });
+
   testWidgets('关闭横滑时直接跳到目标页，卡片高度在透明接缝处切换', (tester) async {
     tester.view.physicalSize = const Size(900, 800);
     tester.view.devicePixelRatio = 1.0;

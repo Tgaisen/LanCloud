@@ -235,6 +235,7 @@ class Md3eBodyCard extends StatelessWidget {
     this.topBarHeight = 0,
     this.hide,
     this.clipContent = false,
+    this.extendTopBar = false,
     required this.child,
   });
 
@@ -247,6 +248,13 @@ class Md3eBodyCard extends StatelessWidget {
   /// 是否把内容裁进卡片圆角里：不透明内容（如 WebView）需要，
   /// 顶栏在内容里的页面不能开（否则顶栏会被裁掉）。
   final bool clipContent;
+
+  /// 是否让顶栏延伸到卡片外侧留白，直到窗口的安全区边缘。
+  ///
+  /// 开启后子页面占据完整安全宽度，正文由 [BodySideInset] 按
+  /// [Md3eBodyInsetScope] 补回卡片留白；顶栏不读取这份留白，因此右侧操作
+  /// 距窗口仍是统一的 8dp。页面底边仍由卡片统一收在系统 inset 与 8dp 之上。
+  final bool extendTopBar;
 
   final Widget child;
 
@@ -265,6 +273,9 @@ class Md3eBodyCard extends StatelessWidget {
   Widget _build(BuildContext context, double hidden) {
     final large = isLargeLayout(context);
     final systemPadding = MediaQuery.paddingOf(context);
+    final bodyInsets = large && extendTopBar
+        ? const EdgeInsets.symmetric(horizontal: 8)
+        : EdgeInsets.zero;
     final Widget? card = large
         ? Positioned(
             key: const ValueKey('md3e-card-background'),
@@ -282,27 +293,34 @@ class Md3eBodyCard extends StatelessWidget {
             ),
           )
         : null;
-    // 正文与卡片用同一组内边距，内容不会画到卡片外面
+    // 默认由正文与卡片共用内边距；顶栏延伸模式把卡片留白单独交给正文。
     final content = Positioned(
       key: const ValueKey('md3e-content'),
-      left: large ? 8 + systemPadding.left : 0,
+      left: large
+          ? (extendTopBar ? systemPadding.left : 8 + systemPadding.left)
+          : 0,
       top: 0,
-      right: large ? 8 + systemPadding.right : 0,
+      right: large
+          ? (extendTopBar ? systemPadding.right : 8 + systemPadding.right)
+          : 0,
       bottom: large ? 8 + systemPadding.bottom : 0,
-      // 卡片已经按 left/right/bottom inset 让过位了，内容里不要再让一次：
-      // AppBar / SafeArea / Scrollbar 都会读这些 padding，否则会二次留白。
+      // 卡片已经按 left/right/bottom inset 让过位了，内容里的 AppBar / SafeArea
+      // 不要再读一次系统 padding。顶栏延伸模式下，正文另外通过作用域补卡片留白；
       // 顶部保留：状态栏高度仍由页面自己的顶栏使用。
       child: MediaQuery.removePadding(
         context: context,
         removeLeft: large,
         removeRight: large,
         removeBottom: large,
-        child: clipContent
-            ? ClipRRect(
-                borderRadius: BorderRadius.circular(large ? 16 : 0),
-                child: child,
-              )
-            : child,
+        child: Md3eBodyInsetScope(
+          insets: bodyInsets,
+          child: clipContent
+              ? ClipRRect(
+                  borderRadius: BorderRadius.circular(large ? 16 : 0),
+                  child: child,
+                )
+              : child,
+        ),
       ),
     );
     return Stack(children: [?card, content]);
@@ -344,24 +362,63 @@ class ShellBodyClipScope extends InheritedWidget {
       clipContent != oldWidget.clipContent;
 }
 
+/// 大屏顶栏延伸到安全区边缘后，正文相对安全区仍需保留的卡片留白。
+///
+/// 只约束正文，不进入 [MediaQuery.padding]，避免 AppBar 的 SafeArea 再读一次。
+/// 默认无留白；外壳、[Md3eBodyCard.extendTopBar] 与两栏「我的」页按需提供。
+class Md3eBodyInsetScope extends InheritedWidget {
+  const Md3eBodyInsetScope({
+    super.key,
+    required this.insets,
+    required super.child,
+  });
+
+  final EdgeInsets insets;
+
+  static EdgeInsets of(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<Md3eBodyInsetScope>()
+          ?.insets ??
+      EdgeInsets.zero;
+
+  @override
+  bool updateShouldNotify(Md3eBodyInsetScope oldWidget) =>
+      insets != oldWidget.insets;
+}
+
 class BodySideInset extends StatelessWidget {
-  const BodySideInset({super.key, required this.child});
+  const BodySideInset({
+    super.key,
+    this.includeBodyCardInset = true,
+    required this.child,
+  });
+
+  /// 是否应用 [Md3eBodyInsetScope] 提供的卡片留白。
+  ///
+  /// 两栏「我的」页要让右窗格顶栏延伸到卡片外，因此外层只让系统 inset，
+  /// 由右窗格表面自己处理卡片留白。
+  final bool includeBodyCardInset;
 
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final padding = MediaQuery.paddingOf(context);
-    final hasSideInset = padding.left > 0 || padding.right > 0;
+    final cardInset = includeBodyCardInset
+        ? Md3eBodyInsetScope.of(context)
+        : EdgeInsets.zero;
+    final leftInset = padding.left + cardInset.left;
+    final rightInset = padding.right + cardInset.right;
+    final hasSystemSideInset = padding.left > 0 || padding.right > 0;
     // 即使当前没有左右 inset 也保留这层包装。横竖屏 / 折叠切换时
     // 左右 inset 可能从 0 变为非 0，直接替换 child 会重建整页正文。
     final content = ColoredBox(
       // 只有真的让出侧边空间时才铺底色；否则会盖住大屏圆角卡片。
-      color: hasSideInset
+      color: hasSystemSideInset
           ? Theme.of(context).scaffoldBackgroundColor
           : Colors.transparent,
       child: Padding(
-        padding: EdgeInsets.only(left: padding.left, right: padding.right),
+        padding: EdgeInsets.only(left: leftInset, right: rightInset),
         // 正文区已经让过位了，里面的控件不要再读这两个 inset（会二次留白）
         child: MediaQuery.removePadding(
           context: context,
@@ -384,6 +441,8 @@ class BodySideInset extends StatelessWidget {
           clipper: _ShellBodyContentClipper(
             top: clip ? shellClip.topBarHeight * (1 - t) : 0,
             clip: clip,
+            left: cardInset.left,
+            right: cardInset.right,
           ),
           child: child!,
         );
@@ -393,10 +452,17 @@ class BodySideInset extends StatelessWidget {
 }
 
 class _ShellBodyContentClipper extends CustomClipper<Path> {
-  const _ShellBodyContentClipper({required this.top, required this.clip});
+  const _ShellBodyContentClipper({
+    required this.top,
+    required this.clip,
+    required this.left,
+    required this.right,
+  });
 
   final double top;
   final bool clip;
+  final double left;
+  final double right;
 
   @override
   Path getClip(Size size) {
@@ -404,7 +470,7 @@ class _ShellBodyContentClipper extends CustomClipper<Path> {
     final clippedTop = top.clamp(0.0, size.height).toDouble();
     return Path()..addRRect(
       RRect.fromRectAndRadius(
-        Rect.fromLTRB(0, clippedTop, size.width, size.height),
+        Rect.fromLTRB(left, clippedTop, size.width - right, size.height),
         const Radius.circular(16),
       ),
     );
@@ -412,7 +478,10 @@ class _ShellBodyContentClipper extends CustomClipper<Path> {
 
   @override
   bool shouldReclip(_ShellBodyContentClipper oldClipper) =>
-      oldClipper.top != top || oldClipper.clip != clip;
+      oldClipper.top != top ||
+      oldClipper.clip != clip ||
+      oldClipper.left != left ||
+      oldClipper.right != right;
 }
 
 /// 使用 [NavigationState.topBarHide] 的独立页面：从二级页面路由返回时
@@ -515,6 +584,7 @@ class Md3ePageFrame extends StatelessWidget {
         child: Md3eBodyCard(
           topBarHeight: topBarHeight,
           hide: hide,
+          extendTopBar: true,
           child: ShellBodyClipScope(
             topBarHeight: topBarHeight,
             hide: hide ?? const AlwaysStoppedAnimation<double>(0),
@@ -1703,6 +1773,7 @@ class _TopBarOverlayScaffoldState extends State<TopBarOverlayScaffold>
           body: Md3eBodyCard(
             topBarHeight: topInset,
             hide: _hide,
+            extendTopBar: true,
             child: ShellBodyClipScope(
               topBarHeight: topInset,
               hide: _hide,
@@ -1756,7 +1827,18 @@ class _TopBarOverlayScaffoldState extends State<TopBarOverlayScaffold>
                       left: 0,
                       right: 0,
                       bottom: 0,
-                      child: widget.bottomOverlay!,
+                      child: Builder(
+                        builder: (context) {
+                          final insets = Md3eBodyInsetScope.of(context);
+                          return Padding(
+                            padding: EdgeInsets.only(
+                              left: insets.left,
+                              right: insets.right,
+                            ),
+                            child: widget.bottomOverlay!,
+                          );
+                        },
+                      ),
                     ),
                 ],
               ),
