@@ -392,9 +392,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get removeAccountTitle => 'Remove account';
 
   @override
-  String removeAccountMessage(String uid) {
-    return 'This removes account $uid and its login info from this device. Files in the cloud are unaffected';
-  }
+  String get removeAccountMessage =>
+      'This removes this account and its login info from this device';
 
   @override
   String get clearUsageData => 'Clear usage data';
@@ -1404,7 +1403,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deleteConfirmSingle(String name) {
-    return 'Move \"$name\" to the recycle bin?';
+    return 'Move $name to the recycle bin?';
   }
 
   @override
@@ -1628,7 +1627,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String movedTo(int count, String name) {
-    return 'Moved $count items to “$name”';
+    return 'Moved $count items to $name';
   }
 
   @override
@@ -1931,9 +1930,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String noMatchContent(String query) {
-    return 'Nothing matches “$query”';
-  }
+  String get noMatchContent => 'No matching content';
 
   @override
   String get emptyFolder => 'This folder is empty';

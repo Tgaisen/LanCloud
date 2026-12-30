@@ -5576,7 +5576,7 @@ class _EmptyFolderView extends StatelessWidget {
       icon: Icons.folder_open,
       text: filter.isEmpty
           ? context.l10n.emptyFolder
-          : context.l10n.noMatchContent(filter),
+          : context.l10n.noMatchContent,
     );
     if (!searchIncomplete) return hint;
     return Center(

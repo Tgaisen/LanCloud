@@ -2361,7 +2361,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(l10n.removeAccountMessage(uid)),
+              Text(l10n.removeAccountMessage),
               const SizedBox(height: 16),
               // 复选行放进列表组（与选择弹窗同一套样式）
               DialogListGroup(

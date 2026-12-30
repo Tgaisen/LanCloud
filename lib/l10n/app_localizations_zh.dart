@@ -369,9 +369,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get removeAccountTitle => '移除账号';
 
   @override
-  String removeAccountMessage(String uid) {
-    return '将从本机移除账号 $uid 及其登录信息，云端文件不受影响';
-  }
+  String get removeAccountMessage => '将从本机移除此账号及其登录信息';
 
   @override
   String get clearUsageData => '清除使用数据';
@@ -1339,7 +1337,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String deleteConfirmSingle(String name) {
-    return '将把「$name」移入回收站，继续吗？';
+    return '将把 $name 移入回收站，继续吗？';
   }
 
   @override
@@ -1560,7 +1558,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String movedTo(int count, String name) {
-    return '已移动 $count 个条目到「$name」';
+    return '已移动 $count 个条目到 $name';
   }
 
   @override
@@ -1860,9 +1858,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String noMatchContent(String query) {
-    return '没有匹配「$query」的内容';
-  }
+  String get noMatchContent => '没有匹配的内容';
 
   @override
   String get emptyFolder => '文件夹为空';

@@ -764,8 +764,8 @@ abstract class AppLocalizations {
   /// No description provided for @removeAccountMessage.
   ///
   /// In zh, this message translates to:
-  /// **'将从本机移除账号 {uid} 及其登录信息，云端文件不受影响'**
-  String removeAccountMessage(String uid);
+  /// **'将从本机移除此账号及其登录信息'**
+  String get removeAccountMessage;
 
   /// No description provided for @clearUsageData.
   ///
@@ -2558,7 +2558,7 @@ abstract class AppLocalizations {
   /// No description provided for @deleteConfirmSingle.
   ///
   /// In zh, this message translates to:
-  /// **'将把「{name}」移入回收站，继续吗？'**
+  /// **'将把 {name} 移入回收站，继续吗？'**
   String deleteConfirmSingle(String name);
 
   /// No description provided for @deleteRecord.
@@ -2948,7 +2948,7 @@ abstract class AppLocalizations {
   /// No description provided for @movedTo.
   ///
   /// In zh, this message translates to:
-  /// **'已移动 {count} 个条目到「{name}」'**
+  /// **'已移动 {count} 个条目到 {name}'**
   String movedTo(int count, String name);
 
   /// No description provided for @movedPartial.
@@ -3494,8 +3494,8 @@ abstract class AppLocalizations {
   /// No description provided for @noMatchContent.
   ///
   /// In zh, this message translates to:
-  /// **'没有匹配「{query}」的内容'**
-  String noMatchContent(String query);
+  /// **'没有匹配的内容'**
+  String get noMatchContent;
 
   /// No description provided for @emptyFolder.
   ///

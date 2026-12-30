@@ -198,14 +198,7 @@
   "personalCenterMobileSubtitle": "设置外链、修改发布者昵称、查看云存储统计等少数功能，其余部分功能不可用",
   "recycleBin": "回收站",
   "removeAccountTitle": "移除账号",
-  "removeAccountMessage": "将从本机移除账号 {uid} 及其登录信息，云端文件不受影响",
-  "@removeAccountMessage": {
-    "placeholders": {
-      "uid": {
-        "type": "String"
-      }
-    }
-  },
+  "removeAccountMessage": "将从本机移除此账号及其登录信息",
   "clearUsageData": "清除使用数据",
   "clearUsageDataSubtitle": "清除此账号相关数据，包括快速访问、最近使用和文件夹颜色",
   "cancel": "取消",
@@ -751,7 +744,7 @@
       }
     }
   },
-  "deleteConfirmSingle": "将把「{name}」移入回收站，继续吗？",
+  "deleteConfirmSingle": "将把 {name} 移入回收站，继续吗？",
   "@deleteConfirmSingle": {
     "placeholders": {
       "name": {
@@ -922,7 +915,7 @@
   "editDescBatchSubtitle": "批量设置选中的文件/文件夹简介",
   "setPassword": "设置提取码",
   "setPasswordSubtitle": "批量设置选中条目的提取码；免费账号只能设置不能关闭",
-  "movedTo": "已移动 {count} 个条目到「{name}」",
+  "movedTo": "已移动 {count} 个条目到 {name}",
   "@movedTo": {
     "placeholders": {
       "count": {
@@ -1129,14 +1122,7 @@
       }
     }
   },
-  "noMatchContent": "没有匹配「{query}」的内容",
-  "@noMatchContent": {
-    "placeholders": {
-      "query": {
-        "type": "String"
-      }
-    }
-  },
+  "noMatchContent": "没有匹配的内容",
   "emptyFolder": "文件夹为空",
   "reachedEnd": "已加载全部",
   "searchIncomplete": "未全部加载内容，搜索结果可能不全",
