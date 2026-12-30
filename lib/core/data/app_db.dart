@@ -770,6 +770,22 @@ class AppDb {
     return changed;
   }
 
+  /// 用户从收藏项菜单消除单个文件夹的更新标记。
+  ///
+  /// 与批量消除保持同一口径：只清未读状态，保留已更新为首项的快照，供下次
+  /// 检测继续比较；返回是否确实清掉了一条更新记录。
+  Future<bool> clearFavoriteFolderUpdateFlag(int id) async {
+    final database = await db;
+    final changed = await database.update(
+      'favorites',
+      {'folder_has_update': 0, 'folder_update_at': null},
+      where: 'id = ? AND kind = ? AND folder_has_update = 1',
+      whereArgs: [id, 'shareFolder'],
+    );
+    if (changed > 0) _touch();
+    return changed > 0;
+  }
+
   /// 修改分享链接后，旧快照与访问结果都不再属于同一分享。
   Future<void> resetFavoriteMonitor(int id) async {
     final database = await db;

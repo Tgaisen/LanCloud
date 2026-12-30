@@ -435,6 +435,55 @@ void main() {
     expect(db.revision.value, revision + 1);
   });
 
+  test('单项消除文件夹更新标志只影响目标并保留快照', () async {
+    final db = AppDb.instance;
+    const targetRef = 'https://share.example/read-one-target';
+    const otherRef = 'https://share.example/read-one-other';
+    await db.addFavorite(kind: 'shareFolder', name: '目标文件夹', ref: targetRef);
+    await db.addFavorite(kind: 'shareFolder', name: '其他文件夹', ref: otherRef);
+    final favorites = await db.favorites();
+    final target = favorites.singleWhere((item) => item.ref == targetRef);
+    final other = favorites.singleWhere((item) => item.ref == otherRef);
+    const targetSnapshot = HeadFavoriteFolderSnapshot(
+      head: FavoriteFolderHead(
+        remoteId: 'target',
+        name: 'target.zip',
+        time: '2026-11-16',
+        size: '2 M',
+      ),
+      checkedAt: 101,
+    );
+    const otherSnapshot = EmptyFavoriteFolderSnapshot(checkedAt: 202);
+    await db.saveFavoriteFolderSnapshot(
+      id: target.id,
+      snapshot: targetSnapshot,
+      hasUpdate: true,
+      updateAt: 301,
+    );
+    await db.saveFavoriteFolderSnapshot(
+      id: other.id,
+      snapshot: otherSnapshot,
+      hasUpdate: true,
+      updateAt: 302,
+    );
+
+    final revision = db.revision.value;
+    expect(await db.clearFavoriteFolderUpdateFlag(target.id), isTrue);
+    expect(db.revision.value, revision + 1);
+
+    final clearedTarget = await db.favoriteByRef(targetRef);
+    final keptOther = await db.favoriteByRef(otherRef);
+    expect(clearedTarget?.folderHasUpdate, isFalse);
+    expect(clearedTarget?.folderUpdateAt, isNull);
+    expect(clearedTarget?.folderSnapshot?.sameAs(targetSnapshot), isTrue);
+    expect(keptOther?.folderHasUpdate, isTrue);
+    expect(keptOther?.folderUpdateAt, 302);
+    expect(keptOther?.folderSnapshot?.sameAs(otherSnapshot), isTrue);
+
+    expect(await db.clearFavoriteFolderUpdateFlag(target.id), isFalse);
+    expect(db.revision.value, revision + 1);
+  });
+
   test('修改收藏链接会清空旧分享的检测快照和状态', () async {
     final db = AppDb.instance;
     const ref = 'https://share.example/old-folder';

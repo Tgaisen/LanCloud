@@ -642,6 +642,31 @@ class FavoriteMonitor extends Notifier<FavoriteMonitorState> {
     }
   }
 
+  /// 将指定文件夹的更新视为已读，并只撤掉该项目的更新通知。
+  ///
+  /// 与检测任务共用互斥标记，避免检测过程中刚清掉的 badge 又被本轮结果写回。
+  Future<bool> markFolderUpdateRead(FavoriteItem favorite) async {
+    if (favorite.kind != 'shareFolder' || !favorite.folderHasUpdate) {
+      return false;
+    }
+    if (!_reserveRun()) return false;
+    try {
+      await initialize();
+      final cleared = await _db.clearFavoriteFolderUpdateFlag(favorite.id);
+      if (!cleared) {
+        await refreshSummary();
+        return false;
+      }
+      await _safeReporter(
+        () => _reporter.folderUpdateCleared(ref: favorite.ref),
+      );
+      await refreshSummary();
+      return true;
+    } finally {
+      _runReserved = false;
+    }
+  }
+
   Future<void> _safeReporter(Future<void> Function() action) async {
     try {
       await action();

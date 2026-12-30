@@ -3140,8 +3140,14 @@ abstract class AppLocalizations {
   /// No description provided for @clearFavoriteUpdateFlags.
   ///
   /// In zh, this message translates to:
-  /// **'消除更新标志'**
+  /// **'消除所有更新标志'**
   String get clearFavoriteUpdateFlags;
+
+  /// No description provided for @clearFavoriteUpdateFlag.
+  ///
+  /// In zh, this message translates to:
+  /// **'消除更新标志'**
+  String get clearFavoriteUpdateFlag;
 
   /// No description provided for @moreActions.
   ///

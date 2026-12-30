@@ -82,6 +82,8 @@ Finder dialogButton(String label) => find.descendant(
   matching: find.widgetWithText(FilledButton, label),
 );
 
+Finder statusButton(String label) => find.widgetWithText(M3eButton, label);
+
 void main() {
   setUp(() {
     _fetchReleases = () async => const [];
@@ -92,7 +94,8 @@ void main() {
     await pumpUpdatePage(tester);
 
     expect(find.text('未检测更新'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, '检测更新'), findsOneWidget);
+    expect(statusButton('检测更新'), findsOneWidget);
+    expect(find.byType(FilledButton), findsNothing);
     // 列表组 1：版本信息（副标题是当前版本，点开构建信息弹窗）+ 更新日志
     expect(find.text('版本信息'), findsOneWidget);
     expect(find.text('$appVersion ($appBuild)'), findsOneWidget);
@@ -155,15 +158,17 @@ void main() {
     ];
     final harness = await pumpUpdatePage(tester);
 
-    await tester.tap(find.widgetWithText(FilledButton, '检测更新'));
+    await tester.tap(statusButton('检测更新'));
     await tester.pumpAndSettle();
 
     expect(harness.updates.status, UpdateStatus.available);
     expect(find.text('检测到新版本'), findsOneWidget);
     expect(find.text('99.0.0'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, '更新'), findsOneWidget);
+    expect(statusButton('更新'), findsOneWidget);
+    // 「更新」只有两个汉字，宽度由 88dp 最小宽度兜底；打开弹窗后动作按钮才用 FilledButton。
+    expect(tester.getSize(statusButton('更新')), const Size(88, 48));
 
-    await tester.tap(find.widgetWithText(FilledButton, '更新'));
+    await tester.tap(statusButton('更新'));
     await tester.pumpAndSettle();
 
     expect(find.byType(AlertDialog), findsOneWidget);
@@ -197,9 +202,13 @@ void main() {
     final frameRect = tester.getRect(iconFrame);
     final iconRect = tester.getRect(find.byIcon(app_icons.Icons.update));
     final titleRect = tester.getRect(find.text('未检测更新'));
-    final buttonRect = tester.getRect(
-      find.widgetWithText(FilledButton, '检测更新'),
-    );
+    final buttonRect = tester.getRect(statusButton('检测更新'));
+    final actionButton = tester.widget<M3eButton>(statusButton('检测更新'));
+    expect(actionButton.style, M3EButtonStyle.filled);
+    expect(actionButton.onPressed, isNotNull);
+    // 四个汉字的宽度与旧 FilledButton 一致：文本宽度 + 两侧 24dp 留白。
+    expect(buttonRect.width, closeTo(104.4, 0.8));
+    expect(buttonRect.height, 48);
     // 与「开始使用」页顶部主视觉相同：图标框 → 20dp → 标题 → 12dp → 副标题。
     // 当前「未检测更新」没有副标题，因此这里先校验图标与标题间距。
     expect(titleRect.top - frameRect.bottom, 20);
@@ -229,14 +238,14 @@ void main() {
     _fetchReleases = () async => throw httpError(403);
     await pumpUpdatePage(tester, locale: const Locale('en'));
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Check for updates'));
+    await tester.tap(statusButton('Check for updates'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
     // 布局在渲染溢出时会直接让用例失败；这里再确认文案确实是最长的那种
     expect(find.text('Update check failed'), findsNWidgets(2));
     expect(find.text("Couldn't reach GitHub (HTTP 403)"), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Check again'), findsOneWidget);
+    expect(statusButton('Check again'), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
@@ -246,7 +255,7 @@ void main() {
     // 第一次检测成功 → 「已是最新版本」带副标题
     _fetchReleases = () async => [rel('1.0.0')];
     await pumpUpdatePage(tester);
-    await tester.tap(find.widgetWithText(FilledButton, '检测更新'));
+    await tester.tap(statusButton('检测更新'));
     await tester.pumpAndSettle();
     expect(find.textContaining('上次检测于'), findsOneWidget);
     final titleRect = tester.getRect(find.text('已是最新版本'));
@@ -266,21 +275,15 @@ void main() {
     // 第二次检测挂起，停在「检测中」观察布局动画（副标题收起、按钮上移）
     final completer = Completer<List<ReleaseInfo>>();
     _fetchReleases = () => completer.future;
-    final before = tester
-        .getRect(find.widgetWithText(FilledButton, '重新检测'))
-        .top;
+    final before = tester.getRect(statusButton('重新检测')).top;
 
-    await tester.tap(find.widgetWithText(FilledButton, '重新检测'));
+    await tester.tap(statusButton('重新检测'));
     await tester.pump();
-    final started = tester
-        .getRect(find.widgetWithText(FilledButton, '检测中'))
-        .top;
+    final started = tester.getRect(statusButton('检测中')).top;
     await tester.pump(const Duration(milliseconds: 110));
-    final mid = tester.getRect(find.widgetWithText(FilledButton, '检测中')).top;
+    final mid = tester.getRect(statusButton('检测中')).top;
     await tester.pump(const Duration(milliseconds: 400));
-    final settled = tester
-        .getRect(find.widgetWithText(FilledButton, '检测中'))
-        .top;
+    final settled = tester.getRect(statusButton('检测中')).top;
 
     // 动画从原位开始、平滑上移，而不是瞬间跳到位
     expect(started, moreOrLessEquals(before, epsilon: 0.5));
@@ -300,20 +303,16 @@ void main() {
 
     _fetchReleases = () async => [rel('1.0.0')];
     await pumpUpdatePage(tester);
-    await tester.tap(find.widgetWithText(FilledButton, '检测更新'));
+    await tester.tap(statusButton('检测更新'));
     await tester.pumpAndSettle();
 
     final completer = Completer<List<ReleaseInfo>>();
     _fetchReleases = () => completer.future;
-    await tester.tap(find.widgetWithText(FilledButton, '重新检测'));
+    await tester.tap(statusButton('重新检测'));
     await tester.pump();
-    final instant = tester
-        .getRect(find.widgetWithText(FilledButton, '检测中'))
-        .top;
+    final instant = tester.getRect(statusButton('检测中')).top;
     await tester.pump(const Duration(milliseconds: 400));
-    final settled = tester
-        .getRect(find.widgetWithText(FilledButton, '检测中'))
-        .top;
+    final settled = tester.getRect(statusButton('检测中')).top;
 
     expect(instant, moreOrLessEquals(settled, epsilon: 0.5));
 
@@ -326,15 +325,24 @@ void main() {
     _fetchReleases = () => completer.future;
     await pumpUpdatePage(tester);
 
-    await tester.tap(find.widgetWithText(FilledButton, '检测更新'));
+    await tester.tap(statusButton('检测更新'));
     await tester.pump();
 
     expect(find.text('正在检测更新…'), findsOneWidget);
     expect(find.text('上次检测于'), findsNothing);
-    final button = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, '检测中'),
-    );
+    final button = tester.widget<M3eButton>(statusButton('检测中'));
     expect(button.onPressed, isNull);
+    expect(button.style, M3EButtonStyle.filled);
+    final checkingSize = tester.getSize(statusButton('检测中'));
+    expect(checkingSize.width, closeTo(90.3, 0.8));
+    expect(checkingSize.height, 48);
+    final material = tester.widget<Material>(
+      find
+          .descendant(of: statusButton('检测中'), matching: find.byType(Material))
+          .first,
+    );
+    final scheme = Theme.of(tester.element(statusButton('检测中'))).colorScheme;
+    expect(material.color, scheme.onSurface.withValues(alpha: 0.12));
     // 圆环不再延迟：进入检测中就直接显示（不先闪一下 update 图标）
     expect(find.byType(M3eLoadingIndicator), findsOneWidget);
     expect(
@@ -352,7 +360,7 @@ void main() {
     _fetchReleases = () async => throw httpError(403);
     final harness = await pumpUpdatePage(tester);
 
-    await tester.tap(find.widgetWithText(FilledButton, '检测更新'));
+    await tester.tap(statusButton('检测更新'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
@@ -360,7 +368,7 @@ void main() {
     // 卡片标题 + 提示条各一处
     expect(find.text('检测更新失败'), findsNWidgets(2));
     expect(find.text('无法连接至 GitHub (HTTP 403)'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, '重新检测'), findsOneWidget);
+    expect(statusButton('重新检测'), findsOneWidget);
 
     // 提示条约 2 秒后退场，卡片上的失败状态保留
     await tester.pump(const Duration(seconds: 3));
@@ -375,7 +383,7 @@ void main() {
       return [rel('99.0.0')];
     };
     final harness = await pumpUpdatePage(tester, autoCheck: false);
-    await tester.tap(find.widgetWithText(FilledButton, '检测更新'));
+    await tester.tap(statusButton('检测更新'));
     await tester.pumpAndSettle();
     expect(harness.updates.status, UpdateStatus.available);
     expect(calls, 1);
@@ -421,7 +429,7 @@ void main() {
       expect(harness.updates.supported, isFalse);
       expect(find.text('当前平台不支持检测更新'), findsOneWidget);
       // 卡片没有按钮
-      expect(find.byType(FilledButton), findsNothing);
+      expect(find.byType(M3eButton), findsNothing);
       // 列表组 1 正常显示，列表组 2 隐藏
       expect(find.text('版本信息'), findsOneWidget);
       expect(find.text('更新日志'), findsOneWidget);

@@ -1740,7 +1740,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get newFavorite => 'New favorite';
 
   @override
-  String get clearFavoriteUpdateFlags => 'Clear update markers';
+  String get clearFavoriteUpdateFlags => 'Clear all update markers';
+
+  @override
+  String get clearFavoriteUpdateFlag => 'Clear update marker';
 
   @override
   String get moreActions => 'More actions';

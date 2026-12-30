@@ -8,6 +8,7 @@ import 'package:lancloud/core/account_state.dart';
 import 'package:lancloud/core/api/lanzou_client_registry.dart';
 import 'package:lancloud/core/api/models.dart';
 import 'package:lancloud/core/app_environment.dart';
+import 'package:lancloud/core/data/app_db.dart';
 import 'package:lancloud/core/data/app_db_provider.dart';
 import 'package:lancloud/core/drive_state.dart';
 import 'package:lancloud/core/favorite_monitor_models.dart';
@@ -31,7 +32,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:lancloud/l10n/delegates.dart';
 
 import 'support/transfer_test_support.dart'
-    show buildTransferManagerForEnvironment;
+    show EmptyTransferStore, buildTransferManagerForEnvironment;
 
 Widget _host(
   AppEnvironment environment,
@@ -216,11 +217,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(menuLabels(), hasLength(5));
     expect(menuLabels().first, '多选');
-    expect(menuLabels()[2], '消除更新标志');
+    expect(menuLabels()[2], '消除所有更新标志');
     expect(menuLabels(), contains('检测收藏文件夹更新'));
     expect(menuLabels(), contains('检测失效项目'));
     final clearUpdatesRow = tester.widget<M3eMenuRow>(
-      find.widgetWithText(M3eMenuRow, '消除更新标志'),
+      find.widgetWithText(M3eMenuRow, '消除所有更新标志'),
     );
     expect(clearUpdatesRow.enabled, isFalse);
     expect(clearUpdatesRow.icon, Icons.check_circle_unread);
@@ -515,11 +516,11 @@ void main() {
 
     await tester.tap(find.byTooltip('菜单'));
     await tester.pumpAndSettle();
-    final clearUpdatesRow = find.widgetWithText(M3eMenuRow, '消除更新标志');
+    final clearUpdatesRow = find.widgetWithText(M3eMenuRow, '消除所有更新标志');
     expect(tester.widget<M3eMenuRow>(clearUpdatesRow).enabled, isTrue);
-    await tester.tap(find.text('消除更新标志'));
+    await tester.tap(find.text('消除所有更新标志'));
     await tester.pumpAndSettle();
-    expect(find.text('消除更新标志'), findsNothing);
+    expect(find.text('消除所有更新标志'), findsNothing);
     await _pumpUntilFavoriteUpdateCleared(tester, environment, ref);
     await _pumpUntilGone(tester, find.text('有更新 · 2026-11-16'));
     await tester.pumpAndSettle();
@@ -534,10 +535,195 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester
-          .widget<M3eMenuRow>(find.widgetWithText(M3eMenuRow, '消除更新标志'))
+          .widget<M3eMenuRow>(find.widgetWithText(M3eMenuRow, '消除所有更新标志'))
           .enabled,
       isFalse,
     );
+  });
+
+  testWidgets('收藏项菜单可单独消除已更新文件夹的更新标志', (tester) async {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final environment = AppEnvironment();
+    addTearDown(environment.dispose);
+    final transfers = buildTransferManagerForEnvironment(
+      environment,
+      store: const EmptyTransferStore(),
+    );
+    addTearDown(transfers.dispose);
+    const targetRef = 'https://share.example/read-one-ui-target';
+    const otherRef = 'https://share.example/read-one-ui-other';
+    addTearDown(() async {
+      for (final ref in [targetRef, otherRef]) {
+        final favorite = await environment.db.favoriteByRef(ref);
+        if (favorite != null) {
+          await environment.db.removeFavoriteById(favorite.id);
+        }
+      }
+    });
+    late FavoriteItem target;
+    late FavoriteItem other;
+    await tester.runAsync(() async {
+      await environment.db.addFavorite(
+        kind: 'shareFolder',
+        name: '待单独清理的目录',
+        ref: targetRef,
+      );
+      await environment.db.addFavorite(
+        kind: 'shareFolder',
+        name: '保持更新的目录',
+        ref: otherRef,
+      );
+      target = (await environment.db.favoriteByRef(targetRef))!;
+      other = (await environment.db.favoriteByRef(otherRef))!;
+      await environment.db.saveFavoriteFolderSnapshot(
+        id: target.id,
+        snapshot: const HeadFavoriteFolderSnapshot(
+          head: FavoriteFolderHead(
+            remoteId: 'target',
+            name: 'target.zip',
+            time: '2026-11-16',
+            size: '2 M',
+          ),
+          checkedAt: 101,
+        ),
+        hasUpdate: true,
+        updateAt: 201,
+      );
+      await environment.db.saveFavoriteFolderSnapshot(
+        id: other.id,
+        snapshot: const EmptyFavoriteFolderSnapshot(checkedAt: 202),
+        hasUpdate: true,
+        updateAt: 202,
+      );
+    });
+
+    await tester.pumpWidget(
+      _host(environment, const FavoritesPage(), transfers: transfers),
+    );
+    await tester.pump();
+    await _pumpUntilFound(tester, find.text('待单独清理的目录'));
+    await tester.pumpAndSettle();
+
+    Finder itemMoreButton(int id) => find.descendant(
+      of: find.byKey(ValueKey('favorite-$id')),
+      matching: find.byTooltip('更多操作'),
+    );
+    List<String> itemMenuLabels() => tester
+        .widgetList<M3eMenuRow>(find.byType(M3eMenuRow))
+        .map((row) => row.label)
+        .toList();
+
+    await tester.tap(itemMoreButton(target.id));
+    await tester.pumpAndSettle();
+    expect(itemMenuLabels(), ['打开', '复制链接', '检测更新', '消除更新标志', '修改信息', '取消收藏']);
+    final clearOne = find.widgetWithText(M3eMenuRow, '消除更新标志');
+    expect(tester.widget<M3eMenuRow>(clearOne).enabled, isTrue);
+    expect(tester.widget<M3eMenuRow>(clearOne).icon, Icons.check_circle_unread);
+
+    await tester.tap(find.text('消除更新标志'));
+    await tester.pumpAndSettle();
+    await _pumpUntilFavoriteUpdateCleared(tester, environment, targetRef);
+    await _pumpUntilGone(
+      tester,
+      find.byKey(ValueKey('favorite-update-dot-${target.id}')),
+    );
+    await tester.pumpAndSettle();
+
+    final savedTarget = await tester.runAsync(
+      () => environment.db.favoriteByRef(targetRef),
+    );
+    final savedOther = await tester.runAsync(
+      () => environment.db.favoriteByRef(otherRef),
+    );
+    expect(savedTarget?.folderHasUpdate, isFalse);
+    expect(savedTarget?.folderUpdateAt, isNull);
+    expect(savedOther?.folderHasUpdate, isTrue);
+    expect(savedOther?.folderUpdateAt, 202);
+    expect(
+      find.byKey(ValueKey('favorite-update-dot-${other.id}')),
+      findsOneWidget,
+    );
+
+    await tester.tap(itemMoreButton(target.id));
+    await tester.pumpAndSettle();
+    expect(itemMenuLabels(), ['打开', '复制链接', '检测更新', '修改信息', '取消收藏']);
+  });
+
+  testWidgets('收藏文件菜单在打开下方提供下载并复用网盘入队去重逻辑', (tester) async {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final environment = AppEnvironment();
+    addTearDown(environment.dispose);
+    environment.settingsState.store.maxDownloads = 0;
+    final transfers = buildTransferManagerForEnvironment(
+      environment,
+      store: const EmptyTransferStore(),
+    );
+    addTearDown(transfers.dispose);
+    const ref = 'https://share.example/favorite-download';
+    addTearDown(() async {
+      final favorite = await environment.db.favoriteByRef(ref);
+      if (favorite != null) {
+        await environment.db.removeFavoriteById(favorite.id);
+      }
+    });
+    late FavoriteItem favorite;
+    await tester.runAsync(() async {
+      await environment.db.addFavorite(
+        kind: 'shareFile',
+        name: '收藏资料.zip',
+        ref: ref,
+        pwd: '9x2k',
+      );
+      favorite = (await environment.db.favoriteByRef(ref))!;
+    });
+
+    await tester.pumpWidget(
+      _host(environment, const FavoritesPage(), transfers: transfers),
+    );
+    await tester.pump();
+    await _pumpUntilFound(tester, find.text('收藏资料.zip'));
+    await tester.pumpAndSettle();
+
+    final moreButton = find.descendant(
+      of: find.byKey(ValueKey('favorite-${favorite.id}')),
+      matching: find.byTooltip('更多操作'),
+    );
+    List<String> itemMenuLabels() => tester
+        .widgetList<M3eMenuRow>(find.byType(M3eMenuRow))
+        .map((row) => row.label)
+        .toList();
+
+    await tester.tap(moreButton);
+    await tester.pumpAndSettle();
+    expect(itemMenuLabels(), ['打开', '下载', '复制链接', '修改信息', '取消收藏']);
+    final downloadRow = find.widgetWithText(M3eMenuRow, '下载');
+    expect(
+      tester.widget<M3eMenuRow>(downloadRow).icon,
+      Icons.download_outlined,
+    );
+
+    await tester.tap(find.text('下载'));
+    await tester.pumpAndSettle();
+    expect(find.text('已开始下载'), findsOneWidget);
+    expect(transfers.tasks, hasLength(1));
+    final task = transfers.tasks.single;
+    expect(task.kind, TransferKind.download);
+    expect(task.name, '收藏资料.zip');
+    expect(task.referer, ref);
+    expect(task.pwd, '9x2k');
+    expect(task.refId, isNull);
+    expect(task.status, TransferStatus.queued);
+
+    await tester.tap(moreButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('下载'));
+    await tester.pumpAndSettle();
+    expect(find.text('文件已在传输列表'), findsOneWidget);
+    expect(transfers.tasks, hasLength(1));
   });
 
   testWidgets('菜单检测更新显示批量进度弹窗并可取消', (tester) async {

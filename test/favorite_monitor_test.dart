@@ -322,6 +322,54 @@ void main() {
     );
   });
 
+  test('单项消除只清目标更新标志并保留其他项目的更新和通知', () async {
+    final target = await addFolder('https://share.example/read-one-a');
+    final other = await addFolder('https://share.example/read-one-b');
+    const targetSnapshot = HeadFavoriteFolderSnapshot(
+      head: FavoriteFolderHead(
+        remoteId: 'A',
+        name: 'A.zip',
+        time: '2026-11-15',
+        size: '3 M',
+      ),
+      checkedAt: 101,
+    );
+    const otherSnapshot = EmptyFavoriteFolderSnapshot(checkedAt: 202);
+    await db.saveFavoriteFolderSnapshot(
+      id: target.id,
+      snapshot: targetSnapshot,
+      hasUpdate: true,
+      updateAt: 301,
+    );
+    await db.saveFavoriteFolderSnapshot(
+      id: other.id,
+      snapshot: otherSnapshot,
+      hasUpdate: true,
+      updateAt: 302,
+    );
+    final monitor = container.read(favoriteMonitorProvider.notifier);
+    await monitor.initialize();
+    expect(container.read(favoriteUpdateCountProvider), 2);
+
+    final savedTarget = (await db.favoriteByRef(target.ref))!;
+    expect(await monitor.markFolderUpdateRead(savedTarget), isTrue);
+
+    final clearedTarget = await db.favoriteByRef(target.ref);
+    final keptOther = await db.favoriteByRef(other.ref);
+    expect(clearedTarget?.folderHasUpdate, isFalse);
+    expect(clearedTarget?.folderUpdateAt, isNull);
+    expect(clearedTarget?.folderSnapshot?.sameAs(targetSnapshot), isTrue);
+    expect(keptOther?.folderHasUpdate, isTrue);
+    expect(keptOther?.folderUpdateAt, 302);
+    expect(keptOther?.folderSnapshot?.sameAs(otherSnapshot), isTrue);
+    expect(container.read(favoriteUpdateCountProvider), 1);
+    expect(
+      reporter.events.where((event) => event.startsWith('cleared:')),
+      equals(['cleared:${target.ref}']),
+    );
+    expect(await monitor.markFolderUpdateRead(savedTarget), isFalse);
+  });
+
   test('提取码错误和取消分享分别保存为提取码变更与失效', () async {
     final favorite = await addFolder();
     final monitor = container.read(favoriteMonitorProvider.notifier);

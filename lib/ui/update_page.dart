@@ -207,6 +207,9 @@ class _UpdateStatusPanel extends StatelessWidget {
   final Future<bool> Function() check;
   final Future<String> Function() downloadUrl;
 
+  /// 与旧 FilledButton 的 M3 默认水平留白一致，确保替换样式后仍按文本收宽。
+  static const EdgeInsets _buttonPadding = EdgeInsets.symmetric(horizontal: 24);
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -270,14 +273,20 @@ class _UpdateStatusPanel extends StatelessWidget {
     if (unsupported) {
       button = null;
     } else if (status == UpdateStatus.checking) {
-      button = FilledButton(
+      button = M3eButton(
+        label: l10n.updateCheckingShort,
         onPressed: null,
-        child: Text(l10n.updateCheckingShort),
+        expand: false,
+        minimumWidth: 64,
+        contentPadding: _buttonPadding,
       );
     } else {
-      button = FilledButton(
-        // 比默认（40dp）高一档，和放大后的图标框 / 文本成套
-        style: FilledButton.styleFrom(minimumSize: const Size(88, 48)),
+      button = M3eButton(
+        label: switch (status) {
+          UpdateStatus.available => l10n.updateAction,
+          UpdateStatus.idle => l10n.updateCheck,
+          _ => l10n.updateRecheck,
+        },
         onPressed: status == UpdateStatus.available
             ? () {
                 final release = state.cachedRelease;
@@ -291,11 +300,10 @@ class _UpdateStatusPanel extends StatelessWidget {
                 );
               }
             : () => _checkManually(context),
-        child: Text(switch (status) {
-          UpdateStatus.available => l10n.updateAction,
-          UpdateStatus.idle => l10n.updateCheck,
-          _ => l10n.updateRecheck,
-        }),
+        expand: false,
+        // 保留旧 FilledButton 的 88dp 最小宽度，较长文案继续随文本增长。
+        minimumWidth: 88,
+        contentPadding: _buttonPadding,
       );
     }
 

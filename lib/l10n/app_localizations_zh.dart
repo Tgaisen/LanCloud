@@ -1671,7 +1671,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get newFavorite => '新增收藏';
 
   @override
-  String get clearFavoriteUpdateFlags => '消除更新标志';
+  String get clearFavoriteUpdateFlags => '消除所有更新标志';
+
+  @override
+  String get clearFavoriteUpdateFlag => '消除更新标志';
 
   @override
   String get moreActions => '更多操作';
