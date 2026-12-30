@@ -60,7 +60,10 @@ Future<void> main(List<String> args) async {
     direct.url,
     tmpPath,
     options: Options(
-      headers: {'Referer': info.url, 'User-Agent': kUserAgent},
+      headers: {
+        'Referer': info.url,
+        'User-Agent': LanzouClient.desktopUserAgent,
+      },
       receiveTimeout: const Duration(hours: 1),
     ),
   );
