@@ -934,16 +934,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeFolderOpenKeywords => 'home folder open mode page drive';
 
   @override
-  String get openInNewPage => 'New page';
+  String get openInNewPage => 'Open in a new page';
 
   @override
-  String get openInDriveTab => 'Drive tab';
+  String get openInDriveTab => 'Switch to drive view';
 
   @override
   String get cacheFolders => 'Cache folder data';
 
   @override
-  String get cacheFoldersSubtitle => 'Don\'t reload when going back a level';
+  String get cacheFoldersSubtitle =>
+      'Don\'t reload when going back a level, except after writes';
 
   @override
   String get cacheFoldersKeywords => 'cache folder';

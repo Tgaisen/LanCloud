@@ -1736,13 +1736,13 @@ abstract class AppLocalizations {
   /// No description provided for @openInNewPage.
   ///
   /// In zh, this message translates to:
-  /// **'新页面'**
+  /// **'在新页面打开'**
   String get openInNewPage;
 
   /// No description provided for @openInDriveTab.
   ///
   /// In zh, this message translates to:
-  /// **'网盘页'**
+  /// **'跳转至网盘视图'**
   String get openInDriveTab;
 
   /// No description provided for @cacheFolders.
@@ -1754,7 +1754,7 @@ abstract class AppLocalizations {
   /// No description provided for @cacheFoldersSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'返回上一级时不再重新加载'**
+  /// **'返回上一级时不再重新加载，涉及写入操作除外'**
   String get cacheFoldersSubtitle;
 
   /// No description provided for @cacheFoldersKeywords.

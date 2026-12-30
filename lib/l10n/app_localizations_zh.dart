@@ -895,16 +895,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeFolderOpenKeywords => '首页 目录 打开方式 新页面 网盘';
 
   @override
-  String get openInNewPage => '新页面';
+  String get openInNewPage => '在新页面打开';
 
   @override
-  String get openInDriveTab => '网盘页';
+  String get openInDriveTab => '跳转至网盘视图';
 
   @override
   String get cacheFolders => '缓存目录数据';
 
   @override
-  String get cacheFoldersSubtitle => '返回上一级时不再重新加载';
+  String get cacheFoldersSubtitle => '返回上一级时不再重新加载，涉及写入操作除外';
 
   @override
   String get cacheFoldersKeywords => '缓存 目录';
