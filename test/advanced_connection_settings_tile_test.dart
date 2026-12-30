@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/core/api/lanzou_client.dart';
 import 'package:lancloud/core/data/settings_store.dart';
 import 'package:lancloud/core/transfer_connection_settings_state.dart';
+import 'package:lancloud/core/user_agent_defaults.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/l10n/delegates.dart';
 import 'package:lancloud/ui/advanced_connection_settings_tile.dart';
@@ -39,13 +40,13 @@ Future<TransferConnectionSettingsState> _pump(
 void main() {
   setUp(() {
     LanzouClient.apiBase = 'https://pc.woozooo.com';
-    LanzouClient.userAgent = '';
+    LanzouClient.configureUserAgents(desktop: '', mobile: '');
     LanzouClient.uploadPath = 'html5up.php';
   });
 
   tearDown(() {
     LanzouClient.apiBase = 'https://pc.woozooo.com';
-    LanzouClient.userAgent = '';
+    LanzouClient.configureUserAgents(desktop: '', mobile: '');
     LanzouClient.uploadPath = 'html5up.php';
   });
 
@@ -91,7 +92,7 @@ void main() {
     expect(find.text('fileup.php'), findsOneWidget);
   });
 
-  testWidgets('User-Agent 支持保存与恢复默认，并同步客户端配置', (tester) async {
+  testWidgets('桌面与移动 User-Agent 支持保存和恢复默认，运行配置重启后生效', (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final store = SettingsStore();
     final state = await _pump(
@@ -100,18 +101,53 @@ void main() {
       AdvancedConnectionSetting.userAgent,
     );
 
-    final entry = find.widgetWithText(ListTile, '自定义 User-Agent');
+    final entry = find.widgetWithText(ListTile, 'User-Agent');
     await tester.tap(entry);
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'LanCloud-test');
+    expect(
+      tester
+          .widget<TextFormField>(
+            find.byKey(const ValueKey('desktop-user-agent-field')),
+          )
+          .controller!
+          .text,
+      kDefaultDesktopUserAgent,
+    );
+    expect(
+      tester
+          .widget<TextFormField>(
+            find.byKey(const ValueKey('mobile-user-agent-field')),
+          )
+          .controller!
+          .text,
+      kDefaultMobileUserAgent,
+    );
+    expect(
+      find.text(
+        '仅影响应用发起的网盘接口、分享解析与下载请求。应用优先使用桌面 User-Agent，'
+        '在部分场景会改用移动 User-Agent。设置后需重启应用生效，错误的 User-Agent '
+        '可能导致登录、解析或下载失败',
+      ),
+      findsOneWidget,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('desktop-user-agent-field')),
+      'LanCloud-Desktop-Test',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('mobile-user-agent-field')),
+      'LanCloud-Mobile-Test',
+    );
     await tester.tap(find.text('保存'));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );
     await tester.pumpAndSettle();
 
-    expect(store.userAgent, 'LanCloud-test');
-    expect(LanzouClient.userAgent, 'LanCloud-test');
+    expect(store.desktopUserAgent, 'LanCloud-Desktop-Test');
+    expect(store.mobileUserAgent, 'LanCloud-Mobile-Test');
+    expect(LanzouClient.desktopUserAgent, kDefaultDesktopUserAgent);
+    expect(LanzouClient.mobileUserAgent, kDefaultMobileUserAgent);
     expect(state.revision.value, 1);
 
     await tester.tap(entry);
@@ -122,9 +158,29 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(store.userAgent, isEmpty);
-    expect(LanzouClient.userAgent, isEmpty);
+    expect(store.desktopUserAgent, isEmpty);
+    expect(store.mobileUserAgent, isEmpty);
+    expect(LanzouClient.desktopUserAgent, kDefaultDesktopUserAgent);
+    expect(LanzouClient.mobileUserAgent, kDefaultMobileUserAgent);
     expect(state.revision.value, 2);
-    expect(find.text('默认（模拟桌面浏览器）'), findsOneWidget);
+    expect(find.text('桌面 User-Agent: 默认 · 移动 User-Agent: 默认'), findsOneWidget);
+  });
+
+  testWidgets('User-Agent 拒绝换行等非法请求头内容', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final store = SettingsStore();
+    await _pump(tester, store, AdvancedConnectionSetting.userAgent);
+    await tester.tap(find.widgetWithText(ListTile, 'User-Agent'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('desktop-user-agent-field')),
+      'bad\nagent',
+    );
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('User-Agent 不能包含换行或控制字符，且长度不能超过 1024'), findsOneWidget);
+    expect(store.desktopUserAgent, isEmpty);
   });
 }

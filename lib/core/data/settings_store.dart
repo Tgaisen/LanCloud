@@ -2,6 +2,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app_info.dart';
 import '../update/release_info.dart';
+import '../user_agent_defaults.dart';
 
 class SettingsStore {
   static const _keyLanguage = 'language';
@@ -23,7 +24,9 @@ class SettingsStore {
   static const _keyMaxDown = 'max_downloads';
   static const _keyDownloadConnections = 'download_connections';
   static const _keyApiHost = 'api_host';
-  static const _keyUserAgent = 'user_agent';
+  static const _keyDesktopUserAgent = 'desktop_user_agent';
+  static const _keyMobileUserAgent = 'mobile_user_agent';
+  static const _legacyKeyUserAgent = 'user_agent';
   static const _keyUploadPath = 'upload_path';
   static const _keySkipOversizeUploads = 'skip_oversize_uploads';
   static const _keySkipUnsupportedUploads = 'skip_unsupported_uploads';
@@ -95,7 +98,14 @@ class SettingsStore {
   /// 单个下载任务使用的连接数；1 表示沿用单流下载。
   int downloadConnections = 2;
   String apiHost = 'pc';
-  String userAgent = '';
+  String desktopUserAgent = '';
+  String mobileUserAgent = '';
+
+  String get effectiveDesktopUserAgent =>
+      effectiveUserAgent(desktopUserAgent, kDefaultDesktopUserAgent);
+
+  String get effectiveMobileUserAgent =>
+      effectiveUserAgent(mobileUserAgent, kDefaultMobileUserAgent);
 
   /// 上传接口路径（HTML5 上传接口名），主机跟随「网盘接口域名」。
   String uploadPath = 'html5up.php';
@@ -212,7 +222,29 @@ class SettingsStore {
       prefs.getInt(_keyDownloadConnections) ?? 2,
     );
     apiHost = prefs.getString(_keyApiHost) ?? 'pc';
-    userAgent = prefs.getString(_keyUserAgent) ?? '';
+    final hasDesktopUserAgent = prefs.containsKey(_keyDesktopUserAgent);
+    final hasMobileUserAgent = prefs.containsKey(_keyMobileUserAgent);
+    if (!hasDesktopUserAgent && !hasMobileUserAgent) {
+      final legacy = prefs.getString(_legacyKeyUserAgent);
+      desktopUserAgent = normalizedUserAgentOverride(
+        legacy ?? '',
+        kDefaultDesktopUserAgent,
+      );
+      mobileUserAgent = '';
+      if (legacy != null) {
+        await prefs.setString(_keyDesktopUserAgent, desktopUserAgent);
+        await prefs.remove(_legacyKeyUserAgent);
+      }
+    } else {
+      desktopUserAgent = normalizedUserAgentOverride(
+        prefs.getString(_keyDesktopUserAgent) ?? '',
+        kDefaultDesktopUserAgent,
+      );
+      mobileUserAgent = normalizedUserAgentOverride(
+        prefs.getString(_keyMobileUserAgent) ?? '',
+        kDefaultMobileUserAgent,
+      );
+    }
     uploadPath = prefs.getString(_keyUploadPath) ?? 'html5up.php';
     skipOversizeUploads = prefs.getBool(_keySkipOversizeUploads) ?? true;
     skipUnsupportedUploads = prefs.getBool(_keySkipUnsupportedUploads) ?? true;
@@ -439,10 +471,22 @@ class SettingsStore {
     await prefs.setString(_keyApiHost, value);
   }
 
-  Future<void> setUserAgent(String value) async {
-    userAgent = value;
+  Future<void> setUserAgents({
+    required String desktop,
+    required String mobile,
+  }) async {
+    desktopUserAgent = normalizedUserAgentOverride(
+      desktop,
+      kDefaultDesktopUserAgent,
+    );
+    mobileUserAgent = normalizedUserAgentOverride(
+      mobile,
+      kDefaultMobileUserAgent,
+    );
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyUserAgent, value);
+    await prefs.setString(_keyDesktopUserAgent, desktopUserAgent);
+    await prefs.setString(_keyMobileUserAgent, mobileUserAgent);
+    await prefs.remove(_legacyKeyUserAgent);
   }
 
   Future<void> setUploadPath(String value) async {
@@ -616,7 +660,8 @@ class SettingsStore {
     _keyMaxDown: maxDownloads,
     _keyDownloadConnections: downloadConnections,
     _keyApiHost: apiHost,
-    _keyUserAgent: userAgent,
+    _keyDesktopUserAgent: desktopUserAgent,
+    _keyMobileUserAgent: mobileUserAgent,
     _keyUploadPath: uploadPath,
     _keySkipOversizeUploads: skipOversizeUploads,
     _keySkipUnsupportedUploads: skipUnsupportedUploads,
@@ -654,16 +699,25 @@ class SettingsStore {
   /// 恢复备份里的设置：只接受已知键，空值表示恢复为未设置，最后重新读取一次。
   Future<void> applyJson(Map<String, Object?> json) async {
     final prefs = await SharedPreferences.getInstance();
-    final known = toJson().keys.toSet();
+    if (json.containsKey(_legacyKeyUserAgent) &&
+        !json.containsKey(_keyDesktopUserAgent) &&
+        !json.containsKey(_keyMobileUserAgent)) {
+      final legacy = json[_legacyKeyUserAgent];
+      final desktop = normalizedUserAgentOverride(
+        legacy is String ? legacy : '',
+        kDefaultDesktopUserAgent,
+      );
+      await prefs.setString(_keyDesktopUserAgent, desktop);
+      await prefs.remove(_keyMobileUserAgent);
+      await prefs.remove(_legacyKeyUserAgent);
+    }
+    final known = toJson().keys.toSet()..add(_legacyKeyUserAgent);
     for (final entry in json.entries) {
       if (!known.contains(entry.key)) continue;
+      if (entry.key == _legacyKeyUserAgent) continue;
       final value = entry.value;
       if (value == null || (value is String && value.isEmpty)) {
-        if (entry.key == _keyUserAgent) {
-          await prefs.setString(entry.key, '');
-        } else {
-          await prefs.remove(entry.key);
-        }
+        await prefs.remove(entry.key);
       } else if (value is bool) {
         await prefs.setBool(entry.key, value);
       } else if (value is int) {
@@ -674,6 +728,7 @@ class SettingsStore {
         await prefs.setString(entry.key, '$value');
       }
     }
+    await prefs.remove(_legacyKeyUserAgent);
     await load();
   }
 

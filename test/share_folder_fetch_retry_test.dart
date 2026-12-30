@@ -76,9 +76,11 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() => LanzouClient.requestInterval = Duration.zero);
-  tearDown(
-    () => LanzouClient.requestInterval = const Duration(milliseconds: 300),
-  );
+  setUp(() => LanzouClient.configureUserAgents(desktop: '', mobile: ''));
+  tearDown(() {
+    LanzouClient.requestInterval = const Duration(milliseconds: 300);
+    LanzouClient.configureUserAgents(desktop: '', mobile: '');
+  });
 
   // 真机上「从收藏进分享文件夹、自动补下一页」时偶发失败、底部闪「重试」：
   // 抓到的错误是「获取分享文件列表失败」（服务端暂时给不出数据）。
@@ -120,6 +122,10 @@ void main() {
   });
 
   test('目录请求提交页面完整字段并使用跨站移动请求头', () async {
+    LanzouClient.configureUserAgents(
+      desktop: 'Configured-Desktop-UA',
+      mobile: 'Configured-Mobile-UA',
+    );
     final client = LanzouClient(uid: '0');
     final adapter = _ScriptedAdapter(['{"zt":1,"text":[]}']);
     client.dio.httpClientAdapter = adapter;
@@ -155,7 +161,7 @@ void main() {
     expect(options.headers['Origin'], 'https://share.example.com');
     expect(options.headers['Sec-Fetch-Site'], 'cross-site');
     expect(options.headers['X-Requested-With'], 'XMLHttpRequest');
-    expect(options.headers['User-Agent'], contains('Mobile'));
+    expect(options.headers['User-Agent'], 'Configured-Mobile-UA');
   });
 
   test('文件夹受密码保护的服务端原文映射为专用文件夹提示', () async {

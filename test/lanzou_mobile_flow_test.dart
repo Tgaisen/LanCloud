@@ -137,11 +137,13 @@ void main() {
     previousVerifyDelay = LanzouClient.mobileVerificationDelay;
     LanzouClient.requestInterval = Duration.zero;
     LanzouClient.mobileVerificationDelay = Duration.zero;
+    LanzouClient.configureUserAgents(desktop: '', mobile: '');
   });
 
   tearDown(() {
     LanzouClient.requestInterval = previousInterval;
     LanzouClient.mobileVerificationDelay = previousVerifyDelay;
+    LanzouClient.configureUserAgents(desktop: '', mobile: '');
   });
 
   test('打开链接遇到桌面限制页会自动读取移动页元信息', () async {
@@ -168,6 +170,10 @@ void main() {
   });
 
   test('下载遇到桌面限制页会走移动下载页与二次验证取得直链', () async {
+    LanzouClient.configureUserAgents(
+      desktop: 'Configured-Desktop-UA',
+      mobile: 'Configured-Mobile-UA',
+    );
     final client = _MobileFlowClient();
     final adapter = _MobileFlowAdapter();
     client.dio.httpClientAdapter = adapter;
@@ -189,6 +195,10 @@ void main() {
     expect(verify.uri.path, '/file/ajax.php');
     expect(verify.data, {'file': 'f1', 'el': '2', 'sign': 's1'});
     expect(verify.headers['Origin'], 'https://download.example.com');
+    expect(
+      adapter.requests.map((request) => request.headers['User-Agent']),
+      everyElement('Configured-Desktop-UA'),
+    );
   });
 
   test('移动页仍受限时原样显示服务端提示，不再报下载参数解析失败', () async {

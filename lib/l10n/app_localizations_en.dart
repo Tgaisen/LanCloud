@@ -1044,13 +1044,30 @@ class AppLocalizationsEn extends AppLocalizations {
       'upload endpoint path domain up html5up fileup';
 
   @override
-  String get userAgent => 'Custom User-Agent';
+  String get userAgent => 'User-Agent';
 
   @override
-  String get defaultUserAgent => 'Default (desktop browser emulation)';
+  String get defaultUserAgent => 'Default';
 
   @override
-  String get userAgentKeywords => 'ua user-agent browser';
+  String get userAgentKeywords => 'ua user-agent desktop mobile browser';
+
+  @override
+  String get desktopUserAgent => 'Desktop User-Agent';
+
+  @override
+  String get mobileUserAgent => 'Mobile User-Agent';
+
+  @override
+  String get userAgentDescription =>
+      'Only affects network drive APIs, share resolution, and download requests initiated by the app. The desktop User-Agent is preferred, and the mobile User-Agent is used in some cases. Restart the app for changes to take effect. Incorrect User-Agents may cause sign-in, parsing, or download failures';
+
+  @override
+  String get userAgentRequired => 'Enter a User-Agent';
+
+  @override
+  String get userAgentInvalid =>
+      'User-Agent cannot contain line breaks or control characters and must be at most 1024 characters';
 
   @override
   String get advanced => 'Advanced overrides';
@@ -1271,7 +1288,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reset => 'Reset';
 
   @override
-  String get userAgentHint => 'Leave empty to use the default value';
+  String get userAgentHint => 'Enter a complete User-Agent';
 
   @override
   String get categoryAppearance => 'Appearance';

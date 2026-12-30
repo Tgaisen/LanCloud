@@ -128,7 +128,10 @@ final class AppStartup {
       milliseconds: settingsStore.requestInterval,
     );
     LanzouClient.apiBase = lanzouApiBaseForHost(settingsStore.apiHost);
-    LanzouClient.userAgent = settingsStore.userAgent;
+    LanzouClient.configureUserAgents(
+      desktop: settingsStore.desktopUserAgent,
+      mobile: settingsStore.mobileUserAgent,
+    );
     LanzouClient.uploadPath = settingsStore.uploadPath;
     // 设置页「全局动画」：同步给 SystemMotion，根 widget 监听它整树重建，
     // 各处 reduceMotionOf() 立刻按新值生效（备份恢复走同一入口）。

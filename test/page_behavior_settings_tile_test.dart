@@ -55,6 +55,7 @@ void main() {
   });
 
   testWidgets('首页目录打开方式使用 Riverpod 状态，并局部刷新', (tester) async {
+    final l10n = lookupAppLocalizations(const Locale('zh'));
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final store = SettingsStore();
     final state = ListHomeSettingsState(store);
@@ -63,10 +64,10 @@ void main() {
     );
     await _pump(tester, const HomeFolderOpenSettingsTile(), container);
 
-    expect(find.text('网盘页'), findsOneWidget);
+    expect(find.text(l10n.openInDriveTab), findsOneWidget);
     await tester.tap(find.widgetWithText(ListTile, '首页目录打开方式'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('新页面'));
+    await tester.tap(find.text(l10n.openInNewPage));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );
@@ -74,6 +75,6 @@ void main() {
 
     expect(store.homeFolderOpenMode, 'page');
     expect(state.revision.value, 1);
-    expect(find.text('新页面'), findsOneWidget);
+    expect(find.text(l10n.openInNewPage), findsOneWidget);
   });
 }

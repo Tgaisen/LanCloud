@@ -993,13 +993,29 @@ class AppLocalizationsZh extends AppLocalizations {
   String get uploadPathKeywords => '上传 接口 路径 域名 up html5up fileup';
 
   @override
-  String get userAgent => '自定义 User-Agent';
+  String get userAgent => 'User-Agent';
 
   @override
-  String get defaultUserAgent => '默认（模拟桌面浏览器）';
+  String get defaultUserAgent => '默认';
 
   @override
-  String get userAgentKeywords => 'ua user-agent 浏览器';
+  String get userAgentKeywords => 'ua user-agent 桌面 移动 浏览器';
+
+  @override
+  String get desktopUserAgent => '桌面 User-Agent';
+
+  @override
+  String get mobileUserAgent => '移动 User-Agent';
+
+  @override
+  String get userAgentDescription =>
+      '仅影响应用发起的网盘接口、分享解析与下载请求。应用优先使用桌面 User-Agent，在部分场景会改用移动 User-Agent。设置后需重启应用生效，错误的 User-Agent 可能导致登录、解析或下载失败';
+
+  @override
+  String get userAgentRequired => '请输入 User-Agent';
+
+  @override
+  String get userAgentInvalid => 'User-Agent 不能包含换行或控制字符，且长度不能超过 1024';
 
   @override
   String get advanced => '高级覆盖项';
@@ -1206,7 +1222,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reset => '重置';
 
   @override
-  String get userAgentHint => '留空表示使用默认值';
+  String get userAgentHint => '输入完整的 User-Agent';
 
   @override
   String get categoryAppearance => '外观';

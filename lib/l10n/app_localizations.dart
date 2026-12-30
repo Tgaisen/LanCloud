@@ -1928,20 +1928,50 @@ abstract class AppLocalizations {
   /// No description provided for @userAgent.
   ///
   /// In zh, this message translates to:
-  /// **'自定义 User-Agent'**
+  /// **'User-Agent'**
   String get userAgent;
 
   /// No description provided for @defaultUserAgent.
   ///
   /// In zh, this message translates to:
-  /// **'默认（模拟桌面浏览器）'**
+  /// **'默认'**
   String get defaultUserAgent;
 
   /// No description provided for @userAgentKeywords.
   ///
   /// In zh, this message translates to:
-  /// **'ua user-agent 浏览器'**
+  /// **'ua user-agent 桌面 移动 浏览器'**
   String get userAgentKeywords;
+
+  /// No description provided for @desktopUserAgent.
+  ///
+  /// In zh, this message translates to:
+  /// **'桌面 User-Agent'**
+  String get desktopUserAgent;
+
+  /// No description provided for @mobileUserAgent.
+  ///
+  /// In zh, this message translates to:
+  /// **'移动 User-Agent'**
+  String get mobileUserAgent;
+
+  /// No description provided for @userAgentDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅影响应用发起的网盘接口、分享解析与下载请求。应用优先使用桌面 User-Agent，在部分场景会改用移动 User-Agent。设置后需重启应用生效，错误的 User-Agent 可能导致登录、解析或下载失败'**
+  String get userAgentDescription;
+
+  /// No description provided for @userAgentRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入 User-Agent'**
+  String get userAgentRequired;
+
+  /// No description provided for @userAgentInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'User-Agent 不能包含换行或控制字符，且长度不能超过 1024'**
+  String get userAgentInvalid;
 
   /// No description provided for @advanced.
   ///
@@ -2318,7 +2348,7 @@ abstract class AppLocalizations {
   /// No description provided for @userAgentHint.
   ///
   /// In zh, this message translates to:
-  /// **'留空表示使用默认值'**
+  /// **'输入完整的 User-Agent'**
   String get userAgentHint;
 
   /// No description provided for @categoryAppearance.

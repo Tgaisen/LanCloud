@@ -4,21 +4,13 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 
 import '../upload_policy.dart';
+import '../user_agent_defaults.dart';
 import 'acw_sc_v2.dart';
 import 'lanzou_folder_form.dart';
 import 'lanzou_mobile_share.dart';
 import 'models.dart';
 import 'public_share_url.dart';
 import 'share_page_probe.dart';
-
-const kUserAgent =
-    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
-    '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
-
-/// 旧版目录页在桌面 UA 下可能只返回风控空页，需用移动 UA 才能看到目录脚本。
-const _kShareProbeMobileUserAgent =
-    'Mozilla/5.0 (Linux; Android 10; Pixel 4) AppleWebKit/537.36 '
-    '(KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36';
 
 enum LanzouErrorCode {
   passwordRequired,
@@ -120,7 +112,6 @@ class LanzouClient {
     dio = Dio(
       BaseOptions(
         headers: {
-          'User-Agent': userAgent.isEmpty ? kUserAgent : userAgent,
           'Accept-Language': 'zh-CN,zh;q=0.9',
           // 默认 Referer 也要跟着「网盘接口域名」设置走
           'Referer': '$apiBase/mydisk.php',
@@ -145,6 +136,7 @@ class LanzouClient {
           }
           final cookie = _cookieHeaderFor(options.uri.host);
           if (cookie.isNotEmpty) options.headers['Cookie'] = cookie;
+          options.headers.putIfAbsent('User-Agent', () => desktopUserAgent);
           handler.next(options);
         },
         onResponse: (response, handler) {
@@ -158,8 +150,17 @@ class LanzouClient {
   /// 网盘接口域名，可在设置里临时切换（连接异常时尝试另一个）。
   static String apiBase = 'https://pc.woozooo.com';
 
-  /// 自定义 User-Agent，留空表示使用内置默认值。
-  static String userAgent = '';
+  /// 当前进程使用的桌面与移动 User-Agent；设置修改后需重启再应用。
+  static String desktopUserAgent = kDefaultDesktopUserAgent;
+  static String mobileUserAgent = kDefaultMobileUserAgent;
+
+  static void configureUserAgents({
+    required String desktop,
+    required String mobile,
+  }) {
+    desktopUserAgent = effectiveUserAgent(desktop, kDefaultDesktopUserAgent);
+    mobileUserAgent = effectiveUserAgent(mobile, kDefaultMobileUserAgent);
+  }
 
   /// 网页版网盘首页：网页版 / 回收站 / 网页登录这些页面都在当前配置的
   /// 域名下，不走写死的 pc.woozooo.com。
@@ -1807,7 +1808,7 @@ class LanzouClient {
     try {
       final mobile = await fetchSharePageDocument(
         desktop.uri.toString(),
-        userAgent: _kShareProbeMobileUserAgent,
+        userAgent: mobileUserAgent,
         enforcePublicNetwork: enforcePublicNetwork,
         cancelToken: cancelToken,
       );
@@ -1860,7 +1861,7 @@ class LanzouClient {
     final downloadPage = await fetchSharePageDocument(
       downloadPath,
       referer: sharePage.uri.toString(),
-      userAgent: _kShareProbeMobileUserAgent,
+      userAgent: mobileUserAgent,
       enforcePublicNetwork: enforcePublicNetwork,
       cancelToken: cancelToken,
     );
@@ -2138,8 +2139,7 @@ class LanzouClient {
     return '';
   }
 
-  String get _desktopShareUserAgent =>
-      userAgent.isEmpty ? kUserAgent : userAgent;
+  String get _desktopShareUserAgent => desktopUserAgent;
 
   /// 加载分享页并解析属性弹窗所需的元信息。
   ///
@@ -2499,7 +2499,7 @@ class LanzouClient {
     try {
       mobile = await fetchSharePageDocument(
         desktop.uri.toString(),
-        userAgent: _kShareProbeMobileUserAgent,
+        userAgent: mobileUserAgent,
         enforcePublicNetwork: enforcePublicNetwork,
         cancelToken: cancelToken,
       );
@@ -2544,7 +2544,7 @@ class LanzouClient {
     if (classifyLanzouSharePage(document.html) != LanzouSharePageKind.folder) {
       final mobile = await fetchSharePageDocument(
         document.uri.toString(),
-        userAgent: _kShareProbeMobileUserAgent,
+        userAgent: mobileUserAgent,
         cancelToken: cancelToken,
       );
       if (classifyLanzouSharePage(mobile.html) == LanzouSharePageKind.folder) {
@@ -2797,7 +2797,7 @@ class LanzouClient {
             },
             options: _options(
               referer: paging.referer,
-              userAgent: _kShareProbeMobileUserAgent,
+              userAgent: mobileUserAgent,
               extraHeaders: <String, String>{
                 'Accept': 'application/json, text/javascript, */*; q=0.01',
                 'X-Requested-With': 'XMLHttpRequest',

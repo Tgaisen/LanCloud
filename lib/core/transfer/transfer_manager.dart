@@ -1552,7 +1552,7 @@ class TransferManager extends ChangeNotifier {
           expectedTotal: task.total,
           cancelToken: task.cancelToken,
           headers: <String, String>{
-            'User-Agent': kUserAgent,
+            'User-Agent': LanzouClient.desktopUserAgent,
             if (task.referer.isNotEmpty) 'Referer': task.referer,
           },
           receiveTimeout: const Duration(hours: 2),
