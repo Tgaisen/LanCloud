@@ -688,11 +688,7 @@ class _SettingsCategoryPageState extends ConsumerState<SettingsCategoryPage>
       _Entry(
         id: 'user_agent',
         title: l10n.userAgent,
-        subtitle: userAgentLabel(
-          l10n,
-          settings.desktopUserAgent,
-          settings.mobileUserAgent,
-        ),
+        subtitle: '',
         keywords: l10n.userAgentKeywords.split(' '),
         section: SettingsSection.connection,
         inAdvancedPage: true,

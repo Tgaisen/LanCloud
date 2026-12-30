@@ -1044,7 +1044,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'upload endpoint path domain up html5up fileup';
 
   @override
-  String get userAgent => 'User-Agent';
+  String get userAgent => 'Custom User-Agent';
 
   @override
   String get defaultUserAgent => 'Default';

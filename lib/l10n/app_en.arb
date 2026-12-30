@@ -399,7 +399,7 @@
   "apiHostKeywords": "domain api connection error pc up",
   "uploadPath": "Upload endpoint path",
   "uploadPathKeywords": "upload endpoint path domain up html5up fileup",
-  "userAgent": "User-Agent",
+  "userAgent": "Custom User-Agent",
   "defaultUserAgent": "Default",
   "userAgentKeywords": "ua user-agent desktop mobile browser",
   "desktopUserAgent": "Desktop User-Agent",

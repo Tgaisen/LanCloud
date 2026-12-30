@@ -545,7 +545,7 @@
   "apiHostKeywords": "域名 接口 连接异常 pc up",
   "uploadPath": "上传接口路径",
   "uploadPathKeywords": "上传 接口 路径 域名 up html5up fileup",
-  "userAgent": "User-Agent",
+  "userAgent": "自定义 User-Agent",
   "defaultUserAgent": "默认",
   "userAgentKeywords": "ua user-agent 桌面 移动 浏览器",
   "desktopUserAgent": "桌面 User-Agent",

@@ -7,6 +7,7 @@ import 'package:lancloud/core/user_agent_defaults.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/l10n/delegates.dart';
 import 'package:lancloud/ui/advanced_connection_settings_tile.dart';
+import 'package:lancloud/ui/app_icons.dart' as app_icons;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -101,12 +102,12 @@ void main() {
       AdvancedConnectionSetting.userAgent,
     );
 
-    final entry = find.widgetWithText(ListTile, 'User-Agent');
+    final entry = find.widgetWithText(ListTile, '自定义 User-Agent');
     await tester.tap(entry);
     await tester.pumpAndSettle();
     expect(
       tester
-          .widget<TextFormField>(
+          .widget<TextField>(
             find.byKey(const ValueKey('desktop-user-agent-field')),
           )
           .controller!
@@ -115,7 +116,7 @@ void main() {
     );
     expect(
       tester
-          .widget<TextFormField>(
+          .widget<TextField>(
             find.byKey(const ValueKey('mobile-user-agent-field')),
           )
           .controller!
@@ -163,24 +164,29 @@ void main() {
     expect(LanzouClient.desktopUserAgent, kDefaultDesktopUserAgent);
     expect(LanzouClient.mobileUserAgent, kDefaultMobileUserAgent);
     expect(state.revision.value, 2);
-    expect(find.text('桌面 User-Agent: 默认 · 移动 User-Agent: 默认'), findsOneWidget);
+    expect(tester.widget<ListTile>(entry).subtitle, isNull);
   });
 
-  testWidgets('User-Agent 拒绝换行等非法请求头内容', (tester) async {
+  testWidgets('两个 User-Agent 编辑框的错误态均显示右侧错误图标', (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final store = SettingsStore();
     await _pump(tester, store, AdvancedConnectionSetting.userAgent);
-    await tester.tap(find.widgetWithText(ListTile, 'User-Agent'));
+    await tester.tap(find.widgetWithText(ListTile, '自定义 User-Agent'));
     await tester.pumpAndSettle();
 
     await tester.enterText(
       find.byKey(const ValueKey('desktop-user-agent-field')),
       'bad\nagent',
     );
+    await tester.enterText(
+      find.byKey(const ValueKey('mobile-user-agent-field')),
+      'bad\nmobile',
+    );
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
 
-    expect(find.text('User-Agent 不能包含换行或控制字符，且长度不能超过 1024'), findsOneWidget);
+    expect(find.text('User-Agent 不能包含换行或控制字符，且长度不能超过 1024'), findsNWidgets(2));
+    expect(find.byIcon(app_icons.Icons.error), findsNWidgets(2));
     expect(store.desktopUserAgent, isEmpty);
   });
 }

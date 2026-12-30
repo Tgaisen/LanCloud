@@ -1928,7 +1928,7 @@ abstract class AppLocalizations {
   /// No description provided for @userAgent.
   ///
   /// In zh, this message translates to:
-  /// **'User-Agent'**
+  /// **'自定义 User-Agent'**
   String get userAgent;
 
   /// No description provided for @defaultUserAgent.

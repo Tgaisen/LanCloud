@@ -993,7 +993,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get uploadPathKeywords => '上传 接口 路径 域名 up html5up fileup';
 
   @override
-  String get userAgent => 'User-Agent';
+  String get userAgent => '自定义 User-Agent';
 
   @override
   String get defaultUserAgent => '默认';

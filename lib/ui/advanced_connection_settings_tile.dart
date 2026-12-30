@@ -17,21 +17,6 @@ enum AdvancedConnectionSetting { apiHost, uploadPath, userAgent }
 String apiHostLabel(String host) =>
     host == 'up' ? 'up.woozooo.com' : 'pc.woozooo.com';
 
-/// User-Agent 摘要；空覆盖值显示为内置默认。
-String userAgentLabel(
-  AppLocalizations l10n,
-  String desktopUserAgent,
-  String mobileUserAgent,
-) {
-  final desktop = desktopUserAgent.isEmpty
-      ? l10n.defaultUserAgent
-      : desktopUserAgent;
-  final mobile = mobileUserAgent.isEmpty
-      ? l10n.defaultUserAgent
-      : mobileUserAgent;
-  return '${l10n.desktopUserAgent}: $desktop · ${l10n.mobileUserAgent}: $mobile';
-}
-
 /// 选择蓝奏云接口域名。
 Future<String?> showApiHostPicker(
   BuildContext context, {
@@ -92,13 +77,14 @@ class _UserAgentEditorDialog extends StatefulWidget {
 }
 
 class _UserAgentEditorDialogState extends State<_UserAgentEditorDialog> {
-  final _formKey = GlobalKey<FormState>();
   late final TextEditingController _desktop = TextEditingController(
     text: widget.desktopUserAgent,
   );
   late final TextEditingController _mobile = TextEditingController(
     text: widget.mobileUserAgent,
   );
+  String? _desktopError;
+  String? _mobileError;
 
   @override
   void dispose() {
@@ -107,15 +93,22 @@ class _UserAgentEditorDialogState extends State<_UserAgentEditorDialog> {
     super.dispose();
   }
 
-  String? _validate(String? value, AppLocalizations l10n) {
-    final text = value?.trim() ?? '';
+  String? _validate(String value, AppLocalizations l10n) {
+    final text = value.trim();
     if (text.isEmpty) return l10n.userAgentRequired;
     if (!isValidUserAgent(text)) return l10n.userAgentInvalid;
     return null;
   }
 
   void _save() {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    final l10n = context.l10n;
+    final desktopError = _validate(_desktop.text, l10n);
+    final mobileError = _validate(_mobile.text, l10n);
+    setState(() {
+      _desktopError = desktopError;
+      _mobileError = mobileError;
+    });
+    if (desktopError != null || mobileError != null) return;
     Navigator.of(context).pop<UserAgentDraft>((
       desktopUserAgent: _desktop.text.trim(),
       mobileUserAgent: _mobile.text.trim(),
@@ -128,47 +121,62 @@ class _UserAgentEditorDialogState extends State<_UserAgentEditorDialog> {
     return formDialog(
       context,
       title: Text(l10n.userAgent),
-      content: Form(
-        key: _formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextFormField(
-              key: const ValueKey('desktop-user-agent-field'),
-              contextMenuBuilder: m3eEditableTextContextMenuBuilder,
-              controller: _desktop,
-              maxLines: 2,
-              autofocus: true,
-              autocorrect: false,
-              enableSuggestions: false,
-              decoration: InputDecoration(
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            key: const ValueKey('desktop-user-agent-field'),
+            contextMenuBuilder: m3eEditableTextContextMenuBuilder,
+            controller: _desktop,
+            maxLines: 2,
+            autofocus: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            onChanged: (_) {
+              if (_desktopError != null) {
+                setState(() => _desktopError = null);
+              }
+            },
+            decoration: errorState(
+              context,
+              InputDecoration(
+                border: const OutlineInputBorder(),
                 labelText: l10n.desktopUserAgent,
                 hintText: l10n.userAgentHint,
               ),
-              validator: (value) => _validate(value, l10n),
+              _desktopError,
             ),
-            const SizedBox(height: 12),
-            TextFormField(
-              key: const ValueKey('mobile-user-agent-field'),
-              contextMenuBuilder: m3eEditableTextContextMenuBuilder,
-              controller: _mobile,
-              maxLines: 2,
-              autocorrect: false,
-              enableSuggestions: false,
-              decoration: InputDecoration(
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const ValueKey('mobile-user-agent-field'),
+            contextMenuBuilder: m3eEditableTextContextMenuBuilder,
+            controller: _mobile,
+            maxLines: 2,
+            autocorrect: false,
+            enableSuggestions: false,
+            onChanged: (_) {
+              if (_mobileError != null) {
+                setState(() => _mobileError = null);
+              }
+            },
+            decoration: errorState(
+              context,
+              InputDecoration(
+                border: const OutlineInputBorder(),
                 labelText: l10n.mobileUserAgent,
                 hintText: l10n.userAgentHint,
               ),
-              validator: (value) => _validate(value, l10n),
+              _mobileError,
             ),
-            const SizedBox(height: 12),
-            Text(
-              l10n.userAgentDescription,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            l10n.userAgentDescription,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
       ),
       actions: [
         TextButton(
@@ -248,15 +256,6 @@ class AdvancedConnectionSettingsTile extends ConsumerWidget {
         AdvancedConnectionSetting.userAgent => ListTile(
           leading: const Icon(Icons.badge_outlined),
           title: Text(l10n.userAgent),
-          subtitle: Text(
-            userAgentLabel(
-              l10n,
-              settings.desktopUserAgent,
-              settings.mobileUserAgent,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
           onTap: () => unawaited(_editUserAgent(context, settings)),
         ),
       },
