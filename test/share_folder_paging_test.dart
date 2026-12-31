@@ -238,6 +238,67 @@ void main() {
     expect(find.text('second-page.txt'), findsOneWidget);
   });
 
+  testWidgets('分享文件夹：分栏标题使用 M3eSectionHeader 并保持16dp间距', (tester) async {
+    final client = _FakeClient();
+    final environment = AppEnvironment();
+    addTearDown(environment.dispose);
+    final l10n = AppLocalizationsZh();
+    await pumpPage(
+      tester,
+      environment: environment,
+      client: client,
+      folder: FolderShareDetail(
+        name: '测试分享',
+        desc: '分享说明',
+        folders: [SubFolder(name: '资料', url: 'https://example.com/folder')],
+        files: [
+          ShareFileItem(
+            name: '说明.txt',
+            time: '',
+            size: '1 M',
+            url: 'https://example.com/file',
+          ),
+        ],
+        paging: _paging(),
+      ),
+    );
+
+    expect(find.byType(M3eSectionHeader), findsNWidgets(3));
+    for (final title in [l10n.shareMessage, l10n.folder, l10n.files]) {
+      expect(find.widgetWithText(M3eSectionHeader, title), findsOneWidget);
+    }
+
+    double headerTextTop(String title) => tester
+        .getTopLeft(
+          find.descendant(
+            of: find.widgetWithText(M3eSectionHeader, title),
+            matching: find.text(title),
+          ),
+        )
+        .dy;
+
+    final topBar = tester.widget<TopBarOverlay>(find.byType(TopBarOverlay));
+    expect(headerTextTop(l10n.shareMessage) - topBar.height, closeTo(16, 0.01));
+
+    final descriptionGroup = find.ancestor(
+      of: find.text('分享说明'),
+      matching: find.byType(SegmentedList),
+    );
+    expect(
+      headerTextTop(l10n.folder) - tester.getRect(descriptionGroup).bottom,
+      closeTo(16, 0.01),
+    );
+
+    final folderTile = find.ancestor(
+      of: find.text('资料'),
+      matching: find.byType(Md3ListItem),
+    );
+    expect(
+      headerTextTop(l10n.files) - tester.getRect(folderTile).bottom,
+      closeTo(16, 0.01),
+    );
+  });
+
   testWidgets('分享文件夹：开启「自动加载全部目录内容」后后台补齐全部分页', (tester) async {
     final client = _FakeClient();
     final environment = AppEnvironment();

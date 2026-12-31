@@ -2691,9 +2691,10 @@ class SheetNestedScrollView extends StatelessWidget {
 /// 分组标题 + 数量 chip（传输、收藏等列表视图共用）。
 ///
 /// [actions] 固定靠右并保持单行；标题占用剩余宽度，可截断长文件名。
-/// [compact] 只影响垂直留白；移动端传输页可用它保留紧凑分栏高度。
+/// [compact] 只影响非稳定操作栏的垂直留白；移动端传输页可用它保留紧凑分栏高度。
 /// [stableActionHeight] 为真时，即使没有操作也预留最小触控高度，
-/// 让操作按钮进入 / 退出时不会把标题栏顶高。
+/// 让操作按钮进入 / 退出时不会把标题栏顶高；标题固定从顶部 16dp 开始，
+/// 顶部留白由标题自身承担。
 class SectionHeader extends StatelessWidget {
   const SectionHeader({
     super.key,
@@ -2743,10 +2744,17 @@ class SectionHeader extends StatelessWidget {
       ),
     );
     final content = Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+      crossAxisAlignment: stableActionHeight
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.center,
       children: [
         Expanded(
-          child: Align(alignment: Alignment.centerLeft, child: titleBlock),
+          child: Padding(
+            padding: stableActionHeight
+                ? const EdgeInsets.only(top: 16)
+                : EdgeInsets.zero,
+            child: Align(alignment: Alignment.centerLeft, child: titleBlock),
+          ),
         ),
         if (actions.isNotEmpty) ...[
           const SizedBox(width: 8),
@@ -2755,7 +2763,9 @@ class SectionHeader extends StatelessWidget {
       ],
     );
     return Padding(
-      padding: compact
+      padding: stableActionHeight
+          ? EdgeInsets.zero
+          : compact
           ? EdgeInsets.zero
           : const EdgeInsets.fromLTRB(0, 16, 0, 8),
       child: stableActionHeight

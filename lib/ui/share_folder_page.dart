@@ -828,16 +828,16 @@ class _ShareFolderPageState extends ConsumerState<ShareFolderPage> {
               )
             else
               SliverPadding(
-                padding: const EdgeInsets.all(16),
+                // M3eSectionHeader 自带顶部 16dp，外层只负责左右与底部。
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 sliver: SliverMainAxisGroup(
                   slivers: [
                     if (folder.desc.isNotEmpty) ...[
                       SliverToBoxAdapter(
-                        child: _SectionTitle(text: l10n.shareMessage),
+                        child: M3eSectionHeader(l10n.shareMessage),
                       ),
                       SliverToBoxAdapter(
                         child: SegmentedList(
-                          margin: const EdgeInsets.only(bottom: 12),
                           children: [
                             Padding(
                               padding: const EdgeInsets.all(16),
@@ -848,9 +848,7 @@ class _ShareFolderPageState extends ConsumerState<ShareFolderPage> {
                       ),
                     ],
                     if (folders.isNotEmpty) ...[
-                      SliverToBoxAdapter(
-                        child: _SectionTitle(text: l10n.folder),
-                      ),
+                      SliverToBoxAdapter(child: M3eSectionHeader(l10n.folder)),
                       // 懒加载：条目多了也只构建可见部分
                       SegmentedSliverList(
                         adaptive: true,
@@ -885,9 +883,7 @@ class _ShareFolderPageState extends ConsumerState<ShareFolderPage> {
                       ),
                     ],
                     if (files.isNotEmpty) ...[
-                      SliverToBoxAdapter(
-                        child: _SectionTitle(text: l10n.files),
-                      ),
+                      SliverToBoxAdapter(child: M3eSectionHeader(l10n.files)),
                       SegmentedSliverList(
                         adaptive: true,
                         itemCount: files.length,
@@ -1002,25 +998,6 @@ class _ShareFolderPageState extends ConsumerState<ShareFolderPage> {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      // 页面容器已经提供 16dp 左右留白，标题只需保留与列表的纵向节奏。
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Text(
-        text,
-        style: Theme.of(context).textTheme.titleSmall
-            ?.copyWith(color: Theme.of(context).colorScheme.primary),
       ),
     );
   }

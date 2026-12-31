@@ -1019,14 +1019,8 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
                         )
                       else
                         SliverPadding(
-                          // 紧凑标题不带顶部内边距，由页面补足 16dp；宽屏标题
-                          // 自己承担这一档，避免再次叠加。
-                          padding: EdgeInsets.fromLTRB(
-                            16,
-                            compactHeader ? 16 : 0,
-                            16,
-                            16,
-                          ),
+                          // 稳定操作栏标题自带顶部 16dp，外层不再叠加。
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                           sliver: SliverMainAxisGroup(
                             slivers: [
                               if (folders.isNotEmpty) ...[
@@ -1063,15 +1057,6 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
                                       'favorite-entry-${folders[index].id}',
                                     ),
                                     child: _tile(folders[index]),
-                                  ),
-                                ),
-                                SliverToBoxAdapter(
-                                  // 紧凑标题自身不带上边距，组间补足 16dp；
-                                  // 宽屏由下一个标题自带这一档。
-                                  child: SizedBox(
-                                    height: compactHeader
-                                        ? kPageContentBlockGap
-                                        : 0,
                                   ),
                                 ),
                               ],

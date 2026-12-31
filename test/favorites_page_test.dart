@@ -193,20 +193,19 @@ Future<void> _expectFavoriteHeaderSpacing(
   await _pumpUntilFound(tester, find.text('收藏文件.txt'));
   await tester.pumpAndSettle();
 
-  double headerContentTop(String key) => tester
+  double headerTitleTop(String key, String title) => tester
       .getTopLeft(
-        find
-            .descendant(
-              of: find.byKey(ValueKey(key)),
-              matching: find.byType(Row),
-            )
-            .first,
+        find.descendant(
+          of: find.byKey(ValueKey(key)),
+          matching: find.text(title),
+        ),
       )
       .dy;
 
   final topBar = tester.widget<TopBarOverlay>(find.byType(TopBarOverlay));
   expect(
-    headerContentTop('favorites-folders-header') - topBar.height,
+    headerTitleTop('favorites-folders-header', testL10n.favoriteFolders) -
+        topBar.height,
     closeTo(16, 0.01),
   );
 
@@ -215,7 +214,7 @@ Future<void> _expectFavoriteHeaderSpacing(
     matching: find.byType(Md3ListItem),
   );
   expect(
-    headerContentTop('favorites-files-header') -
+    headerTitleTop('favorites-files-header', testL10n.favoriteFiles) -
         tester.getRect(folderTile).bottom,
     closeTo(16, 0.01),
   );
@@ -517,6 +516,16 @@ void main() {
     final filesHeader = find.byKey(const ValueKey('favorites-files-header'));
     final foldersHeaderHeight = tester.getSize(foldersHeader).height;
     final filesHeaderHeight = tester.getSize(filesHeader).height;
+    final foldersTitle = find.descendant(
+      of: foldersHeader,
+      matching: find.text(testL10n.favoriteFolders),
+    );
+    final filesTitle = find.descendant(
+      of: filesHeader,
+      matching: find.text(testL10n.favoriteFiles),
+    );
+    final foldersTitleTop = tester.getTopLeft(foldersTitle).dy;
+    final filesTitleTop = tester.getTopLeft(filesTitle).dy;
 
     await tester.tap(find.byTooltip(testL10n.menu));
     await tester.pumpAndSettle();
@@ -525,6 +534,8 @@ void main() {
 
     expect(tester.getSize(foldersHeader).height, foldersHeaderHeight);
     expect(tester.getSize(filesHeader).height, filesHeaderHeight);
+    expect(tester.getTopLeft(foldersTitle).dy, closeTo(foldersTitleTop, 0.01));
+    expect(tester.getTopLeft(filesTitle).dy, closeTo(filesTitleTop, 0.01));
     expect(
       find.byKey(const ValueKey('favorites-folders-select-unavailable')),
       findsOneWidget,
