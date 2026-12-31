@@ -24,6 +24,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:lancloud/l10n/delegates.dart';
 
+import 'support/l10n_test_support.dart';
 import 'support/transfer_test_support.dart'
     show buildTransferManagerForEnvironment;
 
@@ -158,18 +159,26 @@ void main() {
         // 先清空树：否则同一位置会复用上一轮的 DrivePage State（还在多选态）
         await tester.pumpWidget(const SizedBox.shrink());
         final environment = await host(tester, grid: grid);
-        expect(find.text('根目录'), findsOneWidget);
+        expect(find.text(testL10n.root), findsOneWidget);
         await tester.tap(find.byIcon(app_icons.Icons.folder).first);
         await tester.pumpAndSettle();
 
-        expect(find.text('已选择 1 项'), findsOneWidget, reason: '$grid');
+        expect(
+          find.text(testL10n.selectedCount(1)),
+          findsOneWidget,
+          reason: '$grid',
+        );
         // 还停在根目录（点图标没有触发「打开文件夹」）
-        expect(find.text('根目录'), findsOneWidget, reason: '$grid');
+        expect(find.text(testL10n.root), findsOneWidget, reason: '$grid');
 
         // 已选中：再点同一个图标块 → 取消选中，并自动退出多选
         await tester.tap(find.byIcon(app_icons.Icons.check_circle).first);
         await tester.pumpAndSettle();
-        expect(find.text('已选择 1 项'), findsNothing, reason: '$grid');
+        expect(
+          find.text(testL10n.selectedCount(1)),
+          findsNothing,
+          reason: '$grid',
+        );
         // 没有停在「已选择 0 项」：多选整体退出，图标也恢复成文件夹
         expect(environment.navigation.selectionMode, isFalse, reason: '$grid');
         expect(
@@ -177,7 +186,7 @@ void main() {
           findsNothing,
           reason: '$grid',
         );
-        expect(find.text('根目录'), findsOneWidget, reason: '$grid');
+        expect(find.text(testL10n.root), findsOneWidget, reason: '$grid');
       }
     } finally {
       PointerSupport.hasMouse.value = false;
@@ -194,8 +203,8 @@ void main() {
     await host(tester, grid: true);
 
     for (final (name, firstLine, menuLabel) in [
-      ('测试文件夹', '测试文件夹. 文件夹', '文件夹操作'),
-      ('测试文件.zip', '测试文件.zip. 压缩文件. 1.0 MB', '文件操作'),
+      ('测试文件夹', '测试文件夹. 文件夹', testL10n.folderActions),
+      ('测试文件.zip', '测试文件.zip. 压缩文件. 1.0 MB', testL10n.fileActions),
     ]) {
       final datas = semanticsDataWith(tester, name);
       // 本体：label 以名称、类型开头（没有被 ⋯ 的 tooltip 拼进来），可点、可长按
@@ -247,7 +256,7 @@ void main() {
       expect(
         datas.any((d) => d.flagsCollection.isSelected.name == 'isTrue'),
         isTrue,
-        reason: grid ? '网格视图' : '列表视图',
+        reason: grid ? testL10n.gridView : testL10n.listView,
       );
     }
     handle.dispose();
@@ -291,12 +300,12 @@ void main() {
   testWidgets('网盘页搜索：关闭按钮在左侧，右侧不再有搜索按钮', (tester) async {
     await host(tester);
 
-    await tester.tap(find.byTooltip('搜索'));
+    await tester.tap(find.byTooltip(testL10n.search));
     await tester.pumpAndSettle();
 
-    final close = find.byTooltip('关闭搜索');
+    final close = find.byTooltip(testL10n.closeSearch);
     expect(close, findsOneWidget);
-    expect(find.byTooltip('搜索'), findsNothing);
+    expect(find.byTooltip(testL10n.search), findsNothing);
     // 位于搜索框左侧
     expect(
       tester.getCenter(close).dx,
@@ -322,10 +331,10 @@ void main() {
     final folderHeight = tester.getSize(folderItem).height;
     final fileHeight = tester.getSize(fileItem).height;
     expect(find.text('测试文件夹'), findsOneWidget);
-    expect(find.byTooltip('文件夹操作'), findsOneWidget);
-    expect(find.byTooltip('文件操作'), findsWidgets);
-    expect(hasSemanticsLabel(tester, '文件夹操作'), isTrue);
-    expect(hasSemanticsLabel(tester, '文件操作'), isTrue);
+    expect(find.byTooltip(testL10n.folderActions), findsOneWidget);
+    expect(find.byTooltip(testL10n.fileActions), findsWidgets);
+    expect(hasSemanticsLabel(tester, testL10n.folderActions), isTrue);
+    expect(hasSemanticsLabel(tester, testL10n.fileActions), isTrue);
 
     await tester.longPress(find.text('测试文件夹'));
     await tester.pumpAndSettle();
@@ -334,8 +343,8 @@ void main() {
     expect(tester.getSize(folderItem).height, folderHeight);
     expect(tester.getSize(fileItem).height, fileHeight);
     // 隐藏的 ⋯ 仍在树里（占位），但读屏语义里没有了
-    expect(hasSemanticsLabel(tester, '文件夹操作'), isFalse);
-    expect(hasSemanticsLabel(tester, '文件操作'), isFalse);
+    expect(hasSemanticsLabel(tester, testL10n.folderActions), isFalse);
+    expect(hasSemanticsLabel(tester, testL10n.fileActions), isFalse);
 
     final driveScroll = find
         .descendant(
@@ -358,15 +367,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(scrollPixels(), closeTo(0, 0.5));
 
-    await tester.tap(find.byTooltip('退出多选'));
+    await tester.tap(find.byTooltip(testL10n.exitSelection));
     await tester.pumpAndSettle();
     expect(environment.navigation.selectionMode, isFalse);
     expect(tester.getSize(folderItem).height, folderHeight);
     expect(tester.getSize(fileItem).height, fileHeight);
-    expect(find.byTooltip('文件夹操作'), findsOneWidget);
-    expect(find.byTooltip('文件操作'), findsWidgets);
-    expect(hasSemanticsLabel(tester, '文件夹操作'), isTrue);
-    expect(hasSemanticsLabel(tester, '文件操作'), isTrue);
+    expect(find.byTooltip(testL10n.folderActions), findsOneWidget);
+    expect(find.byTooltip(testL10n.fileActions), findsWidgets);
+    expect(hasSemanticsLabel(tester, testL10n.folderActions), isTrue);
+    expect(hasSemanticsLabel(tester, testL10n.fileActions), isTrue);
 
     handle.dispose();
   });
@@ -381,7 +390,7 @@ void main() {
     final fileItem = find.byKey(const ValueKey('-1-l-l1'));
     final folderHeight = tester.getSize(folderItem).height;
     final fileHeight = tester.getSize(fileItem).height;
-    expect(hasSemanticsLabel(tester, '文件夹操作'), isTrue);
+    expect(hasSemanticsLabel(tester, testL10n.folderActions), isTrue);
     expect(
       find.descendant(of: folderItem, matching: find.byType(Md3ListItem)),
       findsOneWidget,
@@ -443,11 +452,11 @@ void main() {
     expect(iconRadius(fileItem), 12);
     expect(tester.getSize(folderItem).height, folderHeight);
     expect(tester.getSize(fileItem).height, fileHeight);
-    expect(hasSemanticsLabel(tester, '文件夹操作'), isFalse);
-    expect(hasSemanticsLabel(tester, '文件操作'), isFalse);
+    expect(hasSemanticsLabel(tester, testL10n.folderActions), isFalse);
+    expect(hasSemanticsLabel(tester, testL10n.fileActions), isFalse);
 
     // 先退出多选再收尾：页面 dispose 时不能去动已销毁的控制器
-    await tester.tap(find.byTooltip('退出多选'));
+    await tester.tap(find.byTooltip(testL10n.exitSelection));
     await tester.pumpAndSettle();
     expect(
       rowRadius(fileItem),

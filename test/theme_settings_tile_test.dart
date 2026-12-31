@@ -12,6 +12,8 @@ import 'package:lancloud/ui/theme_settings_tile.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/l10n_test_support.dart';
+
 Future<(SettingsStore, ThemeSettingsState)> _pump(
   WidgetTester tester,
   Widget Function(ThemeSettingsState state) build, {
@@ -60,7 +62,7 @@ void main() {
       'system',
     );
 
-    await tester.tap(find.text('深色').first);
+    await tester.tap(find.text(testL10n.dark).first);
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );
@@ -127,10 +129,10 @@ void main() {
       (_) => const MotionSettingsTile(),
     );
 
-    expect(find.text('自动'), findsOneWidget);
-    await tester.tap(find.widgetWithText(ListTile, '全局动画'));
+    expect(find.text(testL10n.motionModeAuto), findsOneWidget);
+    await tester.tap(find.widgetWithText(ListTile, testL10n.globalAnimations));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('禁用'));
+    await tester.tap(find.text(testL10n.motionModeDisabled));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );
@@ -139,7 +141,7 @@ void main() {
     expect(store.motionMode, 'off');
     expect(SystemMotion.motionMode.value, 'off');
     expect(state.revision.value, 1);
-    expect(find.text('禁用'), findsOneWidget);
+    expect(find.text(testL10n.motionModeDisabled), findsOneWidget);
   });
 
   testWidgets('主题色弹窗使用 Riverpod 状态，并保持动态色与 seed 互斥', (tester) async {
@@ -168,10 +170,10 @@ void main() {
       capabilities: PlatformCapabilities.windows,
     );
 
-    final entry = find.widgetWithText(ListTile, '主题色');
+    final entry = find.widgetWithText(ListTile, testL10n.themeColor);
     await tester.tap(entry);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('跟随系统'));
+    await tester.tap(find.text(testL10n.followSystem));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );
@@ -179,11 +181,11 @@ void main() {
 
     expect(store.dynamicColor, isTrue);
     expect(state.revision.value, 1);
-    expect(find.text('跟随系统'), findsOneWidget);
+    expect(find.text(testL10n.followSystem), findsOneWidget);
 
     await tester.tap(entry);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('默认蓝'));
+    await tester.tap(find.text(testL10n.classicBlue));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );
@@ -192,6 +194,6 @@ void main() {
     expect(store.dynamicColor, isFalse);
     expect(store.themeSeed, 0xFF2E6BE6);
     expect(state.revision.value, 3);
-    expect(find.text('默认蓝'), findsOneWidget);
+    expect(find.text(testL10n.classicBlue), findsOneWidget);
   });
 }

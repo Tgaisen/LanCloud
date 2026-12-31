@@ -397,11 +397,8 @@ List<String> adaptiveSheetGroupLabels(WidgetTester tester, int index) => tester
     .map((tile) => (tile.title! as Text).data!)
     .toList();
 
-Future<void> openPropertyMore(
-  WidgetTester tester, {
-  String label = '更多操作',
-}) async {
-  await tester.tap(sheetTooltip(label));
+Future<void> openPropertyMore(WidgetTester tester, {String? label}) async {
+  await tester.tap(sheetTooltip(label ?? testZh.moreActions));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 600));
   await tester.pump(const Duration(milliseconds: 600));
@@ -412,7 +409,7 @@ Future<void> pumpDrive(
   FakeDriveApp app, {
   TransferManager? manager,
   String folderId = '-1',
-  String folderName = '根目录',
+  String? folderName,
   VisualDensity density = VisualDensity.standard,
   Size viewSize = const Size(420, 900),
   Locale locale = const Locale('zh'),
@@ -480,7 +477,7 @@ Future<void> pumpDrive(
             M3eComponentStyles(child: child ?? const SizedBox.shrink()),
         home: DrivePage(
           initialFolderId: folderId,
-          initialName: folderName,
+          initialName: folderName ?? testZh.root,
           tabIndex: 0,
         ),
       ),

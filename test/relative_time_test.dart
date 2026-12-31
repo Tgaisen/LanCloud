@@ -22,7 +22,7 @@ void main() {
         now.subtract(const Duration(seconds: 30)),
         now: now,
       ),
-      '刚刚',
+      zh.timeJustNow,
     );
     expect(
       formatRelativeTime(
@@ -30,7 +30,7 @@ void main() {
         now.subtract(const Duration(minutes: 1)),
         now: now,
       ),
-      '1分钟前',
+      zh.timeMinutesAgo(1),
     );
     expect(
       formatRelativeTime(
@@ -38,7 +38,7 @@ void main() {
         now.subtract(const Duration(minutes: 5)),
         now: now,
       ),
-      '5分钟前',
+      zh.timeMinutesAgo(5),
     );
     expect(
       formatRelativeTime(
@@ -46,23 +46,23 @@ void main() {
         now.subtract(const Duration(minutes: 59)),
         now: now,
       ),
-      '59分钟前',
+      zh.timeMinutesAgo(59),
     );
     // 时钟偏差：比「现在」还晚的时间按刚刚处理
     expect(
       formatRelativeTime(zh, now.add(const Duration(minutes: 3)), now: now),
-      '刚刚',
+      zh.timeJustNow,
     );
   });
 
   test('今日 / 昨日层：按本地日历判断，只显示时分', () {
     expect(
       formatRelativeTime(zh, DateTime(2026, 10, 15, 9, 15), now: now),
-      '今天 09:15',
+      zh.timeTodayAt('09:15'),
     );
     expect(
       formatRelativeTime(zh, DateTime(2026, 10, 14, 9, 15), now: now),
-      '昨天 09:15',
+      zh.timeYesterdayAt('09:15'),
     );
     // 超过 24 小时但仍在昨天（凌晨的时间点）也走「昨天」
     expect(
@@ -71,18 +71,18 @@ void main() {
         DateTime(2026, 10, 14, 0, 30),
         now: DateTime(2026, 10, 15, 1, 0),
       ),
-      '昨天 00:30',
+      zh.timeYesterdayAt('00:30'),
     );
   });
 
   test('远期层：同年只到日期，跨年带年份', () {
     expect(
       formatRelativeTime(zh, DateTime(2026, 10, 13, 23, 59), now: now),
-      '10月13日',
+      zh.timeMonthDay(10, 13),
     );
     expect(
       formatRelativeTime(zh, DateTime(2025, 10, 15, 8, 0), now: now),
-      '2025年10月15日',
+      zh.timeYearMonthDay(2025, 10, 15),
     );
   });
 
@@ -93,7 +93,7 @@ void main() {
         now.subtract(const Duration(seconds: 20)),
         now: now,
       ),
-      'Just now',
+      en.timeJustNow,
     );
     expect(
       formatRelativeTime(
@@ -101,20 +101,23 @@ void main() {
         now.subtract(const Duration(minutes: 5)),
         now: now,
       ),
-      '5 min ago',
+      en.timeMinutesAgo(5),
     );
     expect(
       formatRelativeTime(en, DateTime(2026, 10, 15, 9, 15), now: now),
-      'Today 09:15',
+      en.timeTodayAt('09:15'),
     );
     expect(
       formatRelativeTime(en, DateTime(2026, 10, 14, 9, 15), now: now),
-      'Yesterday 09:15',
+      en.timeYesterdayAt('09:15'),
     );
-    expect(formatRelativeTime(en, DateTime(2026, 10, 13), now: now), '10/13');
+    expect(
+      formatRelativeTime(en, DateTime(2026, 10, 13), now: now),
+      en.timeMonthDay(10, 13),
+    );
     expect(
       formatRelativeTime(en, DateTime(2025, 10, 15), now: now),
-      '2025/10/15',
+      en.timeYearMonthDay(2025, 10, 15),
     );
   });
 }

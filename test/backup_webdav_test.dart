@@ -8,6 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/backup_page_test_support.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   late BackupPageHarness harness;
   setUp(() {
@@ -20,12 +22,16 @@ void main() {
     await harness.pumpPage(tester);
 
     expect(
-      tester.widget<ListTile>(find.widgetWithText(ListTile, '测试连接')).enabled,
+      tester
+          .widget<ListTile>(find.widgetWithText(ListTile, testL10n.webdavTest))
+          .enabled,
       isFalse,
     );
     expect(
       tester
-          .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, '自动备份'))
+          .widget<SwitchListTile>(
+            find.widgetWithText(SwitchListTile, testL10n.webdavAutoBackup),
+          )
           .onChanged,
       isNull,
     );
@@ -39,17 +45,27 @@ void main() {
     });
     await harness.pumpPage(tester);
 
-    expect(find.text('WebDAV 账号配置不完整，请重新填写'), findsOneWidget);
+    expect(find.text(testL10n.webdavAccountIncomplete), findsOneWidget);
     expect(
-      tester.widget<ListTile>(find.widgetWithText(ListTile, '测试连接')).enabled,
+      tester
+          .widget<ListTile>(find.widgetWithText(ListTile, testL10n.webdavTest))
+          .enabled,
       isFalse,
     );
     expect(
-      tester.widget<ListTile>(find.widgetWithText(ListTile, '上传备份')).enabled,
+      tester
+          .widget<ListTile>(
+            find.widgetWithText(ListTile, testL10n.webdavUpload),
+          )
+          .enabled,
       isFalse,
     );
     expect(
-      tester.widget<ListTile>(find.widgetWithText(ListTile, '从云端恢复')).enabled,
+      tester
+          .widget<ListTile>(
+            find.widgetWithText(ListTile, testL10n.webdavRestore),
+          )
+          .enabled,
       isFalse,
     );
     expect(harness.fake.webdav.autoBackup, isFalse);
@@ -66,20 +82,24 @@ void main() {
     await harness.pumpPage(tester);
 
     expect(
-      tester.widget<ListTile>(find.widgetWithText(ListTile, '测试连接')).enabled,
+      tester
+          .widget<ListTile>(find.widgetWithText(ListTile, testL10n.webdavTest))
+          .enabled,
       isTrue,
     );
-    expect(find.text('未选择备份内容'), findsOneWidget);
+    expect(find.text(testL10n.webdavBackupContentNotSelected), findsOneWidget);
     expect(
       find.ancestor(
-        of: find.text('未选择备份内容'),
+        of: find.text(testL10n.webdavBackupContentNotSelected),
         matching: find.byType(InfoHintCard),
       ),
       findsOneWidget,
     );
     expect(
       tester
-          .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, '自动备份'))
+          .widget<SwitchListTile>(
+            find.widgetWithText(SwitchListTile, testL10n.webdavAutoBackup),
+          )
           .onChanged,
       isNull,
     );
@@ -87,10 +107,15 @@ void main() {
     await harness.fake.webdav.setBackupSections({BackupSection.settings});
     await tester.pumpWidget(const SizedBox());
     await harness.pumpPage(tester);
-    expect(find.text('上次备份：尚未备份'), findsNothing);
+    expect(
+      find.text(testL10n.lastBackupAt(testL10n.neverBackedUp)),
+      findsNothing,
+    );
     expect(
       tester
-          .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, '自动备份'))
+          .widget<SwitchListTile>(
+            find.widgetWithText(SwitchListTile, testL10n.webdavAutoBackup),
+          )
           .onChanged,
       isNotNull,
     );
@@ -108,21 +133,33 @@ void main() {
     await harness.pumpPage(tester);
 
     expect(
-      tester.widget<ListTile>(find.widgetWithText(ListTile, '上传备份')).enabled,
+      tester
+          .widget<ListTile>(
+            find.widgetWithText(ListTile, testL10n.webdavUpload),
+          )
+          .enabled,
       isTrue,
     );
 
     harness.fake.webdavBackupRunning.value = true;
     await tester.pump();
     expect(
-      tester.widget<ListTile>(find.widgetWithText(ListTile, '上传备份')).enabled,
+      tester
+          .widget<ListTile>(
+            find.widgetWithText(ListTile, testL10n.webdavUpload),
+          )
+          .enabled,
       isFalse,
     );
 
     harness.fake.webdavBackupRunning.value = false;
     await tester.pump();
     expect(
-      tester.widget<ListTile>(find.widgetWithText(ListTile, '上传备份')).enabled,
+      tester
+          .widget<ListTile>(
+            find.widgetWithText(ListTile, testL10n.webdavUpload),
+          )
+          .enabled,
       isTrue,
     );
   });
@@ -143,9 +180,9 @@ void main() {
     await harness.fake.webdav.markBackup(error: 'network failed');
     await harness.pumpPage(tester);
 
-    await tester.tap(find.text('WebDAV 账号'));
+    await tester.tap(find.text(testL10n.webdavAccount));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('重置'));
+    await tester.tap(find.text(testL10n.reset));
     await tester.pumpAndSettle();
 
     expect(harness.fake.webdav.url, isEmpty);
@@ -155,7 +192,7 @@ void main() {
     expect(harness.fake.webdav.lastSuccessAt, 0);
     expect(harness.fake.webdav.lastAttemptAt, 0);
     expect(harness.fake.webdav.lastBackupError, isEmpty);
-    expect(find.text('未配置 WebDAV'), findsOneWidget);
+    expect(find.text(testL10n.webdavNotConfigured), findsOneWidget);
   });
 
   testWidgets('备份频率弹窗：MD3E 单选列表组（radio 指示），选中即写入', (tester) async {
@@ -171,7 +208,7 @@ void main() {
     await harness.pumpPage(tester);
 
     // 自动备份打开后才有「备份频率」这一行
-    await tester.tap(find.text('备份频率'));
+    await tester.tap(find.text(testL10n.webdavInterval));
     await tester.pumpAndSettle();
 
     // 新的单选样式：默认 MD3 弹窗 + 连接式列表组，不是旧的 SimpleDialog
@@ -195,14 +232,17 @@ void main() {
       find.byKey(const ValueKey('webdav-interval-supporting-text')),
       findsOneWidget,
     );
-    expect(find.text('上次备份：尚未备份'), findsOneWidget);
+    expect(
+      find.text(testL10n.lastBackupAt(testL10n.neverBackedUp)),
+      findsOneWidget,
+    );
 
     // 选「每周」：弹窗关闭并写入，行副标题跟着变
-    await tester.tap(find.text('每周'));
+    await tester.tap(find.text(testL10n.webdavWeekly));
     await tester.pumpAndSettle();
     expect(harness.fake.webdav.interval, 'weekly');
     expect(find.byType(AlertDialog), findsNothing);
-    expect(find.text('每周'), findsOneWidget);
+    expect(find.text(testL10n.webdavWeekly), findsOneWidget);
   });
 
   testWidgets('测试连接与上传备份调用服务', (tester) async {
@@ -216,20 +256,22 @@ void main() {
     await harness.fake.webdav.setBackupSections({BackupSection.favorites});
     await harness.pumpPage(tester);
 
-    await tester.tap(find.text('测试连接'));
+    await tester.tap(find.text(testL10n.webdavTest));
     await tester.pumpAndSettle();
     expect(harness.fake.testCount, 1);
-    expect(find.text('连接成功'), findsOneWidget);
+    expect(find.text(testL10n.webdavTestOk), findsOneWidget);
 
     // 等第一个提示消失，避免第二条提示排队等待
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('上传备份'));
+    await tester.tap(find.text(testL10n.webdavUpload));
     await tester.pumpAndSettle();
     expect(harness.fake.uploadCount, 1);
     expect(
-      find.text('已上传 lancloud-backup-20261002-181500.json'),
+      find.text(
+        testL10n.webdavUploadDone('lancloud-backup-20261002-181500.json'),
+      ),
       findsOneWidget,
     );
   });

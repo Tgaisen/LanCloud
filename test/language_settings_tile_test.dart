@@ -8,6 +8,8 @@ import 'package:lancloud/ui/language_settings_tile.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   testWidgets('语言设置行使用 Riverpod 状态，并局部刷新', (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -33,10 +35,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('跟随系统'), findsOneWidget);
-    await tester.tap(find.widgetWithText(ListTile, '语言'));
+    expect(find.text(testL10n.followSystem), findsOneWidget);
+    await tester.tap(find.widgetWithText(ListTile, testL10n.language));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('English'));
+    await tester.tap(find.text(testL10n.english));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );
@@ -44,6 +46,6 @@ void main() {
 
     expect(store.language, 'en');
     expect(state.revision.value, 1);
-    expect(find.text('English'), findsOneWidget);
+    expect(find.text(testL10n.english), findsOneWidget);
   });
 }

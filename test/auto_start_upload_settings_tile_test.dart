@@ -8,6 +8,8 @@ import 'package:lancloud/ui/auto_start_upload_settings_tile.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   testWidgets('自动开始上传默认开启并可立即关闭', (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -33,8 +35,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('自动开始上传'), findsOneWidget);
-    expect(find.text('关闭后需在传输列表手动开始上传，上传前可修改任务队列'), findsOneWidget);
+    expect(find.text(testL10n.autoStartUploads), findsOneWidget);
+    expect(find.text(testL10n.autoStartUploadsSubtitle), findsOneWidget);
     final tile = find.byType(SwitchListTile);
     expect(tester.widget<SwitchListTile>(tile).value, isTrue);
 

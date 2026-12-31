@@ -12,6 +12,8 @@ import 'package:lancloud/ui/m3e.dart';
 
 import 'support/drive_property_test_support.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   testWidgets('已加入下载的文件：属性弹窗下载按钮 checked，点击弹五项菜单', (tester) async {
     final client = FakeDriveClient();
@@ -37,22 +39,22 @@ void main() {
     await tester.tap(find.text('a.zip'));
     await settleSheet(tester);
     // 下载按钮变 checked、tooltip 变「已下载」
-    expect(toggleButton(tester, '已下载').checked, isTrue);
+    expect(toggleButton(tester, testL10n.downloaded).checked, isTrue);
 
     // 点它弹二级菜单：已完成 → 打开 / 分享可用，取消位换成删除记录，
     // 重新下载与「删除记录与文件」也可用
-    await tester.tap(find.byTooltip('已下载'));
+    await tester.tap(find.byTooltip(testL10n.downloaded));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     final rows = tester
         .widgetList<M3eMenuRow>(find.byType(M3eMenuRow))
         .toList();
     expect(rows.map((r) => r.label).toList(), [
-      '打开',
-      '分享',
-      '删除此条记录',
-      '删除记录与文件',
-      '重新下载',
+      testL10n.open,
+      testL10n.share,
+      testL10n.deleteRecord,
+      testL10n.deleteRecordAndFile,
+      testL10n.redownload,
     ]);
     expect(rows.every((r) => r.enabled), isTrue);
 
@@ -60,13 +62,13 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(M3eMenuRow),
-        matching: find.text('删除此条记录'),
+        matching: find.text(testL10n.deleteRecord),
       ),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(manager.tasks, isEmpty);
-    expect(toggleButton(tester, '下载').checked, isFalse);
+    expect(toggleButton(tester, testL10n.download).checked, isFalse);
   });
 
   testWidgets('已加入下载的文件：菜单「删除记录与文件」连带删掉本地文件并恢复未下载', (tester) async {
@@ -94,13 +96,13 @@ void main() {
     await pumpDrive(tester, app, manager: manager);
     await tester.tap(find.text('a.zip'));
     await settleSheet(tester);
-    await tester.tap(find.byTooltip('已下载'));
+    await tester.tap(find.byTooltip(testL10n.downloaded));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     await tester.tap(
       find.descendant(
         of: find.byType(M3eMenuRow),
-        matching: find.text('删除记录与文件'),
+        matching: find.text(testL10n.deleteRecordAndFile),
       ),
     );
     // 点击 → 菜单收起（post-frame 回调）→ 选择回调里删文件、删记录
@@ -117,7 +119,7 @@ void main() {
     }
     expect(file.existsSync(), isFalse);
     // 恢复未下载原状
-    expect(toggleButton(tester, '下载').checked, isFalse);
+    expect(toggleButton(tester, testL10n.download).checked, isFalse);
   });
 
   testWidgets('已加入下载但排队或失败：属性与列表按状态切换图标', (tester) async {
@@ -139,7 +141,7 @@ void main() {
     await settleSheet(tester);
 
     // 等待中：列表小标记与属性按钮都显示静态 Downloading，不再转不确定态环。
-    expect(toggleButton(tester, '等待中').checked, isTrue);
+    expect(toggleButton(tester, testL10n.waitingToDownload).checked, isTrue);
     expect(
       find.descendant(
         of: find.byType(M3EBottomSheet),
@@ -159,7 +161,7 @@ void main() {
     task.status = TransferStatus.failed;
     manager.marksRevision.value += 1;
     await tester.pump();
-    expect(toggleButton(tester, '下载失败').checked, isTrue);
+    expect(toggleButton(tester, testL10n.downloadFailed).checked, isTrue);
     expect(
       find.descendant(
         of: find.byType(M3EBottomSheet),
@@ -179,7 +181,7 @@ void main() {
     await settleSheet(tester);
 
     // 分享信息回来之前：下载按钮置灰（原有行为）
-    expect(toggleButton(tester, '下载').enabled, isFalse);
+    expect(toggleButton(tester, testL10n.download).enabled, isFalse);
     shareGate.share.complete(
       ShareInfo(
         url: FakeDriveClient.fileUrl,
@@ -190,7 +192,7 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
-    expect(toggleButton(tester, '下载').enabled, isTrue);
+    expect(toggleButton(tester, testL10n.download).enabled, isTrue);
 
     // 直链解析挂住：按钮位显示不确定态环 + 「解析中」（文案取 l10n，
     // 避免写死后被改文案带崩）
@@ -201,7 +203,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(M3EBottomSheet),
-        matching: find.byTooltip('下载'),
+        matching: find.byTooltip(testL10n.download),
       ),
     );
     await tester.pump();
@@ -219,7 +221,7 @@ void main() {
     directGate.gate.completeError(const LanzouException('网络异常'));
     await tester.pump();
     await tester.pump();
-    expect(toggleButton(tester, '下载').enabled, isTrue);
+    expect(toggleButton(tester, testL10n.download).enabled, isTrue);
     expect(find.byTooltip(resolving), findsNothing);
   });
 
@@ -240,11 +242,14 @@ void main() {
     await tester.tap(find.text('a.zip'));
     await settleSheet(tester);
 
-    await tester.tap(find.byTooltip('下载失败'));
+    await tester.tap(find.byTooltip(testL10n.downloadFailed));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     await tester.tap(
-      find.descendant(of: find.byType(M3eMenuRow), matching: find.text('重新下载')),
+      find.descendant(
+        of: find.byType(M3eMenuRow),
+        matching: find.text(testL10n.redownload),
+      ),
     );
     // 点击 → 菜单收起（post-frame 回调）→ 选择回调里删旧任务并开始解析
     await tester.pump();
@@ -270,6 +275,6 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.byTooltip(resolving), findsNothing);
-    expect(toggleButton(tester, '下载').enabled, isTrue);
+    expect(toggleButton(tester, testL10n.download).enabled, isTrue);
   });
 }

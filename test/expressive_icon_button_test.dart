@@ -6,6 +6,8 @@ import 'package:lancloud/ui/common.dart';
 
 import 'package:lancloud/l10n/delegates.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   testWidgets('首页快捷操作按钮：按下从胶囊形变到 12dp 圆角，松开弹回', (tester) async {
     await tester.pumpWidget(
@@ -17,7 +19,7 @@ void main() {
           body: Center(
             child: ExpressiveIconButton(
               icon: Icons.open_in_new,
-              label: '打开链接',
+              label: testL10n.openLink,
               onPressed: () {},
             ),
           ),

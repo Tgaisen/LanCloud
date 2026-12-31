@@ -3,6 +3,8 @@ import 'package:lancloud/app.dart';
 import 'package:lancloud/ui/common.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   final theme = buildLanCloudTheme(
     brightness: Brightness.light,
@@ -18,7 +20,9 @@ void main() {
       ),
     );
 
-    final title = tester.widget<Text>(find.text('收藏夹'));
+    final title = tester.widget<Text>(
+      find.text(testL10n.backupSectionFavorites),
+    );
     expect(title.style?.fontWeight, FontWeight.w700);
     expect(title.style?.color, theme.colorScheme.primary);
 

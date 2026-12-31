@@ -11,6 +11,8 @@ import 'package:lancloud/ui/licenses_page.dart';
 
 import 'package:lancloud/l10n/delegates.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   setUp(() {
     // 注册一条假许可证，免得依赖真实依赖树
@@ -48,11 +50,11 @@ Copyright (c) 2026 LanCloud
     await tester.pumpAndSettle();
 
     // 顶栏：应用自己的返回按钮 + 页面标题
-    expect(find.text('开源许可'), findsOneWidget);
+    expect(find.text(testL10n.aboutLicenses), findsOneWidget);
     expect(find.byTooltip('返回'), findsOneWidget);
     // 不再显示 «应用名 / 版本号 / powered by Flutter» 那块页头
     expect(find.textContaining('powered by Flutter'), findsNothing);
-    expect(find.text('蓝云'), findsNothing);
+    expect(find.text(testL10n.appName), findsNothing);
     // 依赖包列表（按包名）
     expect(find.text('fake_package'), findsOneWidget);
     // 与「关于」页同款 MD3E 连接式列表组（许可包多，用懒构建的 sliver 版本）

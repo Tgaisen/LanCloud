@@ -3,6 +3,9 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/ui/m3e.dart';
+
+import 'support/l10n_test_support.dart';
+
 import 'package:material_ui/material_ui.dart' hide Icons;
 
 List<String> _mockClipboard(
@@ -395,13 +398,13 @@ void main() {
                     ),
                   ],
                 ),
-                child: const Text('打开'),
+                child: Text(testL10n.open),
               ),
             ),
           ),
         ),
       );
-      await tester.tap(find.text('打开'));
+      await tester.tap(find.text(testL10n.open));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
 

@@ -42,7 +42,7 @@ void main() {
         ),
         l10n,
       ),
-      '有更新 · 2026-11-15',
+      l10n.favoriteFolderUpdated('2026-11-15'),
     );
     expect(
       favoriteItemSubtitle(
@@ -52,21 +52,21 @@ void main() {
         ),
         l10n,
       ),
-      '有更新',
+      l10n.favoriteFolderUpdatedNoTime,
     );
     expect(
       favoriteItemSubtitle(
         folder(hasUpdate: true, status: FavoriteShareStatus.passwordChanged),
         l10n,
       ),
-      '提取码已变更',
+      l10n.favoritePasswordChanged,
     );
     expect(
       favoriteItemSubtitle(
         folder(hasUpdate: true, status: FavoriteShareStatus.unavailable),
         l10n,
       ),
-      '已失效',
+      l10n.favoriteShareUnavailable,
     );
   });
 
@@ -92,7 +92,7 @@ void main() {
           result(total: 3, updated: 0),
           FavoriteCheckReportMode.batchUpdates,
         ),
-        '检测完成，未检测到更新',
+        l10n.favoriteCheckBatchNoUpdates,
       );
       expect(
         favoriteCheckResultMessage(
@@ -100,7 +100,7 @@ void main() {
           result(total: 3, updated: 2),
           FavoriteCheckReportMode.batchUpdates,
         ),
-        '检测完成，检测到更新 2 项',
+        l10n.favoriteCheckBatchUpdates(2),
       );
       expect(
         favoriteCheckResultMessage(
@@ -108,7 +108,8 @@ void main() {
           result(total: 3, failed: 1, updated: 2),
           FavoriteCheckReportMode.batchUpdates,
         ),
-        '检测完成，检测到更新 2 项，检测失败 1 项',
+        '${l10n.favoriteCheckBatchUpdates(2)}'
+        '${l10n.favoriteCheckFailureSuffix(1)}',
       );
     });
 
@@ -119,7 +120,7 @@ void main() {
           result(),
           FavoriteCheckReportMode.singleUpdate,
         ),
-        '未检测到更新',
+        l10n.favoriteCheckSingleNoUpdate,
       );
       expect(
         favoriteCheckResultMessage(
@@ -127,7 +128,7 @@ void main() {
           result(updated: 1),
           FavoriteCheckReportMode.singleUpdate,
         ),
-        '检测到更新',
+        l10n.favoriteCheckSingleUpdated,
       );
       expect(
         favoriteCheckResultMessage(
@@ -135,7 +136,7 @@ void main() {
           result(failed: 1),
           FavoriteCheckReportMode.singleUpdate,
         ),
-        '检测失败',
+        l10n.favoriteCheckSingleFailed,
       );
     });
 
@@ -146,7 +147,7 @@ void main() {
           result(total: 3),
           FavoriteCheckReportMode.access,
         ),
-        '未检测到失效项目',
+        l10n.favoriteCheckAccessNone,
       );
       expect(
         favoriteCheckResultMessage(
@@ -154,7 +155,7 @@ void main() {
           result(total: 3, invalid: 2),
           FavoriteCheckReportMode.access,
         ),
-        '检测到 2 个失效项目',
+        l10n.favoriteCheckAccessFound(2),
       );
       expect(
         favoriteCheckResultMessage(
@@ -162,7 +163,8 @@ void main() {
           result(total: 3, failed: 1, invalid: 2),
           FavoriteCheckReportMode.access,
         ),
-        '检测到 2 个失效项目，检测失败 1 项',
+        '${l10n.favoriteCheckAccessFound(2)}'
+        '${l10n.favoriteCheckFailureSuffix(1)}',
       );
     });
   });

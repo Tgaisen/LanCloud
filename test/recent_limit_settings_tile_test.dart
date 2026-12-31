@@ -9,6 +9,8 @@ import 'package:lancloud/ui/recent_limit_settings_tile.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   testWidgets('最近使用上限使用 Riverpod 状态，并在松手后裁剪', (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -37,7 +39,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('50 条'), findsOneWidget);
+    expect(find.text(testL10n.recentLimitValue(50)), findsOneWidget);
     await tester.drag(find.byType(M3ESlider), const Offset(-600, 0));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
@@ -47,6 +49,6 @@ void main() {
     expect(store.recentLimit, 0);
     expect(trims, [('account-1', 0)]);
     expect(state.revision.value, 1);
-    expect(find.text('不记录'), findsOneWidget);
+    expect(find.text(testL10n.recentLimitOff), findsOneWidget);
   });
 }

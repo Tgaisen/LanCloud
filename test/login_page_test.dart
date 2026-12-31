@@ -27,6 +27,8 @@ import 'package:lancloud/ui/restore_page.dart';
 
 import 'package:lancloud/l10n/delegates.dart';
 
+import 'support/l10n_test_support.dart';
+
 Future<void> _noopReload() async {}
 
 BackupDependencies backupDependenciesFor(AppEnvironment environment) =>
@@ -143,17 +145,17 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    expect(find.text('登录'), findsOneWidget);
-    expect(find.text('网页登录'), findsOneWidget);
-    expect(find.text('Cookie 登录'), findsOneWidget);
+    expect(find.text(testL10n.login), findsOneWidget);
+    expect(find.text(testL10n.webLogin), findsOneWidget);
+    expect(find.text(testL10n.cookieLogin), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
 
-    await tester.tap(find.text('Cookie 登录'));
+    await tester.tap(find.text(testL10n.cookieLogin));
     await tester.pumpAndSettle();
-    expect(find.text('如何获取 Cookie'), findsOneWidget);
+    expect(find.text(testL10n.howToGetCookie), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
 
-    await tester.tap(find.text('取消'));
+    await tester.tap(find.text(testL10n.cancel));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.byType(TextField), findsNothing);
@@ -163,10 +165,10 @@ void main() {
     await tester.pumpWidget(host(const LoginPage(firstRun: true)));
     await tester.pumpAndSettle();
 
-    expect(find.text('登录'), findsOneWidget);
-    expect(find.text('网页登录'), findsOneWidget);
-    expect(find.text('Cookie 登录'), findsOneWidget);
-    expect(find.text('从已有备份恢复'), findsOneWidget);
+    expect(find.text(testL10n.login), findsOneWidget);
+    expect(find.text(testL10n.webLogin), findsOneWidget);
+    expect(find.text(testL10n.cookieLogin), findsOneWidget);
+    expect(find.text(testL10n.restoreExistingBackup), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
   });
 
@@ -176,8 +178,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('需要重新登录'), findsOneWidget);
-    expect(find.textContaining('收藏、设置和本地文件仍会保留'), findsOneWidget);
+    expect(find.text(testL10n.secureStorageResetTitle), findsOneWidget);
+    expect(
+      find.textContaining(testL10n.secureStorageResetMessage),
+      findsOneWidget,
+    );
   });
 
   testWidgets('开始使用页使用 MD3E 图标框而不是重复展示应用 Logo', (tester) async {
@@ -200,8 +205,8 @@ void main() {
     await tester.pumpAndSettle();
 
     final brandIcon = find.byType(M3eShapedIcon);
-    final loginHeader = find.widgetWithText(M3eSectionHeader, '登录');
-    final webLogin = find.widgetWithText(ListTile, '网页登录');
+    final loginHeader = find.widgetWithText(M3eSectionHeader, testL10n.login);
+    final webLogin = find.widgetWithText(ListTile, testL10n.webLogin);
     // 1600dp：原左栏从 240dp 起、宽 592dp；扣掉正文卡片右侧 8dp 后，
     // 右窗格从 880dp 延伸到 1592dp，可用 712dp，不足 1032dp，
     // 因此左右各留普通页的 16dp，内容宽 680dp。
@@ -253,21 +258,27 @@ void main() {
       tester.getRect(find.byType(M3eShapedIcon)).right,
       lessThan(cardRect.left),
     );
-    expect(find.text('登录'), findsOneWidget);
-    expect(find.text('恢复'), findsOneWidget);
-    final loginHeader = find.widgetWithText(M3eSectionHeader, '登录');
+    expect(find.text(testL10n.login), findsOneWidget);
+    expect(find.text(testL10n.restoreGroupTitle), findsOneWidget);
+    final loginHeader = find.widgetWithText(M3eSectionHeader, testL10n.login);
     expect(loginHeader, findsOneWidget);
     expect(tester.getSize(loginHeader).width, 824);
-    final restore = find.widgetWithText(ListTile, '从已有备份恢复');
+    final restore = find.widgetWithText(
+      ListTile,
+      testL10n.restoreExistingBackup,
+    );
     expect(restore, findsOneWidget);
     expect(tester.widget<ListTile>(restore).subtitle, isNull);
-    expect(find.widgetWithText(OutlinedButton, '从已有备份恢复'), findsNothing);
+    expect(
+      find.widgetWithText(OutlinedButton, testL10n.restoreExistingBackup),
+      findsNothing,
+    );
     expect(tester.getSize(restore).width, moreOrLessEquals(824, epsilon: 0.01));
 
     await tester.tap(restore);
     await tester.pumpAndSettle();
     expect(find.byType(RestorePage), findsOneWidget);
-    expect(find.text('开始使用'), findsOneWidget);
+    expect(find.text(testL10n.startUsingTitle), findsOneWidget);
     expect(
       tester.state<NavigatorState>(find.byType(Navigator)).canPop(),
       isFalse,
@@ -280,28 +291,31 @@ void main() {
     expect(restoreCardRect.bottom, cardRect.bottom);
     expect(restoreCardRect.top, closeTo(appBarRect.bottom, 0.01));
     expect(find.byType(Md3eBodyCard), findsNothing);
-    expect(find.text('请选择备份来源'), findsOneWidget);
-    final restoreHeader = find.widgetWithText(M3eSectionHeader, '请选择备份来源');
+    expect(find.text(testL10n.restoreIntro), findsOneWidget);
+    final restoreHeader = find.widgetWithText(
+      M3eSectionHeader,
+      testL10n.restoreIntro,
+    );
     expect(restoreHeader, findsOneWidget);
     expect(tester.getSize(restoreHeader).width, 824);
-    expect(find.text('本地备份文件'), findsOneWidget);
-    expect(find.text('WebDAV 云端'), findsOneWidget);
+    expect(find.text(testL10n.restoreLocalSource), findsOneWidget);
+    expect(find.text(testL10n.restoreCloudSource), findsOneWidget);
     expect(
       find.descendant(
-        of: find.widgetWithText(ListTile, '本地备份文件'),
+        of: find.widgetWithText(ListTile, testL10n.restoreLocalSource),
         matching: find.byIcon(app_icons.Icons.chevron_right),
       ),
       findsNothing,
     );
     expect(
       find.descendant(
-        of: find.widgetWithText(ListTile, 'WebDAV 云端'),
+        of: find.widgetWithText(ListTile, testL10n.restoreCloudSource),
         matching: find.byIcon(app_icons.Icons.chevron_right),
       ),
       findsNothing,
     );
 
-    await tester.tap(find.text('WebDAV 云端'));
+    await tester.tap(find.text(testL10n.restoreCloudSource));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 150));
 
@@ -337,19 +351,23 @@ void main() {
     expect(tester.getRect(cardFinder), restoreCardRect);
     expect(tester.getRect(find.byType(AppBar)).bottom, restoreCardRect.top);
     expect(find.byType(TextField), findsNWidgets(4));
-    expect(find.text('备份密码'), findsNothing);
-    expect(find.text('连接并查找备份'), findsOneWidget);
+    expect(find.text(testL10n.webdavBackupPassphrase), findsNothing);
+    expect(find.text(testL10n.restoreConnect), findsOneWidget);
     expect(
-      find.widgetWithText(M3eSectionHeader, '请填写存放备份的 WebDAV 服务器信息'),
+      find.widgetWithText(M3eSectionHeader, testL10n.webdavRestoreIntro),
       findsOneWidget,
     );
     expect(
-      tester.getSize(find.widgetWithText(M3eButton, '连接并查找备份')),
+      tester.getSize(find.widgetWithText(M3eButton, testL10n.restoreConnect)),
       const Size(360, 48),
     );
     // 后续引导页的主要操作也使用统一的 MD3E 按钮组件。
     expect(
-      tester.widget<M3eButton>(find.widgetWithText(M3eButton, '连接并查找备份')).style,
+      tester
+          .widget<M3eButton>(
+            find.widgetWithText(M3eButton, testL10n.restoreConnect),
+          )
+          .style,
       M3EButtonStyle.filled,
     );
     expect(find.text('建议使用 HTTPS，避免 WebDAV 密码在不安全连接中传输。'), findsNothing);
@@ -366,7 +384,9 @@ void main() {
     final landingBefore = tester.getRect(find.byKey(cardKey));
     expect(landingBefore.top, 8);
 
-    await tester.tap(find.widgetWithText(ListTile, '从已有备份恢复'));
+    await tester.tap(
+      find.widgetWithText(ListTile, testL10n.restoreExistingBackup),
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 150));
     expect(find.byType(SharedAxisTransition), findsWidgets);
@@ -422,7 +442,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('onboarding-main-card')), findsNothing);
-    await tester.tap(find.widgetWithText(ListTile, '从已有备份恢复'));
+    await tester.tap(
+      find.widgetWithText(ListTile, testL10n.restoreExistingBackup),
+    );
     await tester.pumpAndSettle();
 
     expect(find.byType(RestorePage), findsOneWidget);
@@ -440,10 +462,12 @@ void main() {
     await tester.pumpWidget(host(const LoginPage(firstRun: true)));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(ListTile, '从已有备份恢复'));
+    await tester.tap(
+      find.widgetWithText(ListTile, testL10n.restoreExistingBackup),
+    );
     await tester.pumpAndSettle();
     final restoreState = tester.state(find.byType(RestorePage));
-    await tester.tap(find.text('WebDAV 云端'));
+    await tester.tap(find.text(testL10n.restoreCloudSource));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byType(TextField).at(0),
@@ -477,12 +501,15 @@ void main() {
 
     await tester.tap(find.byIcon(app_icons.Icons.arrow_back));
     await tester.pumpAndSettle();
-    expect(find.text('请选择备份来源'), findsOneWidget);
+    expect(find.text(testL10n.restoreIntro), findsOneWidget);
     await tester.tap(find.byIcon(app_icons.Icons.arrow_back));
     await tester.pumpAndSettle();
     expect(find.byType(RestorePage), findsNothing);
-    expect(find.widgetWithText(ListTile, '从已有备份恢复'), findsOneWidget);
-    expect(find.text('数据已恢复，请继续登录'), findsNothing);
+    expect(
+      find.widgetWithText(ListTile, testL10n.restoreExistingBackup),
+      findsOneWidget,
+    );
+    expect(find.text(testL10n.restoreDataDone), findsNothing);
   });
 
   testWidgets('宽屏内嵌恢复缩窄后返回入口仍按整页转场', (tester) async {
@@ -497,7 +524,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(ListTile, '从已有备份恢复'));
+    await tester.tap(
+      find.widgetWithText(ListTile, testL10n.restoreExistingBackup),
+    );
     await tester.pumpAndSettle();
     expect(find.byType(RestorePage), findsOneWidget);
 
@@ -512,12 +541,18 @@ void main() {
     await tester.pump(const Duration(milliseconds: 150));
     // 退场恢复页与进场的开始使用入口同时存在，且由 SharedAxis 驱动。
     expect(find.byType(RestorePage), findsOneWidget);
-    expect(find.widgetWithText(ListTile, '从已有备份恢复'), findsOneWidget);
+    expect(
+      find.widgetWithText(ListTile, testL10n.restoreExistingBackup),
+      findsOneWidget,
+    );
     expect(find.byType(SharedAxisTransition), findsWidgets);
 
     await tester.pumpAndSettle();
     expect(find.byType(RestorePage), findsNothing);
-    expect(find.widgetWithText(ListTile, '从已有备份恢复'), findsOneWidget);
+    expect(
+      find.widgetWithText(ListTile, testL10n.restoreExistingBackup),
+      findsOneWidget,
+    );
   });
 
   testWidgets('宽屏内嵌仅恢复数据后回到入口并提示继续登录', (tester) async {
@@ -535,9 +570,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(ListTile, '从已有备份恢复'));
+    await tester.tap(
+      find.widgetWithText(ListTile, testL10n.restoreExistingBackup),
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('WebDAV 云端'));
+    await tester.tap(find.text(testL10n.restoreCloudSource));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byType(TextField).at(0),
@@ -545,18 +582,21 @@ void main() {
     );
     await tester.enterText(find.byType(TextField).at(1), 'user');
     await tester.enterText(find.byType(TextField).at(2), 'password');
-    await tester.tap(find.text('连接并查找备份'));
+    await tester.tap(find.text(testL10n.restoreConnect));
     await tester.pumpAndSettle();
     expect(find.text('lancloud-latest.json'), findsOneWidget);
     await tester.tap(find.text('lancloud-latest.json'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(M3eButton, '恢复数据'));
+    await tester.tap(find.widgetWithText(M3eButton, testL10n.restoreData));
     await tester.pumpAndSettle();
     expect(service.restored, isTrue);
     expect(find.byType(RestorePage), findsNothing);
-    expect(find.widgetWithText(ListTile, '从已有备份恢复'), findsOneWidget);
-    expect(find.text('数据已恢复，请继续登录'), findsOneWidget);
+    expect(
+      find.widgetWithText(ListTile, testL10n.restoreExistingBackup),
+      findsOneWidget,
+    );
+    expect(find.text(testL10n.restoreDataDone), findsOneWidget);
     expect(
       tester.state<NavigatorState>(find.byType(Navigator)).canPop(),
       isFalse,
@@ -566,9 +606,11 @@ void main() {
   testWidgets('HTTP WebDAV 继续连接前弹出不安全连接提醒', (tester) async {
     await tester.pumpWidget(host(const LoginPage(firstRun: true)));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, '从已有备份恢复'));
+    await tester.tap(
+      find.widgetWithText(ListTile, testL10n.restoreExistingBackup),
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('WebDAV 云端'));
+    await tester.tap(find.text(testL10n.restoreCloudSource));
     await tester.pumpAndSettle();
 
     await tester.enterText(
@@ -577,17 +619,17 @@ void main() {
     );
     await tester.enterText(find.byType(TextField).at(1), 'user');
     await tester.enterText(find.byType(TextField).at(2), 'password');
-    await tester.tap(find.text('连接并查找备份'));
+    await tester.tap(find.text(testL10n.restoreConnect));
     await tester.pumpAndSettle();
 
-    expect(find.text('连接不安全'), findsOneWidget);
-    expect(find.text('建议使用 HTTPS 连接，是否继续？'), findsOneWidget);
-    expect(find.text('继续'), findsOneWidget);
-    expect(find.text('取消'), findsOneWidget);
+    expect(find.text(testL10n.restoreInsecureTitle), findsOneWidget);
+    expect(find.text(testL10n.restoreInsecureMessage), findsOneWidget);
+    expect(find.text(testL10n.continueLabel), findsOneWidget);
+    expect(find.text(testL10n.cancel), findsOneWidget);
 
-    await tester.tap(find.text('取消'));
+    await tester.tap(find.text(testL10n.cancel));
     await tester.pumpAndSettle();
-    expect(find.text('连接不安全'), findsNothing);
+    expect(find.text(testL10n.restoreInsecureTitle), findsNothing);
   });
 
   testWidgets('恢复页顶栏随滚动渐变并收纳', (tester) async {
@@ -600,9 +642,11 @@ void main() {
       host(const LoginPage(firstRun: true), environment: environment),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, '从已有备份恢复'));
+    await tester.tap(
+      find.widgetWithText(ListTile, testL10n.restoreExistingBackup),
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('WebDAV 云端'));
+    await tester.tap(find.text(testL10n.restoreCloudSource));
     await tester.pumpAndSettle();
     tester.view.physicalSize = const Size(400, 320);
     await tester.pumpAndSettle();
@@ -656,14 +700,16 @@ void main() {
   testWidgets('从恢复页直接返回时不会误报数据已恢复', (tester) async {
     await tester.pumpWidget(host(const LoginPage(firstRun: true)));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, '从已有备份恢复'));
+    await tester.tap(
+      find.widgetWithText(ListTile, testL10n.restoreExistingBackup),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.byIcon(app_icons.Icons.arrow_back));
     await tester.pumpAndSettle();
 
-    expect(find.text('数据已恢复，请继续登录'), findsNothing);
-    expect(find.text('从已有备份恢复'), findsOneWidget);
+    expect(find.text(testL10n.restoreDataDone), findsNothing);
+    expect(find.text(testL10n.restoreExistingBackup), findsOneWidget);
   });
 
   testWidgets('开始使用页使用透明的沉浸式系统栏', (tester) async {
@@ -698,7 +744,7 @@ void main() {
     await tester.pumpWidget(host(const LoginPage(firstRun: true)));
     await tester.pumpAndSettle();
 
-    final cookieTile = find.widgetWithText(ListTile, 'Cookie 登录');
+    final cookieTile = find.widgetWithText(ListTile, testL10n.cookieLogin);
     expect(
       find.descendant(
         of: cookieTile,
@@ -731,12 +777,12 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('保存并登录'));
+    await tester.tap(find.text(testL10n.saveAndLogin));
     await tester.pumpAndSettle();
 
     final field = tester.widget<TextField>(find.byType(TextField));
-    expect(field.decoration!.errorText, '请输入 Cookie');
-    expect(find.text('请输入 Cookie'), findsOneWidget);
+    expect(field.decoration!.errorText, testL10n.pleasePasteCookie);
+    expect(find.text(testL10n.pleasePasteCookie), findsOneWidget);
     expect(find.byIcon(app_icons.Icons.error), findsOneWidget);
   });
 }

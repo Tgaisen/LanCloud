@@ -8,6 +8,8 @@ import 'package:lancloud/ui/navigation_appearance_settings_tile.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   testWidgets('导航外观开关使用 Riverpod 状态，并局部刷新', (tester) async {
     for (final setting in NavigationAppearanceSetting.values) {
@@ -74,16 +76,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(ListTile, '底栏显示项'));
+    await tester.tap(find.widgetWithText(ListTile, testL10n.navBarItems));
     await tester.pumpAndSettle();
     final supportingText = find.byKey(
       const ValueKey('nav-bar-items-supporting-text'),
     );
     expect(supportingText, findsOneWidget);
-    expect(
-      tester.widget<Text>(supportingText).data,
-      '未勾选的视图不显示在底栏，仍可从首页快捷操作栏打开',
-    );
+    expect(tester.widget<Text>(supportingText).data, testL10n.navBarItemsHint);
     expect(
       find.ancestor(
         of: supportingText,
@@ -99,18 +98,21 @@ void main() {
       findsOneWidget,
     );
     await tester.tap(
-      find.descendant(of: find.byType(AlertDialog), matching: find.text('传输')),
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text(testL10n.tabTransfers),
+      ),
     );
-    await tester.tap(find.text('取消'));
+    await tester.tap(find.text(testL10n.cancel));
     await tester.pumpAndSettle();
 
     expect(store.navShowTransfers, isFalse);
     expect(store.navShowFavorites, isFalse);
     expect(state.revision.value, 0);
 
-    await tester.tap(find.widgetWithText(ListTile, '底栏显示项'));
+    await tester.tap(find.widgetWithText(ListTile, testL10n.navBarItems));
     await tester.pumpAndSettle();
-    for (final label in ['传输', '收藏']) {
+    for (final label in [testL10n.tabTransfers, testL10n.favorite]) {
       await tester.tap(
         find.descendant(
           of: find.byType(AlertDialog),
@@ -118,7 +120,7 @@ void main() {
         ),
       );
     }
-    await tester.tap(find.text('确定'));
+    await tester.tap(find.text(testL10n.confirm));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );
@@ -127,6 +129,9 @@ void main() {
     expect(store.navShowTransfers, isTrue);
     expect(store.navShowFavorites, isTrue);
     expect(state.revision.value, 1);
-    expect(find.text('首页 · 网盘 · 传输 · 收藏 · 我的'), findsOneWidget);
+    expect(
+      find.text(navItemsLabel(testL10n, transfers: true, favorites: true)),
+      findsOneWidget,
+    );
   });
 }

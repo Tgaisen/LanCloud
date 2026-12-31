@@ -25,6 +25,7 @@ import 'package:lancloud/ui/common.dart';
 import 'package:lancloud/ui/drive_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/l10n_test_support.dart';
 import 'support/transfer_test_support.dart'
     show buildTransferManagerForEnvironment;
 
@@ -241,23 +242,23 @@ void main() {
   });
 
   test('文件分类 → 读屏类型文案完整覆盖', () {
-    const expectedLabels = <FileKind, String>{
-      FileKind.pdf: 'PDF 文件',
-      FileKind.document: '文档',
-      FileKind.ebook: '电子书',
-      FileKind.spreadsheet: '表格',
-      FileKind.presentation: '演示文稿',
-      FileKind.text: '文本文件',
-      FileKind.code: '代码文件',
-      FileKind.image: '图片',
-      FileKind.audio: '音频',
-      FileKind.video: '视频',
-      FileKind.archive: '压缩文件',
-      FileKind.disc: '磁盘映像',
-      FileKind.android: '安卓安装包',
-      FileKind.executable: '可执行文件',
-      FileKind.font: '字体',
-      FileKind.other: '其他文件',
+    final expectedLabels = <FileKind, String>{
+      FileKind.pdf: testL10n.fileKindPdf,
+      FileKind.document: testL10n.fileKindDocument,
+      FileKind.ebook: testL10n.fileKindEbook,
+      FileKind.spreadsheet: testL10n.fileKindSpreadsheet,
+      FileKind.presentation: testL10n.fileKindPresentation,
+      FileKind.text: testL10n.fileKindText,
+      FileKind.code: testL10n.fileKindCode,
+      FileKind.image: testL10n.fileKindImage,
+      FileKind.audio: testL10n.fileKindAudio,
+      FileKind.video: testL10n.fileKindVideo,
+      FileKind.archive: testL10n.fileKindArchive,
+      FileKind.disc: testL10n.fileKindDisc,
+      FileKind.android: testL10n.fileKindAndroid,
+      FileKind.executable: testL10n.fileKindExecutable,
+      FileKind.font: testL10n.fileKindFont,
+      FileKind.other: testL10n.fileKindOther,
     };
     expect(expectedLabels.keys.toSet(), FileKind.values.toSet());
     final l10n = AppLocalizationsZh();
@@ -318,7 +319,7 @@ void main() {
           body: Md3ListItem(
             icon: app_icons.Icons.folder,
             iconColor: const Color(0xFF123456),
-            title: '文件夹',
+            title: testL10n.folder,
           ),
         ),
       ),
@@ -339,9 +340,9 @@ void main() {
         ),
         home: Scaffold(
           // 文件夹：主题强调色 + 与列表项一致的图标块
-          body: const PropertyHeaderCard(
+          body: PropertyHeaderCard(
             icon: app_icons.Icons.folder,
-            title: '文件夹',
+            title: testL10n.folder,
           ),
         ),
       ),
@@ -519,10 +520,11 @@ void main() {
       fileData.label,
       '测试文件.zip. 压缩文件\n2.0 MB · 1 天前 · 下载数 4\n已下载\n已设置提取码',
     );
-    expect(fileData.label, isNot(contains('文件操作')));
+    expect(fileData.label, isNot(contains(testL10n.fileActions)));
     expect(fileData.hasAction(SemanticsAction.tap), isTrue);
-    final menu = _semanticsNodes(tester)
-        .firstWhere((node) => node.getSemanticsData().label == '文件操作');
+    final menu = _semanticsNodes(tester).firstWhere(
+      (node) => node.getSemanticsData().label == testL10n.fileActions,
+    );
     expect(menu.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
     handle.dispose();
   });
@@ -554,8 +556,8 @@ void main() {
     ).getSemanticsData();
     expect(fileData.label, '测试文件.zip. 压缩文件. 2.0 MB\n已下载\n已设置提取码');
     expect(fileData.label, isNot(contains('1 天前')));
-    expect(fileData.label, isNot(contains('下载数')));
-    expect(fileData.label, isNot(contains('文件操作')));
+    expect(fileData.label, isNot(contains(testL10n.propertyDownloadCount)));
+    expect(fileData.label, isNot(contains(testL10n.fileActions)));
     handle.dispose();
   });
 }

@@ -25,6 +25,7 @@ import 'package:lancloud/ui/favorites_page.dart';
 import 'package:lancloud/ui/m3e.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/l10n_test_support.dart';
 import 'support/transfer_test_support.dart'
     show buildTransferManagerForEnvironment;
 
@@ -252,13 +253,13 @@ void main() {
     await _pumpFavorites(tester, app, item: find.text('收藏的文件夹'));
 
     await tester.tap(find.text('收藏的文件夹'));
-    await _until(tester, find.text('此文件夹需要密码'));
+    await _until(tester, find.text(testL10n.folderNeedsPassword));
 
     // 收藏里的旧提取码不对 → 弹专用密码框，而不是直接报错
-    expect(find.text('此文件夹需要密码'), findsOneWidget);
+    expect(find.text(testL10n.folderNeedsPassword), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'newpass');
-    await tester.tap(find.text('确定'));
+    await tester.tap(find.text(testL10n.confirm));
     await _until(tester, find.text('inside.txt'));
 
     // 进入文件夹浏览页
@@ -284,10 +285,10 @@ void main() {
     await _pumpFavorites(tester, app, item: find.text('打不开的文件夹'));
 
     await tester.tap(find.text('打不开的文件夹'));
-    await _until(tester, find.textContaining('解析失败：'));
+    await _until(tester, find.textContaining(testL10n.resolveFailed('')));
 
     expect(find.textContaining('网络连接中断'), findsOneWidget);
-    expect(find.text('解析中'), findsNothing);
+    expect(find.text(testL10n.resolving), findsNothing);
   });
 
   testWidgets('收藏信息编辑：分享链接为空时显示统一 error state', (tester) async {
@@ -305,19 +306,22 @@ void main() {
       matching: find.byType(Md3ListItem),
     );
     await tester.tap(
-      find.descendant(of: favoriteTile, matching: find.byTooltip('更多操作')),
+      find.descendant(
+        of: favoriteTile,
+        matching: find.byTooltip(testL10n.moreActions),
+      ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('修改信息'));
+    await tester.tap(find.text(testL10n.editInfo));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField).at(1), '');
-    await tester.tap(find.text('保存'));
+    await tester.tap(find.text(testL10n.save));
     await tester.pumpAndSettle();
 
     final linkField = tester.widget<TextField>(find.byType(TextField).at(1));
-    expect(linkField.decoration!.errorText, '请输入分享链接');
-    expect(find.text('请输入分享链接'), findsOneWidget);
+    expect(linkField.decoration!.errorText, testL10n.pleasePasteShareLink);
+    expect(find.text(testL10n.pleasePasteShareLink), findsOneWidget);
     expect(find.byIcon(app_icons.Icons.error), findsOneWidget);
   });
 
@@ -340,11 +344,11 @@ void main() {
     await _until(tester, find.text('fav-renamed.txt'));
 
     // 打开属性页只取元信息，不再为了密码校验提前解析直链。
-    expect(find.text('此文件需要密码'), findsNothing);
+    expect(find.text(testL10n.fileNeedsPassword), findsNothing);
     final sheet = find.byType(M3EBottomSheet);
     final qrButton = find.descendant(
       of: sheet,
-      matching: find.byTooltip('显示二维码'),
+      matching: find.byTooltip(testL10n.showQr),
     );
     await tester.ensureVisible(qrButton);
     await tester.pump();
@@ -352,24 +356,24 @@ void main() {
     await tester.tap(qrButton);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.tap(find.text('下载直链二维码'));
-    await _until(tester, find.text('此文件需要密码'));
-    expect(find.text('此文件需要密码'), findsOneWidget);
+    await tester.tap(find.text(testL10n.directLinkQr));
+    await _until(tester, find.text(testL10n.fileNeedsPassword));
+    expect(find.text(testL10n.fileNeedsPassword), findsOneWidget);
     final pwdField = tester.widget<TextField>(find.byType(TextField));
     final pwdPrefix = pwdField.decoration!.prefixIcon! as Icon;
     expect(pwdPrefix.icon, app_icons.Icons.lock);
 
     await tester.enterText(find.byType(TextField), 'newpass');
-    await tester.tap(find.text('确定'));
-    await _untilGone(tester, find.text('此文件需要密码'));
+    await tester.tap(find.text(testL10n.confirm));
+    await _untilGone(tester, find.text(testL10n.fileNeedsPassword));
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.text('此文件需要密码'), findsNothing);
+    expect(find.text(testL10n.fileNeedsPassword), findsNothing);
     // 解析出的新名称也显示在信息卡上
     expect(find.text('fav-renamed.txt'), findsWidgets);
     // 详情列表：大小与分享者分别成行。
     expect(
-      find.descendant(of: sheet, matching: find.text('大小')),
+      find.descendant(of: sheet, matching: find.text(testL10n.propertySize)),
       findsOneWidget,
     );
     expect(
@@ -377,7 +381,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.descendant(of: sheet, matching: find.text('分享者')),
+      find.descendant(of: sheet, matching: find.text(testL10n.propertySharer)),
       findsOneWidget,
     );
     expect(
@@ -440,7 +444,7 @@ void main() {
                     return 'newpass';
                   },
                 ),
-                child: const Text('下载'),
+                child: Text(testL10n.download),
               ),
             ),
           ),
@@ -448,7 +452,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('下载'));
+    await tester.tap(find.text(testL10n.download));
     await tester.pump();
     await tester.pump();
 

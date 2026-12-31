@@ -8,6 +8,8 @@ import 'package:lancloud/ui/m3e.dart';
 import 'package:m3e_core/m3e_core.dart' show M3EContainedLoadingIndicator;
 import 'package:material_ui/material_ui.dart';
 
+import 'support/l10n_test_support.dart';
+
 /// MD3E 下拉刷新（M3ePullToRefresh，overlay 版）：
 /// 内容位移归滚动 physics（iOS 橡皮筋原样），指示器是固定在上边缘的纯视觉层，
 /// 进度只读滚动通知。这里守住触发/取消/禁用/收回四条底线。
@@ -25,7 +27,7 @@ Widget _harness({
       triggerDistance: triggerDistance,
       minimumDisplayDuration: minimumDisplayDuration,
       onRefresh: onRefresh,
-      semanticsLabel: '刷新',
+      semanticsLabel: testL10n.refresh,
       child: CustomScrollView(
         physics: physics,
         slivers: const [

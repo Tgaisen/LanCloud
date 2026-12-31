@@ -8,6 +8,8 @@ import 'package:lancloud/ui/common.dart';
 
 import 'support/transfer_page_test_support.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   testWidgets('上传 Tab 只显示当前账号任务，切账号后立即换组', (tester) async {
     final (app, _) = await hostWithTasks(tester, [
@@ -91,8 +93,8 @@ void main() {
     ]);
 
     expect(
-      tester.getTopLeft(find.text('进行中')).dy,
-      lessThan(tester.getTopLeft(find.text('待开始')).dy),
+      tester.getTopLeft(find.text(testL10n.inProgress)).dy,
+      lessThan(tester.getTopLeft(find.text(testL10n.pendingUploads)).dy),
     );
     app.dispose();
   });
@@ -118,16 +120,19 @@ void main() {
     await tester.pumpAndSettle();
 
     await openTransferRowMenu(tester, 'waiting.txt');
-    await tester.tap(transferMenuItem('修改上传目录'));
+    await tester.tap(transferMenuItem(testL10n.changeUploadFolder));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('根目录'));
+    await tester.tap(find.text(testL10n.root));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('上传到此'));
+    await tester.tap(find.text(testL10n.uploadHere));
     await tester.pumpAndSettle();
 
     expect(manager.tasks.single.folderId, '-1');
     expect(manager.tasks.single.folderName, '');
-    expect(find.text('上传至 根目录 · 12 B'), findsOneWidget);
+    expect(
+      find.text(testL10n.uploadToFolder(testL10n.root, '12 B')),
+      findsOneWidget,
+    );
     expect(find.byType(SnackBar), findsNothing);
     expect(
       tester
@@ -189,12 +194,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(
       find.ancestor(
-        of: find.byTooltip('修改上传目录'),
+        of: find.byTooltip(testL10n.changeUploadFolder),
         matching: find.byType(BatchAction),
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('上传到此'));
+    await tester.tap(find.text(testL10n.uploadHere));
     await tester.pumpAndSettle();
 
     expect(manager.tasks.map((task) => task.folderId), everyElement('-1'));
@@ -263,7 +268,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(
       find.ancestor(
-        of: find.byTooltip('上传'),
+        of: find.byTooltip(testL10n.upload),
         matching: find.byType(BatchAction),
       ),
     );

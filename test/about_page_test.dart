@@ -15,6 +15,8 @@ import 'package:lancloud/ui/m3e.dart';
 
 import 'package:lancloud/l10n/delegates.dart';
 
+import 'support/l10n_test_support.dart';
+
 Widget host(AppEnvironment environment, Widget home) => ProviderScope(
   overrides: [
     navigationAppearanceSettingsStateProvider.overrideWithValue(
@@ -37,14 +39,15 @@ void main() {
     await tester.pumpWidget(host(environment, const AboutPage()));
     await tester.pumpAndSettle();
 
-    expect(find.text('蓝云 Debug'), findsOneWidget);
+    final displayName = '${testL10n.appName} ${testL10n.appBuildDebug}';
+    expect(find.text(displayName), findsOneWidget);
     // 中文文案已精简为「0.8.9 (56)」形式（与开源许可页里的版本号一致）
     expect(find.text('$appVersion ($appBuild)'), findsOneWidget);
-    expect(find.text('用户协议'), findsOneWidget);
-    expect(find.text('隐私政策'), findsOneWidget);
-    expect(find.text('开源许可'), findsOneWidget);
-    expect(find.text('项目主页'), findsOneWidget);
-    expect(find.text('提交 Issue'), findsOneWidget);
+    expect(find.text(testL10n.aboutTerms), findsOneWidget);
+    expect(find.text(testL10n.aboutPrivacy), findsOneWidget);
+    expect(find.text(testL10n.aboutLicenses), findsOneWidget);
+    expect(find.text(testL10n.aboutProjectHome), findsOneWidget);
+    expect(find.text(testL10n.aboutSubmitIssue), findsOneWidget);
 
     // 顶部主视觉与「开始使用」页共用同一套 MD3E 图标框和间距。
     final heroIcon = tester.widget<M3eShapedIcon>(find.byType(M3eShapedIcon));
@@ -55,7 +58,7 @@ void main() {
     expect(find.byType(Image), findsNothing);
 
     final iconRect = tester.getRect(find.byType(M3eShapedIcon));
-    final titleRect = tester.getRect(find.text('蓝云 Debug'));
+    final titleRect = tester.getRect(find.text(displayName));
     final versionRect = tester.getRect(find.text('$appVersion ($appBuild)'));
     expect(titleRect.top - iconRect.bottom, 20);
     expect(versionRect.top - titleRect.bottom, 12);
@@ -64,13 +67,20 @@ void main() {
     // 「相关信息」用 Mobile Info，避免与顶部 Info 主视觉重复。
     final relatedTile = tester.widget<ListTile>(
       find
-          .ancestor(of: find.text('相关信息'), matching: find.byType(ListTile))
+          .ancestor(
+            of: find.text(testL10n.relatedInfo),
+            matching: find.byType(ListTile),
+          )
           .first,
     );
     expect((relatedTile.leading! as Icon).icon, app_icons.Icons.mobile_info);
 
     // 弹窗类条目（不跳新页面）右侧不带箭头
-    for (final label in ['用户协议', '隐私政策', '相关信息']) {
+    for (final label in [
+      testL10n.aboutTerms,
+      testL10n.aboutPrivacy,
+      testL10n.relatedInfo,
+    ]) {
       final tile = tester.widget<ListTile>(
         find
             .ancestor(of: find.text(label), matching: find.byType(ListTile))
@@ -88,11 +98,11 @@ void main() {
     await tester.pumpWidget(host(environment, const AboutPage()));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('隐私政策'));
+    await tester.tap(find.text(testL10n.aboutPrivacy));
     await tester.pumpAndSettle();
 
     expect(find.byType(AlertDialog), findsOneWidget);
-    expect(find.textContaining('WebDAV'), findsWidgets);
+    expect(find.textContaining(testL10n.webdavSection), findsWidgets);
   });
 
   testWidgets('关于页：提交 Issue 与相关信息同组；相关信息弹窗展示构建与设备信息', (tester) async {
@@ -121,25 +131,28 @@ void main() {
     await tester.pumpAndSettle();
 
     // 构建信息已搬到更新页：关于页不再有入口
-    expect(find.text('构建信息'), findsNothing);
+    expect(find.text(testL10n.aboutBuildInfo), findsNothing);
     // 提交 Issue 单独一组，和相关信息同一列表组
     final group = find.ancestor(
-      of: find.text('提交 Issue'),
+      of: find.text(testL10n.aboutSubmitIssue),
       matching: find.byType(SegmentedList),
     );
     expect(
-      find.descendant(of: group.first, matching: find.text('相关信息')),
+      find.descendant(
+        of: group.first,
+        matching: find.text(testL10n.relatedInfo),
+      ),
       findsOneWidget,
     );
 
-    await tester.ensureVisible(find.text('相关信息'));
+    await tester.ensureVisible(find.text(testL10n.relatedInfo));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('相关信息'));
+    await tester.tap(find.text(testL10n.relatedInfo));
     await tester.pumpAndSettle();
 
     expect(find.byType(AlertDialog), findsOneWidget);
-    expect(find.text('复制'), findsOneWidget);
-    expect(find.text('确定'), findsOneWidget);
+    expect(find.text(testL10n.copy), findsOneWidget);
+    expect(find.text(testL10n.confirm), findsOneWidget);
     final text = tester
         .widget<SelectableText>(find.byType(SelectableText))
         .data!;

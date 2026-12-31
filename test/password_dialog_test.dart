@@ -7,6 +7,8 @@ import 'package:lancloud/ui/m3e.dart';
 
 import 'package:lancloud/l10n/delegates.dart';
 
+import 'support/l10n_test_support.dart';
+
 Future<BuildContext> host(WidgetTester tester) async {
   late BuildContext pageContext;
   await tester.pumpWidget(
@@ -34,7 +36,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // 开关按当前状态预填为开启，密码框预填当前密码
-    expect(find.text('启用提取码'), findsOneWidget);
+    expect(find.text(testL10n.enablePassword), findsOneWidget);
     expect(
       tester.widget<M3eSwitchTile>(find.byType(M3eSwitchTile)).value,
       isTrue,
@@ -53,7 +55,7 @@ void main() {
     );
     expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
 
-    await tester.tap(find.text('确定'));
+    await tester.tap(find.text(testL10n.confirm));
     await tester.pumpAndSettle();
     final value = await result;
     expect(value, (enabled: false, pwd: ''));
@@ -71,18 +73,18 @@ void main() {
     // 打开开关后直接确定：提示密码过短，弹窗保持
     await tester.tap(find.byType(M3eSwitchTile));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('确定'));
+    await tester.tap(find.text(testL10n.confirm));
     await tester.pumpAndSettle();
-    expect(find.text('提取码至少 2 位'), findsOneWidget);
+    expect(find.text(testL10n.pwdTooShort), findsOneWidget);
     final invalidField = tester.widget<TextField>(find.byType(TextField));
-    expect(invalidField.decoration!.errorText, '提取码至少 2 位');
+    expect(invalidField.decoration!.errorText, testL10n.pwdTooShort);
     // 与其它输入弹窗一致：尾部红色 fill 风格 Error 图标
     expect(find.byIcon(app_icons.Icons.error), findsOneWidget);
     expect(find.byType(AlertDialog), findsOneWidget);
 
     // 输入合法密码后确定
     await tester.enterText(find.byType(TextField), 'ab12');
-    await tester.tap(find.text('确定'));
+    await tester.tap(find.text(testL10n.confirm));
     await tester.pumpAndSettle();
     final value = await result;
     expect(value, (enabled: true, pwd: 'ab12'));
@@ -100,9 +102,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.widget<TextField>(find.byType(TextField)).maxLength, 12);
-    expect(find.text('2-12 位提取码'), findsOneWidget);
+    expect(find.text(testL10n.pwdHint12), findsOneWidget);
     // 免费账号：开关下面说明「关闭提取码需要开通会员」
-    expect(find.text('关闭提取码需要开通会员'), findsOneWidget);
+    expect(find.text(testL10n.disablePasswordHint), findsOneWidget);
     // 开关行铺满列表组（内容宽度 = dialogFormWidth，组外边距为 0）
     expect(
       tester.getSize(find.byType(M3eSwitchTile)).width,
@@ -113,7 +115,7 @@ void main() {
     await tester.tap(find.byType(M3eSwitchTile));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'abc123456789');
-    await tester.tap(find.text('确定'));
+    await tester.tap(find.text(testL10n.confirm));
     await tester.pumpAndSettle();
     expect(await result, (enabled: true, pwd: 'abc123456789'));
   });
@@ -130,13 +132,13 @@ void main() {
     expect(fields, hasLength(2));
     expect(fields[0].maxLength, 12);
     expect(fields[1].maxLength, 6);
-    expect(find.text('文件夹密码'), findsOneWidget);
-    expect(find.text('文件密码'), findsOneWidget);
+    expect(find.text(testL10n.folderPassword), findsOneWidget);
+    expect(find.text(testL10n.filePassword), findsOneWidget);
 
     // 两个都填合法密码：结果分别带回
     await tester.enterText(find.byType(TextField).at(0), 'abc123456789');
     await tester.enterText(find.byType(TextField).at(1), 'ab12');
-    await tester.tap(find.text('确定'));
+    await tester.tap(find.text(testL10n.confirm));
     await tester.pumpAndSettle();
     expect(await result, (
       enabled: true,
@@ -149,25 +151,25 @@ void main() {
     final context = await host(tester);
     final result = showBatchPasswordDialog(context, freeTier: true);
     await tester.pumpAndSettle();
-    expect(find.text('关闭提取码需要开通会员'), findsOneWidget);
+    expect(find.text(testL10n.disablePasswordHint), findsOneWidget);
 
     // 只填 1 位文件夹密码、文件留空：两个框各自报错，弹窗保持
     await tester.enterText(find.byType(TextField).at(0), 'a');
-    await tester.tap(find.text('确定'));
+    await tester.tap(find.text(testL10n.confirm));
     await tester.pumpAndSettle();
     expect(
       tester
           .widget<TextField>(find.byType(TextField).at(0))
           .decoration!
           .errorText,
-      '提取码至少 2 位',
+      testL10n.pwdTooShort,
     );
     expect(
       tester
           .widget<TextField>(find.byType(TextField).at(1))
           .decoration!
           .errorText,
-      '提取码至少 2 位',
+      testL10n.pwdTooShort,
     );
     expect(find.byIcon(app_icons.Icons.error), findsNWidgets(2));
     expect(find.byType(AlertDialog), findsOneWidget);
@@ -179,7 +181,7 @@ void main() {
       expect(field.enabled, isFalse);
       expect(field.decoration!.errorText, isNull);
     }
-    await tester.tap(find.text('确定'));
+    await tester.tap(find.text(testL10n.confirm));
     await tester.pumpAndSettle();
     expect(await result, (enabled: false, filePwd: '', folderPwd: ''));
   });

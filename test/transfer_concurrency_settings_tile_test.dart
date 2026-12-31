@@ -9,6 +9,8 @@ import 'package:lancloud/ui/transfer_concurrency_settings_tile.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/l10n_test_support.dart';
+
 Future<TransferConnectionSettingsState> _pump(
   WidgetTester tester,
   SettingsStore store,
@@ -95,6 +97,9 @@ void main() {
     expect(store.downloadConnections, 4);
     expect(state.revision.value, 1);
     expect(find.text('4'), findsOneWidget);
-    expect(find.text('线程越多，风控和流量风险越高'), findsOneWidget);
+    expect(
+      find.text(testL10n.singleFileDownloadConnectionsSubtitle),
+      findsOneWidget,
+    );
   });
 }

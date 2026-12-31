@@ -16,6 +16,8 @@ import 'package:lancloud/ui/common.dart';
 import 'package:lancloud/ui/m3e.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/l10n_test_support.dart';
+
 Widget _host(Widget child) {
   final navigation = NavigationState();
   final appearance = NavigationAppearanceSettingsState(
@@ -49,7 +51,7 @@ void main() {
               result = await showBackupOptionsPage(
                 context,
                 initialSections: const {},
-                confirmLabel: '继续',
+                confirmLabel: testL10n.continueLabel,
               );
             },
             child: const Text('open'),
@@ -62,21 +64,25 @@ void main() {
 
     expect(find.byType(BackupOptionsPage), findsOneWidget);
     expect(find.byType(TopBarOverlayScaffold), findsOneWidget);
-    expect(find.widgetWithText(AppBar, '备份选项'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, testL10n.backupOptions), findsOneWidget);
     expect(find.byType(AppBarBackButton), findsOneWidget);
     expect(
       tester
-          .widget<TextButton>(find.widgetWithText(TextButton, '继续'))
+          .widget<TextButton>(
+            find.widgetWithText(TextButton, testL10n.continueLabel),
+          )
           .onPressed,
       isNull,
     );
     expect(
-      tester.getTopLeft(find.text('最近使用')).dy,
-      lessThan(tester.getTopLeft(find.text('文件夹颜色')).dy),
+      tester.getTopLeft(find.text(testL10n.backupSectionRecents)).dy,
+      lessThan(
+        tester.getTopLeft(find.text(testL10n.backupSectionFolderColors)).dy,
+      ),
     );
     expect(
-      tester.getTopLeft(find.text('文件夹颜色')).dy,
-      lessThan(tester.getTopLeft(find.text('账号列表与 Cookie')).dy),
+      tester.getTopLeft(find.text(testL10n.backupSectionFolderColors)).dy,
+      lessThan(tester.getTopLeft(find.text(testL10n.backupSectionCookies)).dy),
     );
     expect(
       tester
@@ -97,7 +103,7 @@ void main() {
             onPressed: () => showBackupOptionsPage(
               context,
               initialSections: const {},
-              confirmLabel: '继续',
+              confirmLabel: testL10n.continueLabel,
             ),
             child: const Text('open'),
           ),
@@ -109,14 +115,17 @@ void main() {
 
     final target = find.descendant(
       of: find.byType(BackupOptionsPage),
-      matching: find.text('收藏夹'),
+      matching: find.text(testL10n.backupSectionFavorites),
     );
     await tester.ensureVisible(target);
     await tester.pumpAndSettle();
     await tester.tap(target);
     await tester.pumpAndSettle();
 
-    final tileFinder = find.widgetWithText(M3ePickTile, '收藏夹');
+    final tileFinder = find.widgetWithText(
+      M3ePickTile,
+      testL10n.backupSectionFavorites,
+    );
     expect(tester.widget<M3ePickTile>(tileFinder).selected, isTrue);
     expect(
       tester
@@ -151,7 +160,7 @@ void main() {
               result = await showBackupOptionsPage(
                 context,
                 initialSections: const {},
-                confirmLabel: '继续',
+                confirmLabel: testL10n.continueLabel,
                 verifySensitive: () async => true,
               );
             },
@@ -166,31 +175,31 @@ void main() {
     expect(find.text('常规'), findsNothing);
     expect(find.text('账号信息'), findsNothing);
     expect(find.text('敏感信息'), findsNothing);
-    expect(find.text('各账号的快速访问数据'), findsOneWidget);
-    expect(find.text('各账号的最近使用数据'), findsOneWidget);
-    expect(find.text('敏感信息，等同于账号登录凭据'), findsOneWidget);
-    expect(find.text('敏感信息，等同于 WebDAV 登录凭据'), findsOneWidget);
+    expect(find.text(testL10n.backupSectionQuickHint), findsOneWidget);
+    expect(find.text(testL10n.backupSectionRecentsHint), findsOneWidget);
+    expect(find.text(testL10n.backupSectionCookiesHint), findsOneWidget);
+    expect(find.text(testL10n.backupSectionWebdavHint), findsOneWidget);
 
-    final sensitiveTile = find.text('账号列表与 Cookie');
+    final sensitiveTile = find.text(testL10n.backupSectionCookies);
     await tester.ensureVisible(sensitiveTile);
     await tester.pumpAndSettle();
     await tester.tap(sensitiveTile);
     await tester.pumpAndSettle();
 
     final protectionSwitch = tester.widget<M3eSwitchTile>(
-      find.widgetWithText(M3eSwitchTile, '加密备份'),
+      find.widgetWithText(M3eSwitchTile, testL10n.backupUseEncryption),
     );
     expect(protectionSwitch.value, isTrue);
     expect(protectionSwitch.enabled, isFalse);
-    expect(protectionSwitch.subtitle, '请牢记密码，否则无法恢复数据');
-    expect(find.text('请牢记密码，否则无法恢复数据'), findsOneWidget);
-    expect(find.text('备份包含敏感信息，为确保数据安全需要加密备份'), findsOneWidget);
+    expect(protectionSwitch.subtitle, testL10n.backupPassphraseReminder);
+    expect(find.text(testL10n.backupPassphraseReminder), findsOneWidget);
+    expect(find.text(testL10n.backupEncryptionRequired), findsOneWidget);
 
     await tester.ensureVisible(
       find.byKey(const ValueKey('backup-options-passphrase')),
     );
     await tester.pumpAndSettle();
-    expect(find.byTooltip('显示密码'), findsOneWidget);
+    expect(find.byTooltip(testL10n.showPassword), findsOneWidget);
     tester
         .widget<IconButton>(
           find.widgetWithIcon(IconButton, app_icons.Icons.visibility),
@@ -205,17 +214,17 @@ void main() {
           .obscureText,
       isFalse,
     );
-    expect(find.byTooltip('隐藏密码'), findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton, '继续'));
+    expect(find.byTooltip(testL10n.hidePassword), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, testL10n.continueLabel));
     await tester.pumpAndSettle();
-    expect(find.text('请输入备份密码'), findsOneWidget);
+    expect(find.text(testL10n.backupPassphraseRequired), findsOneWidget);
     expect(result, isNull);
 
     await tester.enterText(
       find.byKey(const ValueKey('backup-options-passphrase')),
       'backup-secret',
     );
-    await tester.tap(find.widgetWithText(TextButton, '继续'));
+    await tester.tap(find.widgetWithText(TextButton, testL10n.continueLabel));
     await tester.pumpAndSettle();
 
     expect(result?.sections, {BackupSection.cookies});
@@ -233,7 +242,7 @@ void main() {
                 context,
                 initialSections: const {BackupSection.settings},
                 initialPassphrase: 'old-passphrase',
-                confirmLabel: '保存',
+                confirmLabel: testL10n.save,
               );
             },
             child: const Text('open'),
@@ -245,8 +254,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // 来自已保存配置的密码不在界面上提供明文查看入口。
-    expect(find.byTooltip('显示密码'), findsNothing);
-    await tester.tap(find.text('加密备份'));
+    expect(find.byTooltip(testL10n.showPassword), findsNothing);
+    await tester.tap(find.text(testL10n.backupUseEncryption));
     await tester.pumpAndSettle();
     final passphraseField = tester.widget<TextField>(
       find.byKey(const ValueKey('backup-options-passphrase')),
@@ -256,8 +265,8 @@ void main() {
       find.byKey(const ValueKey('backup-options-passphrase')),
       findsOneWidget,
     );
-    expect(find.text('未加密备份，请注意数据安全'), findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton, '保存'));
+    expect(find.text(testL10n.backupEncryptionOff), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, testL10n.save));
     await tester.pumpAndSettle();
 
     expect(result?.sections, {BackupSection.settings});
@@ -294,7 +303,7 @@ void main() {
 
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('显示密码'), findsOneWidget);
+    expect(find.byTooltip(testL10n.showPassword), findsOneWidget);
     expect(
       tester
           .widget<TextField>(
@@ -303,9 +312,9 @@ void main() {
           .obscureText,
       isTrue,
     );
-    await tester.tap(find.byTooltip('显示密码'));
+    await tester.tap(find.byTooltip(testL10n.showPassword));
     await tester.pump();
-    expect(find.byTooltip('隐藏密码'), findsOneWidget);
+    expect(find.byTooltip(testL10n.hidePassword), findsOneWidget);
     expect(
       tester
           .widget<TextField>(
@@ -318,26 +327,26 @@ void main() {
       find.byKey(const ValueKey('backup-unlock-passphrase')),
       'short',
     );
-    await tester.tap(find.text('解锁'));
+    await tester.tap(find.text(testL10n.backupUnlockAction));
     await tester.pumpAndSettle();
-    expect(find.text('备份密码至少需要 8 个字符'), findsOneWidget);
+    expect(find.text(testL10n.backupPassphraseTooShort), findsOneWidget);
     expect(find.byType(AlertDialog), findsOneWidget);
 
     await tester.enterText(
       find.byKey(const ValueKey('backup-unlock-passphrase')),
       'wrong-secret',
     );
-    await tester.tap(find.text('解锁'));
+    await tester.tap(find.text(testL10n.backupUnlockAction));
     await tester.pumpAndSettle();
 
-    expect(find.text('备份密码错误或备份已损坏'), findsOneWidget);
+    expect(find.text(testL10n.backupPassphraseWrong), findsOneWidget);
     expect(find.byType(AlertDialog), findsOneWidget);
 
     await tester.enterText(
       find.byKey(const ValueKey('backup-unlock-passphrase')),
       'backup-secret',
     );
-    await tester.tap(find.text('解锁'));
+    await tester.tap(find.text(testL10n.backupUnlockAction));
     await tester.pump();
     expect(find.byType(M3eCircularProgressIndicator), findsOneWidget);
     await tester.pumpAndSettle();

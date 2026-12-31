@@ -7,6 +7,8 @@ import 'package:lancloud/ui/m3e.dart';
 
 import 'package:lancloud/l10n/delegates.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   testWidgets('空状态图标：套 9 边饼干（Cookie9Sided）形状外框', (tester) async {
     await tester.pumpWidget(
@@ -14,7 +16,7 @@ void main() {
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         locale: const Locale('zh'),
-        home: const Scaffold(
+        home: Scaffold(
           body: EmptyHint(icon: Icons.folder_open, text: '这个文件夹是空的'),
         ),
       ),
@@ -56,10 +58,10 @@ void main() {
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         locale: const Locale('zh'),
-        home: const Scaffold(
+        home: Scaffold(
           body: EmptyHint(
             icon: Icons.push_pin_outlined,
-            text: '可在此固定常用网盘目录',
+            text: testL10n.quickAccessHint,
             frameSize: 64,
             iconSize: 32,
           ),

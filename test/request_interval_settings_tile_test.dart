@@ -10,6 +10,8 @@ import 'package:lancloud/ui/request_interval_settings_tile.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   setUp(() => LanzouClient.requestInterval = const Duration(milliseconds: 300));
 
@@ -41,7 +43,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('100 ms'), findsOneWidget);
+    expect(find.text(testL10n.requestIntervalSubtitle(100)), findsOneWidget);
     await tester.drag(find.byType(M3ESlider), const Offset(600, 0));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
@@ -51,6 +53,6 @@ void main() {
     expect(store.requestInterval, 1000);
     expect(LanzouClient.requestInterval, const Duration(milliseconds: 1000));
     expect(state.revision.value, 1);
-    expect(find.text('1000 ms'), findsOneWidget);
+    expect(find.text(testL10n.requestIntervalSubtitle(1000)), findsOneWidget);
   });
 }

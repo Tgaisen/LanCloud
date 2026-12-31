@@ -23,6 +23,8 @@ import 'package:lancloud/l10n/delegates.dart';
 
 import 'support/transfer_page_test_support.dart';
 
+import 'support/l10n_test_support.dart';
+
 class _UploadSourcePickerClient extends FolderPickerClient {
   int fetchCount = 0;
 
@@ -67,11 +69,17 @@ void main() {
 
     try {
       expect(
-        find.descendant(of: runningRow, matching: find.byTooltip('更多操作')),
+        find.descendant(
+          of: runningRow,
+          matching: find.byTooltip(testL10n.moreActions),
+        ),
         findsNothing,
       );
       expect(
-        find.descendant(of: doneRow, matching: find.byTooltip('更多操作')),
+        find.descendant(
+          of: doneRow,
+          matching: find.byTooltip(testL10n.moreActions),
+        ),
         findsOneWidget,
       );
 
@@ -90,7 +98,7 @@ void main() {
         kind: PointerDeviceKind.mouse,
       );
       await pumpTransferUi(tester);
-      expect(transferMenuLabels(tester), ['删除此条记录']);
+      expect(transferMenuLabels(tester), [testL10n.deleteRecord]);
       final menuCard = tester.getRect(
         find.byKey(const ValueKey('m3e-menu-card')),
       );
@@ -149,32 +157,32 @@ void main() {
 
     // MD3E 按钮组会额外渲染一份「离屏测量」副本（IgnorePointer 包着），
     // 所以按文字找按钮时要排掉不可点击的那份。
-    await tester.tap(find.text('下载').hitTestable());
+    await tester.tap(find.text(testL10n.download).hitTestable());
     await tester.pumpAndSettle();
 
     expect(find.text('tool.apk'), findsOneWidget);
-    expect(find.byTooltip('安装'), findsNothing);
+    expect(find.byTooltip(testL10n.install), findsNothing);
     // 打开 / 分享都收进 ⋯ 菜单，行内不再单独给按钮
-    expect(find.byTooltip('打开'), findsNothing);
-    expect(find.byTooltip('分享').hitTestable(), findsNothing);
+    expect(find.byTooltip(testL10n.open), findsNothing);
+    expect(find.byTooltip(testL10n.share).hitTestable(), findsNothing);
 
     await openTransferRowMenu(tester, 'tool.apk');
     // 完成项：打开 / 分享 / 上传至网盘 / 删除此条记录 / 删除记录与文件，且不给「重试」
     expect(transferMenuLabels(tester), [
-      '打开',
-      '分享',
-      '上传至网盘',
-      '删除此条记录',
-      '删除记录与文件',
+      testL10n.open,
+      testL10n.share,
+      testL10n.uploadToDrive,
+      testL10n.deleteRecord,
+      testL10n.deleteRecordAndFile,
     ]);
 
-    await tester.tap(transferMenuItem('打开'));
+    await tester.tap(transferMenuItem(testL10n.open));
     await tester.pumpAndSettle();
     expect(opened, ['/tmp/tool.apk']);
     expect(openedNames, ['tool.apk']);
 
     await openTransferRowMenu(tester, 'tool.apk');
-    await tester.tap(transferMenuItem('分享'));
+    await tester.tap(transferMenuItem(testL10n.share));
     await tester.pumpAndSettle();
     expect(shared, hasLength(1));
     expect(shared.single.method, 'shareFile');
@@ -205,16 +213,16 @@ void main() {
         ..status = TransferStatus.done
         ..savedPath = '/tmp/windows.zip',
     ], capabilities: PlatformCapabilities.windows);
-    await tester.tap(find.text('下载').hitTestable());
+    await tester.tap(find.text(testL10n.download).hitTestable());
     await pumpTransferUi(tester);
 
     await openTransferRowMenu(tester, 'windows.zip');
     expect(transferMenuLabels(tester), [
-      '打开',
-      '打开所在文件夹',
-      '上传至网盘',
-      '删除此条记录',
-      '删除记录与文件',
+      testL10n.open,
+      testL10n.openContainingFolder,
+      testL10n.uploadToDrive,
+      testL10n.deleteRecord,
+      testL10n.deleteRecordAndFile,
     ]);
     app.dispose();
   });
@@ -230,11 +238,16 @@ void main() {
         ..status = TransferStatus.done
         ..savedPath = '/tmp/ios.zip',
     ], capabilities: PlatformCapabilities.ios);
-    await tester.tap(find.text('下载').hitTestable());
+    await tester.tap(find.text(testL10n.download).hitTestable());
     await pumpTransferUi(tester);
 
     await openTransferRowMenu(tester, 'ios.zip');
-    expect(transferMenuLabels(tester), ['打开', '上传至网盘', '删除此条记录', '删除记录与文件']);
+    expect(transferMenuLabels(tester), [
+      testL10n.open,
+      testL10n.uploadToDrive,
+      testL10n.deleteRecord,
+      testL10n.deleteRecordAndFile,
+    ]);
     app.dispose();
   });
 
@@ -271,7 +284,7 @@ void main() {
           .setMockMethodCallHandler(shareChannel, null),
     );
 
-    await tester.tap(find.text('下载').hitTestable());
+    await tester.tap(find.text(testL10n.download).hitTestable());
     await tester.pumpAndSettle();
     await tester.longPress(find.text('one.zip'));
     await tester.pumpAndSettle();
@@ -282,7 +295,7 @@ void main() {
 
     await tester.tap(
       find.ancestor(
-        of: find.byTooltip('分享'),
+        of: find.byTooltip(testL10n.share),
         matching: find.byType(BatchAction),
       ),
     );
@@ -294,17 +307,17 @@ void main() {
       shared.single.arguments['paths'],
       unorderedEquals(['/tmp/one.zip', '/tmp/two.apk']),
     );
-    expect(shared.single.arguments['subject'], '分享');
+    expect(shared.single.arguments['subject'], testL10n.share);
     expect(selectionBarOpacity(tester), 0);
     expect(manager.tasks, hasLength(3));
     app.dispose();
   });
 
   for (final (failure, message) in <(FileOpenFailure, String)>[
-    (FileOpenFailure.fileNotFound, '文件不存在，可能已被移动或删除'),
-    (FileOpenFailure.permissionDenied, '文件访问权限已失效；重新选择下载目录只影响之后的任务，请重新下载该文件'),
-    (FileOpenFailure.noAssociatedApp, '没有可打开此文件的应用'),
-    (FileOpenFailure.systemError, '系统无法打开该文件，请稍后重试'),
+    (FileOpenFailure.fileNotFound, testL10n.openFileMissing),
+    (FileOpenFailure.permissionDenied, testL10n.openFilePermissionDenied),
+    (FileOpenFailure.noAssociatedApp, testL10n.openFileFailed),
+    (FileOpenFailure.systemError, testL10n.openFileSystemError),
   ]) {
     testWidgets('下载打开失败时显示 $failure 对应提示', (tester) async {
       final app = AppEnvironment();
@@ -386,21 +399,25 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('下载').hitTestable());
+    await tester.tap(find.text(testL10n.download).hitTestable());
     await tester.pumpAndSettle();
 
     await openTransferRowMenu(tester, 'bad.zip');
     // 失败项：不给打开 / 分享，给重试
-    expect(transferMenuLabels(tester), ['重试', '删除此条记录', '删除记录与文件']);
+    expect(transferMenuLabels(tester), [
+      testL10n.retry,
+      testL10n.deleteRecord,
+      testL10n.deleteRecordAndFile,
+    ]);
 
     // 这个任务没有可用的直链（等价于重启后重启下载）：retry 会改成提示重新发起，
     // 正好用来确认菜单确实调到了 TransferManager.retry
-    await tester.tap(transferMenuItem('重试'));
+    await tester.tap(transferMenuItem(testL10n.retry));
     await tester.pumpAndSettle();
-    expect(failed.error, '应用重启后请重新发起下载');
+    expect(failed.error, testL10n.retryUnavailable);
 
     await openTransferRowMenu(tester, 'bad.zip');
-    await tester.tap(transferMenuItem('删除记录与文件'));
+    await tester.tap(transferMenuItem(testL10n.deleteRecordAndFile));
     // 先播删除动画（220ms）再真正移除
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 260));
@@ -438,18 +455,18 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('上传').hitTestable());
+    await tester.tap(find.text(testL10n.upload).hitTestable());
     await tester.pumpAndSettle();
 
     // 失败的上传项：重试 + 删除此条记录，没有打开 / 分享 / 删除记录与文件
     await openTransferRowMenu(tester, 'fail.zip');
-    expect(transferMenuLabels(tester), ['重试', '删除此条记录']);
+    expect(transferMenuLabels(tester), [testL10n.retry, testL10n.deleteRecord]);
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
 
     // 已完成的上传项：只剩删除此条记录（重试只给失败项）
     await openTransferRowMenu(tester, 'ok.zip');
-    expect(transferMenuLabels(tester), ['删除此条记录']);
+    expect(transferMenuLabels(tester), [testL10n.deleteRecord]);
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
     app.dispose();
@@ -458,12 +475,12 @@ void main() {
   testWidgets('被跳过的上传单独分栏，菜单可仍然上传或删除记录', (tester) async {
     final (app, manager) = await hostWithTasks(tester, [
       task('u1', 'large.zip', status: TransferStatus.skipped)
-        ..error = '此类文件不允许上传'
+        ..error = testL10n.uploadSkippedReasonUnsupported
         ..total = 10 * 1024 * 1024,
     ]);
 
-    expect(find.text('被跳过'), findsWidgets);
-    expect(find.text('此类文件不允许上传'), findsOneWidget);
+    expect(find.text(testL10n.skippedUploads), findsWidgets);
+    expect(find.text(testL10n.uploadSkippedReasonUnsupported), findsOneWidget);
     expect(find.textContaining('10.0 MB'), findsNothing);
     expect(
       find.byKey(const ValueKey('transfers-clear-skipped')),
@@ -471,13 +488,20 @@ void main() {
     );
 
     await openTransferRowMenu(tester, 'large.zip');
-    expect(transferMenuLabels(tester), ['重命名', '仍然上传', '删除此条记录']);
+    expect(transferMenuLabels(tester), [
+      testL10n.rename,
+      testL10n.uploadAnyway,
+      testL10n.deleteRecord,
+    ]);
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('transfers-clear-skipped')));
     await tester.pumpAndSettle();
-    expect(find.text('将清空全部 1 条被跳过的上传任务记录，继续吗？'), findsOneWidget);
+    expect(
+      find.text(testL10n.clearSkippedUploadsConfirmMessage(1)),
+      findsOneWidget,
+    );
     await tester.tap(find.byKey(const ValueKey('transfer-delete-confirm')));
     await tester.pumpAndSettle();
     expect(manager.tasks, isEmpty);
@@ -509,16 +533,22 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.tap(
-        find.text(locale.languageCode == 'zh' ? '上传' : 'Upload').hitTestable(),
+        find.text(lookupAppLocalizations(locale).upload).hitTestable(),
       );
       await tester.pumpAndSettle();
     }
 
     await pumpLocale(const Locale('zh'));
-    expect(find.text('此类文件不允许上传'), findsOneWidget);
+    expect(find.text(testL10n.uploadSkippedReasonUnsupported), findsOneWidget);
 
     await pumpLocale(const Locale('en'));
-    expect(find.text('This type of file cannot be uploaded'), findsOneWidget);
+    expect(
+      find.text(
+        lookupAppLocalizations(const Locale('en'))
+            .uploadSkippedReasonUnsupported,
+      ),
+      findsOneWidget,
+    );
     app.dispose();
   });
 
@@ -554,15 +584,15 @@ void main() {
           .setMockMethodCallHandler(channel, null),
     );
 
-    await tester.tap(find.text('下载').hitTestable());
+    await tester.tap(find.text(testL10n.download).hitTestable());
     await pumpTransferUi(tester);
     await openTransferRowMenu(tester, 'saf.zip');
-    await tester.tap(transferMenuItem('上传至网盘'));
+    await tester.tap(transferMenuItem(testL10n.uploadToDrive));
     await tester.pumpAndSettle();
-    expect(find.text('选择目标文件夹'), findsOneWidget);
+    expect(find.text(testL10n.chooseTargetFolder), findsOneWidget);
     expect(find.text('saf.zip'), findsWidgets);
 
-    await tester.tap(find.text('上传到此'));
+    await tester.tap(find.text(testL10n.uploadHere));
     await tester.pumpAndSettle();
 
     final uploads = manager.tasks
@@ -576,7 +606,7 @@ void main() {
     expect(channelCalls, hasLength(1));
     expect(channelCalls.single.method, 'copyToCache');
     expect(channelCalls.single.arguments['uri'], 'content://downloads/saf.zip');
-    expect(find.text('已加入 1 个上传任务'), findsOneWidget);
+    expect(find.text(testL10n.dropUploaded(1)), findsOneWidget);
     app.dispose();
   });
 
@@ -616,7 +646,7 @@ void main() {
     );
     app.accountState.store.activeUid = 'u1';
 
-    await tester.tap(find.text('下载').hitTestable());
+    await tester.tap(find.text(testL10n.download).hitTestable());
     await pumpTransferUi(tester);
     await tester.longPress(find.text('one.txt'));
     await tester.pumpAndSettle();
@@ -626,16 +656,16 @@ void main() {
     await tester.pumpAndSettle();
 
     final uploadAction = find.ancestor(
-      of: find.byTooltip('上传至网盘'),
+      of: find.byTooltip(testL10n.uploadToDrive),
       matching: find.byType(BatchAction),
     );
     expect(uploadAction, findsOneWidget);
     await tester.tap(uploadAction);
     await tester.pumpAndSettle();
-    expect(find.text('选择目标文件夹'), findsOneWidget);
+    expect(find.text(testL10n.chooseTargetFolder), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
 
-    await tester.tap(find.text('上传到此'));
+    await tester.tap(find.text(testL10n.uploadHere));
     await tester.pumpAndSettle();
 
     final uploads = manager.tasks
@@ -651,7 +681,7 @@ void main() {
     );
     expect(uploads.every((task) => task.folderId == '-1'), isTrue);
     expect(selectionBarOpacity(tester), 0);
-    expect(find.text('已加入 2 个上传任务'), findsOneWidget);
+    expect(find.text(testL10n.dropUploaded(2)), findsOneWidget);
     app.dispose();
   });
 }

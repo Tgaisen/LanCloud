@@ -20,6 +20,8 @@ import 'package:lancloud/ui/restore_page.dart';
 import 'package:local_auth_android/local_auth_android.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/l10n_test_support.dart';
+
 Future<void> _reloadFromStorage(AppEnvironment environment) =>
     AppStartup(environment: environment, onChanged: () {}).reloadFromStorage();
 
@@ -140,54 +142,71 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.widgetWithText(M3eSectionHeader, '请选择备份来源'), findsOneWidget);
-    await tester.tap(find.text('WebDAV 云端'));
+    expect(
+      find.widgetWithText(M3eSectionHeader, testL10n.restoreIntro),
+      findsOneWidget,
+    );
+    await tester.tap(find.text(testL10n.restoreCloudSource));
     await tester.pumpAndSettle();
     expect(
-      find.widgetWithText(M3eSectionHeader, '请填写存放备份的 WebDAV 服务器信息'),
+      find.widgetWithText(M3eSectionHeader, testL10n.webdavRestoreIntro),
       findsOneWidget,
     );
     final fields = find.byType(TextField);
     expect(fields, findsNWidgets(4));
     expect(
-      tester.getSize(find.widgetWithText(M3eButton, '连接并查找备份')),
+      tester.getSize(find.widgetWithText(M3eButton, testL10n.restoreConnect)),
       const Size(360, 48),
     );
     await tester.enterText(fields.at(0), 'https://dav.example.com/dav/');
     await tester.enterText(fields.at(1), 'user');
     await tester.enterText(fields.at(2), 'pwd');
-    await tester.tap(find.text('连接并查找备份'));
+    await tester.tap(find.text(testL10n.restoreConnect));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('lancloud-latest.json'));
     await tester.pumpAndSettle();
-    expect(find.text('解锁加密备份'), findsOneWidget);
+    expect(find.text(testL10n.backupUnlockTitle), findsOneWidget);
     expect(find.byType(M3eLinearProgressIndicator), findsNothing);
 
     await tester.enterText(
       find.byKey(const ValueKey('backup-unlock-passphrase')),
       'backup-secret',
     );
-    await tester.tap(find.text('解锁'));
+    await tester.tap(find.text(testL10n.backupUnlockAction));
     for (var i = 0; i < 20; i++) {
       await tester.pump(const Duration(milliseconds: 50));
-      if (find.text('解锁加密备份').evaluate().isEmpty) break;
+      if (find.text(testL10n.backupUnlockTitle).evaluate().isEmpty) break;
     }
 
-    expect(find.text('解锁加密备份'), findsNothing);
+    expect(find.text(testL10n.backupUnlockTitle), findsNothing);
     expect(find.byType(M3eLinearProgressIndicator), findsNothing);
-    expect(find.text('恢复凭据与数据'), findsOneWidget);
+    expect(find.text(testL10n.restoreCredentialsAndData), findsOneWidget);
     // 预览阶段的主次操作同样走 MD3E 按钮组件，仅配色 / 强调层级不同。
     expect(
-      tester.widget<M3eButton>(find.widgetWithText(M3eButton, '恢复凭据与数据')).style,
+      tester
+          .widget<M3eButton>(
+            find.widgetWithText(M3eButton, testL10n.restoreCredentialsAndData),
+          )
+          .style,
       M3EButtonStyle.filled,
     );
     expect(
-      tester.widget<M3eButton>(find.widgetWithText(M3eButton, '仅恢复数据')).style,
+      tester
+          .widget<M3eButton>(
+            find.widgetWithText(M3eButton, testL10n.restoreOnlyData),
+          )
+          .style,
       M3EButtonStyle.tonal,
     );
-    final restoreAll = find.widgetWithText(M3eButton, '恢复凭据与数据');
-    final restoreDataOnly = find.widgetWithText(M3eButton, '仅恢复数据');
+    final restoreAll = find.widgetWithText(
+      M3eButton,
+      testL10n.restoreCredentialsAndData,
+    );
+    final restoreDataOnly = find.widgetWithText(
+      M3eButton,
+      testL10n.restoreOnlyData,
+    );
     expect(tester.getSize(restoreAll), const Size(360, 48));
     expect(tester.getSize(restoreDataOnly), const Size(360, 48));
     expect(
@@ -196,7 +215,7 @@ void main() {
     );
     expect(auth.calls, 0);
 
-    await tester.tap(find.text('恢复凭据与数据'));
+    await tester.tap(find.text(testL10n.restoreCredentialsAndData));
     await tester.pump();
     expect(auth.calls, 1);
     auth.result.complete(CookieAuthResult.ok);

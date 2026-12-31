@@ -16,6 +16,7 @@ import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/l10n/delegates.dart';
 import 'package:lancloud/ui/share_folder_page.dart';
 
+import 'support/l10n_test_support.dart';
 import 'support/transfer_test_support.dart'
     show buildTransferManagerForEnvironment;
 
@@ -108,22 +109,22 @@ void main() {
     await tester.pumpAndSettle();
 
     // 父文件夹的提取码对这个子文件夹无效 → 不再直接提示「提取码错误」，而是弹输入框
-    expect(find.text('此文件夹需要密码'), findsOneWidget);
-    expect(find.text('提取码错误'), findsNothing);
+    expect(find.text(testL10n.folderNeedsPassword), findsOneWidget);
+    expect(find.text(testL10n.wrongPassword), findsNothing);
     expect(client.calls.first, '2vyv');
 
     // 输错：弹窗保留，错误标在输入框上
     await tester.enterText(find.byType(TextField), 'wrong');
-    await tester.tap(find.text('确定'));
+    await tester.tap(find.text(testL10n.confirm));
     await tester.pumpAndSettle();
-    expect(find.text('此文件夹需要密码'), findsOneWidget);
-    expect(find.text('提取码错误'), findsOneWidget);
+    expect(find.text(testL10n.folderNeedsPassword), findsOneWidget);
+    expect(find.text(testL10n.wrongPassword), findsOneWidget);
 
     // 输对：进入子文件夹，并用这次的提取码打开浏览页
     await tester.enterText(find.byType(TextField), 'gmi9');
-    await tester.tap(find.text('确定'));
+    await tester.tap(find.text(testL10n.confirm));
     await tester.pumpAndSettle();
-    expect(find.text('此文件夹需要密码'), findsNothing);
+    expect(find.text(testL10n.folderNeedsPassword), findsNothing);
     expect(find.text('inner.txt'), findsOneWidget);
     expect(client.calls.last, 'gmi9');
   });
@@ -138,14 +139,14 @@ void main() {
     await tester.pumpAndSettle();
     final before = client.calls.length;
 
-    await tester.tap(find.text('确定'));
+    await tester.tap(find.text(testL10n.confirm));
     await tester.pumpAndSettle();
-    expect(find.text('请输入提取码'), findsOneWidget);
+    expect(find.text(testL10n.passwordRequired), findsOneWidget);
     expect(client.calls.length, before);
 
-    await tester.tap(find.text('取消'));
+    await tester.tap(find.text(testL10n.cancel));
     await tester.pumpAndSettle();
-    expect(find.text('此文件夹需要密码'), findsNothing);
+    expect(find.text(testL10n.folderNeedsPassword), findsNothing);
     // 仍停留在原来的分享浏览页
     expect(find.text('测试分享'), findsOneWidget);
   });

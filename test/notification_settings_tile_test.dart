@@ -8,6 +8,8 @@ import 'package:lancloud/ui/notification_settings_tile.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   testWidgets('完成通知设置行使用新文案和 Riverpod 状态', (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -37,8 +39,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('传输完成通知'), findsOneWidget);
-    expect(find.text('下载完成或传输失败时通知'), findsOneWidget);
+    expect(find.text(testL10n.notifDone), findsOneWidget);
+    expect(find.text(testL10n.notifDoneSubtitle), findsOneWidget);
     final switchTile = find.byType(SwitchListTile);
     expect(tester.widget<SwitchListTile>(switchTile).value, isTrue);
 

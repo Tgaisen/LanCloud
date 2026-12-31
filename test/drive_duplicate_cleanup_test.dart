@@ -23,6 +23,7 @@ import 'package:lancloud/ui/common.dart';
 import 'package:lancloud/ui/drive_page.dart';
 import 'package:lancloud/ui/m3e.dart';
 
+import 'support/l10n_test_support.dart';
 import 'support/transfer_test_support.dart'
     show buildTransferManagerForEnvironment;
 
@@ -122,9 +123,9 @@ Future<_FakeApp> _pumpDrive(WidgetTester tester, LanzouClient client) async {
 }
 
 Future<void> _openCleanup(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('菜单'));
+  await tester.tap(find.byTooltip(testL10n.menu));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('清理同名文件'));
+  await tester.tap(find.text(testL10n.cleanSameNamedFiles));
   await tester.pumpAndSettle();
 }
 
@@ -170,7 +171,7 @@ void main() {
     await _pumpDrive(tester, client);
     await _openCleanup(tester);
 
-    final titleFinder = find.text('该目录下的同名文件');
+    final titleFinder = find.text(testL10n.sameNamedFilesTitle);
     expect(titleFinder, findsOneWidget);
     final title = tester.widget<Text>(titleFinder);
     final titleContext = tester.element(titleFinder);
@@ -178,12 +179,12 @@ void main() {
       title.style?.fontWeight,
       titleContext.m3eEmphasizedTheme.titleLarge?.fontWeight,
     );
-    expect(find.text('未加载全部内容，结果可能不全'), findsOneWidget);
+    expect(find.text(testL10n.sameNamedFilesIncomplete), findsOneWidget);
     expect(
       find.descendant(of: find.byType(SectionHeader), matching: find.text('3')),
       findsOneWidget,
     );
-    expect(find.text('共 1 组 3 个同名文件'), findsOneWidget);
+    expect(find.text(testL10n.sameNamedFilesSummary(1, 3)), findsOneWidget);
     final sheetList = find
         .descendant(
           of: find.byType(M3EBottomSheet),
@@ -206,25 +207,25 @@ void main() {
       findsNothing,
     );
 
-    await tester.tap(find.text('保留最新'));
+    await tester.tap(find.text(testL10n.keepLatest));
     await tester.pump();
     expect(_selectedDuplicateCount(tester), 2);
 
     await tester.tap(find.byKey(const ValueKey('same-name-delete')));
     await tester.pumpAndSettle();
-    expect(find.text('将把选中的 2 个同名文件移入回收站，继续吗？'), findsOneWidget);
+    expect(find.text(testL10n.sameNamedFilesDeleteConfirm(2)), findsOneWidget);
 
     await tester.tap(
       find.descendant(
         of: find.byType(AlertDialog),
-        matching: find.widgetWithText(FilledButton, '删除'),
+        matching: find.widgetWithText(FilledButton, testL10n.delete),
       ),
     );
     await tester.pumpAndSettle();
 
     expect(client.deletedIds, containsAll(<String>['older', 'oldest']));
     expect(client.deletedIds, isNot(contains('newest')));
-    expect(find.text('已删除 2 个同名文件'), findsOneWidget);
+    expect(find.text(testL10n.sameNamedFilesDeleteSuccess(2)), findsOneWidget);
   });
 
   testWidgets('同名文件允许整组全部删除', (tester) async {
@@ -239,7 +240,7 @@ void main() {
     await _pumpDrive(tester, client);
     await _openCleanup(tester);
 
-    await tester.tap(find.text('保留最新'));
+    await tester.tap(find.text(testL10n.keepLatest));
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('same-name-file-newest')).last);
     await tester.pump();
@@ -247,11 +248,11 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('same-name-delete')));
     await tester.pumpAndSettle();
-    expect(find.text('将把选中的 3 个同名文件移入回收站，继续吗？'), findsOneWidget);
+    expect(find.text(testL10n.sameNamedFilesDeleteConfirm(3)), findsOneWidget);
     await tester.tap(
       find.descendant(
         of: find.byType(AlertDialog),
-        matching: find.widgetWithText(FilledButton, '删除'),
+        matching: find.widgetWithText(FilledButton, testL10n.delete),
       ),
     );
     await tester.pumpAndSettle();
@@ -287,14 +288,19 @@ void main() {
     );
     expect(find.byType(Md3ListItem).evaluate().length, lessThan(40));
 
-    final titleY = tester.getTopLeft(find.text('该目录下的同名文件')).dy;
+    final titleY = tester
+        .getTopLeft(find.text(testL10n.sameNamedFilesTitle))
+        .dy;
     await tester.drag(
       find.byType(CustomScrollView).last,
       const Offset(0, -500),
     );
     await tester.pumpAndSettle();
 
-    expect(tester.getTopLeft(find.text('该目录下的同名文件')).dy, titleY);
+    expect(
+      tester.getTopLeft(find.text(testL10n.sameNamedFilesTitle)).dy,
+      titleY,
+    );
     expect(find.byKey(const ValueKey('same-name-cancel')), findsNothing);
     expect(find.byKey(const ValueKey('same-name-delete')), findsOneWidget);
   });
@@ -315,7 +321,7 @@ void main() {
     await _pumpDrive(tester, client);
     await _openCleanup(tester);
 
-    final title = find.text('该目录下的同名文件');
+    final title = find.text(testL10n.sameNamedFilesTitle);
     final initialY = tester.getTopLeft(title).dy;
     final gesture = await tester.startGesture(
       tester.getCenter(find.byType(CustomScrollView).last),
@@ -362,20 +368,20 @@ void main() {
     await _pumpDrive(tester, client);
     await _openCleanup(tester);
 
-    await tester.tap(find.text('保留最新'));
+    await tester.tap(find.text(testL10n.keepLatest));
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('same-name-delete')));
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(
         of: find.byType(AlertDialog),
-        matching: find.widgetWithText(FilledButton, '删除'),
+        matching: find.widgetWithText(FilledButton, testL10n.delete),
       ),
     );
     await tester.pumpAndSettle();
 
     expect(client.deletedIds, ['oldest']);
-    expect(find.text('已删除 1 个，失败 1 个'), findsOneWidget);
+    expect(find.text(testL10n.deletePartialResult(1, 1)), findsOneWidget);
     expect(find.text('same.zip'), findsNWidgets(2));
   });
 
@@ -390,8 +396,8 @@ void main() {
     await _pumpDrive(tester, client);
     await _openCleanup(tester);
 
-    expect(find.text('未找到同名文件'), findsOneWidget);
-    expect(find.text('未加载全部内容，结果可能不全'), findsNothing);
+    expect(find.text(testL10n.sameNamedFilesEmpty), findsOneWidget);
+    expect(find.text(testL10n.sameNamedFilesIncomplete), findsNothing);
     final deleteButton = tester.widget<M3eIconButton>(
       find.byKey(const ValueKey('same-name-delete')),
     );

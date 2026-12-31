@@ -4,6 +4,8 @@ import 'package:lancloud/app.dart';
 import 'package:lancloud/ui/common.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/l10n_test_support.dart';
+
 ThemeData _theme() => buildLanCloudTheme(
   brightness: Brightness.light,
   seed: const Color(0xFF6750A4),
@@ -41,12 +43,12 @@ void main() {
               title: const Text('标题'),
               actions: [
                 AppBarIconAction(
-                  tooltip: '搜索',
+                  tooltip: testL10n.search,
                   icon: Icons.search,
                   onPressed: () {},
                 ),
                 AppBarIconAction(
-                  tooltip: '更多',
+                  tooltip: testL10n.more,
                   icon: Icons.more_vert,
                   onPressed: () => moreTaps += 1,
                 ),
@@ -68,8 +70,8 @@ void main() {
             )
             .first,
       );
-      final search = tester.getRect(find.byTooltip('搜索'));
-      final more = tester.getRect(find.byTooltip('更多'));
+      final search = tester.getRect(find.byTooltip(testL10n.search));
+      final more = tester.getRect(find.byTooltip(testL10n.more));
       final textSurface = tester.getRect(
         find
             .descendant(
@@ -123,7 +125,7 @@ void main() {
               title: const Text('标题'),
               actions: [
                 AppBarIconAction(
-                  tooltip: '搜索',
+                  tooltip: testL10n.search,
                   icon: Icons.search,
                   onPressed: () {},
                 ),
@@ -149,7 +151,7 @@ void main() {
           )
           .first,
     );
-    final action = tester.getRect(find.byTooltip('搜索'));
+    final action = tester.getRect(find.byTooltip(testL10n.search));
     final body = tester.getRect(find.byKey(const ValueKey('wide-card-body')));
     // 顶栏延伸到安全区边缘，按钮仍按 AppBar 自身的 8dp 留白；正文继续
     // 收在卡片内，不能跟着顶栏一起伸进外侧 8dp。

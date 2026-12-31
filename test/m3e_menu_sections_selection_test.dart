@@ -7,6 +7,8 @@ import 'package:lancloud/ui/common.dart';
 import 'package:lancloud/ui/m3e.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/l10n_test_support.dart';
+
 const List<M3eMenuSection<String>> _sections = [
   M3eMenuSection(
     items: [
@@ -20,7 +22,7 @@ const List<M3eMenuSection<String>> _sections = [
   ),
 ];
 
-const List<M3eMenuSection<String>> _choiceSections = [
+final List<M3eMenuSection<String>> _choiceSections = [
   M3eMenuSection(
     items: [
       M3eMenuItem(
@@ -41,7 +43,7 @@ const List<M3eMenuSection<String>> _choiceSections = [
     items: [
       M3eMenuItem(
         value: 'ascending',
-        label: '升序',
+        label: testL10n.ascending,
         icon: Icons.arrow_upward,
         selectionRole: M3eMenuSelectionRole.checkbox,
       ),
@@ -406,7 +408,7 @@ void main() {
     );
 
     final initialA = _semanticsDataForLabel(tester, '选项 A');
-    final initialAscending = _semanticsDataForLabel(tester, '升序');
+    final initialAscending = _semanticsDataForLabel(tester, testL10n.ascending);
     expect(initialA.role, SemanticsRole.menuItemRadio);
     expect(initialAscending.role, SemanticsRole.menuItemCheckbox);
     expect(initialA.flagsCollection.isChecked.name, 'isTrue');
@@ -423,7 +425,7 @@ void main() {
     expect(changed.last.checkedValues, isEmpty);
     expect(find.text('选项 A'), findsNothing);
     expect(find.text('选项 B'), findsNothing);
-    expect(find.text('升序'), findsNothing);
+    expect(find.text(testL10n.ascending), findsNothing);
 
     await _pumpTrigger(
       tester,
@@ -438,7 +440,7 @@ void main() {
         );
       },
     );
-    await tester.tap(find.text('升序'));
+    await tester.tap(find.text(testL10n.ascending));
     await tester.pumpAndSettle();
     expect(changed.last.radioValue, 'b');
     expect(changed.last.checkedValues, {'ascending'});
@@ -447,11 +449,14 @@ void main() {
       findsOneWidget,
     );
     expect(
-      _semanticsDataForLabel(tester, '升序').flagsCollection.isChecked.name,
+      _semanticsDataForLabel(
+        tester,
+        testL10n.ascending,
+      ).flagsCollection.isChecked.name,
       'isTrue',
     );
     expect(find.text('选项 A'), findsOneWidget);
-    expect(find.text('升序'), findsOneWidget);
+    expect(find.text(testL10n.ascending), findsOneWidget);
     semantics.dispose();
   });
 
@@ -533,7 +538,7 @@ void main() {
 
     expect(find.byType(Radio<bool>), findsNWidgets(2));
     expect(find.byType(Checkbox), findsOneWidget);
-    await tester.tap(find.text('升序'));
+    await tester.tap(find.text(testL10n.ascending));
     await tester.pumpAndSettle();
     expect(changed.last.checkedValues, {'ascending'});
     expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
@@ -542,12 +547,12 @@ void main() {
         .toList();
     expect(tiles.firstWhere((tile) => tile.label == '选项 A').selected, isTrue);
     expect(tiles.firstWhere((tile) => tile.label == '选项 B').selected, isFalse);
-    expect(find.text('升序'), findsOneWidget);
+    expect(find.text(testL10n.ascending), findsOneWidget);
 
     await tester.tap(find.text('选项 B'));
     await tester.pumpAndSettle();
     expect(changed.last.radioValue, 'b');
     expect(changed.last.checkedValues, {'ascending'});
-    expect(find.text('升序'), findsNothing);
+    expect(find.text(testL10n.ascending), findsNothing);
   });
 }

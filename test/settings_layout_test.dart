@@ -18,6 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lancloud/l10n/delegates.dart';
 
 import 'support/app_test_scope.dart';
+import 'support/l10n_test_support.dart';
 import 'support/transfer_test_support.dart'
     show buildTransferManagerForEnvironment;
 
@@ -171,32 +172,32 @@ void main() {
   testWidgets('分组小节顺序：行为 → 无障碍 → 权限 / 备份 → 隐私 → 数据', (tester) async {
     await pumpSettings(tester, SettingsCategory.behaviorPermissions);
     expect(
-      tester.getTopLeft(find.text('行为')).dy,
-      lessThan(tester.getTopLeft(find.text('无障碍')).dy),
+      tester.getTopLeft(find.text(testL10n.categoryBehavior)).dy,
+      lessThan(tester.getTopLeft(find.text(testL10n.categoryAccessibility)).dy),
     );
     expect(
-      tester.getTopLeft(find.text('无障碍')).dy,
-      lessThan(tester.getTopLeft(find.text('权限')).dy),
+      tester.getTopLeft(find.text(testL10n.categoryAccessibility)).dy,
+      lessThan(tester.getTopLeft(find.text(testL10n.categoryPermissions)).dy),
     );
 
     await pumpSettings(tester, SettingsCategory.privacyData);
     expect(
       // 「备份与恢复」既是小标题也是条目名：取标题（树里在前）
-      tester.getTopLeft(find.text('备份与恢复').first).dy,
-      lessThan(tester.getTopLeft(find.text('隐私')).dy),
+      tester.getTopLeft(find.text(testL10n.backupAndRestore).first).dy,
+      lessThan(tester.getTopLeft(find.text(testL10n.categoryPrivacy)).dy),
     );
     expect(
-      tester.getTopLeft(find.text('隐私')).dy,
-      lessThan(tester.getTopLeft(find.text('数据')).dy),
+      tester.getTopLeft(find.text(testL10n.categoryPrivacy)).dy,
+      lessThan(tester.getTopLeft(find.text(testL10n.categoryData)).dy),
     );
   });
 
   testWidgets('设置项图标：管理权限=shield，清除数据=ink eraser', (tester) async {
     await pumpSettings(tester, SettingsCategory.behaviorPermissions);
-    expect(iconOf(tester, '管理权限'), Icons.shield);
+    expect(iconOf(tester, testL10n.managePermissions), Icons.shield);
 
     await pumpSettings(tester, SettingsCategory.privacyData);
-    expect(iconOf(tester, '清除数据'), Icons.ink_eraser);
+    expect(iconOf(tester, testL10n.clearData), Icons.ink_eraser);
   });
 
   // 高级覆盖项不再单占一组：入口行并进「连接」组最后一行
@@ -204,62 +205,66 @@ void main() {
     await pumpSettings(tester, SettingsCategory.transferConnection);
 
     // 只剩入口行本身；原来的独立分组小标题（同名文案）没有了
-    expect(find.text('高级覆盖项'), findsOneWidget);
+    expect(find.text(testL10n.advanced), findsOneWidget);
 
     // 和「网络请求间隔」在同一个列表组里，且排在它下面（连接组最后一项）
     final group = find.ancestor(
-      of: find.text('高级覆盖项'),
+      of: find.text(testL10n.advanced),
       matching: find.byType(SegmentedList),
     );
     expect(
-      find.descendant(of: group, matching: find.text('网络请求间隔')),
+      find.descendant(of: group, matching: find.text(testL10n.requestInterval)),
       findsOneWidget,
     );
     expect(
-      tester.getTopLeft(find.text('高级覆盖项')).dy,
-      greaterThan(tester.getTopLeft(find.text('网络请求间隔')).dy),
+      tester.getTopLeft(find.text(testL10n.advanced)).dy,
+      greaterThan(tester.getTopLeft(find.text(testL10n.requestInterval)).dy),
     );
 
-    await scrollTo(tester, '高级覆盖项');
-    final advanced = find.text('高级覆盖项');
+    await scrollTo(tester, testL10n.advanced);
+    final advanced = find.text(testL10n.advanced);
     await tester.ensureVisible(advanced);
     await tester.pumpAndSettle();
     await tester.tap(advanced);
     await tester.pumpAndSettle();
     // 二级页（提示文案 + 三条覆盖项）
-    expect(find.text('正常情况下不宜更改这些选项，否则可能导致相关功能故障'), findsOneWidget);
-    expect(find.text('网盘接口域名'), findsOneWidget);
+    expect(find.text(testL10n.advancedHint), findsOneWidget);
+    expect(find.text(testL10n.apiHost), findsOneWidget);
   });
 
   // 纯黑只对深色界面有意义：深色模式、或「跟随系统」且系统是深色时才出现
   testWidgets('纯黑深色主题：仅深色界面时显示', (tester) async {
     await pumpSettings(tester, SettingsCategory.appearanceLayout);
     // 默认跟随系统且系统浅色：隐藏
-    expect(find.text('纯黑深色主题'), findsNothing);
+    expect(find.text(testL10n.oled), findsNothing);
 
     final themeGroup = find.byType(M3eConnectedButtonGroup<String>);
     // 切到深色：出现
     await tester.tap(
-      find.descendant(of: themeGroup, matching: find.text('深色')).first,
+      find.descendant(of: themeGroup, matching: find.text(testL10n.dark)).first,
     );
     await tester.pumpAndSettle();
-    expect(find.text('纯黑深色主题'), findsOneWidget);
+    expect(find.text(testL10n.oled), findsOneWidget);
 
     // 切回浅色：隐藏（即使系统是深色也不显示）
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     await tester.tap(
-      find.descendant(of: themeGroup, matching: find.text('浅色')).first,
+      find
+          .descendant(of: themeGroup, matching: find.text(testL10n.light))
+          .first,
     );
     await tester.pumpAndSettle();
-    expect(find.text('纯黑深色主题'), findsNothing);
+    expect(find.text(testL10n.oled), findsNothing);
 
     // 跟随系统 + 系统深色：出现
     await tester.tap(
-      find.descendant(of: themeGroup, matching: find.text('系统')).first,
+      find
+          .descendant(of: themeGroup, matching: find.text(testL10n.system))
+          .first,
     );
     await tester.pumpAndSettle();
-    expect(find.text('纯黑深色主题'), findsOneWidget);
+    expect(find.text(testL10n.oled), findsOneWidget);
   });
 
   // 主题色弹窗：第一项是动态取色（替代原来的独立开关），与颜色互斥
@@ -271,8 +276,8 @@ void main() {
       SettingsCategory.appearanceLayout,
     );
 
-    await scrollTo(tester, '主题色');
-    await tester.tap(find.text('主题色'));
+    await scrollTo(tester, testL10n.themeColor);
+    await tester.tap(find.text(testL10n.themeColor));
     await tester.pumpAndSettle();
 
     Finder inDialog(String text) => find.descendant(
@@ -281,34 +286,34 @@ void main() {
     );
 
     // 第一项：动态取色 + 副标题
-    expect(inDialog('动态取色'), findsOneWidget);
-    expect(inDialog('跟随系统壁纸取色'), findsOneWidget);
-    expect(inDialog('默认蓝'), findsOneWidget);
+    expect(inDialog(testL10n.dynamicColor), findsOneWidget);
+    expect(inDialog(testL10n.dynamicColorSubtitle), findsOneWidget);
+    expect(inDialog(testL10n.classicBlue), findsOneWidget);
 
     // 选中动态取色：落盘，行副标题变成「动态取色」，尾部不再画色块
-    await tester.tap(inDialog('动态取色'));
+    await tester.tap(inDialog(testL10n.dynamicColor));
     await tester.pumpAndSettle();
     expect(environment.settingsState.store.dynamicColor, isTrue);
-    expect(find.text('动态取色'), findsOneWidget);
+    expect(find.text(testL10n.dynamicColor), findsOneWidget);
     expect(
       find.descendant(
-        of: find.widgetWithText(ListTile, '主题色'),
+        of: find.widgetWithText(ListTile, testL10n.themeColor),
         matching: find.byType(CircleAvatar),
       ),
       findsNothing,
     );
 
     // 改选具体颜色：关闭动态取色、seed 更新，色块回来
-    await tester.tap(find.text('主题色'));
+    await tester.tap(find.text(testL10n.themeColor));
     await tester.pumpAndSettle();
-    await tester.tap(inDialog('默认蓝'));
+    await tester.tap(inDialog(testL10n.classicBlue));
     await tester.pumpAndSettle();
     expect(environment.settingsState.store.dynamicColor, isFalse);
     expect(environment.settingsState.store.themeSeed, 0xFF2E6BE6);
-    expect(find.text('默认蓝'), findsOneWidget);
+    expect(find.text(testL10n.classicBlue), findsOneWidget);
     expect(
       find.descendant(
-        of: find.widgetWithText(ListTile, '主题色'),
+        of: find.widgetWithText(ListTile, testL10n.themeColor),
         matching: find.byType(CircleAvatar),
       ),
       findsOneWidget,
@@ -323,13 +328,13 @@ void main() {
       SettingsCategory.appearanceLayout,
     );
 
-    await scrollTo(tester, '主题色');
-    await tester.tap(find.text('主题色'));
+    await scrollTo(tester, testL10n.themeColor);
+    await tester.tap(find.text(testL10n.themeColor));
     await tester.pumpAndSettle();
 
-    expect(find.text('当前系统不支持动态取色'), findsOneWidget);
+    expect(find.text(testL10n.dynamicColorUnsupported), findsOneWidget);
     // 置灰：点它没反应，弹窗还在、设置不变
-    await tester.tap(find.text('动态取色'));
+    await tester.tap(find.text(testL10n.dynamicColor));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
     expect(environment.settingsState.store.dynamicColor, isFalse);
@@ -345,8 +350,8 @@ void main() {
         SettingsCategory.appearanceLayout,
       );
 
-      await scrollTo(tester, '主题色');
-      await tester.tap(find.text('主题色'));
+      await scrollTo(tester, testL10n.themeColor);
+      await tester.tap(find.text(testL10n.themeColor));
       await tester.pumpAndSettle();
 
       Finder inDialog(String text) => find.descendant(
@@ -354,22 +359,25 @@ void main() {
         matching: find.text(text),
       );
 
-      expect(inDialog('跟随系统'), findsOneWidget);
-      expect(inDialog('修改系统主题色后需重启应用生效'), findsOneWidget);
-      expect(inDialog('动态取色'), findsNothing);
-      final followSystemTile = find.widgetWithText(M3ePickTile, '跟随系统');
+      expect(inDialog(testL10n.followSystem), findsOneWidget);
+      expect(inDialog(testL10n.followSystemColorRestartHint), findsOneWidget);
+      expect(inDialog(testL10n.dynamicColor), findsNothing);
+      final followSystemTile = find.widgetWithText(
+        M3ePickTile,
+        testL10n.followSystem,
+      );
       final leadingIcon = tester.widget<Icon>(
         find.descendant(of: followSystemTile, matching: find.byType(Icon)),
       );
       expect(leadingIcon.icon, Icons.colors);
 
-      await tester.tap(inDialog('跟随系统'));
+      await tester.tap(inDialog(testL10n.followSystem));
       await tester.pumpAndSettle();
       expect(environment.settingsState.store.dynamicColor, isTrue);
       expect(
         find.descendant(
-          of: find.widgetWithText(ListTile, '主题色'),
-          matching: find.text('跟随系统'),
+          of: find.widgetWithText(ListTile, testL10n.themeColor),
+          matching: find.text(testL10n.followSystem),
         ),
         findsOneWidget,
       );
@@ -382,14 +390,14 @@ void main() {
   testWidgets('数据组顺序为「清理缓存」→「清除数据」，清理缓存弹出确认弹窗（取消不清理）', (tester) async {
     await pumpSettings(tester, SettingsCategory.privacyData);
 
-    final entry = find.text('清理缓存');
-    final clearData = find.text('清除数据');
+    final entry = find.text(testL10n.clearCache);
+    final clearData = find.text(testL10n.clearData);
     await tester.ensureVisible(entry);
     await tester.pumpAndSettle();
     // 数据组顺序：最近使用条数 → 清理缓存 → 清除数据
     expect(
       tester.getTopLeft(entry).dy,
-      greaterThan(tester.getTopLeft(find.text('最近使用条数')).dy),
+      greaterThan(tester.getTopLeft(find.text(testL10n.recentLimit)).dy),
     );
     expect(
       tester.getTopLeft(clearData).dy,
@@ -399,21 +407,21 @@ void main() {
     await tester.tap(entry);
     await tester.pump();
     // 先弹「加载中…」统计缓存大小（Windows 上这一步要几秒），统计完才弹确认框
-    expect(find.text('加载中…'), findsOneWidget);
+    expect(find.text(testL10n.loading), findsOneWidget);
     // 统计缓存大小要走真实文件系统：给它一点时间再等弹窗
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 150)),
     );
     await tester.pumpAndSettle();
-    expect(find.text('加载中…'), findsNothing);
+    expect(find.text(testL10n.loading), findsNothing);
     // 弹窗：标题 + 取消 / 清理 两个按钮
-    expect(find.text('清理缓存'), findsNWidgets(2));
-    expect(find.text('取消'), findsOneWidget);
-    expect(find.text('清理'), findsOneWidget);
+    expect(find.text(testL10n.clearCache), findsNWidgets(2));
+    expect(find.text(testL10n.cancel), findsOneWidget);
+    expect(find.text(testL10n.clean), findsOneWidget);
 
-    await tester.tap(find.text('取消'));
+    await tester.tap(find.text(testL10n.cancel));
     await tester.pumpAndSettle();
-    expect(find.text('清理'), findsNothing);
+    expect(find.text(testL10n.clean), findsNothing);
   });
 
   // MD3 基准色等新增预设：主题色弹窗里能选到，并能写入设置
@@ -425,20 +433,20 @@ void main() {
 
     // 主题色在第一组（外观）里，初始就在屏幕内；不要再 ensureVisible，
     // 否则会被滚到顶部、缩到浮层顶栏下面点不到
-    final entry = find.text('主题色');
+    final entry = find.text(testL10n.themeColor);
     await tester.tap(entry);
     await tester.pumpAndSettle();
 
-    expect(find.text('经典紫'), findsOneWidget);
-    expect(find.text('宝蓝'), findsOneWidget);
-    expect(find.text('玫红'), findsOneWidget);
-    expect(find.text('琥珀'), findsOneWidget);
+    expect(find.text(testL10n.colorMd3Purple), findsOneWidget);
+    expect(find.text(testL10n.colorRoyalBlue), findsOneWidget);
+    expect(find.text(testL10n.colorRose), findsOneWidget);
+    expect(find.text(testL10n.colorAmber), findsOneWidget);
 
     // 列表第一项是动态取色，预设颜色往下排：先滚到目标项再点
     // （弹窗内容会滚动，直接点会被挤到可视区外）
-    await tester.ensureVisible(find.text('经典紫'));
+    await tester.ensureVisible(find.text(testL10n.colorMd3Purple));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('经典紫'));
+    await tester.tap(find.text(testL10n.colorMd3Purple));
     await tester.pumpAndSettle();
     expect(environment.settingsState.store.themeSeed, 0xFF6750A4);
   });
@@ -460,7 +468,7 @@ void main() {
           .setMockMethodCallHandler(_sharedDownloadsChannel, null);
     });
     await pumpSettings(tester, SettingsCategory.transferConnection);
-    final entry = find.text('下载目录');
+    final entry = find.text(testL10n.downloadDir);
     await tester.ensureVisible(entry);
     await tester.pumpAndSettle();
     // ensureVisible 会把条目贴到浮层顶栏下面（点不到）：往回滚一点再点
@@ -496,7 +504,7 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {
       await pumpSettings(tester, SettingsCategory.transferConnection);
-      final entry = find.text('下载目录');
+      final entry = find.text(testL10n.downloadDir);
       await tester.ensureVisible(entry);
       await tester.pumpAndSettle();
       await tester.drag(
@@ -510,12 +518,16 @@ void main() {
       final l10n = AppLocalizations.of(
         tester.element(find.byType(SettingsCategoryPage)),
       );
+      final defaultDirPrefix = l10n
+          .defaultDownloadDir('__path__')
+          .split('__path__')
+          .first;
       expect(find.text(l10n.downloadDirHint), findsNothing);
       // 桌面端仍是「默认（路径）」的写法（只看弹窗里的那行）
       expect(
         find.descendant(
           of: find.byType(AlertDialog),
-          matching: find.textContaining('默认（'),
+          matching: find.textContaining(defaultDirPrefix),
         ),
         findsOneWidget,
       );
@@ -530,7 +542,7 @@ void main() {
   // 一项都没勾选时「清除」置灰；勾选后恢复可点
   testWidgets('「清除数据」未勾选时清除按钮置灰，勾选后可用', (tester) async {
     await pumpSettings(tester, SettingsCategory.privacyData);
-    final entry = find.text('清除数据');
+    final entry = find.text(testL10n.clearData);
     // 直接滚到底：清除数据是数据组的最后一项
     await tester.drag(
       find.byType(SettingsCategoryPage),
@@ -545,16 +557,16 @@ void main() {
     await tester.tap(entry);
     await tester.pumpAndSettle();
 
-    final clearButton = find.widgetWithText(FilledButton, '清除');
+    final clearButton = find.widgetWithText(FilledButton, testL10n.clear);
     expect(tester.widget<FilledButton>(clearButton).onPressed, isNull);
 
     // 勾一项后按钮恢复可点
-    await tester.tap(find.text('运行日志'));
+    await tester.tap(find.text(testL10n.clearDataLogs));
     await tester.pumpAndSettle();
     expect(tester.widget<FilledButton>(clearButton).onPressed, isNotNull);
 
     // 取消：不执行清除
-    await tester.tap(find.text('取消'));
+    await tester.tap(find.text(testL10n.cancel));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
   });
@@ -572,7 +584,7 @@ void main() {
     environment.accountState.notifyAccountChanged();
     await tester.pumpAndSettle();
 
-    final entry = find.text('清除数据');
+    final entry = find.text(testL10n.clearData);
     // 直接滚到底：清除数据是数据组的最后一项
     await tester.drag(
       find.byType(SettingsCategoryPage),
@@ -588,21 +600,21 @@ void main() {
     await tester.pumpAndSettle();
 
     // 弹窗标题 + 两组分组小标题
-    expect(find.text('清除数据'), findsNWidgets(2));
-    expect(find.text('此账号'), findsOneWidget);
-    expect(find.text('其他数据'), findsOneWidget);
+    expect(find.text(testL10n.clearData), findsNWidgets(2));
+    expect(find.text(testL10n.clearDataGroupAccount), findsOneWidget);
+    expect(find.text(testL10n.clearDataGroupOthers), findsOneWidget);
     // 选项与说明
-    expect(find.text('快速访问'), findsOneWidget);
-    expect(find.text('最近使用'), findsOneWidget);
-    expect(find.text('文件夹颜色'), findsOneWidget);
-    expect(find.text('其他账号数据'), findsOneWidget);
-    expect(find.text('其他账号的快速访问、最近使用、文件夹颜色等数据'), findsOneWidget);
+    expect(find.text(testL10n.quickAccess), findsOneWidget);
+    expect(find.text(testL10n.recent), findsOneWidget);
+    expect(find.text(testL10n.clearDataFolderColors), findsOneWidget);
+    expect(find.text(testL10n.clearDataOtherAccounts), findsOneWidget);
+    expect(find.text(testL10n.clearDataOtherAccountsSubtitle), findsOneWidget);
     expect(find.text('其他账号的文件夹颜色'), findsNothing);
-    expect(find.text('运行日志'), findsOneWidget);
+    expect(find.text(testL10n.clearDataLogs), findsOneWidget);
     // 注册表项目只有 Windows 端才有
-    expect(find.text('注册表项目'), findsNothing);
-    expect(find.text('取消'), findsOneWidget);
-    expect(find.text('清除'), findsOneWidget);
+    expect(find.text(testL10n.clearDataRegistry), findsNothing);
+    expect(find.text(testL10n.cancel), findsOneWidget);
+    expect(find.text(testL10n.clear), findsOneWidget);
 
     Checkbox checkboxOf(String label) => tester.widget<Checkbox>(
       find.descendant(
@@ -612,16 +624,16 @@ void main() {
     );
 
     // 默认全不勾；点一行只勾它自己
-    expect(checkboxOf('运行日志').value, isFalse);
-    await tester.tap(find.text('运行日志'));
+    expect(checkboxOf(testL10n.clearDataLogs).value, isFalse);
+    await tester.tap(find.text(testL10n.clearDataLogs));
     await tester.pumpAndSettle();
-    expect(checkboxOf('运行日志').value, isTrue);
-    expect(checkboxOf('快速访问').value, isFalse);
+    expect(checkboxOf(testL10n.clearDataLogs).value, isTrue);
+    expect(checkboxOf(testL10n.quickAccess).value, isFalse);
 
     // 取消：弹窗关掉，什么都不清
-    await tester.tap(find.text('取消'));
+    await tester.tap(find.text(testL10n.cancel));
     await tester.pumpAndSettle();
-    expect(find.text('运行日志'), findsNothing);
+    expect(find.text(testL10n.clearDataLogs), findsNothing);
   });
 
   testWidgets('「清除数据」弹窗：Windows 端多出注册表项目（含说明）', (tester) async {
@@ -630,7 +642,7 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {
       await pumpSettings(tester, SettingsCategory.privacyData);
-      final entry = find.text('清除数据');
+      final entry = find.text(testL10n.clearData);
       // 直接滚到底：清除数据是数据组的最后一项
       await tester.drag(
         find.byType(SettingsCategoryPage),
@@ -645,19 +657,22 @@ void main() {
       await tester.tap(entry);
       await tester.pumpAndSettle();
 
-      expect(find.text('注册表项目'), findsOneWidget);
-      expect(find.text('为显示系统通知图标而创建的注册表项'), findsOneWidget);
-      expect(find.text('数据目录'), findsOneWidget);
-      expect(find.text('应用数据目录'), findsOneWidget);
-      expect(find.text('运行日志目录'), findsOneWidget);
+      expect(find.text(testL10n.clearDataRegistry), findsOneWidget);
+      expect(find.text(testL10n.clearDataRegistrySubtitle), findsOneWidget);
+      expect(find.text(testL10n.clearDataGroupDataDirectory), findsOneWidget);
+      expect(find.text(testL10n.clearDataAppDataDirectory), findsOneWidget);
+      expect(find.text(testL10n.clearDataLogsDirectory), findsOneWidget);
       expect(find.byIcon(Icons.open_in_new), findsNWidgets(2));
-      expect(find.text('危险区'), findsOneWidget);
-      expect(find.text('删除所有数据'), findsOneWidget);
+      expect(find.text(testL10n.clearDataGroupDanger), findsOneWidget);
+      expect(find.text(testL10n.clearDataDeleteAll), findsOneWidget);
       final deleteRow = find
           .byKey(const ValueKey('clear-data-delete-all'))
           .first;
       final deleteTitle = tester.widget<Text>(
-        find.descendant(of: deleteRow, matching: find.text('删除所有数据')),
+        find.descendant(
+          of: deleteRow,
+          matching: find.text(testL10n.clearDataDeleteAll),
+        ),
       );
       expect(
         deleteTitle.style?.color,
@@ -666,7 +681,7 @@ void main() {
       final deleteSubtitle = tester.widget<Text>(
         find.descendant(
           of: deleteRow,
-          matching: find.text('清除账号、设置、收藏、传输记录与系统集成数据'),
+          matching: find.text(testL10n.clearDataDeleteAllSubtitle),
         ),
       );
       expect(
@@ -681,7 +696,7 @@ void main() {
         findsNothing,
       );
 
-      await tester.tap(find.text('取消'));
+      await tester.tap(find.text(testL10n.cancel));
       await tester.pumpAndSettle();
     } finally {
       debugDefaultTargetPlatformOverride = null;
@@ -697,7 +712,7 @@ void main() {
         SettingsCategory.privacyData,
         appDataReset: reset,
       );
-      final entry = find.text('清除数据');
+      final entry = find.text(testL10n.clearData);
       await tester.drag(
         find.byType(SettingsCategoryPage),
         const Offset(0, -1200),
@@ -718,10 +733,16 @@ void main() {
       await tester.tap(deleteRow);
       await tester.pumpAndSettle();
 
-      expect(find.text('删除所有数据？'), findsOneWidget);
-      expect(find.textContaining('清理完成后应用自动退出'), findsOneWidget);
-      expect(find.textContaining('确认后将全部取消'), findsNothing);
-      await tester.tap(find.text('取消'));
+      expect(find.text(testL10n.clearDataDeleteAllTitle), findsOneWidget);
+      expect(
+        find.textContaining(testL10n.clearDataDeleteAllBody),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(testL10n.clearDataDeleteAllTransferWarning),
+        findsNothing,
+      );
+      await tester.tap(find.text(testL10n.cancel));
       await tester.pumpAndSettle();
       expect(reset.resetCalls, 0);
 
@@ -752,7 +773,7 @@ void main() {
         SettingsCategory.privacyData,
         appDataReset: reset,
       );
-      final entry = find.text('清除数据');
+      final entry = find.text(testL10n.clearData);
       await tester.drag(
         find.byType(SettingsCategoryPage),
         const Offset(0, -1200),
@@ -766,15 +787,15 @@ void main() {
 
       await tester.tap(entry);
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('应用数据目录'));
-      await tester.tap(find.text('应用数据目录'));
+      await tester.ensureVisible(find.text(testL10n.clearDataAppDataDirectory));
+      await tester.tap(find.text(testL10n.clearDataAppDataDirectory));
       await tester.pumpAndSettle();
       expect(reset.appDataDirectoryOpens, 1);
 
       await tester.tap(entry);
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('运行日志目录'));
-      await tester.tap(find.text('运行日志目录'));
+      await tester.ensureVisible(find.text(testL10n.clearDataLogsDirectory));
+      await tester.tap(find.text(testL10n.clearDataLogsDirectory));
       await tester.pumpAndSettle();
       expect(reset.logsDirectoryOpens, 1);
     } finally {
@@ -791,7 +812,7 @@ void main() {
         SettingsCategory.privacyData,
         appDataReset: reset,
       );
-      final entry = find.text('清除数据');
+      final entry = find.text(testL10n.clearData);
       await tester.drag(
         find.byType(SettingsCategoryPage),
         const Offset(0, -1200),
@@ -805,14 +826,14 @@ void main() {
       await tester.tap(entry);
       await tester.pumpAndSettle();
 
-      expect(find.text('注册表项目'), findsNothing);
-      expect(find.text('数据目录'), findsOneWidget);
-      expect(find.text('应用数据目录'), findsOneWidget);
-      expect(find.text('运行日志目录'), findsOneWidget);
-      expect(find.text('危险区'), findsOneWidget);
-      expect(find.text('删除所有数据'), findsOneWidget);
+      expect(find.text(testL10n.clearDataRegistry), findsNothing);
+      expect(find.text(testL10n.clearDataGroupDataDirectory), findsOneWidget);
+      expect(find.text(testL10n.clearDataAppDataDirectory), findsOneWidget);
+      expect(find.text(testL10n.clearDataLogsDirectory), findsOneWidget);
+      expect(find.text(testL10n.clearDataGroupDanger), findsOneWidget);
+      expect(find.text(testL10n.clearDataDeleteAll), findsOneWidget);
 
-      await tester.tap(find.text('取消'));
+      await tester.tap(find.text(testL10n.cancel));
       await tester.pumpAndSettle();
     } finally {
       debugDefaultTargetPlatformOverride = null;
@@ -841,8 +862,14 @@ void main() {
     await tester.tap(find.text('打开确认'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('确认后将全部取消'), findsOneWidget);
-    expect(find.textContaining('清理完成后应用自动退出'), findsOneWidget);
+    expect(
+      find.textContaining(testL10n.clearDataDeleteAllTransferWarning),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining(testL10n.clearDataDeleteAllBody),
+      findsOneWidget,
+    );
     final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
     expect(dialog.icon, isNull);
     final confirm = tester.widget<FilledButton>(

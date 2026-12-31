@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/ui/common.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   // 顶栏里的搜索框出现 / 消失要有过渡，别直接闪出来
   testWidgets('顶栏搜索框显示与隐藏都有过渡动画', (tester) async {
@@ -17,7 +19,7 @@ void main() {
                 setState = setStateIn;
                 return AppBarSearchSwitcher(
                   searching: searching,
-                  title: const Text('网盘'),
+                  title: Text(testL10n.tabDrive),
                   searchField: const TextField(),
                 );
               },
@@ -27,7 +29,7 @@ void main() {
       ),
     );
 
-    expect(find.text('网盘'), findsOneWidget);
+    expect(find.text(testL10n.tabDrive), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
 
     // 打开搜索：搜索框淡入（中间帧透明度在 0~1 之间）
@@ -47,12 +49,18 @@ void main() {
     setState(() => searching = false);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 80));
-    expect(find.text('网盘'), findsOneWidget);
-    expect(_fadeValues(tester, find.text('网盘')), anyElement(lessThan(1)));
+    expect(find.text(testL10n.tabDrive), findsOneWidget);
+    expect(
+      _fadeValues(tester, find.text(testL10n.tabDrive)),
+      anyElement(lessThan(1)),
+    );
 
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsNothing);
-    expect(_fadeValues(tester, find.text('网盘')), everyElement(1.0));
+    expect(
+      _fadeValues(tester, find.text(testL10n.tabDrive)),
+      everyElement(1.0),
+    );
   });
 }
 

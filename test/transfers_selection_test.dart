@@ -8,6 +8,8 @@ import 'package:lancloud/ui/transfers_page.dart';
 
 import 'support/transfer_page_test_support.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   testWidgets('独立页面：多选时返回只退出多选，不退出页面', (tester) async {
     final app = await pushTransfers(tester);
@@ -38,7 +40,7 @@ void main() {
     await tester.longPress(find.text('a.zip'));
     await tester.pumpAndSettle();
     expect(selectionBarOpacity(tester), 1);
-    expect(find.text('已选择 1 项'), findsOneWidget);
+    expect(find.text(testL10n.selectedCount(1)), findsOneWidget);
     expect(app.navigation.selectionMode, isTrue);
   });
 
@@ -76,16 +78,16 @@ void main() {
     await tester.longPress(find.text('a.zip'));
     await tester.pumpAndSettle();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(announcements, ['进入多选']);
+    expect(announcements, [testL10n.enteredMultiSelect]);
 
     // 已在多选里继续长按其它条目不再重复播报
     await tester.longPress(find.text('a.zip'));
     await tester.pumpAndSettle();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(announcements, ['进入多选']);
+    expect(announcements, [testL10n.enteredMultiSelect]);
 
     // 退出多选后再收尾，避免页面 dispose 时去动已销毁的控制器
-    await tester.tap(find.byTooltip('退出多选'));
+    await tester.tap(find.byTooltip(testL10n.exitSelection));
     await tester.pumpAndSettle();
     app.dispose();
   });
@@ -98,7 +100,10 @@ void main() {
       matching: find.byType(Md3ListItem),
     );
     final height = tester.getSize(item).height;
-    final more = find.descendant(of: item, matching: find.byTooltip('更多操作'));
+    final more = find.descendant(
+      of: item,
+      matching: find.byTooltip(testL10n.moreActions),
+    );
     expect(more, findsOneWidget);
 
     await tester.longPress(find.text('a.zip'));
@@ -114,7 +119,7 @@ void main() {
       isTrue,
     );
 
-    await tester.tap(find.byTooltip('退出多选'));
+    await tester.tap(find.byTooltip(testL10n.exitSelection));
     await tester.pumpAndSettle();
     expect(tester.getSize(item).height, height);
     expect(more, findsOneWidget);
@@ -145,19 +150,19 @@ void main() {
     ]) {
       expect(find.byKey(ValueKey(key)), findsOneWidget);
     }
-    expect(find.text('选择'), findsNWidgets(5));
+    expect(find.text(testL10n.select), findsNWidgets(5));
     expect(find.byKey(const ValueKey('transfers-clear-pending')), findsNothing);
     expect(find.byKey(const ValueKey('transfers-clear-skipped')), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('transfers-select-failed')));
     await pumpTransferUi(tester);
-    expect(find.text('已选择 2 项'), findsOneWidget);
+    expect(find.text(testL10n.selectedCount(2)), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('transfers-select-finished')));
     await pumpTransferUi(tester);
-    expect(find.text('已选择 3 项'), findsOneWidget);
+    expect(find.text(testL10n.selectedCount(3)), findsOneWidget);
 
-    await tester.tap(find.byTooltip('退出多选'));
+    await tester.tap(find.byTooltip(testL10n.exitSelection));
     await pumpTransferUi(tester);
     expect(
       find.byKey(const ValueKey('transfers-clear-finished')),
@@ -171,9 +176,11 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: SectionHeader(
-            title: '进行中',
+            title: testL10n.inProgress,
             count: 1,
-            actions: [TextButton(onPressed: () {}, child: const Text('全部暂停'))],
+            actions: [
+              TextButton(onPressed: () {}, child: Text(testL10n.pauseAll)),
+            ],
           ),
         ),
       ),
@@ -236,7 +243,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(selectionBarOpacity(tester), 0, reason: '切换 tab 后应退出多选');
-    expect(find.text('暂无下载任务'), findsOneWidget);
+    expect(find.text(testL10n.noDownloads), findsOneWidget);
   });
 
   // 取消最后一个选中项 → 自动退出多选（不再停在「已选择 0 项」）。
@@ -276,18 +283,18 @@ void main() {
 
     final (app, _) = await host(tester);
 
-    final multiSelect = find.byTooltip('多选');
+    final multiSelect = find.byTooltip(testL10n.multiSelect);
     expect(multiSelect, findsOneWidget);
-    expect(find.byTooltip('清除已完成'), findsNothing);
+    expect(find.byTooltip(testL10n.clearFinished), findsNothing);
 
     await tester.tap(multiSelect);
     await tester.pumpAndSettle();
     await tester.pump(const Duration(milliseconds: 400));
     expect(app.navigation.selectionMode, isTrue);
     // 先用顶栏进多选（未选中任何条目），也要有提示
-    expect(announcements, ['进入多选']);
+    expect(announcements, [testL10n.enteredMultiSelect]);
 
-    await tester.tap(find.byTooltip('退出多选'));
+    await tester.tap(find.byTooltip(testL10n.exitSelection));
     await tester.pumpAndSettle();
     expect(app.navigation.selectionMode, isFalse);
     app.dispose();
@@ -302,24 +309,24 @@ void main() {
       find.byKey(const ValueKey('transfers-selection-appbar')),
       findsOneWidget,
     );
-    expect(find.text('已选择 1 项'), findsOneWidget);
+    expect(find.text(testL10n.selectedCount(1)), findsOneWidget);
     // 选中的是失败项 → 重试可用
     expect(retryEnabled(tester), isTrue);
 
     // 再加选一个已完成项，计数更新
     await tester.tap(find.text('c.zip'));
     await tester.pumpAndSettle();
-    expect(find.text('已选择 2 项'), findsOneWidget);
+    expect(find.text(testL10n.selectedCount(2)), findsOneWidget);
     expect(retryEnabled(tester), isTrue);
 
     // 只选已完成项时重试不可用
     await tester.tap(find.text('a.zip'));
     await tester.pumpAndSettle();
-    expect(find.text('已选择 1 项'), findsOneWidget);
+    expect(find.text(testL10n.selectedCount(1)), findsOneWidget);
     expect(retryEnabled(tester), isFalse);
 
     // 退出多选
-    await tester.tap(find.byTooltip('退出多选'));
+    await tester.tap(find.byTooltip(testL10n.exitSelection));
     await tester.pumpAndSettle();
     expect(app.navigation.selectionMode, isFalse);
     expect(manager.tasks.length, 3);
@@ -333,13 +340,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('c.zip'));
     await tester.pumpAndSettle();
-    expect(find.text('已选择 2 项'), findsOneWidget);
+    expect(find.text(testL10n.selectedCount(2)), findsOneWidget);
 
-    await tester.tap(find.byTooltip('删除'));
+    await tester.tap(find.byTooltip(testL10n.delete));
     await tester.pumpAndSettle();
     // 确认弹窗
-    expect(find.text('删除传输记录'), findsOneWidget);
-    await tester.tap(find.text('删除').last);
+    expect(find.text(testL10n.transferDeleteConfirmTitle), findsOneWidget);
+    await tester.tap(find.text(testL10n.delete).last);
     // 批量删除不逐条播删除动画：确认后立即移除记录，不需要等动画
     await tester.pump();
     await tester.pump();

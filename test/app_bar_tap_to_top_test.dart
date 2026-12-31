@@ -9,6 +9,8 @@ import 'package:lancloud/ui/common.dart';
 
 import 'package:lancloud/l10n/delegates.dart';
 
+import 'support/l10n_test_support.dart';
+
 Widget host(AppEnvironment environment, Widget home) => ProviderScope(
   overrides: [
     navigationAppearanceSettingsStateProvider.overrideWithValue(
@@ -38,7 +40,7 @@ Future<ScrollController> pumpPage(WidgetTester tester) async {
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           scrolledUnderElevation: 0,
-          title: const Text('设置'),
+          title: Text(testL10n.settings),
         ),
         slivers: [
           SliverList.builder(
@@ -62,7 +64,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.offset, 600);
 
-    await tester.tap(find.text('设置'));
+    await tester.tap(find.text(testL10n.settings));
     await tester.pumpAndSettle();
     expect(controller.offset, 0);
   });
@@ -77,7 +79,7 @@ void main() {
           appBar: AppBar(
             backgroundColor: Colors.transparent,
             scrolledUnderElevation: 0,
-            title: const Text('设置'),
+            title: Text(testL10n.settings),
           ),
           slivers: [
             SliverList.builder(
@@ -92,7 +94,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // 点顶栏不应抛异常，页面保持正常可滚动
-    await tester.tap(find.text('设置'));
+    await tester.tap(find.text(testL10n.settings));
     await tester.pumpAndSettle();
     expect(find.text('第 0 项'), findsOneWidget);
   });

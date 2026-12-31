@@ -13,6 +13,8 @@ import 'support/app_test_scope.dart';
 
 import 'support/profile_page_test_support.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   testWidgets('「更新」条目：检测到新版本时显示「检测到更新」副标题（单栏 / 两栏）', (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -61,11 +63,11 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     await pumpProfile();
-    expect(find.text('检测到更新'), findsOneWidget);
+    expect(find.text(testL10n.updateDetectedSubtitle), findsOneWidget);
 
     // 两栏：左窗格条目副标题
     tester.view.physicalSize = const Size(1200, 800);
     await pumpProfile();
-    expect(find.text('检测到更新'), findsOneWidget);
+    expect(find.text(testL10n.updateDetectedSubtitle), findsOneWidget);
   });
 }

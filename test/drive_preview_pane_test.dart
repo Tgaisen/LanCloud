@@ -11,6 +11,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/drive_property_test_support.dart';
 
+import 'support/l10n_test_support.dart';
+
 final Finder _previewPane = find.byKey(const ValueKey('drive-preview-pane'));
 
 Finder _inPane(String text) =>
@@ -23,12 +25,12 @@ void main() {
     final app = FakeDriveApp(FakeDriveClient());
     await pumpDrive(tester, app, viewSize: const Size(887, 800));
 
-    expect(find.byTooltip('隐藏属性窗格'), findsNothing);
-    expect(find.byTooltip('显示属性窗格'), findsNothing);
+    expect(find.byTooltip(testL10n.hidePreviewPane), findsNothing);
+    expect(find.byTooltip(testL10n.showPreviewPane), findsNothing);
     expect(_previewPane, findsNothing);
     expect(
-      tester.getCenter(find.byTooltip('网格视图')).dx,
-      tester.getCenter(find.byTooltip('菜单')).dx,
+      tester.getCenter(find.byTooltip(testL10n.gridView)).dx,
+      tester.getCenter(find.byTooltip(testL10n.menu)).dx,
     );
 
     tester.view.physicalSize = const Size(888, 800);
@@ -68,8 +70,8 @@ void main() {
           .color,
       scheme.surface,
     );
-    expect(_inPane('选择一项内容即可查看详情'), findsOneWidget);
-    expect(find.byTooltip('隐藏属性窗格'), findsOneWidget);
+    expect(_inPane(testL10n.previewPaneEmpty), findsOneWidget);
+    expect(find.byTooltip(testL10n.hidePreviewPane), findsOneWidget);
     final toggle = tester.widget<M3eIconButton>(
       find.byKey(const ValueKey('drive-preview-pane-toggle')),
     );
@@ -98,8 +100,8 @@ void main() {
       scheme.onSecondary,
     );
     expect(
-      tester.getCenter(find.byTooltip('隐藏属性窗格')).dx,
-      tester.getCenter(find.byTooltip('菜单')).dx,
+      tester.getCenter(find.byTooltip(testL10n.hidePreviewPane)).dx,
+      tester.getCenter(find.byTooltip(testL10n.menu)).dx,
     );
     expect(
       tester.getTopRight(find.byType(FloatingActionButton)).dx,
@@ -119,18 +121,18 @@ void main() {
     expect(find.byType(M3EBottomSheet), findsNothing);
     expect(_inPane('a.zip'), findsOneWidget);
     expect(_inPane('文件简介'), findsOneWidget);
-    expect(_inPane('ZIP 文件'), findsOneWidget);
-    expect(_inPane('分享链接'), findsOneWidget);
+    expect(_inPane(testL10n.propertyFileType('ZIP')), findsOneWidget);
+    expect(_inPane(testL10n.shareLink), findsOneWidget);
     expect(_inPane(FakeDriveClient.fileUrl), findsOneWidget);
     expect(_inPane('abcd'), findsOneWidget);
-    expect(_inPane('已启用'), findsNothing);
+    expect(_inPane(testL10n.propertyPasswordEnabled), findsNothing);
     expect(
-      tester.getTopLeft(_inPane('分享链接')).dy,
-      lessThan(tester.getTopLeft(_inPane('提取码')).dy),
+      tester.getTopLeft(_inPane(testL10n.shareLink)).dy,
+      lessThan(tester.getTopLeft(_inPane(testL10n.accessPassword)).dy),
     );
     final scheme = Theme.of(tester.element(find.byType(DrivePage))).colorScheme;
 
-    await tester.tap(find.byTooltip('隐藏属性窗格'));
+    await tester.tap(find.byTooltip(testL10n.hidePreviewPane));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(app.environment.cachePageSettings.drivePreviewPane, isFalse);
@@ -186,12 +188,12 @@ void main() {
     Navigator.of(tester.element(find.byType(M3EBottomSheet))).pop();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    await tester.tap(find.byTooltip('显示属性窗格'));
+    await tester.tap(find.byTooltip(testL10n.showPreviewPane));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(app.environment.cachePageSettings.drivePreviewPane, isTrue);
-    expect(_inPane('选择一项内容即可查看详情'), findsOneWidget);
+    expect(_inPane(testL10n.previewPaneEmpty), findsOneWidget);
     expect(_inPane('文件简介'), findsNothing);
   });
 
@@ -272,7 +274,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(tester.getRect(_previewPane).left, 640);
 
-    await tester.tap(find.byTooltip('隐藏属性窗格'));
+    await tester.tap(find.byTooltip(testL10n.hidePreviewPane));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     expect(app.environment.cachePageSettings.drivePreviewPane, isFalse);
@@ -290,7 +292,7 @@ void main() {
     );
 
     // 退场中途反向打开：从当前位置和速度继续，不跳回起点，也不丢目标。
-    await tester.tap(find.byTooltip('显示属性窗格'));
+    await tester.tap(find.byTooltip(testL10n.showPreviewPane));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     expect(app.environment.cachePageSettings.drivePreviewPane, isTrue);
@@ -307,7 +309,7 @@ void main() {
     expect(tester.getRect(_previewPane).left, closeTo(640, 0.01));
     expect(_inPane('文件简介'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('隐藏属性窗格'));
+    await tester.tap(find.byTooltip(testL10n.hidePreviewPane));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     expect(_inPane('文件简介'), findsOneWidget);
@@ -315,11 +317,11 @@ void main() {
     await tester.pump();
     expect(_previewPane, findsNothing);
 
-    await tester.tap(find.byTooltip('显示属性窗格'));
+    await tester.tap(find.byTooltip(testL10n.showPreviewPane));
     await tester.pump();
     await tester.pump(const Duration(seconds: 2));
     await tester.pump();
-    expect(_inPane('选择一项内容即可查看详情'), findsOneWidget);
+    expect(_inPane(testL10n.previewPaneEmpty), findsOneWidget);
   });
 
   testWidgets('关闭过渡动画时手动开关立即生效', (tester) async {
@@ -344,14 +346,14 @@ void main() {
     await tester.tap(find.text('a.zip'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    await tester.tap(find.byTooltip('隐藏属性窗格'));
+    await tester.tap(find.byTooltip(testL10n.hidePreviewPane));
     await tester.pump();
     expect(_previewPane, findsNothing);
 
-    await tester.tap(find.byTooltip('显示属性窗格'));
+    await tester.tap(find.byTooltip(testL10n.showPreviewPane));
     await tester.pump();
     expect(_previewPane, findsOneWidget);
-    expect(_inPane('选择一项内容即可查看详情'), findsOneWidget);
+    expect(_inPane(testL10n.previewPaneEmpty), findsOneWidget);
   });
 
   testWidgets('窗口变窄自动隐藏时保留目标与已加载内容，恢复后不重复请求', (tester) async {
@@ -432,13 +434,13 @@ void main() {
     expect(_inPane('子文件夹'), findsOneWidget);
     expect(_inPane('文件夹简介'), findsOneWidget);
     expect(_inPane('7'), findsOneWidget);
-    expect(_inPane('分享链接'), findsOneWidget);
+    expect(_inPane(testL10n.shareLink), findsOneWidget);
     expect(_inPane(FakeDriveClient.folderUrl), findsOneWidget);
     expect(_inPane('efgh'), findsOneWidget);
-    expect(_inPane('已启用'), findsNothing);
+    expect(_inPane(testL10n.propertyPasswordEnabled), findsNothing);
     expect(
-      tester.getTopLeft(_inPane('分享链接')).dy,
-      lessThan(tester.getTopLeft(_inPane('提取码')).dy),
+      tester.getTopLeft(_inPane(testL10n.shareLink)).dy,
+      lessThan(tester.getTopLeft(_inPane(testL10n.accessPassword)).dy),
     );
     expect(client.shareFolderCalls, 1);
     final scheme = Theme.of(tester.element(_previewPane)).colorScheme;
@@ -465,21 +467,21 @@ void main() {
       scheme.surfaceContainerLow,
     );
 
-    await tester.tap(find.text('根目录'));
+    await tester.tap(find.text(testL10n.root));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 800));
-    expect(_inPane('选择一项内容即可查看详情'), findsOneWidget);
+    expect(_inPane(testL10n.previewPaneEmpty), findsOneWidget);
   });
 
   testWidgets('文件菜单的“属性”路由到属性窗格', (tester) async {
     final app = FakeDriveApp(FakeDriveClient());
     await pumpDrive(tester, app, viewSize: const Size(1000, 800));
 
-    await tester.tap(find.byTooltip('文件操作'));
+    await tester.tap(find.byTooltip(testL10n.fileActions));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.tap(menuRowText('属性'));
+    await tester.tap(menuRowText(testL10n.properties));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump();
@@ -499,11 +501,11 @@ void main() {
       folderName: '子文件夹',
     );
 
-    await tester.tap(find.byTooltip('菜单'));
+    await tester.tap(find.byTooltip(testL10n.menu));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.tap(menuRowText('目录属性'));
+    await tester.tap(menuRowText(testL10n.folderProperties));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump();
@@ -528,11 +530,14 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(
-      find.descendant(of: _previewPane, matching: find.byTooltip('更多操作')),
+      find.descendant(
+        of: _previewPane,
+        matching: find.byTooltip(testL10n.moreActions),
+      ),
     );
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.tap(menuRowText('重命名'));
+    await tester.tap(menuRowText(testL10n.rename));
     await settleSheet(tester);
     await tester.enterText(
       find.byKey(const ValueKey('drive-rename-field')),
@@ -558,16 +563,21 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(
-      find.descendant(of: _previewPane, matching: find.byTooltip('更多操作')),
+      find.descendant(
+        of: _previewPane,
+        matching: find.byTooltip(testL10n.moreActions),
+      ),
     );
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.tap(menuRowText('删除'));
+    await tester.tap(menuRowText(testL10n.delete));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     final dialog = find.byType(AlertDialog);
     expect(dialog, findsOneWidget);
-    await tester.tap(find.descendant(of: dialog, matching: find.text('删除')));
+    await tester.tap(
+      find.descendant(of: dialog, matching: find.text(testL10n.delete)),
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump();
@@ -575,7 +585,7 @@ void main() {
 
     expect(client.deletedItems, [(id: 'f1', isFile: true)]);
     expect(find.byType(M3EBottomSheet), findsNothing);
-    expect(_inPane('选择一项内容即可查看详情'), findsOneWidget);
+    expect(_inPane(testL10n.previewPaneEmpty), findsOneWidget);
     expect(find.text('a.zip'), findsNothing);
   });
 
@@ -588,13 +598,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(_inPane('文件简介'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('搜索'));
+    await tester.tap(find.byTooltip(testL10n.search));
     await tester.pump();
     await tester.enterText(find.byType(TextField), '不存在');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
 
-    expect(_inPane('选择一项内容即可查看详情'), findsOneWidget);
+    expect(_inPane(testL10n.previewPaneEmpty), findsOneWidget);
     expect(_inPane('文件简介'), findsNothing);
   });
 
@@ -611,7 +621,7 @@ void main() {
     await tester.longPress(tile);
     await tester.pump(const Duration(milliseconds: 400));
     expect(_inPane('文件简介'), findsOneWidget);
-    expect(find.text('已选择 1 项'), findsOneWidget);
+    expect(find.text(testL10n.selectedCount(1)), findsOneWidget);
 
     await tester.tap(tile);
     await tester.pump(const Duration(milliseconds: 400));
@@ -629,10 +639,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(client.shareFileCalls, 1);
 
-    await tester.tap(find.byTooltip('菜单'));
+    await tester.tap(find.byTooltip(testL10n.menu));
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.tap(menuRowText('刷新'));
+    await tester.tap(menuRowText(testL10n.refresh));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 800));
     await tester.pump();
@@ -678,12 +688,12 @@ void main() {
     );
     expect(switcher().duration, kTopLevelTransitionDuration);
     expect(switcher().child?.key, isNot(initialChildKey));
-    expect(_inPane('选择一项内容即可查看详情'), findsOneWidget);
+    expect(_inPane(testL10n.previewPaneEmpty), findsOneWidget);
     expect(_inPane('file1.zip'), findsOneWidget);
     expect(transitions(), findsNWidgets(2));
     await tester.pump(const Duration(milliseconds: 250));
     expect(transitions(), findsOneWidget);
-    expect(_inPane('选择一项内容即可查看详情'), findsNothing);
+    expect(_inPane(testL10n.previewPaneEmpty), findsNothing);
     expect(_inPane('file1.zip'), findsOneWidget);
 
     await tester.tap(find.text('file2.zip'));

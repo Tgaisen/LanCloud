@@ -12,6 +12,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/l10n_test_support.dart';
+
 class _FakeDownloadPathService implements DownloadPathService {
   const _FakeDownloadPathService(this.path);
 
@@ -73,10 +75,13 @@ void main() {
       pickDirectory: () async => pickedUri,
     );
 
-    expect(find.text('默认（/default/LanCloud）'), findsOneWidget);
-    await tester.tap(find.widgetWithText(ListTile, '下载目录'));
+    expect(
+      find.text(testL10n.defaultDownloadDir('/default/LanCloud')),
+      findsOneWidget,
+    );
+    await tester.tap(find.widgetWithText(ListTile, testL10n.downloadDir));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('更改'));
+    await tester.tap(find.text(testL10n.change));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );
@@ -108,9 +113,9 @@ void main() {
       },
     );
 
-    await tester.tap(find.widgetWithText(ListTile, '下载目录'));
+    await tester.tap(find.widgetWithText(ListTile, testL10n.downloadDir));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('更改'));
+    await tester.tap(find.text(testL10n.change));
     await tester.pumpAndSettle();
 
     expect(initialUri, 'content://tree/old');
@@ -132,14 +137,14 @@ void main() {
       pickDirectory: () async => Uri.parse(contentUri),
     );
 
-    await tester.tap(find.widgetWithText(ListTile, '下载目录'));
+    await tester.tap(find.widgetWithText(ListTile, testL10n.downloadDir));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('更改'));
+    await tester.tap(find.text(testL10n.change));
     await tester.pumpAndSettle();
 
     expect(store.downloadDir, r'C:\downloads\old');
     expect(state.revision.value, 0);
-    expect(find.text('选择目录失败：$contentUri'), findsOneWidget);
+    expect(find.text(testL10n.pickDirFailed(contentUri)), findsOneWidget);
   });
 
   testWidgets('恢复默认目录会释放旧 SAF 授权并局部刷新', (tester) async {
@@ -154,9 +159,9 @@ void main() {
     );
     await _pump(tester, state: state, defaultPath: '/default/LanCloud');
 
-    await tester.tap(find.widgetWithText(ListTile, '下载目录'));
+    await tester.tap(find.widgetWithText(ListTile, testL10n.downloadDir));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('恢复默认'));
+    await tester.tap(find.text(testL10n.restoreDefault));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );
@@ -165,6 +170,9 @@ void main() {
     expect(store.downloadDirTree, isNull);
     expect(released, ['content://tree/old']);
     expect(state.revision.value, 1);
-    expect(find.text('默认（/default/LanCloud）'), findsOneWidget);
+    expect(
+      find.text(testL10n.defaultDownloadDir('/default/LanCloud')),
+      findsOneWidget,
+    );
   });
 }

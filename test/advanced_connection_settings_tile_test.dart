@@ -11,6 +11,8 @@ import 'package:lancloud/ui/app_icons.dart' as app_icons;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/l10n_test_support.dart';
+
 Future<TransferConnectionSettingsState> _pump(
   WidgetTester tester,
   SettingsStore store,
@@ -56,7 +58,7 @@ void main() {
     final store = SettingsStore();
     final state = await _pump(tester, store, AdvancedConnectionSetting.apiHost);
 
-    await tester.tap(find.widgetWithText(ListTile, '网盘接口域名'));
+    await tester.tap(find.widgetWithText(ListTile, testL10n.apiHost));
     await tester.pumpAndSettle();
     await tester.tap(find.text('up.woozooo.com'));
     await tester.runAsync(
@@ -79,7 +81,7 @@ void main() {
       AdvancedConnectionSetting.uploadPath,
     );
 
-    await tester.tap(find.widgetWithText(ListTile, '上传接口路径'));
+    await tester.tap(find.widgetWithText(ListTile, testL10n.uploadPath));
     await tester.pumpAndSettle();
     await tester.tap(find.text('fileup.php'));
     await tester.runAsync(
@@ -102,7 +104,7 @@ void main() {
       AdvancedConnectionSetting.userAgent,
     );
 
-    final entry = find.widgetWithText(ListTile, '自定义 User-Agent');
+    final entry = find.widgetWithText(ListTile, testL10n.userAgent);
     await tester.tap(entry);
     await tester.pumpAndSettle();
     expect(
@@ -123,14 +125,7 @@ void main() {
           .text,
       kDefaultMobileUserAgent,
     );
-    expect(
-      find.text(
-        '仅影响应用发起的网盘接口、分享解析与下载请求。应用优先使用桌面 User-Agent，'
-        '在部分场景会改用移动 User-Agent。设置后需重启应用生效，错误的 User-Agent '
-        '可能导致登录、解析或下载失败',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text(testL10n.userAgentDescription), findsOneWidget);
     await tester.enterText(
       find.byKey(const ValueKey('desktop-user-agent-field')),
       'LanCloud-Desktop-Test',
@@ -139,7 +134,7 @@ void main() {
       find.byKey(const ValueKey('mobile-user-agent-field')),
       'LanCloud-Mobile-Test',
     );
-    await tester.tap(find.text('保存'));
+    await tester.tap(find.text(testL10n.save));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );
@@ -153,7 +148,7 @@ void main() {
 
     await tester.tap(entry);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('恢复默认'));
+    await tester.tap(find.text(testL10n.restoreDefault));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );
@@ -171,7 +166,7 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final store = SettingsStore();
     await _pump(tester, store, AdvancedConnectionSetting.userAgent);
-    await tester.tap(find.widgetWithText(ListTile, '自定义 User-Agent'));
+    await tester.tap(find.widgetWithText(ListTile, testL10n.userAgent));
     await tester.pumpAndSettle();
 
     await tester.enterText(
@@ -182,10 +177,10 @@ void main() {
       find.byKey(const ValueKey('mobile-user-agent-field')),
       'bad\nmobile',
     );
-    await tester.tap(find.text('保存'));
+    await tester.tap(find.text(testL10n.save));
     await tester.pumpAndSettle();
 
-    expect(find.text('User-Agent 不能包含换行或控制字符，且长度不能超过 1024'), findsNWidgets(2));
+    expect(find.text(testL10n.userAgentInvalid), findsNWidgets(2));
     expect(find.byIcon(app_icons.Icons.error), findsNWidgets(2));
     expect(store.desktopUserAgent, isEmpty);
   });

@@ -36,6 +36,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:lancloud/l10n/delegates.dart';
 
+import 'support/l10n_test_support.dart';
 import 'support/transfer_test_support.dart'
     show EmptyTransferStore, buildTransferManagerForEnvironment;
 import 'support/profile_page_test_support.dart' show ProfileTestProviders;
@@ -124,7 +125,7 @@ class _ProfileShellHarness extends StatelessWidget {
               height: 80,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: const [Text('首页'), Text('我的')],
+                children: [Text(testL10n.tabHome), Text(testL10n.tabProfile)],
               ),
             ),
     );
@@ -249,14 +250,14 @@ void main() {
                     ),
                   ),
                 ),
-                child: const Text('打开'),
+                child: Text(testL10n.open),
               ),
             ),
           ),
         ),
       ),
     );
-    await tester.tap(find.text('打开'));
+    await tester.tap(find.text(testL10n.open));
     await tester.pumpAndSettle();
     expect(value, 0);
   });
@@ -291,7 +292,7 @@ void main() {
     expect(tester.getRect(homeScroll).bottom, 792);
 
     // 切到「我的」：左窗格（导航区）通到窗口底边，右卡片仍留 8dp
-    await tester.tap(find.text('我的'));
+    await tester.tap(find.text(testL10n.tabProfile));
     await tester.pumpAndSettle();
     final panes = find.descendant(
       of: find.byType(ProfilePage),
@@ -340,7 +341,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationRail),
-        matching: find.text('传输'),
+        matching: find.text(testL10n.tabTransfers),
       ),
     );
     await tester.pumpAndSettle();
@@ -374,11 +375,11 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationRail),
-        matching: find.text('我的'),
+        matching: find.text(testL10n.tabProfile),
       ),
     );
     await _pumpProfileMotion(tester);
-    await tester.tap(find.text('传输与连接'));
+    await tester.tap(find.text(testL10n.categoryTransferConnection));
     await _pumpProfileMotion(tester);
 
     final profileAppBar = find
@@ -462,7 +463,7 @@ void main() {
     expect(bodyClipTop(), closeTo(homeTop, 0.01));
     final transfersDestination = find.descendant(
       of: find.byType(NavigationRail),
-      matching: find.text('传输'),
+      matching: find.text(testL10n.tabTransfers),
     );
 
     await tester.tap(transfersDestination);
@@ -513,7 +514,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationRail),
-        matching: find.text('传输'),
+        matching: find.text(testL10n.tabTransfers),
       ),
     );
     await tester.pump();
@@ -683,11 +684,11 @@ void main() {
         )..status = TransferStatus.done,
     ]);
     await tester.pump();
-    await tester.tap(find.text('传输').last);
+    await tester.tap(find.text(testL10n.tabTransfers).last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('下载').hitTestable());
+    await tester.tap(find.text(testL10n.download).hitTestable());
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('多选'));
+    await tester.tap(find.byTooltip(testL10n.multiSelect));
     await tester.pumpAndSettle();
 
     final shellBeforeResize = tester.state(find.byType(RootShell));
@@ -743,7 +744,7 @@ void main() {
     );
     expect(selectionOpacity(), 1);
     expect(selectionColor(), scheme.surfaceContainer);
-    expect(find.text('下载').hitTestable(), findsOneWidget);
+    expect(find.text(testL10n.download).hitTestable(), findsOneWidget);
 
     tester.view.physicalSize = const Size(400, 800);
     await tester.pumpAndSettle();
@@ -819,7 +820,7 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('搜索'));
+    await tester.tap(find.byTooltip(testL10n.search));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'favorite');
     await tester.pumpAndSettle();
@@ -847,11 +848,11 @@ void main() {
       tester.state(find.byType(FavoritesPage)),
       same(favoritesBeforeResize),
     );
-    await tester.tap(find.byTooltip('关闭搜索'));
+    await tester.tap(find.byTooltip(testL10n.closeSearch));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('菜单'));
+    await tester.tap(find.byTooltip(testL10n.menu));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('多选'));
+    await tester.tap(find.text(testL10n.multiSelect));
     await tester.pumpAndSettle();
 
     Material selectionMaterial() => tester.widget<Material>(
@@ -913,7 +914,7 @@ void main() {
       tester.state(find.byType(FavoritesPage)),
       same(favoritesBeforeResize),
     );
-    await tester.tap(find.byTooltip('退出多选'));
+    await tester.tap(find.byTooltip(testL10n.exitSelection));
     await tester.pumpAndSettle();
   });
 
@@ -936,29 +937,29 @@ void main() {
 
     await tester.pumpWidget(_profileShellHost(environment, transfers));
     await _pumpProfileMotion(tester);
-    expect(find.text('首页').hitTestable(), findsOneWidget);
+    expect(find.text(testL10n.tabHome).hitTestable(), findsOneWidget);
 
     Finder appBarTitle(String text) =>
         find.descendant(of: find.byType(AppBar), matching: find.text(text));
     Finder profileScrolls() => find.byType(CustomScrollView);
 
-    await tester.tap(find.text('传输与连接'));
+    await tester.tap(find.text(testL10n.categoryTransferConnection));
     await _pumpProfileMotion(tester);
-    expect(appBarTitle('传输与连接'), findsOneWidget);
-    expect(find.text('下载目录'), findsOneWidget);
-    expect(find.text('网页版'), findsNothing);
-    expect(find.text('首页').hitTestable(), findsNothing);
+    expect(appBarTitle(testL10n.categoryTransferConnection), findsOneWidget);
+    expect(find.text(testL10n.downloadDir), findsOneWidget);
+    expect(find.text(testL10n.webManagement), findsNothing);
+    expect(find.text(testL10n.tabHome).hitTestable(), findsNothing);
     expect(profileScrolls(), findsOneWidget);
     expect(environment.navigation.profileDetailActive, isTrue);
 
     // 搜索词属于当前类别路由：跨断点不丢失，也不因单栏分支而被清空。
-    await tester.tap(find.byTooltip('搜索设置项'));
+    await tester.tap(find.byTooltip(testL10n.searchSettings));
     await _pumpProfileMotion(tester);
-    await tester.enterText(find.byType(TextField), '下载');
+    await tester.enterText(find.byType(TextField), testL10n.download);
     await _pumpProfileMotion(tester);
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
-      '下载',
+      testL10n.download,
     );
 
     // 839dp 已进入侧栏内单栏：路由撤下、由 ProfilePage 页内承载详情；
@@ -967,20 +968,20 @@ void main() {
     await _pumpProfileMotion(tester);
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
-      '下载',
+      testL10n.download,
     );
-    expect(find.text('下载目录'), findsWidgets);
-    expect(find.text('网页版'), findsNothing);
+    expect(find.text(testL10n.downloadDir), findsWidgets);
+    expect(find.text(testL10n.webManagement), findsNothing);
     expect(profileScrolls(), findsOneWidget);
 
     tester.view.physicalSize = const Size(840, 800);
     await _pumpProfileMotion(tester);
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
-      '下载',
+      testL10n.download,
     );
-    expect(find.text('下载目录'), findsWidgets);
-    expect(find.text('网页版'), findsNothing);
+    expect(find.text(testL10n.downloadDir), findsWidgets);
+    expect(find.text(testL10n.webManagement), findsNothing);
     expect(profileScrolls(), findsNWidgets(2));
 
     // 再缩回窄屏仍停在同一类别，不回到「我的」列表；系统返回才回到列表。
@@ -988,24 +989,24 @@ void main() {
     await _pumpProfileMotion(tester);
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
-      '下载',
+      testL10n.download,
     );
-    expect(find.text('下载目录'), findsWidgets);
-    expect(find.text('网页版'), findsNothing);
+    expect(find.text(testL10n.downloadDir), findsWidgets);
+    expect(find.text(testL10n.webManagement), findsNothing);
     expect(profileScrolls(), findsOneWidget);
 
     // 第一次返回退出搜索，第二次才离开类别回到「我的」列表。
     await tester.binding.handlePopRoute();
     await _pumpProfileMotion(tester);
-    expect(appBarTitle('传输与连接'), findsOneWidget);
-    expect(find.text('下载目录'), findsOneWidget);
-    expect(find.text('首页').hitTestable(), findsNothing);
+    expect(appBarTitle(testL10n.categoryTransferConnection), findsOneWidget);
+    expect(find.text(testL10n.downloadDir), findsOneWidget);
+    expect(find.text(testL10n.tabHome).hitTestable(), findsNothing);
 
     await tester.binding.handlePopRoute();
     await _pumpProfileMotion(tester);
-    expect(appBarTitle('我的'), findsOneWidget);
-    expect(find.text('网页版'), findsOneWidget);
-    expect(find.text('首页').hitTestable(), findsOneWidget);
+    expect(appBarTitle(testL10n.tabProfile), findsOneWidget);
+    expect(find.text(testL10n.webManagement), findsOneWidget);
+    expect(find.text(testL10n.tabHome).hitTestable(), findsOneWidget);
     expect(environment.navigation.profileDetailActive, isFalse);
   });
 
@@ -1041,7 +1042,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationRail),
-        matching: find.text('我的'),
+        matching: find.text(testL10n.tabProfile),
       ),
     );
     await _pumpProfileMotion(tester);
@@ -1069,7 +1070,7 @@ void main() {
       Colors.transparent,
     );
 
-    await tester.tap(find.text('传输与连接'));
+    await tester.tap(find.text(testL10n.categoryTransferConnection));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 150));
     expect(find.byType(SharedAxisTransition), findsWidgets);
@@ -1145,7 +1146,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 150));
     expect(find.byType(SharedAxisTransition), findsWidgets);
     await _pumpProfileMotion(tester);
-    expect(find.text('网页版'), findsOneWidget);
+    expect(find.text(testL10n.webManagement), findsOneWidget);
     // 让外壳首页初始化的数据库锁计时器结束，避免测试尾部遗留 FakeTimer。
     await tester.pump(const Duration(seconds: 11));
     await _pumpProfileMotion(tester);
@@ -1182,14 +1183,14 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationRail),
-        matching: find.text('我的'),
+        matching: find.text(testL10n.tabProfile),
       ),
     );
     await _pumpProfileMotion(tester);
 
-    await tester.ensureVisible(find.text('传输与连接'));
+    await tester.ensureVisible(find.text(testL10n.categoryTransferConnection));
     await _pumpProfileMotion(tester);
-    await tester.tap(find.text('传输与连接'));
+    await tester.tap(find.text(testL10n.categoryTransferConnection));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 150));
     expect(find.byType(CupertinoPageTransition), findsWidgets);
@@ -1242,27 +1243,32 @@ void main() {
       ),
     );
     await _pumpProfileMotion(tester);
-    await tester.tap(find.text('传输与连接'));
+    await tester.tap(find.text(testL10n.categoryTransferConnection));
     await _pumpProfileMotion(tester);
 
-    final advancedTile = find.widgetWithText(ListTile, '高级覆盖项');
+    final advancedTile = find.widgetWithText(ListTile, testL10n.advanced);
     await tester.ensureVisible(advancedTile);
     await _pumpProfileMotion(tester);
     await tester.tap(advancedTile);
     await _pumpProfileMotion(tester);
     Finder appBarTitle(String text) =>
         find.descendant(of: find.byType(AppBar), matching: find.text(text));
-    expect(appBarTitle('高级覆盖项'), findsOneWidget);
+    expect(appBarTitle(testL10n.advanced), findsOneWidget);
 
     // 宽屏二级页缩成窄屏后，直接显示同一二级页而不是类别页或列表页。
     tester.view.physicalSize = const Size(400, 800);
     await tester.pump();
     await tester.pump();
     await tester.pump();
-    expect(appBarTitle('高级覆盖项'), findsOneWidget);
-    expect(find.text('网盘接口域名'), findsOneWidget);
-    expect(find.text('传输与连接').hitTestable(), findsNothing);
-    final restoredRoute = ModalRoute.of(tester.element(appBarTitle('高级覆盖项')))!;
+    expect(appBarTitle(testL10n.advanced), findsOneWidget);
+    expect(find.text(testL10n.apiHost), findsOneWidget);
+    expect(
+      find.text(testL10n.categoryTransferConnection).hitTestable(),
+      findsNothing,
+    );
+    final restoredRoute = ModalRoute.of(
+      tester.element(appBarTitle(testL10n.advanced)),
+    )!;
     expect(
       restoredRoute.animation!.value,
       closeTo(1, 0.001),
@@ -1275,9 +1281,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 150));
     expect(restoredRoute.animation!.value, inExclusiveRange(0, 1));
     await _pumpProfileMotion(tester);
-    expect(appBarTitle('传输与连接'), findsOneWidget);
-    expect(find.text('下载目录'), findsOneWidget);
-    expect(find.text('正常情况下不宜更改这些选项，否则可能导致相关功能故障'), findsNothing);
+    expect(appBarTitle(testL10n.categoryTransferConnection), findsOneWidget);
+    expect(find.text(testL10n.downloadDir), findsOneWidget);
+    expect(find.text(testL10n.advancedHint), findsNothing);
 
     tester.view.physicalSize = const Size(1200, 800);
     await _pumpProfileMotion(tester);
@@ -1286,7 +1292,7 @@ void main() {
       matching: find.byType(CustomScrollView),
     );
     expect(profileScrolls, findsNWidgets(2));
-    expect(find.text('下载目录'), findsOneWidget);
+    expect(find.text(testL10n.downloadDir), findsOneWidget);
     // 大宽屏顶层类别没有返回按钮；它的返回语义由外壳统一处理。
     expect(find.byTooltip('返回'), findsNothing);
     expect(environment.navigation.profileDetailActive, isTrue);
@@ -1326,37 +1332,40 @@ void main() {
       matching: find.text(label),
     );
 
-    await tester.tap(railItem('我的'));
+    await tester.tap(railItem(testL10n.tabProfile));
     await _pumpProfileMotion(tester);
-    await tester.tap(find.text('传输与连接'));
+    await tester.tap(find.text(testL10n.categoryTransferConnection));
     await _pumpProfileMotion(tester);
-    final advancedTile = find.widgetWithText(ListTile, '高级覆盖项');
+    final advancedTile = find.widgetWithText(ListTile, testL10n.advanced);
     await tester.ensureVisible(advancedTile);
     await _pumpProfileMotion(tester);
     await tester.tap(advancedTile);
     await _pumpProfileMotion(tester);
-    expect(find.text('网盘接口域名'), findsOneWidget);
+    expect(find.text(testL10n.apiHost), findsOneWidget);
 
     // 切到首页后再缩窄：不能把离屏「我的」的详情路由推到根导航器上。
-    await tester.tap(railItem('首页'));
+    await tester.tap(railItem(testL10n.tabHome));
     await _pumpProfileMotion(tester);
     expect(environment.navigation.activeTab.value, 0);
     tester.view.physicalSize = const Size(400, 800);
     await _pumpProfileMotion(tester);
     expect(environment.navigation.activeTab.value, 0);
-    expect(find.text('网盘接口域名'), findsNothing);
+    expect(find.text(testL10n.apiHost), findsNothing);
     expect(
       tester.state<NavigatorState>(find.byType(Navigator).first).canPop(),
       isFalse,
     );
 
     // 真正切回「我的」时，再瞬时恢复并显示之前停留的二级页。
-    await tester.tap(find.text('我的').hitTestable());
+    await tester.tap(find.text(testL10n.tabProfile).hitTestable());
     await _pumpProfileMotion(tester);
     expect(environment.navigation.activeTab.value, 4);
-    expect(find.text('网盘接口域名'), findsOneWidget);
+    expect(find.text(testL10n.apiHost), findsOneWidget);
     expect(
-      find.descendant(of: find.byType(AppBar), matching: find.text('高级覆盖项')),
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.text(testL10n.advanced),
+      ),
       findsOneWidget,
     );
     expect(
@@ -1400,29 +1409,29 @@ void main() {
 
     Finder railProfile() => find.descendant(
       of: find.byType(NavigationRail),
-      matching: find.text('我的'),
+      matching: find.text(testL10n.tabProfile),
     );
     Finder appBarTitle(String text) =>
         find.descendant(of: find.byType(AppBar), matching: find.text(text));
 
     await tester.tap(railProfile());
     await _pumpProfileMotion(tester);
-    await tester.tap(find.text('传输与连接'));
+    await tester.tap(find.text(testL10n.categoryTransferConnection));
     await _pumpProfileMotion(tester);
-    expect(appBarTitle('传输与连接'), findsOneWidget);
+    expect(appBarTitle(testL10n.categoryTransferConnection), findsOneWidget);
     expect(find.byTooltip('返回'), findsNothing);
 
     // 右栏二级页仍可返回类别；退到类别后不再出现返回按钮。
-    final advancedTile = find.widgetWithText(ListTile, '高级覆盖项');
+    final advancedTile = find.widgetWithText(ListTile, testL10n.advanced);
     await tester.ensureVisible(advancedTile);
     await _pumpProfileMotion(tester);
     await tester.tap(advancedTile);
     await _pumpProfileMotion(tester);
-    expect(appBarTitle('高级覆盖项'), findsOneWidget);
+    expect(appBarTitle(testL10n.advanced), findsOneWidget);
     expect(find.byTooltip('返回'), findsOneWidget);
     await tester.tap(find.byTooltip('返回'));
     await _pumpProfileMotion(tester);
-    expect(appBarTitle('传输与连接'), findsOneWidget);
+    expect(appBarTitle(testL10n.categoryTransferConnection), findsOneWidget);
     expect(find.byTooltip('返回'), findsNothing);
 
     // 顶层类别按系统返回直接交给外壳回启动页，不经过“账号管理”。
@@ -1433,7 +1442,7 @@ void main() {
     // 再进“我的”保留所选类别；缩为中宽屏后恢复返回按钮。
     await tester.tap(railProfile());
     await _pumpProfileMotion(tester);
-    expect(appBarTitle('传输与连接'), findsOneWidget);
+    expect(appBarTitle(testL10n.categoryTransferConnection), findsOneWidget);
     expect(find.byTooltip('返回'), findsNothing);
 
     tester.view.physicalSize = const Size(760, 800);
@@ -1442,8 +1451,8 @@ void main() {
     await tester.tap(find.byTooltip('返回'));
     await _pumpProfileMotion(tester);
     expect(environment.navigation.activeTab.value, 4);
-    expect(appBarTitle('我的'), findsOneWidget);
-    expect(find.text('网页版'), findsOneWidget);
+    expect(appBarTitle(testL10n.tabProfile), findsOneWidget);
+    expect(find.text(testL10n.webManagement), findsOneWidget);
 
     // 中宽屏先退到“我的”首页，再按返回才离开到启动页。
     await tester.binding.handlePopRoute();
@@ -1512,23 +1521,26 @@ void main() {
     );
     await pumpTint();
     expect(scrollPosition().pixels, greaterThan(0));
-    expect(barBackgroundFor('我的'), isNot(scheme.surface));
-    await tester.tap(find.text('传输与连接'));
+    expect(barBackgroundFor(testL10n.tabProfile), isNot(scheme.surface));
+    await tester.tap(find.text(testL10n.categoryTransferConnection));
     await _pumpProfileMotion(tester);
     expect(scrollPosition().pixels, 0);
-    expect(barBackgroundFor('传输与连接'), scheme.surface);
+    expect(
+      barBackgroundFor(testL10n.categoryTransferConnection),
+      scheme.surface,
+    );
 
     // 返回时原列表仍保留滚动位置，底色也应继续正确；滚回顶部后恢复。
     await tester.tap(find.byTooltip('返回'));
     await _pumpProfileMotion(tester);
     expect(scrollPosition().pixels, greaterThan(0));
-    expect(barBackgroundFor('我的'), isNot(scheme.surface));
+    expect(barBackgroundFor(testL10n.tabProfile), isNot(scheme.surface));
     scrollPosition().jumpTo(0);
     await pumpTint();
-    expect(barBackgroundFor('我的'), scheme.surface);
+    expect(barBackgroundFor(testL10n.tabProfile), scheme.surface);
 
     // 从顶部列表进入另一个详情页并滚离顶部，返回时列表仍在顶部。
-    await tester.tap(find.text('行为与权限'));
+    await tester.tap(find.text(testL10n.categoryBehaviorPermissions));
     await _pumpProfileMotion(tester);
     expect(scrollPosition().pixels, 0);
     expect(scrollPosition().maxScrollExtent, greaterThan(0));
@@ -1538,13 +1550,16 @@ void main() {
     );
     await pumpTint();
     expect(scrollPosition().pixels, greaterThan(0));
-    expect(barBackgroundFor('行为与权限'), isNot(scheme.surface));
+    expect(
+      barBackgroundFor(testL10n.categoryBehaviorPermissions),
+      isNot(scheme.surface),
+    );
 
     // 返回仍位于顶部的列表页时，顶栏必须按新页面位置恢复为 surface。
     await tester.tap(find.byTooltip('返回'));
     await _pumpProfileMotion(tester);
     expect(scrollPosition().pixels, 0);
-    expect(barBackgroundFor('我的'), scheme.surface);
+    expect(barBackgroundFor(testL10n.tabProfile), scheme.surface);
   });
 
   testWidgets('Android 预测性返回：我的详情整页跟手，底栏随上一页让位', (tester) async {
@@ -1575,14 +1590,14 @@ void main() {
       ),
     );
     await _pumpProfileMotion(tester);
-    final homeLabel = find.text('首页', skipOffstage: false);
+    final homeLabel = find.text(testL10n.tabHome, skipOffstage: false);
     final initialHomeLeft = tester.getTopLeft(homeLabel.last).dx;
 
-    await tester.tap(find.text('传输与连接'));
+    await tester.tap(find.text(testL10n.categoryTransferConnection));
     await _pumpProfileMotion(tester);
     final detailTitle = find.descendant(
       of: find.byType(AppBar),
-      matching: find.text('传输与连接'),
+      matching: find.text(testL10n.categoryTransferConnection),
     );
     final initialDetailLeft = tester.getTopLeft(detailTitle).dx;
     const expectedBarrierColor = Color(0x18000000);
@@ -1632,8 +1647,8 @@ void main() {
     );
     await _profileBackGesture(tester, 'commitBackGesture');
     await _pumpProfileMotion(tester);
-    expect(find.text('网页版'), findsOneWidget);
-    expect(find.text('首页').hitTestable(), findsOneWidget);
+    expect(find.text(testL10n.webManagement), findsOneWidget);
+    expect(find.text(testL10n.tabHome).hitTestable(), findsOneWidget);
     expect(environment.navigation.profileDetailActive, isFalse);
     expect(find.byType(AnimatedModalBarrier), findsNothing);
   });

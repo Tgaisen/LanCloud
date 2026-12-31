@@ -12,6 +12,8 @@ import 'package:lancloud/l10n/delegates.dart';
 
 import 'support/app_test_scope.dart';
 
+import 'support/l10n_test_support.dart';
+
 Future<AppEnvironment> pumpSettings(
   WidgetTester tester, [
   SettingsCategory category = SettingsCategory.appearanceLayout,
@@ -62,7 +64,7 @@ void main() {
       tester.widget<M3eConnectedButtonGroup<String>>(group).selected,
       'system',
     );
-    for (final label in ['系统', '浅色', '深色']) {
+    for (final label in [testL10n.system, testL10n.light, testL10n.dark]) {
       expect(
         find.descendant(of: group, matching: find.text(label)),
         findsWidgets,
@@ -70,7 +72,7 @@ void main() {
     }
 
     await tester.tap(
-      find.descendant(of: group, matching: find.text('深色')).first,
+      find.descendant(of: group, matching: find.text(testL10n.dark)).first,
     );
     await tester.pumpAndSettle();
     expect(environment.settingsState.store.themeMode, 'dark');
@@ -89,23 +91,31 @@ void main() {
     final slider = find.byKey(const ValueKey('settings-slider-网络请求间隔'));
     await tester.ensureVisible(slider);
     await tester.pumpAndSettle();
-    final entry = find.text('网络请求间隔');
+    final entry = find.text(testL10n.requestInterval);
     expect(slider, findsOneWidget);
     // 滑杆上方有「间隔过小易触发服务器限流」的说明
-    expect(find.text('间隔过小易触发服务器限流'), findsOneWidget);
+    expect(find.text(testL10n.requestIntervalHint), findsOneWidget);
     // 值显示在行的尾部（不再开弹窗）
-    expect(find.text('100 ms'), findsOneWidget);
+    expect(find.text(testL10n.requestIntervalSubtitle(100)), findsOneWidget);
     final scheme = Theme.of(tester.element(slider)).colorScheme;
-    final valueText = tester.widget<Text>(find.text('100 ms'));
-    final subtitleText = tester.widget<Text>(find.text('间隔过小易触发服务器限流'));
+    final valueText = tester.widget<Text>(
+      find.text(testL10n.requestIntervalSubtitle(100)),
+    );
+    final subtitleText = tester.widget<Text>(
+      find.text(testL10n.requestIntervalHint),
+    );
     expect(valueText.style?.color, subtitleText.style?.color);
     expect(valueText.style?.color, scheme.onSurfaceVariant);
 
     // 滑杆绘制区向两端各溢出 thumbRadius；扣除后，轨道两端分别与标题
     // 左缘、当前值右缘对齐。
     final titleRect = tester.getRect(entry);
-    final subtitleRect = tester.getRect(find.text('间隔过小易触发服务器限流'));
-    final valueRect = tester.getRect(find.text('100 ms'));
+    final subtitleRect = tester.getRect(
+      find.text(testL10n.requestIntervalHint),
+    );
+    final valueRect = tester.getRect(
+      find.text(testL10n.requestIntervalSubtitle(100)),
+    );
     final sliderRect = tester.getRect(slider);
     const endpointInset = M3ESliderDefaults.thumbRadius;
     expect(
@@ -126,13 +136,13 @@ void main() {
     await tester.drag(slider, const Offset(600, 0));
     await tester.pumpAndSettle();
     expect(environment.settingsState.store.requestInterval, 1000);
-    expect(find.text('1000 ms'), findsOneWidget);
+    expect(find.text(testL10n.requestIntervalSubtitle(1000)), findsOneWidget);
   });
 
   testWidgets('单选弹窗：列表组 + radio 指示器，选中项 tonal 强调色，点击即生效', (tester) async {
     final environment = await pumpSettings(tester);
 
-    await tester.tap(find.text('语言'));
+    await tester.tap(find.text(testL10n.language));
     await tester.pumpAndSettle();
 
     final scheme = Theme.of(tester.element(find.byType(AlertDialog)))
@@ -194,7 +204,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(AlertDialog),
-        matching: find.text('English'),
+        matching: find.text(testL10n.english),
       ),
     );
     await tester.pumpAndSettle();
@@ -204,7 +214,7 @@ void main() {
   testWidgets('多选弹窗：底栏显示项也是列表组 + tonal 选中态，确认后生效', (tester) async {
     final environment = await pumpSettings(tester);
 
-    final entry = find.text('底栏显示项');
+    final entry = find.text(testL10n.navBarItems);
     await tester.ensureVisible(entry);
     await tester.pumpAndSettle();
     // ensureVisible 会把条目贴到浮层顶栏下面（点不到）：往回滚一点再点
@@ -214,22 +224,22 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      tester.getTopLeft(find.text('未勾选的视图不显示在底栏，仍可从首页快捷操作栏打开')).dy,
-      lessThan(tester.getTopLeft(find.text('传输')).dy),
+      tester.getTopLeft(find.text(testL10n.navBarItemsHint)).dy,
+      lessThan(tester.getTopLeft(find.text(testL10n.tabTransfers)).dy),
       reason: '提示文案应位于选项列表之前',
     );
     final scheme = Theme.of(tester.element(find.byType(AlertDialog)))
         .colorScheme;
     // 关闭状态：checkbox 未勾选，行保持列表组容器色。
     expect(
-      pickRowDecoration(tester, '传输').color,
+      pickRowDecoration(tester, testL10n.tabTransfers).color,
       scheme.surfaceContainerHighest,
     );
     expect(
       tester
           .widget<Checkbox>(
             find.descendant(
-              of: find.widgetWithText(M3ePickTile, '传输'),
+              of: find.widgetWithText(M3ePickTile, testL10n.tabTransfers),
               matching: find.byType(Checkbox),
             ),
           )
@@ -237,18 +247,21 @@ void main() {
       isFalse,
     );
     await tester.tap(
-      find.descendant(of: find.byType(AlertDialog), matching: find.text('传输')),
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text(testL10n.tabTransfers),
+      ),
     );
     await tester.pumpAndSettle();
     // 打开后：checkbox 勾选，同一行切到主容器色并展开到 16dp 外轮廓。
-    final selectedDecoration = pickRowDecoration(tester, '传输');
+    final selectedDecoration = pickRowDecoration(tester, testL10n.tabTransfers);
     expect(selectedDecoration.color, scheme.primaryContainer);
     expect(selectedDecoration.borderRadius, BorderRadius.circular(16));
     expect(
       tester
           .widget<Checkbox>(
             find.descendant(
-              of: find.widgetWithText(M3ePickTile, '传输'),
+              of: find.widgetWithText(M3ePickTile, testL10n.tabTransfers),
               matching: find.byType(Checkbox),
             ),
           )
@@ -256,7 +269,7 @@ void main() {
       isTrue,
     );
 
-    await tester.tap(find.text('确定'));
+    await tester.tap(find.text(testL10n.confirm));
     await tester.pumpAndSettle();
     expect(environment.settingsState.store.navShowTransfers, isTrue);
   });
@@ -312,7 +325,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    const message = '正常情况下不宜更改这些选项，否则可能导致相关功能故障';
+    final message = testL10n.advancedHint;
     expect(find.text(message), findsOneWidget);
     // 带 info 图标（提示卡片里唯一一个 info）
     expect(

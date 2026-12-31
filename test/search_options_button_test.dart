@@ -10,6 +10,8 @@ import 'package:lancloud/ui/search_options_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   testWidgets('搜索选项按钮使用 Tune 并展示三个默认关闭的复选项', (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -23,23 +25,27 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(_host(settings));
-    final button = find.byTooltip('搜索选项');
+    final button = find.byTooltip(testL10n.searchOptions);
     expect(button, findsOneWidget);
     expect(find.byIcon(app_icons.Icons.tune), findsOneWidget);
 
     await tester.tap(button);
     await tester.pumpAndSettle();
 
-    for (final label in ['区分大小写', '全字匹配', '正则表达式']) {
+    for (final label in [
+      testL10n.searchMatchCase,
+      testL10n.searchMatchWholeWord,
+      testL10n.searchUseRegex,
+    ]) {
       final row = tester.widget<M3eMenuRow>(
         find.ancestor(of: find.text(label), matching: find.byType(M3eMenuRow)),
       );
       expect(row.selected, isFalse, reason: label);
     }
 
-    await tester.tap(find.text('区分大小写'));
-    await tester.tap(find.text('全字匹配'));
-    await tester.tap(find.text('正则表达式'));
+    await tester.tap(find.text(testL10n.searchMatchCase));
+    await tester.tap(find.text(testL10n.searchMatchWholeWord));
+    await tester.tap(find.text(testL10n.searchUseRegex));
     await tester.pump();
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 20)),
@@ -50,7 +56,11 @@ void main() {
       settings.options.value,
       const SearchOptions(matchCase: true, wholeWord: true, regex: true),
     );
-    for (final label in ['区分大小写', '全字匹配', '正则表达式']) {
+    for (final label in [
+      testL10n.searchMatchCase,
+      testL10n.searchMatchWholeWord,
+      testL10n.searchUseRegex,
+    ]) {
       final row = tester.widget<M3eMenuRow>(
         find.ancestor(of: find.text(label), matching: find.byType(M3eMenuRow)),
       );
@@ -77,8 +87,8 @@ void main() {
     await tester.pumpWidget(_host(settings, leadingNormalAction: true));
 
     expect(
-      tester.getSize(find.byTooltip('搜索选项')),
-      tester.getSize(find.byTooltip('菜单')),
+      tester.getSize(find.byTooltip(testL10n.searchOptions)),
+      tester.getSize(find.byTooltip(testL10n.menu)),
     );
   });
 }
@@ -90,11 +100,11 @@ Widget _host(SearchSettingsState settings, {bool leadingNormalAction = false}) {
     locale: const Locale('zh'),
     home: Scaffold(
       appBar: AppBar(
-        title: const Text('搜索'),
+        title: Text(testL10n.search),
         actions: [
           if (leadingNormalAction)
             IconButton(
-              tooltip: '菜单',
+              tooltip: testL10n.menu,
               icon: const Icon(Icons.more_vert),
               onPressed: () {},
             ),

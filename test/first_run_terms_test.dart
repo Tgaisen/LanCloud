@@ -13,6 +13,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:lancloud/l10n/delegates.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   testWidgets('安全区在 Scaffold 清空 padding 后仍保留 viewPadding', (tester) async {
     late EdgeInsets insets;
@@ -116,12 +118,17 @@ void main() {
             valueListenable: showStart,
             builder: (context, start, _) {
               final scheme = Theme.of(context).colorScheme;
+              final l10n = AppLocalizations.of(context);
               return OnboardingPageTransitionSwitcher(
                 child: KeyedSubtree(
                   key: ValueKey(start),
                   child: Scaffold(
                     backgroundColor: scheme.surfaceContainer,
-                    body: Center(child: Text(start ? '开始使用' : '欢迎使用')),
+                    body: Center(
+                      child: Text(
+                        start ? l10n.startUsingTitle : l10n.firstRunWelcome,
+                      ),
+                    ),
                   ),
                 ),
               );
@@ -141,13 +148,15 @@ void main() {
         expect(find.byType(CupertinoPageTransition), findsWidgets);
         expect(find.byType(SharedAxisTransition), findsNothing);
       }
-      expect(find.text('欢迎使用'), findsOneWidget);
-      expect(find.text('开始使用'), findsOneWidget);
+      expect(find.text(testL10n.firstRunWelcome), findsOneWidget);
+      expect(find.text(testL10n.startUsingTitle), findsOneWidget);
       if (scenario.size.width >= kOnboardingWideBreakpoint) {
-        final scheme = Theme.of(tester.element(find.text('欢迎使用'))).colorScheme;
+        final scheme = Theme.of(
+          tester.element(find.text(testL10n.firstRunWelcome)),
+        ).colorScheme;
         expect(
           find.ancestor(
-            of: find.text('欢迎使用'),
+            of: find.text(testL10n.firstRunWelcome),
             matching: find.byWidgetPredicate(
               (widget) =>
                   widget is ColoredBox &&
@@ -159,8 +168,8 @@ void main() {
       }
 
       await tester.pumpAndSettle();
-      expect(find.text('欢迎使用'), findsNothing);
-      expect(find.text('开始使用'), findsOneWidget);
+      expect(find.text(testL10n.firstRunWelcome), findsNothing);
+      expect(find.text(testL10n.startUsingTitle), findsOneWidget);
     }
   });
 
@@ -188,7 +197,10 @@ void main() {
     final consentRow = find
         .ancestor(of: checkbox, matching: find.byType(Row))
         .first;
-    final next = find.widgetWithText(M3eButton, 'Next');
+    final next = find.widgetWithText(
+      M3eButton,
+      lookupAppLocalizations(const Locale('en')).agreeAndContinue,
+    );
     expect(
       tester.getCenter(consentRow).dx,
       closeTo(tester.getCenter(next).dx, 1),
@@ -244,9 +256,17 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.bySemanticsLabel('我已阅读并同意用户协议与隐私政策'), findsOneWidget);
-    expect(find.bySemanticsLabel('用户协议'), findsOneWidget);
-    expect(find.bySemanticsLabel('隐私政策'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(
+        '${testL10n.agreementConsentPrefix}'
+        '${testL10n.aboutTerms}'
+        '${testL10n.agreementConjunction}'
+        '${testL10n.aboutPrivacy}',
+      ),
+      findsOneWidget,
+    );
+    expect(find.bySemanticsLabel(testL10n.aboutTerms), findsOneWidget);
+    expect(find.bySemanticsLabel(testL10n.aboutPrivacy), findsOneWidget);
     semantics.dispose();
   });
 
@@ -289,8 +309,8 @@ void main() {
       lessThan(cardRect.left),
     );
 
-    final next = find.widgetWithText(M3eButton, '下一步');
-    final exit = find.widgetWithText(M3eButton, '不同意并退出');
+    final next = find.widgetWithText(M3eButton, testL10n.agreeAndContinue);
+    final exit = find.widgetWithText(M3eButton, testL10n.disagreeAndExit);
     expect(next, findsOneWidget);
     expect(exit, findsOneWidget);
     // 两个按钮统一尺寸，只通过颜色区分主次。
@@ -403,7 +423,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(M3eButton, '不同意并退出'));
+    await tester.tap(find.widgetWithText(M3eButton, testL10n.disagreeAndExit));
     await tester.pumpAndSettle();
     expect(exited, isTrue);
   });

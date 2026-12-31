@@ -13,6 +13,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'support/mcp_test_support.dart';
 
+import 'support/l10n_test_support.dart';
+
 final class _FakeMcpPlanAttentionSink implements McpPlanAttentionSink {
   final List<McpDrivePlan> pendingPlans = [];
   final List<McpSensitiveRequest> pendingSensitive = [];
@@ -86,7 +88,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(attention.pendingPlans.single.id, rejected.id);
-    expect(find.text('确认 MCP 执行以下操作？'), findsOneWidget);
+    expect(find.text(testL10n.mcpPlanApprovalTitle), findsOneWidget);
     final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
     expect(dialog.icon, isNull);
     expect(
@@ -100,8 +102,11 @@ void main() {
       ),
       findsNothing,
     );
-    expect(find.text('在“根目录”中新建文件夹“新文件夹”'), findsOneWidget);
-    await tester.tap(find.text('拒绝'));
+    expect(
+      find.text(testL10n.mcpPlanCreateFolder(testL10n.mcpRootFolder, '新文件夹')),
+      findsOneWidget,
+    );
+    await tester.tap(find.text(testL10n.mcpPlanReject));
     await tester.pumpAndSettle();
     expect(attention.clearCalls, 1);
     expect(writes.getPlan(rejected.id).status, McpDrivePlanStatus.rejected);
@@ -133,11 +138,23 @@ void main() {
       approved.id,
     ]);
     expect(
-      find.text('将文件“SHA256SUMS.txt”从“根目录”移动到“根目录/示例/新目录”'),
+      find.text(
+        testL10n.mcpPlanMoveFile(
+          'SHA256SUMS.txt',
+          testL10n.mcpRootFolder,
+          '${testL10n.mcpRootFolder}/示例/新目录',
+        ),
+      ),
       findsOneWidget,
     );
-    expect(find.text('文件 ID：330094342 · 目标文件夹 ID：3677350'), findsOneWidget);
-    await tester.tap(find.text('确认执行'));
+    expect(
+      find.text(
+        '${testL10n.mcpPlanFileId('330094342')} · '
+        '${testL10n.mcpPlanTargetFolderId('3677350')}',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text(testL10n.mcpPlanApprove));
     await tester.pumpAndSettle();
     expect(attention.clearCalls, 2);
 
@@ -157,8 +174,21 @@ void main() {
       ],
     );
     await tester.pumpAndSettle();
-    expect(find.text('修改文件“根目录/SHA256SUMS.txt”的提取码'), findsOneWidget);
-    expect(find.text('文件 ID：330094342\n新提取码：a1b2'), findsOneWidget);
+    expect(
+      find.text(
+        testL10n.mcpPlanUpdateFilePassword(
+          '${testL10n.mcpRootFolder}/SHA256SUMS.txt',
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        '${testL10n.mcpPlanFileId('330094342')}\n'
+        '${testL10n.mcpPlanSetPassword('a1b2')}',
+      ),
+      findsOneWidget,
+    );
     expect(
       find.descendant(
         of: find.byType(AlertDialog),
@@ -166,8 +196,8 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('重命名文件或关闭提取码需要蓝奏云会员；若账号不支持，对应项目会失败'), findsNothing);
-    await tester.tap(find.text('拒绝'));
+    expect(find.text(testL10n.mcpPlanMembershipHint), findsNothing);
+    await tester.tap(find.text(testL10n.mcpPlanReject));
     await tester.pumpAndSettle();
     expect(writes.getPlan(passwordPlan.id).status, McpDrivePlanStatus.rejected);
     expect(gateway.mutations, ['moveFile', '330094342:3677350']);
@@ -192,10 +222,23 @@ void main() {
       ],
     );
     await tester.pumpAndSettle();
-    expect(find.text('修改文件“根目录/SHA256SUMS.txt”的提取码'), findsOneWidget);
-    expect(find.text('文件 ID：330094342\n关闭提取码'), findsOneWidget);
-    expect(find.text('重命名文件或关闭提取码需要蓝奏云会员；若账号不支持，对应项目会失败'), findsOneWidget);
-    await tester.tap(find.text('拒绝'));
+    expect(
+      find.text(
+        testL10n.mcpPlanUpdateFilePassword(
+          '${testL10n.mcpRootFolder}/SHA256SUMS.txt',
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        '${testL10n.mcpPlanFileId('330094342')}\n'
+        '${testL10n.mcpPlanClearPassword}',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text(testL10n.mcpPlanMembershipHint), findsOneWidget);
+    await tester.tap(find.text(testL10n.mcpPlanReject));
     await tester.pumpAndSettle();
     expect(
       writes.getPlan(clearPasswordPlan.id).status,
@@ -221,8 +264,8 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('重命名文件或关闭提取码需要蓝奏云会员；若账号不支持，对应项目会失败'), findsOneWidget);
-    await tester.tap(find.text('拒绝'));
+    expect(find.text(testL10n.mcpPlanMembershipHint), findsOneWidget);
+    await tester.tap(find.text(testL10n.mcpPlanReject));
     await tester.pumpAndSettle();
     expect(writes.getPlan(renamePlan.id).status, McpDrivePlanStatus.rejected);
     expect(gateway.mutations, ['moveFile', '330094342:3677350']);
@@ -277,13 +320,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(attention.pendingSensitive.single.id, rejected.id);
-    expect(find.text('确认敏感读取？'), findsOneWidget);
-    expect(find.text('解析临时下载直链'), findsOneWidget);
+    expect(find.text(testL10n.mcpSensitiveApprovalTitle), findsOneWidget);
+    expect(find.text(testL10n.mcpSensitiveDownloadLinkAction), findsOneWidget);
     expect(
-      find.textContaining('确认后会把该文件的临时下载直链交给发起请求的 MCP 客户端'),
+      find.textContaining(testL10n.mcpDownloadLinkApprovalWarning),
       findsOneWidget,
     );
-    await tester.tap(find.text('拒绝'));
+    await tester.tap(find.text(testL10n.mcpPlanReject));
     await tester.pumpAndSettle();
     expect(
       sensitive.getRequest(rejected.id).status,
@@ -297,8 +340,8 @@ void main() {
       itemKind: McpDriveItemKind.file,
     );
     await tester.pumpAndSettle();
-    expect(find.text('读取分享链接'), findsOneWidget);
-    await tester.tap(find.text('确认执行'));
+    expect(find.text(testL10n.mcpSensitiveShareLinkAction), findsOneWidget);
+    await tester.tap(find.text(testL10n.mcpPlanApprove));
     await tester.pumpAndSettle();
     expect(
       sensitive.getRequest(approved.id).status,

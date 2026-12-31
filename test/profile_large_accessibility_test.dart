@@ -4,26 +4,40 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/profile_page_test_support.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   testWidgets('两栏无障碍：切类别后焦点进右窗格，顶栏标题是 liveRegion', (tester) async {
     final semantics = tester.ensureSemantics();
     await pumpTwoPane(tester);
 
     // 初始：右窗格是账号管理，顶栏标题是 live region
-    expect(paneTitleSemantics(tester, '账号管理').label, '账号管理');
     expect(
-      paneTitleSemantics(tester, '账号管理').flagsCollection.isLiveRegion,
+      paneTitleSemantics(tester, testL10n.accountManagement).label,
+      testL10n.accountManagement,
+    );
+    expect(
+      paneTitleSemantics(
+        tester,
+        testL10n.accountManagement,
+      ).flagsCollection.isLiveRegion,
       isTrue,
     );
 
-    await tester.tap(find.text('传输与连接'));
+    await tester.tap(find.text(testL10n.categoryTransferConnection));
     await tester.pumpAndSettle();
 
     expect(focusedPaneLabel(), 'profile-detail-pane');
     // 类别切换后标题换成类别名（与单栏态 push 出来的类别页标题一致）
-    expect(paneTitleSemantics(tester, '传输与连接').label, '传输与连接');
     expect(
-      paneTitleSemantics(tester, '传输与连接').flagsCollection.isLiveRegion,
+      paneTitleSemantics(tester, testL10n.categoryTransferConnection).label,
+      testL10n.categoryTransferConnection,
+    );
+    expect(
+      paneTitleSemantics(
+        tester,
+        testL10n.categoryTransferConnection,
+      ).flagsCollection.isLiveRegion,
       isTrue,
     );
     // 语义句柄要在测试体内销毁：框架在 tearDown 之前就会校验
@@ -34,23 +48,29 @@ void main() {
     final semantics = tester.ensureSemantics();
     await pumpTwoPane(tester);
 
-    await tester.tap(find.text('传输与连接'));
+    await tester.tap(find.text(testL10n.categoryTransferConnection));
     await tester.pumpAndSettle();
 
     // 进二级页：焦点回右窗格（新内容），标题换成二级页名
-    final advancedTile = find.widgetWithText(ListTile, '高级覆盖项');
+    final advancedTile = find.widgetWithText(ListTile, testL10n.advanced);
     await tester.ensureVisible(advancedTile);
     await tester.pumpAndSettle();
     await tester.tap(advancedTile);
     await tester.pumpAndSettle();
     expect(focusedPaneLabel(), 'profile-detail-pane');
-    expect(paneTitleSemantics(tester, '高级覆盖项').label, '高级覆盖项');
+    expect(
+      paneTitleSemantics(tester, testL10n.advanced).label,
+      testL10n.advanced,
+    );
 
     // 返回：回到类别层，同样把焦点带回右窗格，标题换回类别名
     await tester.tap(find.byTooltip('返回'));
     await tester.pumpAndSettle();
     expect(focusedPaneLabel(), 'profile-detail-pane');
-    expect(paneTitleSemantics(tester, '传输与连接').label, '传输与连接');
+    expect(
+      paneTitleSemantics(tester, testL10n.categoryTransferConnection).label,
+      testL10n.categoryTransferConnection,
+    );
     semantics.dispose();
   });
 
@@ -75,24 +95,24 @@ void main() {
   testWidgets('两栏无障碍：Esc 与返回等价（关二级页、退出搜索）', (tester) async {
     await pumpTwoPane(tester);
 
-    await tester.tap(find.text('传输与连接'));
+    await tester.tap(find.text(testL10n.categoryTransferConnection));
     await tester.pumpAndSettle();
-    final advancedTile = find.widgetWithText(ListTile, '高级覆盖项');
+    final advancedTile = find.widgetWithText(ListTile, testL10n.advanced);
     await tester.ensureVisible(advancedTile);
     await tester.pumpAndSettle();
     await tester.tap(advancedTile);
     await tester.pumpAndSettle();
     Finder appBarTitle(String text) =>
         find.descendant(of: find.byType(AppBar), matching: find.text(text));
-    expect(appBarTitle('高级覆盖项'), findsOneWidget);
+    expect(appBarTitle(testL10n.advanced), findsOneWidget);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(appBarTitle('传输与连接'), findsOneWidget);
-    expect(find.text('网络请求间隔'), findsOneWidget);
+    expect(appBarTitle(testL10n.categoryTransferConnection), findsOneWidget);
+    expect(find.text(testL10n.requestInterval), findsOneWidget);
 
     // 再按一次：搜索态下 Esc 退出搜索（这里先进入搜索）
-    await tester.tap(find.byTooltip('搜索设置项'));
+    await tester.tap(find.byTooltip(testL10n.searchSettings));
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);

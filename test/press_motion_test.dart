@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'support/drive_property_test_support.dart';
 
+import 'support/l10n_test_support.dart';
+
 Widget _host(Widget child) => MaterialApp(
   home: Scaffold(body: Center(child: child)),
 );
@@ -288,7 +290,7 @@ void main() {
 
       final menu = find.descendant(
         of: motion,
-        matching: find.byTooltip('文件操作'),
+        matching: find.byTooltip(testL10n.fileActions),
       );
       final menuGesture = await tester.startGesture(tester.getCenter(menu));
       await tester.pump(const Duration(milliseconds: 200));

@@ -22,6 +22,8 @@ import 'package:lancloud/ui/m3e.dart';
 
 import 'package:lancloud/l10n/delegates.dart';
 
+import 'support/l10n_test_support.dart';
+
 /// 返回固定目录，不打网络。
 class _FakeClient extends LanzouClient {
   _FakeClient({this.folders = const <LzFolder>[]}) : super(uid: '1');
@@ -108,7 +110,7 @@ Future<Future<FolderPickResult?>> pumpPicker(
                     context,
                     client: pickerClient,
                     purpose: purpose,
-                    confirmLabel: '上传到此',
+                    confirmLabel: testL10n.uploadHere,
                     initialName: initialName,
                     initialFolderId: initialFolderId,
                     rememberSelection: rememberSelection,
@@ -132,11 +134,11 @@ void main() {
   testWidgets('上传到文件夹：名称为空点「上传到此」→ 原地 error state，弹窗不关', (tester) async {
     await pumpPicker(tester, initialName: 'a.zip');
     await tester.enterText(find.byType(TextField), '');
-    await tester.tap(find.text('上传到此'));
+    await tester.tap(find.text(testL10n.uploadHere));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('请输入名称'), findsOneWidget);
+    expect(find.text(testL10n.pleaseEnterName), findsOneWidget);
     // 尾部红色 fill 风格 Error 图标
     expect(find.byIcon(Icons.error), findsOneWidget);
     expect(find.byType(FolderPickerDialog), findsOneWidget);
@@ -145,7 +147,7 @@ void main() {
   testWidgets('上传到文件夹：改名后确认返回新文件名', (tester) async {
     final result = await pumpPicker(tester, initialName: 'a.zip');
     await tester.enterText(find.byType(TextField), 'b.zip');
-    await tester.tap(find.text('上传到此'));
+    await tester.tap(find.text(testL10n.uploadHere));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
@@ -155,11 +157,11 @@ void main() {
   testWidgets('移动模式（没有名称输入框）：不会误报名称错误', (tester) async {
     final result = await pumpPicker(tester, initialName: null);
     expect(find.byType(TextField), findsNothing);
-    await tester.tap(find.text('上传到此'));
+    await tester.tap(find.text(testL10n.uploadHere));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('请输入名称'), findsNothing);
+    expect(find.text(testL10n.pleaseEnterName), findsNothing);
     expect((await result)?.fileName, isNull);
   });
 
@@ -184,10 +186,15 @@ void main() {
 
     final pathBar = tester.widget<PathBar>(find.byType(PathBar));
     expect(pathBar.horizontalPadding, 0);
-    final titleLeft = tester.getTopLeft(find.text('选择目标文件夹')).dx;
+    final titleLeft = tester
+        .getTopLeft(find.text(testL10n.chooseTargetFolder))
+        .dx;
     final rootLeft = tester
         .getTopLeft(
-          find.descendant(of: find.byType(PathBar), matching: find.text('根目录')),
+          find.descendant(
+            of: find.byType(PathBar),
+            matching: find.text(testL10n.root),
+          ),
         )
         .dx;
     expect(rootLeft, closeTo(titleLeft, 0.5));
@@ -203,8 +210,8 @@ void main() {
     expect(find.byType(M3eIconButton), findsNWidgets(2));
     expect(find.byIcon(Icons.chevron_right), findsNothing);
 
-    final sortButton = find.byTooltip('排序');
-    final newFolderButton = find.byTooltip('新建文件夹');
+    final sortButton = find.byTooltip(testL10n.sort);
+    final newFolderButton = find.byTooltip(testL10n.newFolder);
     expect(sortButton, findsOneWidget);
     expect(newFolderButton, findsOneWidget);
     expect(
@@ -264,15 +271,15 @@ void main() {
     await tester.tap(sortButton);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('时间'), findsOneWidget);
-    expect(find.text('名称'), findsOneWidget);
-    expect(find.text('大小'), findsNothing);
+    expect(find.text(testL10n.sortTime), findsOneWidget);
+    expect(find.text(testL10n.sortName), findsOneWidget);
+    expect(find.text(testL10n.sortSize), findsNothing);
     expect(
       find.byKey(const ValueKey('m3e-menu-selected-check-升序')),
       findsOneWidget,
     );
 
-    await tester.tap(find.text('升序'));
+    await tester.tap(find.text(testL10n.ascending));
     await tester.pump();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
@@ -282,14 +289,14 @@ void main() {
     await tester.tap(sortButton);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('名称'));
+    await tester.tap(find.text(testL10n.sortName));
     await tester.pumpAndSettle();
-    expect(find.text('时间'), findsNothing);
+    expect(find.text(testL10n.sortTime), findsNothing);
 
     await tester.tap(sortButton);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('升序'));
+    await tester.tap(find.text(testL10n.ascending));
     await tester.pump();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
@@ -316,7 +323,7 @@ void main() {
     expect(top('Apple'), lessThan(top('Banana')));
     expect(top('Banana'), lessThan(top('Zulu')));
 
-    await tester.tap(find.byTooltip('排序'));
+    await tester.tap(find.byTooltip(testL10n.sort));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(
@@ -347,7 +354,7 @@ void main() {
     final upload = await pumpPicker(tester, client: client, memory: memory);
     await tester.tap(find.text('上传目录'));
     await settle();
-    await tester.tap(find.text('上传到此'));
+    await tester.tap(find.text(testL10n.uploadHere));
     await settle();
     expect((await upload)?.folderId, 'upload');
 
@@ -359,7 +366,7 @@ void main() {
     );
     await tester.tap(find.text('移动目录'));
     await settle();
-    await tester.tap(find.text('上传到此'));
+    await tester.tap(find.text(testL10n.uploadHere));
     await settle();
     expect((await move)?.folderId, 'move');
 
@@ -368,7 +375,7 @@ void main() {
       client: client,
       memory: memory,
     );
-    await tester.tap(find.text('取消'));
+    await tester.tap(find.text(testL10n.cancel));
     await tester.pumpAndSettle();
     expect(await reopenUpload, isNull);
 
@@ -378,7 +385,7 @@ void main() {
       memory: memory,
       purpose: FolderPickerPurpose.move,
     );
-    await tester.tap(find.text('取消'));
+    await tester.tap(find.text(testL10n.cancel));
     await tester.pumpAndSettle();
     expect(await reopenMove, isNull);
     expect(client.requestedFolders, [
@@ -400,7 +407,7 @@ void main() {
       client: otherAccount,
       memory: memory,
     );
-    await tester.tap(find.text('取消'));
+    await tester.tap(find.text(testL10n.cancel));
     await tester.pumpAndSettle();
     expect(await other, isNull);
     expect(otherAccount.requestedFolders, ['-1']);
@@ -427,14 +434,14 @@ void main() {
       memory.targetFor(accountUid: '1', purpose: FolderPickerPurpose.upload),
       isNull,
     );
-    expect(find.text('根目录'), findsOneWidget);
+    expect(find.text(testL10n.root), findsOneWidget);
     expect(find.text('新目录'), findsOneWidget);
-    await tester.tap(find.text('取消'));
+    await tester.tap(find.text(testL10n.cancel));
     await tester.pumpAndSettle();
     expect(await first, isNull);
 
     final second = await pumpPicker(tester, client: client, memory: memory);
-    await tester.tap(find.text('取消'));
+    await tester.tap(find.text(testL10n.cancel));
     await tester.pumpAndSettle();
     expect(await second, isNull);
     expect(client.requestedFolders, ['gone', '-1', '-1']);
@@ -461,7 +468,7 @@ void main() {
       initialFolderId: '-1',
       rememberSelection: false,
     );
-    await tester.tap(find.text('上传到此'));
+    await tester.tap(find.text(testL10n.uploadHere));
     await tester.pumpAndSettle();
 
     expect(client.requestedFolders, ['-1']);

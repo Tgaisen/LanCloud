@@ -8,6 +8,8 @@ import 'package:lancloud/ui/common.dart';
 import 'package:lancloud/ui/scroll_tint.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/l10n_test_support.dart';
+
 /// 复刻页面结构：顶栏浮层 + 等高占位 + 列表，
 /// 并用 ScrollTint 按顶栏自身高度驱动收起进度。
 class ProbePage extends ConsumerStatefulWidget {
@@ -217,7 +219,7 @@ class SecondaryPageStateProbeState extends State<SecondaryPageStateProbe> {
             Text(selecting ? '已进入多选' : '普通状态'),
             TextButton(
               onPressed: () => setState(() => selecting = true),
-              child: const Text('进入多选'),
+              child: Text(testL10n.enteredMultiSelect),
             ),
           ],
         ),
@@ -323,7 +325,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '保留我');
-    await tester.tap(find.text('进入多选'));
+    await tester.tap(find.text(testL10n.enteredMultiSelect));
     await tester.pumpAndSettle();
 
     final stateBeforeResize = tester.state<SecondaryPageStateProbeState>(
