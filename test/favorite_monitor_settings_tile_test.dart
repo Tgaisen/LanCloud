@@ -26,6 +26,7 @@ class _FakeGateway implements FavoriteCheckGateway {
     required String url,
     required String pwd,
     CancelToken? cancelToken,
+    // l10n-ignore: 测试用文件夹名称
   }) async => FolderShareDetail(name: '文件夹');
 
   @override

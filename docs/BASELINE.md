@@ -1,19 +1,19 @@
 # 回归基线
 
-> 最近实测：2026-12-30，Windows（增量门禁 + 全量回归）。
+> 最近实测：2026-12-31，Windows（全量门禁）。
 >
 > 本文只保留最近一次验证结果，用于判断后续红灯是否由当前改动引入。增量结果写进
 > 当次交付说明，不再累积到仓库文档；需要旧数据时从 Git 历史查看。
 
 | 命令 | 范围 | 结果 | 耗时 |
 | --- | --- | --- | --- |
-| `tools\agent.cmd format` | 全部 Dart 文件 | 490 files，0 changed | 3.2 s |
-| `tools\agent.cmd analyze` | 增量（5 files） | No issues found | 9.0 s |
-| `tools\agent.cmd test` | 全量（本地化文案变更） | 1390 tests，全部通过 | 3 min 22 s |
+| `tools\agent.cmd format` | 全部 Dart 文件 | 492 files，0 changed | 3.9 s |
+| `tools\agent.cmd analyze` | 全量（无 lib 改动） | No issues found | 9.1 s |
+| `tools\agent.cmd test --full` | 全量（用例总数变化） | 1392 tests，全部通过 | 4 min 5 s |
 
-全量分析 0 issue 是硬基线（2026-12-20 全量实测）。增量通过不能替代全量
+全量分析 0 issue 是硬基线（2026-12-31 全量实测）。增量通过不能替代全量
 结论；若测试红灯只在本次改动后出现，先修本次问题，再判断是否需要更新基线。
-`integration_test` 需要设备或桌面环境，单独运行，不计入上表的 1390 项。
+`integration_test` 需要设备或桌面环境，单独运行，不计入上表的 1392 项。
 
 `test` 只按 `lib/`、`test/` 的 Dart 改动映射受影响用例；仅涉及文档、CI、平台壳层
 或工具脚本时跳过，干净工作区显式调用或传入 `--full` 时仍跑全量。`pubspec.*`、

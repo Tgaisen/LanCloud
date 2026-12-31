@@ -41,6 +41,7 @@ void main() {
                     showKeepFavorites: true,
                   );
                 },
+                // l10n-ignore: 测试宿主触发按钮
                 child: const Text('打开'),
               ),
             ),
@@ -84,6 +85,7 @@ void main() {
                   ),
                   showKeepFavorites: false,
                 ),
+                // l10n-ignore: 测试宿主触发按钮
                 child: const Text('打开'),
               ),
             ),
@@ -116,6 +118,7 @@ void main() {
                     '{"app":"lancloud","tables":{"favorites":[]}}',
                   );
                 },
+                // l10n-ignore: 测试宿主触发按钮
                 child: const Text('恢复'),
               ),
             ),
@@ -151,6 +154,7 @@ void main() {
                     '{"app":"lancloud"}',
                   );
                 },
+                // l10n-ignore: 测试宿主触发按钮
                 child: const Text('恢复'),
               ),
             ),
@@ -189,6 +193,7 @@ void main() {
                     content,
                   );
                 },
+                // l10n-ignore: 测试宿主触发按钮
                 child: const Text('恢复'),
               ),
             ),
@@ -243,6 +248,7 @@ void main() {
                   '{"app":"lancloud","tables":{"favorites":[]}}',
                   restoreAccounts: false,
                 ),
+                // l10n-ignore: 测试宿主触发按钮
                 child: const Text('恢复数据'),
               ),
             ),
@@ -281,6 +287,7 @@ void main() {
                     content,
                   );
                 },
+                // l10n-ignore: 测试宿主触发按钮
                 child: const Text('恢复'),
               ),
             ),

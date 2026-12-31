@@ -16,6 +16,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: theme,
+        // l10n-ignore: 通用组件的合成样例
         home: const Scaffold(body: SectionHeader(title: '收藏夹', count: 3)),
       ),
     );
@@ -47,17 +48,20 @@ void main() {
         theme: theme,
         home: Scaffold(
           body: SectionHeader(
+            // l10n-ignore: 通用组件的合成样例
             title: '文件夹',
             count: 5,
             actions: [
               TextButton(
                 key: const ValueKey('first-action'),
                 onPressed: () {},
+                // l10n-ignore: 通用组件的合成样例
                 child: const Text('选择失效'),
               ),
               TextButton(
                 key: const ValueKey('second-action'),
                 onPressed: () {},
+                // l10n-ignore: 通用组件的合成样例
                 child: const Text('选择'),
               ),
             ],
@@ -174,6 +178,7 @@ void main() {
                       SnackBar(
                         content: const Text('链接提示'),
                         persist: false,
+                        // l10n-ignore: 通用组件的合成样例
                         action: SnackBarAction(label: '打开', onPressed: () {}),
                       ),
                     ),

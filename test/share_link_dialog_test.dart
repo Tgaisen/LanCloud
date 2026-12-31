@@ -115,6 +115,7 @@ void main() {
     final gate = Completer<void>();
     final client = await _pumpDialog(
       tester,
+      // l10n-ignore: 接口错误原文样例
       const LanzouException('已取消'),
       gate: gate,
     );
@@ -152,6 +153,7 @@ void main() {
   });
 
   testWidgets('打开链接：其它解析错误也标在分享链接输入框上', (tester) async {
+    // l10n-ignore: 接口错误原文样例
     await _pumpDialog(tester, const LanzouException('文件不存在或已取消分享'));
     await parseWithWrongPwd(tester);
 
@@ -159,6 +161,7 @@ void main() {
     // 与提取码错误同一套 MD3E error state：错误文本挂在分享链接输入框上
     expect(find.byType(ErrorHintCard), findsNothing);
     final linkField = tester.widget<TextField>(find.byType(TextField).first);
+    // l10n-ignore: 接口错误原文样例
     expect(linkField.decoration!.errorText, '文件不存在或已取消分享');
     final pwdField = tester.widget<TextField>(find.byType(TextField).last);
     expect(pwdField.decoration!.errorText, isNull);

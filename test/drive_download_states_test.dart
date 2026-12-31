@@ -134,6 +134,7 @@ void main() {
             refId: ':f1',
           )
           ..status = TransferStatus.queued
+          // l10n-ignore: 服务端错误原文样例
           ..error = '网络错误';
     manager.tasks.add(task);
     await pumpDrive(tester, app, manager: manager);

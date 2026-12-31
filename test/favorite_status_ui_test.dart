@@ -19,6 +19,7 @@ void main() {
     }) => FavoriteItem(
       id: 1,
       kind: 'shareFolder',
+      // l10n-ignore: 测试用文件夹名称
       name: '文件夹',
       ref: 'https://share.example/folder',
       folderSnapshot: snapshot,
@@ -176,6 +177,7 @@ void main() {
         home: Scaffold(
           body: Md3ListItem(
             icon: Icons.folder,
+            // l10n-ignore: 测试用文件夹名称
             title: '文件夹',
             iconIndicator: const SizedBox.square(
               key: indicatorKey,

@@ -71,6 +71,13 @@ tools\agent.cmd gen-l10n      # 修改 arb 后
 
 - 注释、提交信息、UI 文案用中文，标识符用英文。用户可见文案使用
   `AppLocalizations.of(context)!.xxx`；模板是 `app_zh.arb`，中英文同步修改。
+- Widget 测试断言不得复制用户可见文案。标题、按钮、菜单、Tooltip、语义标签和
+  错误提示统一通过 `testL10n`（`test/support/l10n_test_support.dart`）或与当前
+  `Locale` 对应的 `lookupAppLocalizations(locale)` 读取；行为定位优先使用 key、
+  控件类型、图标或语义角色。文件名、目录名、服务端原文、协议样例和旧数据兼容值
+  可以硬编码；纯组件测试的合成标签不要复用真实界面文案。确需保留与当前 ARB 相同
+  的字面量时，在该行或上一行注明 `// l10n-ignore: 具体原因`，守卫为
+  `test/localization_copy_usage_guard_test.dart`。
 - 文本输入与可选内容必须显式接入桌面右键菜单：`TextField`、`TextFormField`、
   `SelectableText` 传 `contextMenuBuilder: m3eEditableTextContextMenuBuilder`，
   `SelectionArea` 传 `contextMenuBuilder: m3eSelectableRegionContextMenuBuilder`；

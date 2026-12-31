@@ -21,12 +21,14 @@ void main() {
   testWidgets('失败副标题只显示错误详情，不重复上传下载前缀', (tester) async {
     final (app, _) = await hostWithTasks(tester, [
       task('u1', 'upload.zip', status: TransferStatus.failed)
+        // l10n-ignore: 错误原文测试数据
         ..error = '失败：上传失败：server busy',
       task(
         'd1',
         'download.zip',
         status: TransferStatus.failed,
         kind: TransferKind.download,
+        // l10n-ignore: 错误原文测试数据
       )..error = '失败：获取下载地址失败：HTTP 403',
     ]);
 

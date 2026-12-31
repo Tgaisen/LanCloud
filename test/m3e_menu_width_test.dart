@@ -39,6 +39,7 @@ Future<void> openMenu(
 void main() {
   testWidgets('菜单宽度按内容算：短文案不再固定撑到锚点宽度 + 176', (tester) async {
     await openMenu(tester, const [
+      // l10n-ignore: 通用菜单宽度合成样例
       M3eMenuItem(value: 'open', label: 'Open', icon: Icons.open_in_new),
     ]);
 
@@ -47,18 +48,22 @@ void main() {
     expect(width, greaterThanOrEqualTo(112));
     expect(width, lessThan(224));
     // 短文案完整显示，不截断
+    // l10n-ignore: 通用菜单宽度合成样例
     final paragraph = tester.renderObject<RenderParagraph>(find.text('Open'));
     expect(paragraph.didExceedMaxLines, isFalse);
   });
 
   testWidgets('长文案：菜单加宽到 280dp 上限，行内省略号截断、不再溢出卡片', (tester) async {
     await openMenu(tester, const [
+      // l10n-ignore: 通用菜单宽度合成样例
       M3eMenuItem(value: 'open', label: 'Open', icon: Icons.open_in_new),
       M3eMenuItem(
         value: 'remove',
+        // l10n-ignore: 通用菜单宽度合成样例
         label: 'Remove from quick access',
         icon: Icons.push_pin_outlined,
       ),
+      // l10n-ignore: 通用菜单宽度合成样例
       M3eMenuItem(value: 'top', label: 'Move to top', icon: Icons.arrow_upward),
     ]);
 
@@ -67,6 +72,7 @@ void main() {
     final width = tester.getSize(find.byType(SingleChildScrollView)).width;
     expect(width, 280);
     final paragraph = tester.renderObject<RenderParagraph>(
+      // l10n-ignore: 通用菜单宽度合成样例
       find.text('Remove from quick access'),
     );
     expect(paragraph.didExceedMaxLines, isTrue);

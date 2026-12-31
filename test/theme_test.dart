@@ -109,10 +109,12 @@ void main() {
               NavigationRailDestination(
                 icon: Icon(app_icons.Icons.home_outlined),
                 selectedIcon: Icon(app_icons.Icons.home_outlined, fill: 1),
+                // l10n-ignore: 主题测试的合成导航标签
                 label: Text('首页'),
               ),
               NavigationRailDestination(
                 icon: Icon(app_icons.Icons.settings_outlined),
+                // l10n-ignore: 主题测试的合成导航标签
                 label: Text('设置'),
               ),
             ],

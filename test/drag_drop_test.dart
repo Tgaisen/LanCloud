@@ -124,6 +124,7 @@ void main() {
 
   test('parseAll：单条链接时整段文本里找密码；没有链接时返回空', () {
     final single = LanzouLink.parseAll(
+      // l10n-ignore: 分享文本解析样例
       '提取码：5a88\nhttps://wwx.lanzoux.com/i123456',
     );
     expect(single.length, 1);

@@ -389,7 +389,9 @@ void main() {
     final client = _CleanupClient(
       hasMore: false,
       files: [
+        // l10n-ignore: 接口返回的固定文件时间样例
         LzFile(id: 'a', name: 'a.zip', time: '今天', size: '1 M'),
+        // l10n-ignore: 接口返回的固定文件时间样例
         LzFile(id: 'b', name: 'b.zip', time: '昨天', size: '1 M'),
       ],
     );

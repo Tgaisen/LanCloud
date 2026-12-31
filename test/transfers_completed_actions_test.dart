@@ -383,6 +383,7 @@ void main() {
             accountUid: '',
           )
           ..status = TransferStatus.failed
+          // l10n-ignore: 服务端错误原文样例
           ..error = '网络错误'
           ..savedPath = file.path;
     manager.tasks.add(failed);

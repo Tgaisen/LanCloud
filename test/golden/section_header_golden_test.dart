@@ -69,6 +69,7 @@ Future<void> _expectSectionHeaderGolden(
               child: ColoredBox(
                 color: theme.colorScheme.surface,
                 child: SectionHeader(
+                  // l10n-ignore: Golden 合成标题
                   title: '最近使用',
                   count: 12,
                   actions: [

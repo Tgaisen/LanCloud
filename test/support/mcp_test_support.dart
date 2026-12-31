@@ -34,6 +34,7 @@ final class FakeMcpDriveGateway implements McpDriveGateway {
     name: '示例文件.zip',
     url: 'https://download-secret.invalid/file',
     size: '10 MB',
+    // l10n-ignore: MCP 测试夹具的固定时间
     time: '今天',
   );
   McpDriveException? downloadLinkError;

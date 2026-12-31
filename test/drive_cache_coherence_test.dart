@@ -29,6 +29,7 @@ final class _MutableRootClient extends FakeDriveClient {
     CancelToken? cancelToken,
   }) async => (
     files: folderId == '-1' && page == 1
+        // l10n-ignore: 接口返回的固定文件时间样例
         ? [LzFile(id: 'f1', name: fileName, size: '1 M', time: '刚刚', downs: 0)]
         : const <LzFile>[],
     hasMore: false,
@@ -57,6 +58,7 @@ final class _GatedRootClient extends _MutableRootClient {
     }
     return (
       files: [
+        // l10n-ignore: 接口返回的固定文件时间样例
         LzFile(id: 'f1', name: capturedName, size: '1 M', time: '刚刚', downs: 0),
       ],
       hasMore: false,

@@ -36,6 +36,7 @@ Future<Future<String?> Function()> _pumpMenu(
                   items: const [
                     M3eMenuItem(
                       value: 'open',
+                      // l10n-ignore: 通用菜单组件的合成标签
                       label: '打开',
                       icon: Icons.open_in_new,
                     ),

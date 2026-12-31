@@ -23,6 +23,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../test/support/app_test_scope.dart';
+import '../test/support/l10n_test_support.dart';
 import '../test/support/transfer_test_support.dart';
 
 void main() {
@@ -64,15 +65,15 @@ void main() {
       await _pumpUntilFound(tester, find.byType(RootShell));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('传输').last);
+      await tester.tap(find.text(testL10n.tabTransfers).last);
       await tester.pumpAndSettle();
       expect(find.byType(TransfersPage), findsOneWidget);
 
-      await tester.tap(find.text('我的').last);
+      await tester.tap(find.text(testL10n.tabProfile).last);
       await tester.pumpAndSettle();
       expect(find.byType(ProfilePage), findsOneWidget);
 
-      await tester.tap(find.text('首页').last);
+      await tester.tap(find.text(testL10n.tabHome).last);
       await tester.pumpAndSettle();
       expect(find.byType(HomePage), findsOneWidget);
     });
@@ -109,7 +110,7 @@ void main() {
       await _pumpUntilFound(tester, find.byType(Checkbox));
       await tester.pumpAndSettle();
 
-      final next = find.widgetWithText(M3eButton, '下一步');
+      final next = find.widgetWithText(M3eButton, testL10n.agreeAndContinue);
       expect(tester.widget<M3eButton>(next).onPressed, isNull);
 
       await tester.tap(find.byType(Checkbox));
