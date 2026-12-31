@@ -152,6 +152,75 @@ Future<void> _pumpUntilFavoriteUpdateCleared(
   }
 }
 
+Future<void> _expectFavoriteHeaderSpacing(
+  WidgetTester tester,
+  double width,
+) async {
+  sqfliteFfiInit();
+  databaseFactory = databaseFactoryFfi;
+  SharedPreferences.setMockInitialValues(<String, Object>{});
+  final environment = AppEnvironment();
+  addTearDown(environment.dispose);
+  final transfers = buildTransferManagerForEnvironment(environment);
+  addTearDown(transfers.dispose);
+  await tester.runAsync(() async {
+    await environment.db.addFavorite(
+      kind: 'shareFolder',
+      name: '收藏目录',
+      ref: 'https://example.com/header-spacing-folder',
+    );
+    await environment.db.addFavorite(
+      kind: 'shareFile',
+      name: '收藏文件.txt',
+      ref: 'https://example.com/header-spacing-file',
+    );
+  });
+  addTearDown(() async {
+    await environment.db.removeFavorite(
+      'https://example.com/header-spacing-folder',
+    );
+    await environment.db.removeFavorite(
+      'https://example.com/header-spacing-file',
+    );
+  });
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = Size(width, 1200);
+  addTearDown(tester.view.reset);
+
+  await tester.pumpWidget(
+    _host(environment, const FavoritesPage(), transfers: transfers),
+  );
+  await _pumpUntilFound(tester, find.text('收藏文件.txt'));
+  await tester.pumpAndSettle();
+
+  double headerContentTop(String key) => tester
+      .getTopLeft(
+        find
+            .descendant(
+              of: find.byKey(ValueKey(key)),
+              matching: find.byType(Row),
+            )
+            .first,
+      )
+      .dy;
+
+  final topBar = tester.widget<TopBarOverlay>(find.byType(TopBarOverlay));
+  expect(
+    headerContentTop('favorites-folders-header') - topBar.height,
+    closeTo(16, 0.01),
+  );
+
+  final folderTile = find.ancestor(
+    of: find.text('收藏目录'),
+    matching: find.byType(Md3ListItem),
+  );
+  expect(
+    headerContentTop('favorites-files-header') -
+        tester.getRect(folderTile).bottom,
+    closeTo(16, 0.01),
+  );
+}
+
 void main() {
   testWidgets('收藏视图可独立打开，空收藏时显示提示', (tester) async {
     final environment = AppEnvironment();
@@ -875,4 +944,14 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.text(testL10n.canceled), findsOneWidget);
   });
+
+  testWidgets(
+    '收藏分栏标题（窄屏）与视图顶部及上方列表组均保持16dp',
+    (tester) => _expectFavoriteHeaderSpacing(tester, 420),
+  );
+
+  testWidgets(
+    '收藏分栏标题（宽屏）与视图顶部及上方列表组均保持16dp',
+    (tester) => _expectFavoriteHeaderSpacing(tester, 1000),
+  );
 }

@@ -99,12 +99,16 @@ List<Override> _overrides(
   searchSettingsStateProvider.overrideWithValue(app.environment.searchSettings),
 ];
 
-Future<_FakeApp> _pumpDrive(WidgetTester tester, LanzouClient client) async {
+Future<_FakeApp> _pumpDrive(
+  WidgetTester tester,
+  LanzouClient client, {
+  Size viewport = const Size(420, 900),
+}) async {
   final app = _FakeApp();
   addTearDown(app.dispose);
   final manager = buildTransferManagerForEnvironment(app.environment);
   tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = const Size(420, 900);
+  tester.view.physicalSize = viewport;
   addTearDown(tester.view.reset);
 
   await tester.pumpWidget(
@@ -226,6 +230,53 @@ void main() {
     expect(client.deletedIds, containsAll(<String>['older', 'oldest']));
     expect(client.deletedIds, isNot(contains('newest')));
     expect(find.text(testL10n.sameNamedFilesDeleteSuccess(2)), findsOneWidget);
+  });
+
+  testWidgets('同名文件分栏标题与视图顶部及上方列表组均保持16dp', (tester) async {
+    for (final width in [420.0, 800.0]) {
+      final client = _CleanupClient(
+        hasMore: false,
+        files: [
+          LzFile(id: 'alpha-new', name: 'alpha.zip', time: '1 天前', size: '2 M'),
+          LzFile(id: 'alpha-old', name: 'alpha.zip', time: '2 天前', size: '1 M'),
+          LzFile(id: 'beta-new', name: 'beta.zip', time: '1 天前', size: '2 M'),
+          LzFile(id: 'beta-old', name: 'beta.zip', time: '2 天前', size: '1 M'),
+        ],
+      );
+      await _pumpDrive(tester, client, viewport: Size(width, 1600));
+      await _openCleanup(tester);
+
+      double headerContentTop(String title) => tester
+          .getTopLeft(
+            find
+                .descendant(
+                  of: find.widgetWithText(SectionHeader, title),
+                  matching: find.byType(Row),
+                )
+                .first,
+          )
+          .dy;
+
+      final scrollView = find.descendant(
+        of: find.byType(SheetNestedScrollView),
+        matching: find.byType(CustomScrollView),
+      );
+      expect(
+        headerContentTop('alpha.zip') - tester.getRect(scrollView).top,
+        closeTo(16, 0.01),
+      );
+
+      final alphaTiles = find.ancestor(
+        of: find.text('alpha.zip'),
+        matching: find.byType(Md3ListItem),
+      );
+      expect(
+        headerContentTop('beta.zip') - tester.getRect(alphaTiles.last).bottom,
+        closeTo(16, 0.01),
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
   });
 
   testWidgets('同名文件允许整组全部删除', (tester) async {

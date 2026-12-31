@@ -220,6 +220,48 @@ void main() {
     }
   });
 
+  testWidgets('分栏标题与视图顶部及上方列表组均保持16dp', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    for (final width in [420.0, 1000.0]) {
+      tester.view.physicalSize = Size(width, 1600);
+      final (app, _) = await hostWithTasks(tester, [
+        task('spacing-active', 'running.bin', status: TransferStatus.running),
+        task('spacing-done', 'done.bin', status: TransferStatus.done),
+      ]);
+
+      double headerContentTop(String title) => tester
+          .getTopLeft(
+            find
+                .descendant(
+                  of: find.widgetWithText(SectionHeader, title),
+                  matching: find.byType(Row),
+                )
+                .first,
+          )
+          .dy;
+
+      final topBar = tester.widget<TopBarOverlay>(find.byType(TopBarOverlay));
+      expect(
+        headerContentTop(testL10n.inProgress) - topBar.height,
+        closeTo(16, 0.01),
+      );
+
+      final activeTile = find.ancestor(
+        of: find.text('running.bin'),
+        matching: find.byType(Md3ListItem),
+      );
+      expect(
+        headerContentTop(testL10n.finished) - tester.getRect(activeTile).bottom,
+        closeTo(16, 0.01),
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      app.dispose();
+    }
+  });
+
   // 多选期间切换上传 / 下载：不禁用按钮组，切换后自动退出多选。
   testWidgets('多选时切换上传 / 下载会退出多选', (tester) async {
     await host(tester);

@@ -1514,6 +1514,8 @@ class _TransferListSliver extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final compactHeader = useCompactSectionHeader(context);
+    // 紧凑标题自身不带上边距，组间补足 16dp；宽屏标题自带这一档。
+    final sectionGap = compactHeader ? kPageContentBlockGap : 0.0;
     if (tasks.isEmpty) {
       return SliverFillRemaining(
         hasScrollBody: false,
@@ -1627,7 +1629,7 @@ class _TransferListSliver extends StatelessWidget {
                 ),
               ),
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: 20)),
+            SliverToBoxAdapter(child: SizedBox(height: sectionGap)),
           ],
           if (pending.isNotEmpty) ...[
             SliverToBoxAdapter(
@@ -1681,7 +1683,7 @@ class _TransferListSliver extends StatelessWidget {
                 ),
               ),
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: 20)),
+            SliverToBoxAdapter(child: SizedBox(height: sectionGap)),
           ],
           if (skipped.isNotEmpty) ...[
             SliverToBoxAdapter(
@@ -1730,7 +1732,7 @@ class _TransferListSliver extends StatelessWidget {
                 ),
               ),
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: 20)),
+            SliverToBoxAdapter(child: SizedBox(height: sectionGap)),
           ],
           if (failed.isNotEmpty) ...[
             SliverToBoxAdapter(
@@ -1779,7 +1781,7 @@ class _TransferListSliver extends StatelessWidget {
                 ),
               ),
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: 20)),
+            SliverToBoxAdapter(child: SizedBox(height: sectionGap)),
           ],
           if (completed.isNotEmpty) ...[
             SliverToBoxAdapter(

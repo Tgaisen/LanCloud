@@ -945,6 +945,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
     final scheme = Theme.of(context).colorScheme;
     final l10n = context.l10n;
     final headerHeight = MediaQuery.paddingOf(context).top + kToolbarHeight;
+    final compactHeader = useCompactSectionHeader(context);
     final selectedCount = _selected.length;
     final folders = _visible(_folders);
     final files = _visible(_files);
@@ -1022,7 +1023,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
                           // 自己承担这一档，避免再次叠加。
                           padding: EdgeInsets.fromLTRB(
                             16,
-                            useCompactSectionHeader(context) ? 16 : 0,
+                            compactHeader ? 16 : 0,
                             16,
                             16,
                           ),
@@ -1036,7 +1037,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
                                     ),
                                     title: l10n.favoriteFolders,
                                     count: folders.length,
-                                    compact: useCompactSectionHeader(context),
+                                    compact: compactHeader,
                                     stableActionHeight: true,
                                     actions: _sectionActions(
                                       l10n: l10n,
@@ -1064,8 +1065,14 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
                                     child: _tile(folders[index]),
                                   ),
                                 ),
-                                const SliverToBoxAdapter(
-                                  child: SizedBox(height: 20),
+                                SliverToBoxAdapter(
+                                  // 紧凑标题自身不带上边距，组间补足 16dp；
+                                  // 宽屏由下一个标题自带这一档。
+                                  child: SizedBox(
+                                    height: compactHeader
+                                        ? kPageContentBlockGap
+                                        : 0,
+                                  ),
                                 ),
                               ],
                               if (files.isNotEmpty) ...[
@@ -1076,7 +1083,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
                                     ),
                                     title: l10n.favoriteFiles,
                                     count: files.length,
-                                    compact: useCompactSectionHeader(context),
+                                    compact: compactHeader,
                                     stableActionHeight: true,
                                     actions: _sectionActions(
                                       l10n: l10n,
