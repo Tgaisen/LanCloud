@@ -177,7 +177,8 @@ void main() {
       of: pauseButton,
       matching: find.byType(SectionHeader),
     );
-    expect(tester.getSize(header).height, lessThanOrEqualTo(48));
+    // 紧凑标题保留 48dp 操作区，并补回底部 8dp 间距。
+    expect(tester.getSize(header).height, closeTo(56, 0.01));
     await tester.tap(pauseButton);
     await tester.pumpAndSettle();
 

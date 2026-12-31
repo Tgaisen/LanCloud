@@ -38,6 +38,72 @@ void main() {
     expect(padding.padding, const EdgeInsets.fromLTRB(0, 16, 0, 8));
   });
 
+  testWidgets('紧凑分栏标题仍保留底部8dp', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme,
+        home: Scaffold(
+          body: ListView(
+            children: [
+              SectionHeader(
+                title: testL10n.backupSectionFavorites,
+                count: 3,
+                compact: true,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final padding = tester.widget<Padding>(
+      find
+          .descendant(
+            of: find.byType(SectionHeader),
+            matching: find.byType(Padding),
+          )
+          .first,
+    );
+    expect(padding.padding, const EdgeInsets.only(bottom: 8));
+  });
+
+  testWidgets('稳定操作栏标题固定在顶部16dp且操作垂直居中', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme,
+        home: Scaffold(
+          body: ListView(
+            children: [
+              SectionHeader(
+                title: testL10n.backupSectionFavorites,
+                count: 3,
+                stableActionHeight: true,
+                actions: const [
+                  SizedBox(
+                    key: ValueKey('stable-action'),
+                    width: 48,
+                    height: 24,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final headerRect = tester.getRect(find.byType(SectionHeader));
+    final titleRect = tester.getRect(
+      find.text(testL10n.backupSectionFavorites),
+    );
+    final actionRect = tester.getRect(
+      find.byKey(const ValueKey('stable-action')),
+    );
+    expect(headerRect.height, kMinInteractiveDimension);
+    expect(titleRect.top - headerRect.top, closeTo(16, 0.01));
+    expect(actionRect.center.dy, closeTo(headerRect.center.dy, 0.01));
+  });
+
   testWidgets('分组标题的多个操作靠右并保持单行', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 800);
