@@ -4,6 +4,7 @@ import 'package:lancloud/core/account_state.dart';
 import 'package:lancloud/core/account_session.dart';
 import 'package:lancloud/core/app_data_reset.dart';
 import 'package:lancloud/core/app_environment.dart';
+import 'package:lancloud/core/app_runtime_state.dart';
 import 'package:lancloud/core/backup/backup_service.dart';
 import 'package:lancloud/core/backup/backup_service_provider.dart';
 import 'package:lancloud/core/cache_page_settings_state.dart';
@@ -84,6 +85,7 @@ Widget appEnvironmentTestTree({
       if (appDataReset != null)
         appDataResetProvider.overrideWithValue(appDataReset),
       accountStateProvider.overrideWithValue(environment.accountState),
+      appRuntimeStateProvider.overrideWithValue(environment.runtimeState),
       accountSessionProvider.overrideWithValue(environment.accountSession),
       appDbProvider.overrideWithValue(environment.db),
       settingsStoreProvider.overrideWithValue(environment.settingsState.store),

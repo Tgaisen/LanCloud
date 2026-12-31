@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:dynamic_color/dynamic_color.dart';
 
 import 'core/account_state.dart';
 import 'core/agreements.dart';
@@ -87,9 +86,12 @@ ThemeData withResponsiveSnackBarWidth(ThemeData theme, double viewportWidth) {
 }
 
 class LanCloudApp extends ConsumerStatefulWidget {
-  const LanCloudApp({super.key});
+  const LanCloudApp({super.key, this.initialAgreementsAccepted});
 
   static const seed = Color(0xFF2E6BE6);
+
+  /// 启动前预读的协议同意状态；为 null 时由 [AgreementGate] 异步检查。
+  final bool? initialAgreementsAccepted;
 
   @override
   ConsumerState<LanCloudApp> createState() => _LanCloudAppState();
@@ -103,7 +105,6 @@ class _LanCloudAppState extends ConsumerState<LanCloudApp> {
   Widget build(BuildContext context) {
     final themeSettings = ref.watch(themeSettingsStateProvider);
     final languageSettings = ref.watch(languageClipboardSettingsStateProvider);
-    // MD3 动态取色：系统壁纸取色（Android 12+），不支持时返回 null。
     // 外面这层只在系统「移除动画」开关 / 用户「全局动画」设置变化时重建整棵树，
     // 让各处的 reduceMotionOf 立刻生效（其余时候不会重复构建）。
     return ListenableBuilder(
@@ -122,80 +123,82 @@ class _LanCloudAppState extends ConsumerState<LanCloudApp> {
         final useDynamicColor = themeSettings.dynamicColor;
         final mode = themeSettings.themeMode;
         final language = languageSettings.language;
-        return DynamicColorBuilder(
-          builder: (lightDynamic, darkDynamic) {
-            ThemeData buildTheme(Brightness brightness) => buildLanCloudTheme(
-              brightness: brightness,
-              seed: seed,
-              oledDark: oledDark,
-              dynamicScheme: useDynamicColor
-                  ? (brightness == Brightness.dark ? darkDynamic : lightDynamic)
-                  : null,
-            );
-            return MaterialApp(
-              navigatorKey: _navigatorKey,
-              navigatorObservers: <NavigatorObserver>[topBarRouteObserver],
-              // 系统「最近任务」里的应用名（桌面图标名由 Android 资源 app_name 决定，
-              // 任务卡片这里是 Flutter 的 Title 设置的，要跟着语言走）
-              onGenerateTitle: (context) => context.l10n.currentAppDisplayName,
-              debugShowCheckedModeBanner: false,
-              locale: language == 'zh'
-                  ? const Locale('zh')
-                  : language == 'en'
-                  ? const Locale('en')
-                  : null,
-              supportedLocales: AppLocalizations.supportedLocales,
-              localizationsDelegates: appLocalizationsDelegates,
-              theme: buildTheme(Brightness.light),
-              darkTheme: buildTheme(Brightness.dark),
-              themeMode: mode == 'light'
-                  ? ThemeMode.light
-                  : mode == 'dark'
-                  ? ThemeMode.dark
-                  : ThemeMode.system,
-              // 全局 BouncingScrollPhysics（网盘页同款）
-              scrollBehavior: const AppScrollBehavior(),
-              // 系统栏（状态栏 / 导航栏）样式跟随主题明暗：
-              // Android 15+ 导航栏强制透明，能调的只有图标明暗与是否加系统遮罩。
-              builder: (context, child) => AndroidWindowInsetNormalizer(
-                child: Theme(
-                  data: withResponsiveSnackBarWidth(
-                    Theme.of(context),
-                    MediaQuery.sizeOf(context).width,
-                  ),
-                  child: MousePresenceDetector(
-                    child: MouseBackButtonListener(
-                      // Windows 鼠标侧键「后退」= 系统返回键（与 Android 返回同一条路径）
-                      enabled: PlatformSupport.isWindows,
-                      onBack: () => _navigatorKey.currentState?.maybePop(),
-                      child: AnnotatedRegion<SystemUiOverlayStyle>(
-                        value: systemUiOverlayStyleFor(
-                          Theme.of(context).brightness,
-                        ),
-                        // M3E：强调排版落到顶栏标题 / 弹窗标题 / 主要按钮 / 导航选中项，
-                        // 挂在 Navigator 之上（弹窗、对话框同样能取到）。
-                        child: M3eComponentStyles(
-                          // 桌面端在窗口这一层接住拖拽（Android 走原生通道，这里原样透传）
-                          child: DesktopDropTarget(
-                            child: Stack(
-                              children: [
-                                child ?? const SizedBox.shrink(),
-                                // 拖拽悬停提示条挂在 Navigator 之上：二级页面也能看到
-                                const DropHoverBanner(),
-                              ],
-                            ),
-                          ),
+        // 动态取色已在启动阶段解析并写入 ThemeSettingsState，首帧即可直接
+        // 使用系统色板；解析失败或未开启时回退到手动 seed。
+        ThemeData buildTheme(Brightness brightness) => buildLanCloudTheme(
+          brightness: brightness,
+          seed: seed,
+          oledDark: oledDark,
+          dynamicScheme: useDynamicColor
+              ? themeSettings.dynamicColorSchemeFor(brightness)
+              : null,
+        );
+        return MaterialApp(
+          navigatorKey: _navigatorKey,
+          navigatorObservers: <NavigatorObserver>[topBarRouteObserver],
+          // 系统「最近任务」里的应用名（桌面图标名由 Android 资源 app_name 决定，
+          // 任务卡片这里是 Flutter 的 Title 设置的，要跟着语言走）
+          onGenerateTitle: (context) => context.l10n.currentAppDisplayName,
+          debugShowCheckedModeBanner: false,
+          locale: language == 'zh'
+              ? const Locale('zh')
+              : language == 'en'
+              ? const Locale('en')
+              : null,
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: appLocalizationsDelegates,
+          theme: buildTheme(Brightness.light),
+          darkTheme: buildTheme(Brightness.dark),
+          themeMode: mode == 'light'
+              ? ThemeMode.light
+              : mode == 'dark'
+              ? ThemeMode.dark
+              : ThemeMode.system,
+          // 全局 BouncingScrollPhysics（网盘页同款）
+          scrollBehavior: const AppScrollBehavior(),
+          // 系统栏（状态栏 / 导航栏）样式跟随主题明暗：
+          // Android 15+ 导航栏强制透明，能调的只有图标明暗与是否加系统遮罩。
+          builder: (context, child) => AndroidWindowInsetNormalizer(
+            child: Theme(
+              data: withResponsiveSnackBarWidth(
+                Theme.of(context),
+                MediaQuery.sizeOf(context).width,
+              ),
+              child: MousePresenceDetector(
+                child: MouseBackButtonListener(
+                  // Windows 鼠标侧键「后退」= 系统返回键（与 Android 返回同一条路径）
+                  enabled: PlatformSupport.isWindows,
+                  onBack: () => _navigatorKey.currentState?.maybePop(),
+                  child: AnnotatedRegion<SystemUiOverlayStyle>(
+                    value: systemUiOverlayStyleFor(
+                      Theme.of(context).brightness,
+                    ),
+                    // M3E：强调排版落到顶栏标题 / 弹窗标题 / 主要按钮 / 导航选中项，
+                    // 挂在 Navigator 之上（弹窗、对话框同样能取到）。
+                    child: M3eComponentStyles(
+                      // 桌面端在窗口这一层接住拖拽（Android 走原生通道，这里原样透传）
+                      child: DesktopDropTarget(
+                        child: Stack(
+                          children: [
+                            child ?? const SizedBox.shrink(),
+                            // 拖拽悬停提示条挂在 Navigator 之上：二级页面也能看到
+                            const DropHoverBanner(),
+                          ],
                         ),
                       ),
                     ),
                   ),
                 ),
               ),
-              home: const AppForegroundLifecycleObserver(
-                child: McpPlanApprovalHost(child: AgreementGate()),
+            ),
+          ),
+          home: AppForegroundLifecycleObserver(
+            child: McpPlanApprovalHost(
+              child: AgreementGate(
+                initialAccepted: widget.initialAgreementsAccepted,
               ),
-            );
-          },
+            ),
+          ),
         );
       },
     );
@@ -319,19 +322,32 @@ ThemeData buildLanCloudTheme({
 
 /// 首次启动先请求同意用户协议与隐私政策；不同意则退出应用。
 class AgreementGate extends StatefulWidget {
-  const AgreementGate({super.key});
+  const AgreementGate({super.key, this.initialAccepted});
+
+  /// 启动前预读的同意状态。为 null 时在首帧后异步读取。
+  final bool? initialAccepted;
 
   @override
   State<AgreementGate> createState() => _AgreementGateState();
 }
 
 class _AgreementGateState extends State<AgreementGate> {
-  bool _checked = false;
-  bool _accepted = false;
+  late bool _checked;
+  late bool _accepted;
 
   @override
   void initState() {
     super.initState();
+    final initial = widget.initialAccepted;
+    if (initial != null) {
+      // 入口已预读时首帧直接进入目标页，避免 loading -> 目标的 SharedAxis
+      // 启动转场；用户点击同意后的条款 -> 下一步仍由切换器正常过渡。
+      _checked = true;
+      _accepted = initial;
+      return;
+    }
+    _checked = false;
+    _accepted = false;
     Agreements.accepted().then((value) {
       if (!mounted) return;
       setState(() {

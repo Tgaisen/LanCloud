@@ -7,6 +7,7 @@ import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
+import 'core/agreements.dart';
 import 'core/app_composition_root.dart';
 import 'core/app_data_reset.dart';
 import 'core/app_environment.dart';
@@ -160,10 +161,11 @@ Future<void> main() async {
   );
   await favoriteMonitor.initialize();
   unawaited(favoriteMonitor.maybeAutoCheck());
+  final agreementsAccepted = await Agreements.accepted();
   runApp(
     UncontrolledProviderScope(
       container: updateContainer,
-      child: const LanCloudApp(),
+      child: LanCloudApp(initialAgreementsAccepted: agreementsAccepted),
     ),
   );
 }

@@ -21,7 +21,10 @@ Future<(SettingsStore, ThemeSettingsState)> _pump(
 }) async {
   SharedPreferences.setMockInitialValues(<String, Object>{});
   final store = SettingsStore();
-  final state = ThemeSettingsState(store);
+  final state = ThemeSettingsState(
+    store,
+    dynamicColorLoader: ({bool refresh = false}) async => null,
+  );
   final container = ProviderContainer(
     overrides: [
       themeSettingsStateProvider.overrideWithValue(state),

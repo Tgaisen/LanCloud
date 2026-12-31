@@ -15,7 +15,10 @@ void main() {
 
   test('ThemeSettingsState 读写主题、动态取色和动画设置', () async {
     final settings = SettingsStore();
-    final state = ThemeSettingsState(settings);
+    final state = ThemeSettingsState(
+      settings,
+      dynamicColorLoader: ({bool refresh = false}) async => null,
+    );
 
     await state.setThemeMode('dark');
     await state.setThemeSeed(0xFF112233);
@@ -56,9 +59,9 @@ void main() {
     await settings.load();
     final state = ThemeSettingsState(
       settings,
-      dynamicColorSupported: ({bool refresh = false}) async {
+      dynamicColorLoader: ({bool refresh = false}) async {
         expect(refresh, isTrue);
-        return false;
+        return null;
       },
     );
 

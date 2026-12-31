@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/app.dart';
 import 'package:lancloud/core/agreements.dart';
+import 'package:lancloud/core/app_environment.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/ui/first_run_terms.dart';
 import 'package:lancloud/ui/login_page.dart';
@@ -12,7 +13,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:lancloud/l10n/delegates.dart';
 
+import 'support/app_test_scope.dart';
 import 'support/l10n_test_support.dart';
+import 'support/transfer_test_support.dart';
 
 Future<void> pumpApp(WidgetTester tester, Widget child) async {
   await tester.pumpWidget(
@@ -90,5 +93,41 @@ void main() {
     expect(find.text(testL10n.firstRunWelcome), findsOneWidget);
     expect(find.text(testL10n.agreeAndContinue), findsOneWidget);
     expect(find.byType(OnboardingPageTransitionSwitcher), findsOneWidget);
+  });
+
+  testWidgets('启动已预读未同意状态时首帧直接显示同意页，不再出现加载占位', (tester) async {
+    await pumpApp(tester, const AgreementGate(initialAccepted: false));
+
+    expect(find.byType(M3eLoadingIndicator), findsNothing);
+    expect(find.byType(FirstRunTerms), findsOneWidget);
+  });
+
+  testWidgets('启动已预读同意状态时首帧直接进入外壳，不经过加载转场', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final environment = AppEnvironment();
+    addTearDown(environment.dispose);
+    environment.runtimeState.ready.value = true;
+    final transfers = buildTransferManagerForEnvironment(
+      environment,
+      store: const EmptyTransferStore(),
+    );
+    addTearDown(transfers.dispose);
+
+    await tester.pumpWidget(
+      appEnvironmentTestTree(
+        environment: environment,
+        transferManager: transfers,
+        child: MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('zh'),
+          home: const AgreementGate(initialAccepted: true),
+        ),
+      ),
+    );
+
+    expect(find.byType(M3eLoadingIndicator), findsNothing);
+    expect(find.byType(LoginPage), findsOneWidget);
+    await tester.pumpAndSettle();
   });
 }

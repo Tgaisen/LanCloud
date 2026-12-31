@@ -23,7 +23,8 @@ final class AppStartup {
     Future<void> Function(String? uid)? bindDriveCache,
     Object? Function()? secureStorageLoadError,
     this.refreshActiveAccountInfo,
-    this.enableDynamicColorIfUnset,
+    this.warmUpDynamicColor,
+    this.prepareDynamicColor,
     this.normalizeDynamicColorAfterRestore,
     Future<void> Function()? restoreMcpServer,
   }) : _secureStorageUpgradeCheck =
@@ -40,7 +41,8 @@ final class AppStartup {
   final void Function() onChanged;
   final void Function()? applyRuntimeSettings;
   final Future<void> Function()? refreshActiveAccountInfo;
-  final Future<void> Function()? enableDynamicColorIfUnset;
+  final Future<void> Function()? warmUpDynamicColor;
+  final Future<void> Function()? prepareDynamicColor;
   final Future<void> Function()? normalizeDynamicColorAfterRestore;
   final Future<SecureStorageUpgradeStatus?> Function()
   _secureStorageUpgradeCheck;
@@ -51,6 +53,9 @@ final class AppStartup {
   final Future<void> Function() _restoreMcpServer;
 
   Future<void> initialize() async {
+    // 动态取色与安全存储、设置读取并行预热；当前若选择跟随系统，在首帧前
+    // 等待解析结果，避免启动时先显示上次手动色再整套重绘。
+    _warmUpDynamicColor();
     await _inspectSecureStorageUpgrade();
     final accountStore = environment.accountState.store;
     await _loadAccounts();
@@ -60,10 +65,10 @@ final class AppStartup {
     _syncRuntimeSettings();
     await _bindDriveCache(accountStore.activeUid);
     await _restoreMcpServer();
+    await _prepareDynamicColor();
     environment.runtimeState.ready.value = true;
     onChanged();
     unawaited(_refreshActiveAccount());
-    unawaited(_enableDynamicColor());
   }
 
   /// 备份恢复后重新读取账号与设置，并重建网盘客户端。
@@ -138,9 +143,22 @@ final class AppStartup {
     SystemMotion.motionMode.value = settingsStore.motionMode;
   }
 
-  Future<void> _enableDynamicColor() {
-    return enableDynamicColorIfUnset?.call() ??
-        environment.themeSettings.enableDynamicColorIfUnset();
+  void _warmUpDynamicColor() {
+    final warmUp = warmUpDynamicColor;
+    if (warmUp != null) {
+      unawaited(warmUp());
+      return;
+    }
+    unawaited(_warmUpThemeDynamicColor());
+  }
+
+  Future<void> _warmUpThemeDynamicColor() async {
+    await environment.themeSettings.warmUpDynamicColor();
+  }
+
+  Future<void> _prepareDynamicColor() {
+    return prepareDynamicColor?.call() ??
+        environment.themeSettings.prepareDynamicColorForStartup();
   }
 
   Future<void> _normalizeDynamicColorAfterRestore() {
