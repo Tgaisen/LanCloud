@@ -19,6 +19,7 @@ import 'package:lancloud/ui/share_file_sheet.dart';
 
 import 'package:lancloud/l10n/delegates.dart';
 
+import 'support/l10n_test_support.dart';
 import 'support/transfer_test_support.dart'
     show buildTransferManagerForEnvironment;
 
@@ -221,19 +222,24 @@ void main() {
     expect(find.text('这是文件简介'), findsOneWidget);
 
     expect(find.byType(M3EToggleButton), findsNWidgets(4));
-    for (final tooltip in ['下载', '复制链接', '显示二维码', '收藏']) {
+    for (final tooltip in [
+      testL10n.download,
+      testL10n.copyLink,
+      testL10n.showQr,
+      testL10n.favorite,
+    ]) {
       expect(find.byTooltip(tooltip), findsOneWidget, reason: tooltip);
     }
-    expect(find.text('类型'), findsOneWidget);
-    expect(find.text('ZIP 文件'), findsOneWidget);
-    expect(find.text('大小'), findsOneWidget);
+    expect(find.text(testL10n.propertyType), findsOneWidget);
+    expect(find.text(testL10n.propertyFileType('ZIP')), findsOneWidget);
+    expect(find.text(testL10n.propertySize), findsOneWidget);
     expect(find.text('1 MB'), findsOneWidget);
-    expect(find.text('时间'), findsOneWidget);
+    expect(find.text(testL10n.propertyTime), findsOneWidget);
     expect(find.text('2 天前'), findsOneWidget);
-    expect(find.text('分享者'), findsOneWidget);
+    expect(find.text(testL10n.propertySharer), findsOneWidget);
     expect(find.text('测试分享者'), findsOneWidget);
-    expect(find.text('提取码'), findsOneWidget);
-    expect(find.text('未启用'), findsOneWidget);
+    expect(find.text(testL10n.accessPassword), findsOneWidget);
+    expect(find.text(testL10n.propertyPasswordDisabled), findsOneWidget);
   });
 
   testWidgets('分享文件属性弹窗：大小以列表值为准，不被文件页解析值覆盖', (tester) async {
@@ -250,11 +256,11 @@ void main() {
     expect(find.text('abcdef'), findsNothing);
     expect(find.textContaining('31.5 MB'), findsOneWidget);
     expect(find.textContaining('22.0 MB'), findsNothing);
-    expect(find.text('时间'), findsOneWidget);
+    expect(find.text(testL10n.propertyTime), findsOneWidget);
     expect(find.text('2026-06-22'), findsOneWidget);
     expect(find.text('旧缓存时间'), findsNothing);
-    expect(find.text('提取码'), findsOneWidget);
-    expect(find.text('已启用'), findsOneWidget);
+    expect(find.text(testL10n.accessPassword), findsOneWidget);
+    expect(find.text(testL10n.propertyPasswordEnabled), findsOneWidget);
   });
 
   testWidgets('分享文件属性弹窗：复制和二维码支持分享链接 / 下载直链且保留属性页', (tester) async {
@@ -273,30 +279,30 @@ void main() {
     expect(client.detailCalls, 1);
     expect(client.resolveCalls, 0);
 
-    expect(find.text('打开链接'), findsNothing);
-    expect(find.byTooltip('下载'), findsOneWidget);
-    expect(find.byTooltip('复制链接'), findsOneWidget);
-    expect(find.byTooltip('显示二维码'), findsOneWidget);
-    expect(find.byTooltip('收藏'), findsOneWidget);
+    expect(find.text(testL10n.openLink), findsNothing);
+    expect(find.byTooltip(testL10n.download), findsOneWidget);
+    expect(find.byTooltip(testL10n.copyLink), findsOneWidget);
+    expect(find.byTooltip(testL10n.showQr), findsOneWidget);
+    expect(find.byTooltip(testL10n.favorite), findsOneWidget);
 
-    await tester.tap(find.byTooltip('复制链接'));
+    await tester.tap(find.byTooltip(testL10n.copyLink));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     expect(
       find.descendant(
         of: find.byType(M3eMenuRow),
-        matching: find.text('复制分享链接'),
+        matching: find.text(testL10n.copyShareLink),
       ),
       findsOneWidget,
     );
     expect(
       find.descendant(
         of: find.byType(M3eMenuRow),
-        matching: find.text('复制下载直链'),
+        matching: find.text(testL10n.copyDirectLink),
       ),
       findsOneWidget,
     );
-    await tester.tap(find.text('复制分享链接'));
+    await tester.tap(find.text(testL10n.copyShareLink));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(clipboard, hasLength(1));
@@ -306,12 +312,12 @@ void main() {
     );
     expect(client.resolveCalls, 0);
     expect(find.byType(M3EBottomSheet), findsOneWidget);
-    expect(find.byTooltip('复制链接'), findsOneWidget);
+    expect(find.byTooltip(testL10n.copyLink), findsOneWidget);
 
-    await tester.tap(find.byTooltip('复制链接'));
+    await tester.tap(find.byTooltip(testL10n.copyLink));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.tap(find.text('复制下载直链'));
+    await tester.tap(find.text(testL10n.copyDirectLink));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(clipboard, hasLength(2));
@@ -322,24 +328,24 @@ void main() {
     expect(client.resolveCalls, 1);
     expect(find.byType(M3EBottomSheet), findsOneWidget);
 
-    await tester.tap(find.byTooltip('显示二维码'));
+    await tester.tap(find.byTooltip(testL10n.showQr));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     expect(
       find.descendant(
         of: find.byType(M3eMenuRow),
-        matching: find.text('分享链接二维码'),
+        matching: find.text(testL10n.shareLinkQr),
       ),
       findsOneWidget,
     );
     expect(
       find.descendant(
         of: find.byType(M3eMenuRow),
-        matching: find.text('下载直链二维码'),
+        matching: find.text(testL10n.directLinkQr),
       ),
       findsOneWidget,
     );
-    await tester.tap(find.text('分享链接二维码'));
+    await tester.tap(find.text(testL10n.shareLinkQr));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(AlertDialog), findsOneWidget);
@@ -347,23 +353,29 @@ void main() {
     expect(client.resolveCalls, 1);
 
     await tester.tap(
-      find.descendant(of: find.byType(AlertDialog), matching: find.text('关闭')),
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text(testL10n.close),
+      ),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(M3EBottomSheet), findsOneWidget);
-    expect(find.byTooltip('显示二维码'), findsOneWidget);
+    expect(find.byTooltip(testL10n.showQr), findsOneWidget);
 
-    await tester.tap(find.byTooltip('显示二维码'));
+    await tester.tap(find.byTooltip(testL10n.showQr));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.tap(find.text('下载直链二维码'));
+    await tester.tap(find.text(testL10n.directLinkQr));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(AlertDialog), findsOneWidget);
     expect(find.byType(M3EBottomSheet), findsOneWidget);
     await tester.tap(
-      find.descendant(of: find.byType(AlertDialog), matching: find.text('关闭')),
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text(testL10n.close),
+      ),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -391,27 +403,27 @@ void main() {
     await _pumpSheet(tester, app, manager: manager);
 
     // 下载中：按钮提示「下载中」+ 确定态进度环（40%）
-    expect(find.byTooltip('下载中'), findsOneWidget);
-    expect(find.byTooltip('下载'), findsNothing);
+    expect(find.byTooltip(testL10n.downloading), findsOneWidget);
+    expect(find.byTooltip(testL10n.download), findsNothing);
     final ring = tester.widget<M3eCircularProgressIndicator>(
       find.byType(M3eCircularProgressIndicator),
     );
     expect(ring.value, closeTo(0.4, 0.001));
 
     // 点它：二级菜单按状态给可用项（进行中：暂停与取消下载可点）
-    await tester.tap(find.byTooltip('下载中'));
+    await tester.tap(find.byTooltip(testL10n.downloading));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     final rows = tester
         .widgetList<M3eMenuRow>(find.byType(M3eMenuRow))
         .toList();
     expect(rows.map((r) => r.label).toList(), [
-      '打开',
-      '分享',
-      '暂停下载',
-      '取消下载',
-      '删除记录与文件',
-      '重新下载',
+      testL10n.open,
+      testL10n.share,
+      testL10n.pauseDownload,
+      testL10n.cancelDownload,
+      testL10n.deleteRecordAndFile,
+      testL10n.redownload,
     ]);
     expect(rows[0].enabled, isFalse);
     expect(rows[1].enabled, isFalse);
@@ -423,12 +435,15 @@ void main() {
 
     // 取消下载：标记消失，入口回到「下载」
     await tester.tap(
-      find.descendant(of: find.byType(M3eMenuRow), matching: find.text('取消下载')),
+      find.descendant(
+        of: find.byType(M3eMenuRow),
+        matching: find.text(testL10n.cancelDownload),
+      ),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.byTooltip('下载'), findsOneWidget);
-    expect(find.byTooltip('已下载'), findsNothing);
+    expect(find.byTooltip(testL10n.download), findsOneWidget);
+    expect(find.byTooltip(testL10n.downloaded), findsNothing);
     expect(manager.downloadMarkOf('https://example.com/abcdef'), isNull);
   });
 
@@ -452,7 +467,7 @@ void main() {
     await tester.pump();
 
     // 等待中：静态 Downloading 图标，不再显示不确定态环。
-    expect(find.byTooltip('等待中'), findsOneWidget);
+    expect(find.byTooltip(testL10n.waitingToDownload), findsOneWidget);
     expect(find.byIcon(Icons.downloading), findsOneWidget);
     expect(find.byType(M3eCircularProgressIndicator), findsNothing);
 
@@ -461,14 +476,14 @@ void main() {
     task.received = 40;
     manager.marksRevision.value += 1;
     await tester.pump();
-    expect(find.byTooltip('下载中'), findsOneWidget);
+    expect(find.byTooltip(testL10n.downloading), findsOneWidget);
 
     // 正在保存：文案切换，进度环继续显示复制进度
     task.status = TransferStatus.saving;
     task.received = 75;
     manager.marksRevision.value += 1;
     await tester.pump();
-    expect(find.byTooltip('正在保存'), findsOneWidget);
+    expect(find.byTooltip(testL10n.saving), findsOneWidget);
     expect(
       tester
           .widget<M3eCircularProgressIndicator>(
@@ -483,7 +498,7 @@ void main() {
     task.savedPath = '/tmp/a.zip';
     manager.marksRevision.value += 1;
     await tester.pump();
-    expect(find.byTooltip('已下载'), findsOneWidget);
+    expect(find.byTooltip(testL10n.downloaded), findsOneWidget);
     expect(find.byIcon(Icons.download_done), findsOneWidget);
     expect(find.byType(M3eCircularProgressIndicator), findsNothing);
 
@@ -491,7 +506,7 @@ void main() {
     task.status = TransferStatus.failed;
     manager.marksRevision.value += 1;
     await tester.pump();
-    expect(find.byTooltip('下载失败'), findsOneWidget);
+    expect(find.byTooltip(testL10n.downloadFailed), findsOneWidget);
     expect(find.byIcon(Icons.file_download_off), findsOneWidget);
     expect(find.byType(M3eCircularProgressIndicator), findsNothing);
   });
@@ -508,7 +523,7 @@ void main() {
       tester.element(find.byType(ShareFileInfoSheet)),
     );
 
-    await tester.tap(find.byTooltip('下载'));
+    await tester.tap(find.byTooltip(testL10n.download));
     await tester.pump();
     // 解析中：不确定态环 + 「解析中」（文案取 l10n，避免写死后被改文案带崩）
     expect(find.byTooltip(l10n.resolving), findsOneWidget);
@@ -525,7 +540,7 @@ void main() {
     gate.gate.completeError(const LanzouException('网络异常'));
     await tester.pump();
     await tester.pump();
-    expect(find.byTooltip('下载'), findsOneWidget);
+    expect(find.byTooltip(testL10n.download), findsOneWidget);
     expect(find.byTooltip(l10n.resolving), findsNothing);
   });
 
@@ -546,7 +561,7 @@ void main() {
     manager.tasks.add(task);
     await _pumpSheet(tester, app, manager: manager);
 
-    await tester.tap(find.byTooltip('下载中'));
+    await tester.tap(find.byTooltip(testL10n.downloading));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.byType(M3eMenuRow), findsNWidgets(6));
@@ -578,11 +593,14 @@ void main() {
       tester.element(find.byType(ShareFileInfoSheet)),
     );
 
-    await tester.tap(find.byTooltip('下载失败'));
+    await tester.tap(find.byTooltip(testL10n.downloadFailed));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     await tester.tap(
-      find.descendant(of: find.byType(M3eMenuRow), matching: find.text('重新下载')),
+      find.descendant(
+        of: find.byType(M3eMenuRow),
+        matching: find.text(testL10n.redownload),
+      ),
     );
     // 点击 → 菜单收起（post-frame 回调）→ 选择回调里删旧任务并开始解析
     await tester.pump();
@@ -604,6 +622,6 @@ void main() {
     gate.gate.completeError(const LanzouException('网络异常'));
     await tester.pump();
     await tester.pump();
-    expect(find.byTooltip('下载'), findsOneWidget);
+    expect(find.byTooltip(testL10n.download), findsOneWidget);
   });
 }

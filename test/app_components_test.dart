@@ -3,6 +3,8 @@ import 'package:lancloud/app.dart';
 import 'package:lancloud/ui/common.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   final theme = buildLanCloudTheme(
     brightness: Brightness.light,
@@ -14,11 +16,14 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: theme,
+        // l10n-ignore: 通用组件的合成样例
         home: const Scaffold(body: SectionHeader(title: '收藏夹', count: 3)),
       ),
     );
 
-    final title = tester.widget<Text>(find.text('收藏夹'));
+    final title = tester.widget<Text>(
+      find.text(testL10n.backupSectionFavorites),
+    );
     expect(title.style?.fontWeight, FontWeight.w700);
     expect(title.style?.color, theme.colorScheme.primary);
 
@@ -30,7 +35,73 @@ void main() {
           )
           .first,
     );
-    expect(padding.padding, const EdgeInsets.fromLTRB(4, 16, 4, 8));
+    expect(padding.padding, const EdgeInsets.fromLTRB(0, 16, 0, 8));
+  });
+
+  testWidgets('紧凑分栏标题仍保留底部8dp', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme,
+        home: Scaffold(
+          body: ListView(
+            children: [
+              SectionHeader(
+                title: testL10n.backupSectionFavorites,
+                count: 3,
+                compact: true,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final padding = tester.widget<Padding>(
+      find
+          .descendant(
+            of: find.byType(SectionHeader),
+            matching: find.byType(Padding),
+          )
+          .first,
+    );
+    expect(padding.padding, const EdgeInsets.only(bottom: 8));
+  });
+
+  testWidgets('稳定操作栏标题固定在顶部16dp且操作垂直居中', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme,
+        home: Scaffold(
+          body: ListView(
+            children: [
+              SectionHeader(
+                title: testL10n.backupSectionFavorites,
+                count: 3,
+                stableActionHeight: true,
+                actions: const [
+                  SizedBox(
+                    key: ValueKey('stable-action'),
+                    width: 48,
+                    height: 24,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final headerRect = tester.getRect(find.byType(SectionHeader));
+    final titleRect = tester.getRect(
+      find.text(testL10n.backupSectionFavorites),
+    );
+    final actionRect = tester.getRect(
+      find.byKey(const ValueKey('stable-action')),
+    );
+    expect(headerRect.height, kMinInteractiveDimension);
+    expect(titleRect.top - headerRect.top, closeTo(16, 0.01));
+    expect(actionRect.center.dy, closeTo(headerRect.center.dy, 0.01));
   });
 
   testWidgets('分组标题的多个操作靠右并保持单行', (tester) async {
@@ -43,17 +114,20 @@ void main() {
         theme: theme,
         home: Scaffold(
           body: SectionHeader(
+            // l10n-ignore: 通用组件的合成样例
             title: '文件夹',
             count: 5,
             actions: [
               TextButton(
                 key: const ValueKey('first-action'),
                 onPressed: () {},
+                // l10n-ignore: 通用组件的合成样例
                 child: const Text('选择失效'),
               ),
               TextButton(
                 key: const ValueKey('second-action'),
                 onPressed: () {},
+                // l10n-ignore: 通用组件的合成样例
                 child: const Text('选择'),
               ),
             ],
@@ -71,7 +145,7 @@ void main() {
     );
 
     expect(firstRect.center.dy, closeTo(secondRect.center.dy, 0.1));
-    expect(secondRect.right, closeTo(headerRect.right - 4, 0.1));
+    expect(secondRect.right, closeTo(headerRect.right, 0.1));
   });
 
   testWidgets('单行提示卡的文字在容器内垂直居中', (tester) async {
@@ -170,6 +244,7 @@ void main() {
                       SnackBar(
                         content: const Text('链接提示'),
                         persist: false,
+                        // l10n-ignore: 通用组件的合成样例
                         action: SnackBarAction(label: '打开', onPressed: () {}),
                       ),
                     ),

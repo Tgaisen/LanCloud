@@ -18,6 +18,7 @@ import 'package:lancloud/ui/favorites_page.dart';
 import 'package:lancloud/ui/share_folder_page.dart';
 import 'package:lancloud/ui/transfers_page.dart';
 
+import 'support/l10n_test_support.dart';
 import 'support/transfer_test_support.dart'
     show buildTransferManagerForEnvironment;
 
@@ -74,7 +75,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('暂无下载任务'), findsOneWidget);
+    expect(find.text(testL10n.noDownloads), findsOneWidget);
     expect(maxScrollExtent(tester), 0);
   });
 
@@ -112,7 +113,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('暂无收藏内容'), findsOneWidget);
+    expect(find.text(testL10n.favoritesHint), findsOneWidget);
     expect(maxScrollExtent(tester), 0);
   });
 
@@ -151,7 +152,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('这个分享里没有文件'), findsOneWidget);
+    expect(find.text(testL10n.shareEmpty), findsOneWidget);
     expect(maxScrollExtent(tester), 0);
   });
 }

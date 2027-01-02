@@ -9,6 +9,8 @@ import 'package:lancloud/ui/m3e.dart';
 
 import 'package:lancloud/l10n/delegates.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   test('保留收藏选项只在当前收藏与备份收藏都存在时出现', () {
     final withFavorites = BackupService.inspect(
@@ -62,20 +64,26 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    expect(find.text('创建时间'), findsOneWidget);
-    expect(find.text('包含内容'), findsOneWidget);
-    expect(find.text('账号'), findsOneWidget);
-    expect(find.text('创建时间：'), findsNothing);
-    expect(find.text('包含内容：'), findsNothing);
-    expect(find.text('账号：'), findsNothing);
+    expect(find.text(testL10n.restoreCreatedAtLabel), findsOneWidget);
+    expect(find.text(testL10n.restoreIncludedContentLabel), findsOneWidget);
+    expect(find.text(testL10n.restoreAccountLabel), findsOneWidget);
+    expect(find.text('${testL10n.restoreCreatedAtLabel}：'), findsNothing);
+    expect(find.text('${testL10n.restoreIncludedContentLabel}：'), findsNothing);
+    expect(find.text('${testL10n.restoreAccountLabel}：'), findsNothing);
     final includedRow = find
-        .ancestor(of: find.text('包含内容'), matching: find.byType(MergeSemantics))
+        .ancestor(
+          of: find.text(testL10n.restoreIncludedContentLabel),
+          matching: find.byType(MergeSemantics),
+        )
         .first;
     final includedSemantics = tester
         .getSemantics(includedRow)
         .getSemanticsData();
-    expect(includedSemantics.label, contains('包含内容'));
-    expect(includedSemantics.label, contains('设置'));
+    expect(
+      includedSemantics.label,
+      contains(testL10n.restoreIncludedContentLabel),
+    );
+    expect(includedSemantics.label, contains(testL10n.backupSectionSettings));
     expect(
       find.descendant(
         of: find.byType(BackupPreviewDetails),
@@ -83,7 +91,7 @@ void main() {
       ),
       findsNothing,
     );
-    expect(find.textContaining('将用备份里的内容覆盖本机'), findsNothing);
+    expect(find.textContaining(testL10n.restoreConfirmMessage), findsNothing);
     expect(find.text('lancloud-backup.json'), findsNothing);
     final hint = tester.widget<InfoHintCard>(find.byType(InfoHintCard));
     expect(hint.margin, EdgeInsets.zero);
@@ -155,7 +163,7 @@ void main() {
       ),
     );
 
-    expect(find.text('5分钟前'), findsOneWidget);
+    expect(find.text(testL10n.timeMinutesAgo(5)), findsOneWidget);
   });
 
   testWidgets('恢复向导里的提示卡水平边距与选项组一致', (tester) async {
@@ -176,16 +184,22 @@ void main() {
 
     expect(
       tester.widget<InfoHintCard>(find.byType(InfoHintCard)).margin,
-      const EdgeInsets.only(left: 4, right: 4),
+      EdgeInsets.zero,
     );
     final includedRow = find
-        .ancestor(of: find.text('包含内容'), matching: find.byType(MergeSemantics))
+        .ancestor(
+          of: find.text(testL10n.restoreIncludedContentLabel),
+          matching: find.byType(MergeSemantics),
+        )
         .first;
     final includedSemantics = tester
         .getSemantics(includedRow)
         .getSemanticsData();
-    expect(includedSemantics.label, contains('包含内容'));
-    expect(includedSemantics.label, contains('设置'));
+    expect(
+      includedSemantics.label,
+      contains(testL10n.restoreIncludedContentLabel),
+    );
+    expect(includedSemantics.label, contains(testL10n.backupSectionSettings));
     semantics.dispose();
   });
 }

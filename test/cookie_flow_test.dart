@@ -13,6 +13,8 @@ import 'package:local_auth/local_auth.dart';
 
 import 'package:lancloud/l10n/delegates.dart';
 
+import 'support/l10n_test_support.dart';
+
 class _FakeAuth extends CookieAuth {
   _FakeAuth(this.result);
 
@@ -84,8 +86,8 @@ void main() {
     await pumpHost(tester);
     await openFlow(tester);
 
-    expect(find.text('显示 Cookie？'), findsOneWidget);
-    await tester.tap(find.text('取消'));
+    expect(find.text(testL10n.cookieRiskTitle), findsOneWidget);
+    await tester.tap(find.text(testL10n.cancel));
     await tester.pumpAndSettle();
 
     expect(fake.calls, 0);
@@ -104,15 +106,15 @@ void main() {
 
     await pumpHost(tester);
     await openFlow(tester);
-    await tester.tap(find.text('继续'));
+    await tester.tap(find.text(testL10n.continueLabel));
     await tester.pumpAndSettle();
 
     expect(fake.calls, 1);
     expect(fake.lastAction, SensitiveAuthAction.showCookie);
-    expect(find.text('账号 Cookie'), findsOneWidget);
+    expect(find.text(testL10n.cookieSheetTitle), findsOneWidget);
     expect(find.text(_cookie), findsOneWidget);
 
-    await tester.tap(find.text('复制'));
+    await tester.tap(find.text(testL10n.copy));
     await tester.pumpAndSettle();
     final setData = platformCalls.lastWhere(
       (call) => call.method == 'Clipboard.setData',
@@ -131,10 +133,10 @@ void main() {
 
     await pumpHost(tester);
     await openFlow(tester);
-    await tester.tap(find.text('继续'));
+    await tester.tap(find.text(testL10n.continueLabel));
     await tester.pumpAndSettle();
 
-    expect(find.text('身份验证未通过，已取消操作'), findsOneWidget);
+    expect(find.text(testL10n.cookieAuthFailed), findsOneWidget);
     expect(find.byType(SnackBar), findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.text(_cookie), findsNothing);
@@ -146,7 +148,7 @@ void main() {
 
     await pumpHost(tester);
     await openFlow(tester);
-    await tester.tap(find.text('继续'));
+    await tester.tap(find.text(testL10n.continueLabel));
     await tester.pumpAndSettle();
 
     expect(
@@ -169,15 +171,15 @@ void main() {
 
     await pumpHost(tester);
     await openFlow(tester);
-    await tester.tap(find.text('继续'));
+    await tester.tap(find.text(testL10n.continueLabel));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('导出'));
+    await tester.tap(find.text(testL10n.cookieExport));
     await tester.pumpAndSettle();
 
     expect(shared?.method, 'shareText');
     expect((shared!.arguments as Map)['text'], _cookie);
 
-    await tester.tap(find.text('关闭'));
+    await tester.tap(find.text(testL10n.close));
     await tester.pumpAndSettle();
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('lancloud/share'),
@@ -195,13 +197,13 @@ void main() {
 
     await pumpHost(tester, capabilities: PlatformCapabilities.windows);
     await openFlow(tester);
-    await tester.tap(find.text('继续'));
+    await tester.tap(find.text(testL10n.continueLabel));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('导出'));
+    await tester.tap(find.text(testL10n.cookieExport));
     await tester.pumpAndSettle();
 
     expect((clipboard!.arguments as Map)['text'], _cookie);
-    expect(find.text('已复制到剪贴板'), findsOneWidget);
+    expect(find.text(testL10n.copiedToClipboard), findsOneWidget);
 
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.platform,

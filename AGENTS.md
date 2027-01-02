@@ -12,8 +12,8 @@
 | 修改版本号 | `docs/VERSIONING.md` |
 | 修改网络或协议逻辑 | `docs/PROTOCOL.md` |
 | 升级 Flutter、Material 组件栈或 Android 构建工具 | `docs/FLUTTER_3_50_UPGRADE.md` |
-| 修改 Android 选择器、权限、深链或分享接收 | `docs/DEVICE_ACCEPTANCE.md` |
-| 修改 Linux 平台壳、构建或桌面能力 | `docs/LINUX_BUILD.md`、`docs/LINUX_ACCEPTANCE.md` |
+| 修改 Android 选择器、权限、深链或分享接收 | `docs/MANUAL_ACCEPTANCE.md` |
+| 修改 Linux 平台壳、构建或桌面能力 | `docs/MANUAL_ACCEPTANCE.md`、`docs/PLATFORM_COMPATIBILITY.md` |
 | 修改发布流程或发布说明 | `docs/CI_RELEASE.md`、`docs/RELEASE_NOTES.md` |
 
 ## 工具链
@@ -28,15 +28,18 @@ tools\agent.cmd pub-get       # 需要安装或刷新依赖时
 tools\agent.cmd format
 tools\agent.cmd analyze
 tools\agent.cmd test          # 按改动选测；仅有无关非 Dart 改动时跳过
+tools\agent.cmd test test\favorites_page_test.dart  # 调试阶段仅跑相关用例
 tools\agent.cmd test --full   # 强制全量
 tools\agent.cmd gen-l10n      # 修改 arb 后
 ```
 
-- 整条命令原样执行，不接管道，也不传文件路径或其他范围参数。`analyze` 按工作区
-  改动选择增量范围，未改 `lib` 时跑全量。`test` 按 Dart 改动映射受影响用例；
-  仅涉及文档、CI、平台构建配置或工具脚本等无关改动时跳过，需要强制全量时使用
-  `tools\agent.cmd test --full`。`pubspec.*`、本地化文案、资源等全局测试输入变化
-  或 Dart 改动无法映射时仍会自动跑全量。
+- 命令不接管道。调试阶段可用 `tools\agent.cmd test <测试文件...>` 只跑相关用例，
+  缩短定位失败的反馈回路；验证通过后，交付前仍须执行下方完整标准门禁。
+  `analyze` 按工作区改动选择增量范围，未改 `lib` 时跑全量。不带范围参数的标准
+  `test` 按 Dart 改动映射受影响用例；仅涉及文档、CI、平台构建配置或工具脚本等
+  无关改动时跳过，需要强制全量时使用 `tools\agent.cmd test --full`。`pubspec.*`、
+  本地化文案、资源等全局测试输入变化或 Dart 改动无法映射时会自动跑全量，标准
+  门禁仍须完整执行。
 - `format` 只格式化 Dart；改了 Dart 后先格式化，再运行 `analyze` 和 `test`。
   CI 检查 `lib test integration_test tool` 是否已格式化。
 - 日常命令已内置 `--no-pub`。安装依赖用 `pub-get`，不要再让其他命令隐式更新。
@@ -60,7 +63,7 @@ tools\agent.cmd gen-l10n      # 修改 arb 后
   探测留在 `PlatformSupport` 或专用适配器。输入形态用 `PointerSupport` 与可用
   宽度判断。业务 UI 不直接写 `Platform.is*`。
 - 当前交付平台是 Android、Windows、Linux；Linux 功能未经完整验证，仍需按
-  `docs/LINUX_ACCEPTANCE.md` 记录人工验收。iOS 只保留 Flutter 平台壳，没有
+  `docs/MANUAL_ACCEPTANCE.md` 记录人工验收。iOS 只保留 Flutter 平台壳，没有
   `macos/` 或 `web/`。HarmonyOS NEXT 已搁置，不创建 `ohos/`，也不提前接入相关
   插件或发布配置。
 
@@ -68,6 +71,8 @@ tools\agent.cmd gen-l10n      # 修改 arb 后
 
 - 注释、提交信息、UI 文案用中文，标识符用英文。用户可见文案使用
   `AppLocalizations.of(context)!.xxx`；模板是 `app_zh.arb`，中英文同步修改。
+- Widget 测试不得硬编码当前本地化文案，守卫为
+  `test/localization_copy_usage_guard_test.dart`。
 - 文本输入与可选内容必须显式接入桌面右键菜单：`TextField`、`TextFormField`、
   `SelectableText` 传 `contextMenuBuilder: m3eEditableTextContextMenuBuilder`，
   `SelectionArea` 传 `contextMenuBuilder: m3eSelectableRegionContextMenuBuilder`；

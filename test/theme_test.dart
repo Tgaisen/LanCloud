@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/app.dart';
+import 'package:lancloud/ui/app_icons.dart' as app_icons;
+import 'package:lancloud/ui/m3e.dart';
 import 'package:lancloud/ui/system_ui.dart';
 
 void main() {
@@ -28,6 +30,111 @@ void main() {
       expect(theme.iconTheme.weight, 400);
       expect(theme.iconTheme.grade, 0);
       expect(theme.iconTheme.opticalSize, 24);
+    }
+  });
+
+  testWidgets('未显式指定边框的输入框使用描边，顶栏无边框搜索框保持原样', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildLanCloudTheme(
+          brightness: Brightness.light,
+          seed: const Color(0xFF2E6BE6),
+          oledDark: false,
+        ),
+        home: const Scaffold(
+          body: Column(
+            children: [
+              TextField(decoration: InputDecoration(labelText: '默认输入框')),
+              TextField(
+                decoration: InputDecoration(
+                  hintText: '无边框搜索框',
+                  border: InputBorder.none,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final decorators = tester.widgetList<InputDecorator>(
+      find.byType(InputDecorator),
+    );
+    final outlined = decorators.singleWhere(
+      (decorator) => decorator.decoration.labelText == '默认输入框',
+    );
+    final borderless = decorators.singleWhere(
+      (decorator) => decorator.decoration.hintText == '无边框搜索框',
+    );
+    expect(outlined.decoration.border, isA<OutlineInputBorder>());
+    expect(borderless.decoration.border, same(InputBorder.none));
+  });
+
+  testWidgets('大屏导航轨图标沿用 Material Symbols 可变轴，避免比其它图标偏细', (tester) async {
+    for (final brightness in [Brightness.light, Brightness.dark]) {
+      final theme = buildLanCloudTheme(
+        brightness: brightness,
+        seed: const Color(0xFF2E6BE6),
+        oledDark: false,
+      );
+      final scheme = theme.colorScheme;
+      final selectedIconTheme = theme.navigationRailTheme.selectedIconTheme!;
+      final unselectedIconTheme =
+          theme.navigationRailTheme.unselectedIconTheme!;
+      for (final iconTheme in [selectedIconTheme, unselectedIconTheme]) {
+        expect(iconTheme.size, 24);
+        expect(iconTheme.fill, 0);
+        expect(iconTheme.weight, 400);
+        expect(iconTheme.grade, 0);
+        expect(iconTheme.opticalSize, 24);
+      }
+      expect(selectedIconTheme.color, scheme.onSecondaryContainer);
+      expect(unselectedIconTheme.color, scheme.onSurfaceVariant);
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildLanCloudTheme(
+          brightness: Brightness.light,
+          seed: const Color(0xFF2E6BE6),
+          oledDark: false,
+        ),
+        builder: (context, child) =>
+            M3eComponentStyles(child: child ?? const SizedBox.shrink()),
+        home: Scaffold(
+          body: NavigationRail(
+            selectedIndex: 0,
+            onDestinationSelected: (_) {},
+            destinations: const [
+              NavigationRailDestination(
+                icon: Icon(app_icons.Icons.home_outlined),
+                selectedIcon: Icon(app_icons.Icons.home_outlined, fill: 1),
+                // l10n-ignore: 主题测试的合成导航标签
+                label: Text('首页'),
+              ),
+              NavigationRailDestination(
+                icon: Icon(app_icons.Icons.settings_outlined),
+                // l10n-ignore: 主题测试的合成导航标签
+                label: Text('设置'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final selectedTheme = IconTheme.of(
+      tester.element(find.byIcon(app_icons.Icons.home_outlined)),
+    );
+    final unselectedTheme = IconTheme.of(
+      tester.element(find.byIcon(app_icons.Icons.settings_outlined)),
+    );
+    for (final iconTheme in [selectedTheme, unselectedTheme]) {
+      expect(iconTheme.size, 24);
+      expect(iconTheme.weight, 400);
+      expect(iconTheme.grade, 0);
+      expect(iconTheme.opticalSize, 24);
     }
   });
 

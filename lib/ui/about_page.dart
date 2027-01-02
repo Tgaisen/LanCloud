@@ -9,6 +9,7 @@ import 'common.dart';
 import 'legal_dialog.dart';
 import 'licenses_page.dart';
 import 'm3e.dart';
+import 'predictive_back_transitions.dart';
 
 /// 关于页：版本、协议与隐私、开源许可、项目主页、提交 Issue / 相关信息。
 class AboutPage extends StatefulWidget {
@@ -41,7 +42,7 @@ class _AboutPageState extends State<AboutPage> {
       ),
       slivers: [
         M3eReadingSliverPadding(
-          padding: kM3eSectionPagePadding.copyWith(bottom: 32),
+          padding: kM3eSectionPagePadding,
           // 整块布局：避免懒布局估算导致滚动条滑块抖动（见 SliverColumn）
           sliver: SliverToBoxAdapter(child: AboutContent()),
         ),
@@ -121,7 +122,7 @@ class AboutContent extends StatelessWidget {
               onTap:
                   onOpenLicenses ??
                   () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
+                    LanCloudPageRoute<void>(
                       builder: (_) => const LicensesPage(),
                     ),
                   ),

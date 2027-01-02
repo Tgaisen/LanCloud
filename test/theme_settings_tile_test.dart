@@ -7,11 +7,12 @@ import 'package:lancloud/core/theme_settings_state.dart';
 import 'package:lancloud/l10n/app_localizations.dart';
 import 'package:lancloud/l10n/app_localizations_zh.dart';
 import 'package:lancloud/l10n/delegates.dart';
-import 'package:lancloud/ui/common.dart' show kSnackBarMaxWidth;
 import 'package:lancloud/ui/m3e.dart';
 import 'package:lancloud/ui/theme_settings_tile.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/l10n_test_support.dart';
 
 Future<(SettingsStore, ThemeSettingsState)> _pump(
   WidgetTester tester,
@@ -20,7 +21,10 @@ Future<(SettingsStore, ThemeSettingsState)> _pump(
 }) async {
   SharedPreferences.setMockInitialValues(<String, Object>{});
   final store = SettingsStore();
-  final state = ThemeSettingsState(store);
+  final state = ThemeSettingsState(
+    store,
+    dynamicColorLoader: ({bool refresh = false}) async => null,
+  );
   final container = ProviderContainer(
     overrides: [
       themeSettingsStateProvider.overrideWithValue(state),
@@ -61,7 +65,7 @@ void main() {
       'system',
     );
 
-    await tester.tap(find.text('深色').first);
+    await tester.tap(find.text(testL10n.dark).first);
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );
@@ -75,7 +79,7 @@ void main() {
     );
   });
 
-  testWidgets('主题模式按钮组限宽后靠选项右侧，窄屏仍铺满', (tester) async {
+  testWidgets('主题模式按钮组在选项内铺满，不受宽屏最大宽度限制', (tester) async {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     tester.view.physicalSize = const Size(1000, 600);
@@ -88,17 +92,17 @@ void main() {
         tester.getRect(find.byType(M3eConnectedButtonGroup<String>));
     final wideTile = tester.getRect(find.byType(ListTile));
     final wideGroup = groupRect();
-    expect(wideGroup.width, kSnackBarMaxWidth);
+    // M3 ListTile：左右内边距 16 / 24，前导图标 24，图文间距 16。
+    expect(wideGroup.width, closeTo(wideTile.width - 80, 0.01));
+    expect(wideGroup.left, closeTo(wideTile.left + 56, 0.01));
     expect(wideGroup.right, closeTo(wideTile.right - 24, 0.01));
-    expect(wideGroup.left, greaterThan(wideTile.left + 24));
 
     tester.view.physicalSize = const Size(400, 600);
     await tester.pumpAndSettle();
     final narrowTile = tester.getRect(find.byType(ListTile));
     final narrowGroup = groupRect();
-    // M3 ListTile：左右内边距 16 / 24，前导图标 24，图文间距 16。
     expect(narrowGroup.width, closeTo(narrowTile.width - 80, 0.01));
-    expect(narrowGroup.width, lessThan(kSnackBarMaxWidth));
+    expect(narrowGroup.left, closeTo(narrowTile.left + 56, 0.01));
     expect(narrowGroup.right, closeTo(narrowTile.right - 24, 0.01));
   });
 
@@ -128,10 +132,10 @@ void main() {
       (_) => const MotionSettingsTile(),
     );
 
-    expect(find.text('自动'), findsOneWidget);
-    await tester.tap(find.widgetWithText(ListTile, '全局动画'));
+    expect(find.text(testL10n.motionModeAuto), findsOneWidget);
+    await tester.tap(find.widgetWithText(ListTile, testL10n.globalAnimations));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('禁用'));
+    await tester.tap(find.text(testL10n.motionModeDisabled));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );
@@ -140,7 +144,7 @@ void main() {
     expect(store.motionMode, 'off');
     expect(SystemMotion.motionMode.value, 'off');
     expect(state.revision.value, 1);
-    expect(find.text('禁用'), findsOneWidget);
+    expect(find.text(testL10n.motionModeDisabled), findsOneWidget);
   });
 
   testWidgets('主题色弹窗使用 Riverpod 状态，并保持动态色与 seed 互斥', (tester) async {
@@ -169,10 +173,10 @@ void main() {
       capabilities: PlatformCapabilities.windows,
     );
 
-    final entry = find.widgetWithText(ListTile, '主题色');
+    final entry = find.widgetWithText(ListTile, testL10n.themeColor);
     await tester.tap(entry);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('跟随系统'));
+    await tester.tap(find.text(testL10n.followSystem));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );
@@ -180,11 +184,11 @@ void main() {
 
     expect(store.dynamicColor, isTrue);
     expect(state.revision.value, 1);
-    expect(find.text('跟随系统'), findsOneWidget);
+    expect(find.text(testL10n.followSystem), findsOneWidget);
 
     await tester.tap(entry);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('默认蓝'));
+    await tester.tap(find.text(testL10n.classicBlue));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );
@@ -193,6 +197,6 @@ void main() {
     expect(store.dynamicColor, isFalse);
     expect(store.themeSeed, 0xFF2E6BE6);
     expect(state.revision.value, 3);
-    expect(find.text('默认蓝'), findsOneWidget);
+    expect(find.text(testL10n.classicBlue), findsOneWidget);
   });
 }

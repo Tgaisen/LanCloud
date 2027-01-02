@@ -9,6 +9,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/backup_page_test_support.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   late BackupPageHarness harness;
   setUp(() {
@@ -20,30 +22,30 @@ void main() {
   testWidgets('WebDAV 的备份选项会保存下来，只影响云端上传', (tester) async {
     await harness.pumpPage(tester);
 
-    await tester.tap(find.text('备份选项'));
+    await tester.tap(find.text(testL10n.backupOptions));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(AppBar, '备份选项'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, testL10n.backupOptions), findsOneWidget);
     await tester.tap(
       find.descendant(
         of: find.byType(BackupOptionsPage),
-        matching: find.text('收藏夹'),
+        matching: find.text(testL10n.backupSectionFavorites),
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, '保存'));
+    await tester.tap(find.widgetWithText(TextButton, testL10n.save));
     await tester.pumpAndSettle();
 
     expect(harness.fake.webdav.backupSections, {BackupSection.favorites});
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getStringList('webdav_backup_sections'), ['favorites']);
-    expect(find.text('备份选项'), findsOneWidget);
+    expect(find.text(testL10n.backupOptions), findsOneWidget);
   });
 
   testWidgets('敏感项勾选前验证身份，通过后本次运行不再重复验证', (tester) async {
     harness.fakeAuth.result = CookieAuthResult.canceled;
     await harness.pumpPage(tester);
 
-    await tester.tap(find.text('备份选项'));
+    await tester.tap(find.text(testL10n.backupOptions));
     await tester.pumpAndSettle();
     final optionsPage = find.byType(BackupOptionsPage);
     final l10n = AppLocalizationsZh();
@@ -107,14 +109,16 @@ void main() {
     await harness.pumpPage(tester);
     final l10n = AppLocalizationsZh();
 
-    await tester.tap(find.text('立即备份'));
+    await tester.tap(find.text(testL10n.backupNow));
     await tester.pumpAndSettle();
     await tester.tap(find.text(l10n.backupSectionCookies));
     await tester.pumpAndSettle();
-    expect(find.text('保护备份'), findsOneWidget);
+    expect(find.text(testL10n.backupProtectionTitle), findsOneWidget);
     expect(
       tester
-          .widget<M3eSwitchTile>(find.widgetWithText(M3eSwitchTile, '加密备份'))
+          .widget<M3eSwitchTile>(
+            find.widgetWithText(M3eSwitchTile, testL10n.backupUseEncryption),
+          )
           .enabled,
       isFalse,
     );
@@ -122,7 +126,7 @@ void main() {
       find.byKey(const ValueKey('backup-options-passphrase')),
       'backup-secret',
     );
-    await tester.tap(find.widgetWithText(TextButton, '继续'));
+    await tester.tap(find.widgetWithText(TextButton, testL10n.continueLabel));
     await tester.pumpAndSettle();
 
     expect(harness.fake.lastSections, contains(BackupSection.cookies));

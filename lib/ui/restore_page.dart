@@ -604,7 +604,7 @@ class _RestorePageState extends ConsumerState<RestorePage> {
             safeInsets.left + horizontalPadding,
             topInset + 16,
             safeInsets.right + horizontalPadding,
-            safeInsets.bottom + 24,
+            safeInsets.bottom + 16,
           ),
           child: Center(
             child: ConstrainedBox(
@@ -642,7 +642,8 @@ class _RestorePageState extends ConsumerState<RestorePage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        M3eSectionHeader(l10n.restoreIntro),
+        // 外层滚动视图已经留出首块内容的 16dp 顶部间距。
+        M3eSectionHeader(l10n.restoreIntro, topPadding: 0),
         SegmentedList(
           children: [
             ListTile(
@@ -675,9 +676,9 @@ class _RestorePageState extends ConsumerState<RestorePage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        M3eSectionHeader(l10n.webdavRestoreIntro),
+        M3eSectionHeader(l10n.webdavRestoreIntro, topPadding: 0),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
+          padding: EdgeInsets.zero,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

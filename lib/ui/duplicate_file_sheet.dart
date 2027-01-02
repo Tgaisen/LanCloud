@@ -126,29 +126,30 @@ class _SameNamedFilesSheetState extends State<_SameNamedFilesSheet> {
   }
 
   Widget _incompleteNotice(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+    // 标题自带 8dp 下边距，这里再留 8dp，使卡片上外边距与左右 16dp 一致。
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
     child: InfoHintCard(text: context.l10n.sameNamedFilesIncomplete),
   );
 
-  Widget _groupHeader(BuildContext context, DuplicateFileGroup group) =>
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: SectionHeader(
-          title: group.name,
-          count: group.files.length,
-          compact: !isLargeLayout(context),
-          actions: [
-            TextButton(
-              onPressed: () => _keepLatest(group),
-              style: TextButton.styleFrom(
-                minimumSize: const Size(0, 32),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-              ),
-              child: Text(context.l10n.keepLatest),
-            ),
-          ],
+  Widget _groupHeader(
+    BuildContext context,
+    DuplicateFileGroup group, {
+    required bool compact,
+  }) => SectionHeader(
+    title: group.name,
+    count: group.files.length,
+    compact: compact,
+    actions: [
+      TextButton(
+        onPressed: () => _keepLatest(group),
+        style: TextButton.styleFrom(
+          minimumSize: const Size(0, 32),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
         ),
-      );
+        child: Text(context.l10n.keepLatest),
+      ),
+    ],
+  );
 
   Widget _fileTile(DuplicateFileGroup group, int index) {
     final file = group.files[index];
@@ -172,6 +173,8 @@ class _SameNamedFilesSheetState extends State<_SameNamedFilesSheet> {
 
   Widget _buildScrollableBody(BuildContext context) {
     final scan = widget.scan;
+    final compactHeader = !isLargeLayout(context);
+    final groups = scan.groups;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -180,24 +183,43 @@ class _SameNamedFilesSheetState extends State<_SameNamedFilesSheet> {
         Expanded(
           child: SheetNestedScrollView(
             slivers: [
-              for (final group in scan.groups)
-                SliverMainAxisGroup(
+              SliverPadding(
+                // 紧凑标题自身不带上边距，由容器补足首个标题与视图顶部的
+                // 16dp；宽屏标题自带这一档，避免重复叠加。
+                padding: EdgeInsets.fromLTRB(16, compactHeader ? 16 : 0, 16, 0),
+                sliver: SliverMainAxisGroup(
                   slivers: [
-                    SliverToBoxAdapter(child: _groupHeader(context, group)),
-                    SegmentedSliverList(
-                      itemCount: group.files.length,
-                      isSelected: (index) =>
-                          _selected.contains(group.files[index].id),
-                      margin: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                      color: Theme.of(context).colorScheme.surfaceContainer,
-                      itemBuilder: (context, index) => _fileTile(group, index),
+                    for (final (index, group) in groups.indexed) ...[
+                      SliverToBoxAdapter(
+                        child: _groupHeader(
+                          context,
+                          group,
+                          compact: compactHeader,
+                        ),
+                      ),
+                      SegmentedSliverList(
+                        itemCount: group.files.length,
+                        isSelected: (index) =>
+                            _selected.contains(group.files[index].id),
+                        margin: EdgeInsets.zero,
+                        color: Theme.of(context).colorScheme.surfaceContainer,
+                        itemBuilder: (context, index) =>
+                            _fileTile(group, index),
+                      ),
+                      if (index != groups.length - 1)
+                        SliverToBoxAdapter(
+                          child: SizedBox(
+                            height: compactHeader ? kPageContentBlockGap : 0,
+                          ),
+                        ),
+                    ],
+                    SliverPadding(
+                      // 保持末组列表与汇总之间原有的 24dp 间距。
+                      padding: const EdgeInsets.only(top: 24, bottom: 16),
+                      sliver: SliverToBoxAdapter(child: _summary(context)),
                     ),
-                    const SliverToBoxAdapter(child: SizedBox(height: 16)),
                   ],
                 ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                sliver: SliverToBoxAdapter(child: _summary(context)),
               ),
             ],
           ),

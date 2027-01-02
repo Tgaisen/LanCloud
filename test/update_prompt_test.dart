@@ -11,6 +11,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/app_test_scope.dart';
 
+import 'support/l10n_test_support.dart';
+
 ReleaseInfo _release(String version) => ReleaseInfo(
   tag: 'v$version',
   version: version,
@@ -76,14 +78,14 @@ void main() {
     await updates.maybeAutoCheck();
     await tester.pumpAndSettle();
 
-    expect(find.text('检测到新版本 99.0.0'), findsOneWidget);
+    expect(find.text(testL10n.updateDialogTitle('99.0.0')), findsOneWidget);
     // 弹窗正文同样走更新日志解析
     expect(find.text('• 新功能'), findsOneWidget);
     // 一次性提醒标记已消费
     expect(updates.autoUpdateNotice, isNull);
 
     // 取消后本次会话不再重复弹
-    await tester.tap(find.text('取消'));
+    await tester.tap(find.text(testL10n.cancel));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
     await tester.pump(const Duration(seconds: 2));
@@ -96,8 +98,8 @@ void main() {
     await restarted.maybeAutoCheck();
     await tester.pumpAndSettle();
     expect(fetchCalls, 1);
-    expect(find.text('检测到新版本 99.0.0'), findsOneWidget);
-    await tester.tap(find.text('取消'));
+    expect(find.text(testL10n.updateDialogTitle('99.0.0')), findsOneWidget);
+    await tester.tap(find.text(testL10n.cancel));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
   });

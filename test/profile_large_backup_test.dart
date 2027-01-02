@@ -14,6 +14,8 @@ import 'package:lancloud/l10n/delegates.dart';
 
 import 'support/profile_page_test_support.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   testWidgets('大屏备份选项确认后，本地保存与 WebDAV 设置都会继续执行', (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -50,22 +52,22 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('隐私与数据'));
+    await tester.tap(find.text(testL10n.categoryPrivacyData));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, '备份与恢复'));
+    await tester.tap(find.widgetWithText(ListTile, testL10n.backupAndRestore));
     await tester.pumpAndSettle();
 
     // 立即备份：从备份内容进入右窗格选项页，确认后必须继续生成并保存。
-    await tester.tap(find.widgetWithText(ListTile, '立即备份'));
+    await tester.tap(find.widgetWithText(ListTile, testL10n.backupNow));
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(
         of: find.byType(BackupOptionsPage),
-        matching: find.text('设置项'),
+        matching: find.text(testL10n.backupSectionSettings),
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, '继续'));
+    await tester.tap(find.widgetWithText(TextButton, testL10n.continueLabel));
     await tester.pumpAndSettle();
 
     expect(service.exportCount, 1);
@@ -73,16 +75,16 @@ void main() {
     expect(find.textContaining('profile-backup-test.json'), findsOneWidget);
 
     // WebDAV 备份选项确认后，也必须由仍存活的 BackupContent 落盘。
-    await tester.tap(find.widgetWithText(ListTile, '备份选项'));
+    await tester.tap(find.widgetWithText(ListTile, testL10n.backupOptions));
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(
         of: find.byType(BackupOptionsPage),
-        matching: find.text('设置项'),
+        matching: find.text(testL10n.backupSectionSettings),
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, '保存'));
+    await tester.tap(find.widgetWithText(TextButton, testL10n.save));
     await tester.pumpAndSettle();
 
     expect(service.webdav.backupSections, {BackupSection.settings});
@@ -95,16 +97,16 @@ void main() {
     addTearDown(() => CookieAuth.instance = CookieAuth());
     await pumpTwoPane(tester);
 
-    await tester.tap(find.text('隐私与数据'));
+    await tester.tap(find.text(testL10n.categoryPrivacyData));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, '备份与恢复'));
+    await tester.tap(find.widgetWithText(ListTile, testL10n.backupAndRestore));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, '备份选项'));
+    await tester.tap(find.widgetWithText(ListTile, testL10n.backupOptions));
     await tester.pumpAndSettle();
 
     final sensitiveTile = find.descendant(
       of: find.byType(BackupOptionsPage),
-      matching: find.text('账号列表与 Cookie'),
+      matching: find.text(testL10n.backupSectionCookies),
     );
     await tester.ensureVisible(sensitiveTile);
     await tester.pumpAndSettle();
@@ -114,7 +116,9 @@ void main() {
     expect(fakeAuth.calls, 1);
     expect(
       tester
-          .widget<M3ePickTile>(find.widgetWithText(M3ePickTile, '账号列表与 Cookie'))
+          .widget<M3ePickTile>(
+            find.widgetWithText(M3ePickTile, testL10n.backupSectionCookies),
+          )
           .selected,
       isTrue,
     );

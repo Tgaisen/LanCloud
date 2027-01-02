@@ -6,6 +6,7 @@ import '../l10n/l10n.dart';
 import 'app_icons.dart';
 import 'common.dart';
 import 'm3e.dart';
+import 'predictive_back_transitions.dart';
 
 /// 开源许可页。
 ///
@@ -123,7 +124,7 @@ Widget _packageTile(
         return;
       }
       Navigator.of(context).push(
-        MaterialPageRoute<void>(
+        LanCloudPageRoute<void>(
           builder: (_) => _PackageLicensePage(package: package),
         ),
       );
@@ -166,7 +167,7 @@ class _LicensesContentState extends State<LicensesContent> {
           );
         }
         // 与设置类页面同款 MD3E 连接式列表组：
-        // 外层 16 + 分组自身 4 = 20dp 视觉内边距，条目之间是空白而非分割线
+        // 页面容器提供 16dp 可见留白，列表组自身不再叠加外边距。
         return SegmentedList(
           children: [
             for (final package in packages)
@@ -214,7 +215,7 @@ class _PackageLicensePageState extends State<_PackageLicensePage> {
       ),
       slivers: [
         M3eReadingSliverPadding(
-          padding: const EdgeInsets.all(16),
+          padding: kM3eSectionPagePadding.copyWith(top: 16),
           // 整块布局：一个包里可能有好几条许可，且正文长短差得很大；
           // 懒布局会按「已构建条目的平均高度」估算 maxScrollExtent，
           // 滑动时不断被修正 -> 滚动条滑块长度抖动（与设置页同款问题，见 SliverColumn）
@@ -240,14 +241,16 @@ class LicenseDetailContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
-      // 与许可首页 SegmentedList 的 4dp 组沿对齐，嵌套在页面 16dp 外边距内。
-      padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+      // 页面容器已经提供 16dp 留白，正文卡片直接与列表组对齐。
+      padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final (index, entry) in package.entries.indexed)
             Padding(
-              padding: const EdgeInsets.only(bottom: 12),
+              padding: EdgeInsets.only(
+                bottom: index == package.entries.length - 1 ? 0 : 12,
+              ),
               child: Container(
                 key: ValueKey('license-detail-card-$index'),
                 padding: const EdgeInsets.all(16),

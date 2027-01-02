@@ -11,11 +11,11 @@ void main() {
     final strings = AppLocalizationsZh();
     expect(
       favoriteCheckProgressTitle(FavoriteCheckOperation.folderUpdates, strings),
-      '正在检测收藏夹更新',
+      strings.favoriteCheckProgressTitle,
     );
     expect(
       favoriteCheckProgressTitle(FavoriteCheckOperation.shareAccess, strings),
-      '正在检测失效项目',
+      strings.favoriteAccessCheckProgressTitle,
     );
   });
 
@@ -111,7 +111,7 @@ void main() {
         error: '失败：上传失败：server busy',
         strings: zh,
       ),
-      '上传失败：server busy',
+      zh.uploadFailedWithError('server busy'),
     );
     expect(
       NotificationService.failureBodyFor(
@@ -119,7 +119,7 @@ void main() {
         error: '失败：获取下载地址失败：HTTP 403',
         strings: zh,
       ),
-      '下载失败：HTTP 403',
+      zh.downloadFailedWithError('HTTP 403'),
     );
     expect(
       NotificationService.failureBodyFor(
@@ -127,7 +127,7 @@ void main() {
         error: 'Failed: Upload failed: server busy',
         strings: en,
       ),
-      'Upload failed: server busy',
+      en.uploadFailedWithError('server busy'),
     );
   });
 }

@@ -12,20 +12,20 @@ void main() {
       'fallback',
       code: LanzouErrorCode.renameRequiresMembership,
     );
-    expect(zh.lanzouError(rename), '重命名失败：此功能需要开通会员');
-    expect(
-      en.lanzouError(rename),
-      'Rename failed: This feature requires a membership',
-    );
+    expect(zh.lanzouError(rename), zh.lanzouRenameRequiresMembership);
+    expect(en.lanzouError(rename), en.lanzouRenameRequiresMembership);
 
     expect(
       en.lanzouError(const NeedPasswordException()),
-      'This share requires a password',
+      en.shareNeedsPassword,
     );
-    expect(
-      en.lanzouError(const WrongPasswordException()),
-      'Incorrect password',
+    expect(en.lanzouError(const WrongPasswordException()), en.wrongPassword);
+    const protectedFolder = LanzouException(
+      'fallback',
+      code: LanzouErrorCode.folderPasswordProtected,
     );
+    expect(zh.lanzouError(protectedFolder), zh.lanzouFolderPasswordProtected);
+    expect(en.lanzouError(protectedFolder), en.lanzouFolderPasswordProtected);
     expect(
       en.lanzouError(
         const LanzouException(
@@ -34,7 +34,7 @@ void main() {
           detail: 'server busy',
         ),
       ),
-      'Upload failed: server busy',
+      en.lanzouUploadFailed('server busy'),
     );
 
     // 服务端直接返回的动态文案没有可翻译的 code，保留原文。

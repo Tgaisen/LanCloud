@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/ui/common.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/l10n_test_support.dart';
+
 /// 模拟按下鼠标的某个键（默认左键 / 侧键「后退」）。
 Future<void> mouseClick(
   WidgetTester tester,
@@ -35,14 +37,14 @@ Future<GlobalKey<NavigatorState>> pumpTwoPages(WidgetTester tester) async {
                   builder: (_) => const Scaffold(body: Text('第二页')),
                 ),
               ),
-              child: const Text('打开'),
+              child: Text(testL10n.open),
             ),
           ),
         ),
       ),
     ),
   );
-  await tester.tap(find.text('打开'));
+  await tester.tap(find.text(testL10n.open));
   await tester.pumpAndSettle();
   expect(find.text('第二页'), findsOneWidget);
   return navigatorKey;
@@ -59,7 +61,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('第二页'), findsNothing);
-    expect(find.text('打开'), findsOneWidget);
+    expect(find.text(testL10n.open), findsOneWidget);
   });
 
   testWidgets('普通左键点击不会触发返回', (tester) async {

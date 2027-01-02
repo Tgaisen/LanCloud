@@ -7,13 +7,14 @@ import 'package:lancloud/core/backup/backup_service.dart';
 import 'package:lancloud/core/backup/webdav_client.dart';
 import 'package:lancloud/core/backup/webdav_store.dart';
 import 'package:lancloud/core/cookie_auth.dart';
-import 'package:lancloud/l10n/app_localizations_zh.dart';
 import 'package:lancloud/ui/backup_page.dart';
 import 'package:lancloud/ui/common.dart';
 import 'package:lancloud/ui/m3e.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/backup_page_test_support.dart';
+
+import 'support/l10n_test_support.dart';
 
 void main() {
   late BackupPageHarness harness;
@@ -36,16 +37,16 @@ void main() {
     harness.fake.uploadGate = Completer<void>();
     await harness.pumpPage(tester);
 
-    await tester.tap(find.text('上传备份'));
+    await tester.tap(find.text(testL10n.webdavUpload));
     await tester.pump();
     await tester.pump();
-    expect(find.text('正在生成备份'), findsOneWidget);
+    expect(find.text(testL10n.generatingBackup), findsOneWidget);
     expect(find.byType(M3eLinearProgressIndicator), findsNothing);
 
     harness.fake.uploadGenerationGate!.complete();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('正在生成备份'), findsNothing);
+    expect(find.text(testL10n.generatingBackup), findsNothing);
     expect(find.byType(M3eLinearProgressIndicator), findsOneWidget);
 
     harness.fake.uploadGate!.complete();
@@ -53,7 +54,9 @@ void main() {
     expect(harness.fake.uploadCount, 1);
     expect(find.byType(M3eLinearProgressIndicator), findsNothing);
     expect(
-      find.text('已上传 lancloud-backup-20261002-181500.json'),
+      find.text(
+        testL10n.webdavUploadDone('lancloud-backup-20261002-181500.json'),
+      ),
       findsOneWidget,
     );
   });
@@ -86,7 +89,7 @@ void main() {
     harness.fake.remoteGate = Completer<void>();
     await harness.pumpPage(tester);
 
-    await tester.tap(find.text('从云端恢复'));
+    await tester.tap(find.text(testL10n.webdavRestore));
     await tester.pump();
     // 列表还在拉取：顶栏进度线显示（粗细与 WebView 进度条一致，4dp）
     expect(find.byType(M3eLinearProgressIndicator), findsOneWidget);
@@ -97,11 +100,13 @@ void main() {
 
     // 弹窗打开时进度线已经收起
     expect(find.byType(M3eLinearProgressIndicator), findsNothing);
-    expect(find.text('选择恢复版本'), findsOneWidget);
+    expect(find.text(testL10n.selectRestoreVersion), findsOneWidget);
     // 最新一条（列表第一行）带「· 最新版本」；时间用分层相对格式
-    final l10n = AppLocalizationsZh();
     expect(
-      find.text('${formatRelativeTime(l10n, newest)} · 2.0 KB · 最新版本'),
+      find.text(
+        '${formatRelativeTime(testL10n, newest)} · 2.0 KB · '
+        '${testL10n.restoreLatestTag}',
+      ),
       findsOneWidget,
     );
     // 其它条目没有「最新版本」标记，时间同样走分层格式（如「10月14日」）
@@ -109,13 +114,13 @@ void main() {
       find.widgetWithText(ListTile, 'lancloud-backup-20261010-120000.json'),
     );
     final olderSubtitle = (olderTile.subtitle! as Text).data!;
-    expect(olderSubtitle.contains('最新版本'), isFalse);
+    expect(olderSubtitle.contains(testL10n.restoreLatestTag), isFalse);
     expect(olderSubtitle, matches(RegExp(r'^\d{1,2}月\d{1,2}日$')));
 
     // 点空白处关掉弹窗
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
-    expect(find.text('选择恢复版本'), findsNothing);
+    expect(find.text(testL10n.selectRestoreVersion), findsNothing);
   });
 
   testWidgets('「上次备份」日期：今天 / 昨天 / yyyy-MM-dd', (tester) async {
@@ -140,26 +145,32 @@ void main() {
     }
 
     await pumpWith(now.millisecondsSinceEpoch);
-    await tester.tap(find.text('备份频率'));
+    await tester.tap(find.text(testL10n.webdavInterval));
     await tester.pumpAndSettle();
-    expect(find.text('上次备份：今天'), findsOneWidget);
+    expect(find.text(testL10n.lastBackupAt(testL10n.dayToday)), findsOneWidget);
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
 
     await pumpWith(
       now.subtract(const Duration(days: 1)).millisecondsSinceEpoch,
     );
-    await tester.tap(find.text('备份频率'));
+    await tester.tap(find.text(testL10n.webdavInterval));
     await tester.pumpAndSettle();
-    expect(find.text('上次备份：昨天'), findsOneWidget);
+    expect(
+      find.text(testL10n.lastBackupAt(testL10n.dayYesterday)),
+      findsOneWidget,
+    );
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
 
     final old = now.subtract(const Duration(days: 3)).millisecondsSinceEpoch;
     await pumpWith(old);
-    await tester.tap(find.text('备份频率'));
+    await tester.tap(find.text(testL10n.webdavInterval));
     await tester.pumpAndSettle();
-    expect(find.text('上次备份：${formatDateShort(old)}'), findsOneWidget);
+    expect(
+      find.text(testL10n.lastBackupAt(formatDateShort(old))),
+      findsOneWidget,
+    );
   });
 
   testWidgets('敏感云端备份上传前不再重复验证身份', (tester) async {
@@ -178,7 +189,7 @@ void main() {
     await harness.pumpPage(tester);
 
     // 敏感分项在“备份选项”阶段已授权；手动上传与自动备份一致，不再重复验证。
-    await tester.tap(find.text('上传备份'));
+    await tester.tap(find.text(testL10n.webdavUpload));
     await tester.pumpAndSettle();
     expect(harness.fakeAuth.calls, 0);
     expect(harness.fake.uploadCount, 1);

@@ -15,25 +15,35 @@ import 'package:lancloud/l10n/delegates.dart';
 
 import 'support/transfer_page_test_support.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   testWidgets('失败副标题只显示错误详情，不重复上传下载前缀', (tester) async {
     final (app, _) = await hostWithTasks(tester, [
       task('u1', 'upload.zip', status: TransferStatus.failed)
+        // l10n-ignore: 错误原文测试数据
         ..error = '失败：上传失败：server busy',
       task(
         'd1',
         'download.zip',
         status: TransferStatus.failed,
         kind: TransferKind.download,
+        // l10n-ignore: 错误原文测试数据
       )..error = '失败：获取下载地址失败：HTTP 403',
     ]);
 
     expect(find.text('server busy'), findsOneWidget);
-    expect(find.textContaining('上传失败：'), findsNothing);
-    await tester.tap(find.text('下载').hitTestable());
+    expect(
+      find.textContaining(testL10n.uploadFailedWithError('')),
+      findsNothing,
+    );
+    await tester.tap(find.text(testL10n.download).hitTestable());
     await tester.pumpAndSettle();
     expect(find.text('HTTP 403'), findsOneWidget);
-    expect(find.textContaining('下载失败：'), findsNothing);
+    expect(
+      find.textContaining(testL10n.downloadFailedWithError('')),
+      findsNothing,
+    );
     app.dispose();
   });
 
@@ -87,12 +97,12 @@ void main() {
     // 上传运行中也显示进度，并与下载一样使用波浪动画。
     await tester.pump();
     expect(selectedTransferTab(tester), 1, reason: '传输页默认应进入下载');
-    await tester.tap(find.text('上传').hitTestable());
+    await tester.tap(find.text(testL10n.upload).hitTestable());
     await tester.pump(const Duration(milliseconds: 350));
 
     final title = tester.getRect(find.text('a.zip'));
     final bar = tester.getRect(find.byType(M3eLinearProgressIndicator));
-    final cancel = tester.getRect(find.byTooltip('取消任务'));
+    final cancel = tester.getRect(find.byTooltip(testL10n.cancelTask));
     // 左边缘与标题对齐（在文字列里，自然避让 42dp 图标与 14dp 间距）
     expect(bar.left, closeTo(title.left, 0.5));
     // 右边缘不越过右侧按钮
@@ -152,11 +162,11 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
 
-    expect(find.textContaining('已暂停'), findsNWidgets(2));
-    expect(find.text('已暂停 · 100 B / 100 B'), findsOneWidget);
-    expect(find.byTooltip('继续下载'), findsNWidgets(2));
-    expect(find.byTooltip('取消任务'), findsNWidgets(2));
-    expect(find.byTooltip('更多操作'), findsNothing);
+    expect(find.textContaining(testL10n.paused), findsNWidgets(2));
+    expect(find.text('${testL10n.paused} · 100 B / 100 B'), findsOneWidget);
+    expect(find.byTooltip(testL10n.resumeDownload), findsNWidgets(2));
+    expect(find.byTooltip(testL10n.cancelTask), findsNWidgets(2));
+    expect(find.byTooltip(testL10n.moreActions), findsNothing);
     Finder progressIn(String name) => find.descendant(
       of: find.ancestor(
         of: find.text(name),
@@ -196,21 +206,21 @@ void main() {
       resolvingStarted.complete();
       return resolving.future;
     };
-    await tester.tap(find.text('下载').hitTestable());
+    await tester.tap(find.text(testL10n.download).hitTestable());
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
 
-    await tester.tap(find.byTooltip('继续下载'));
+    await tester.tap(find.byTooltip(testL10n.resumeDownload));
     await tester.pump();
     await resolvingStarted.future;
     await tester.pump();
 
     expect(manager.tasks.single.status, TransferStatus.resuming);
-    expect(find.textContaining('恢复中'), findsOneWidget);
-    expect(find.byTooltip('继续下载'), findsNothing);
+    expect(find.textContaining(testL10n.resumingDownload), findsOneWidget);
+    expect(find.byTooltip(testL10n.resumeDownload), findsNothing);
     final pause = tester.widget<M3eIconButton>(
       find.ancestor(
-        of: find.byTooltip('暂停下载'),
+        of: find.byTooltip(testL10n.pauseDownload),
         matching: find.byType(M3eIconButton),
       ),
     );
@@ -229,7 +239,7 @@ void main() {
     expect(manager.tasks.single.status, TransferStatus.queued);
     final resumedPause = tester.widget<M3eIconButton>(
       find.ancestor(
-        of: find.byTooltip('暂停下载'),
+        of: find.byTooltip(testL10n.pauseDownload),
         matching: find.byType(M3eIconButton),
       ),
     );
@@ -257,14 +267,14 @@ void main() {
         ..total = 100
         ..received = 40,
     ]);
-    await tester.tap(find.text('下载').hitTestable());
+    await tester.tap(find.text(testL10n.download).hitTestable());
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
 
-    expect(find.textContaining('解析中'), findsOneWidget);
+    expect(find.textContaining(testL10n.resolving), findsOneWidget);
     final pause = tester.widget<M3eIconButton>(
       find.ancestor(
-        of: find.byTooltip('暂停下载'),
+        of: find.byTooltip(testL10n.pauseDownload),
         matching: find.byType(M3eIconButton),
       ),
     );
@@ -314,7 +324,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
 
-    expect(find.textContaining('排队中'), findsOneWidget);
+    expect(find.textContaining(testL10n.queued), findsOneWidget);
     final progress = tester.widget<M3eLinearProgressIndicator>(
       find.byType(M3eLinearProgressIndicator),
     );
@@ -356,18 +366,18 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
 
-    expect(find.textContaining('正在保存'), findsOneWidget);
-    expect(find.byTooltip('继续下载'), findsNothing);
-    expect(find.byTooltip('更多操作'), findsNothing);
+    expect(find.textContaining(testL10n.saving), findsOneWidget);
+    expect(find.byTooltip(testL10n.resumeDownload), findsNothing);
+    expect(find.byTooltip(testL10n.moreActions), findsNothing);
     final pause = tester.widget<M3eIconButton>(
       find.ancestor(
-        of: find.byTooltip('暂停下载'),
+        of: find.byTooltip(testL10n.pauseDownload),
         matching: find.byType(M3eIconButton),
       ),
     );
     final cancel = tester.widget<M3eIconButton>(
       find.ancestor(
-        of: find.byTooltip('取消任务'),
+        of: find.byTooltip(testL10n.cancelTask),
         matching: find.byType(M3eIconButton),
       ),
     );
@@ -416,14 +426,14 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('上传').hitTestable());
+    await tester.tap(find.text(testL10n.upload).hitTestable());
     await pumpTransferUi(tester);
     await tester.pump();
 
-    expect(find.byTooltip('取消任务'), findsOneWidget);
-    expect(find.byTooltip('更多操作'), findsNothing);
-    expect(find.byTooltip('暂停下载'), findsNothing);
-    await tester.tap(find.byTooltip('取消任务'));
+    expect(find.byTooltip(testL10n.cancelTask), findsOneWidget);
+    expect(find.byTooltip(testL10n.moreActions), findsNothing);
+    expect(find.byTooltip(testL10n.pauseDownload), findsNothing);
+    await tester.tap(find.byTooltip(testL10n.cancelTask));
     await tester.pump();
     await tester.pump();
     expect(manager.tasks.map((task) => task.id), contains('u1'));
@@ -449,9 +459,9 @@ void main() {
     await tester.tap(downloadTab.first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
-    expect(find.byTooltip('暂停下载'), findsOneWidget);
-    expect(find.byTooltip('取消任务'), findsOneWidget);
-    expect(find.byTooltip('更多操作'), findsNothing);
+    expect(find.byTooltip(testL10n.pauseDownload), findsOneWidget);
+    expect(find.byTooltip(testL10n.cancelTask), findsOneWidget);
+    expect(find.byTooltip(testL10n.moreActions), findsNothing);
     expect(
       tester
           .widget<M3eLinearProgressIndicator>(
@@ -460,7 +470,7 @@ void main() {
           .wavy,
       isTrue,
     );
-    await tester.tap(find.byTooltip('取消任务'));
+    await tester.tap(find.byTooltip(testL10n.cancelTask));
     await tester.pump();
     await tester.pump();
     expect(manager.tasks.map((task) => task.id), contains('d1'));

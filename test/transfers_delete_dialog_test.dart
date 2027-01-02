@@ -14,6 +14,7 @@ import 'package:lancloud/ui/m3e.dart';
 
 import 'package:lancloud/l10n/delegates.dart';
 
+import 'support/l10n_test_support.dart';
 import 'support/transfer_test_support.dart'
     show buildTransferManagerForEnvironment;
 
@@ -56,7 +57,11 @@ Future<(AppEnvironment, TransferManager)> _pumpTransfers(
   );
   await tester.pumpAndSettle();
   await tester.tap(
-    find.text(kind == TransferKind.download ? '下载' : '上传').hitTestable(),
+    find
+        .text(
+          kind == TransferKind.download ? testL10n.download : testL10n.upload,
+        )
+        .hitTestable(),
   );
   await tester.pumpAndSettle();
   return (environment, manager);
@@ -69,16 +74,16 @@ void main() {
     // 长按进多选 → 底部多选条的「删除」（图标按钮，按 tooltip 定位）打开确认弹窗
     await tester.longPress(find.text('a.zip'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('删除'));
+    await tester.tap(find.byTooltip(testL10n.delete));
     await tester.pumpAndSettle();
-    expect(find.text('删除传输记录'), findsOneWidget);
-    expect(find.text('同时删除文件'), findsNothing);
+    expect(find.text(testL10n.transferDeleteConfirmTitle), findsOneWidget);
+    expect(find.text(testL10n.deleteFilesToo), findsNothing);
     expect(find.byType(DialogListGroup), findsNothing);
 
     // 关掉弹窗并退出多选再收尾：页面 dispose 时还会去改导航状态
-    await tester.tap(find.text('取消'));
+    await tester.tap(find.text(testL10n.cancel));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('退出多选'));
+    await tester.tap(find.byTooltip(testL10n.exitSelection));
     await tester.pumpAndSettle();
   });
 
@@ -90,9 +95,9 @@ void main() {
     );
     await tester.longPress(find.text('a.zip'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('删除'));
+    await tester.tap(find.byTooltip(testL10n.delete));
     await tester.pumpAndSettle();
-    expect(find.text('同时删除文件'), findsOneWidget);
+    expect(find.text(testL10n.deleteFilesToo), findsOneWidget);
 
     // 弹窗真正的内容面板（AlertDialog 自身是铺满屏幕的布局盒子）
     final surface = find
@@ -116,9 +121,9 @@ void main() {
     );
 
     // 关掉弹窗并退出多选再收尾：页面 dispose 时还会去改导航状态
-    await tester.tap(find.text('取消'));
+    await tester.tap(find.text(testL10n.cancel));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('退出多选'));
+    await tester.tap(find.byTooltip(testL10n.exitSelection));
     await tester.pumpAndSettle();
   });
 }

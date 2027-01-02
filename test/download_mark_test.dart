@@ -16,6 +16,8 @@ import 'support/transfer_test_support.dart'
 
 import 'package:lancloud/l10n/delegates.dart';
 
+import 'support/l10n_test_support.dart';
+
 Future<void> _pumpDownloadMenu(
   WidgetTester tester, {
   required PlatformCapabilities capabilities,
@@ -213,15 +215,15 @@ void main() {
     );
     await tester.pump();
 
-    const cases = <(TransferStatus, IconData, String)>[
-      (TransferStatus.queued, Icons.downloading, '等待中'),
-      (TransferStatus.resolving, Icons.downloading, '解析中'),
-      (TransferStatus.running, Icons.downloading, '下载中'),
-      (TransferStatus.resuming, Icons.downloading, '恢复中'),
-      (TransferStatus.paused, Icons.pause_circle_outline, '已暂停'),
-      (TransferStatus.saving, Icons.downloading, '正在保存'),
-      (TransferStatus.done, Icons.download_done, '已下载'),
-      (TransferStatus.failed, Icons.file_download_off, '下载失败'),
+    final cases = <(TransferStatus, IconData, String)>[
+      (TransferStatus.queued, Icons.downloading, testL10n.waitingToDownload),
+      (TransferStatus.resolving, Icons.downloading, testL10n.resolving),
+      (TransferStatus.running, Icons.downloading, testL10n.downloading),
+      (TransferStatus.resuming, Icons.downloading, testL10n.resumingDownload),
+      (TransferStatus.paused, Icons.pause_circle_outline, testL10n.paused),
+      (TransferStatus.saving, Icons.downloading, testL10n.saving),
+      (TransferStatus.done, Icons.download_done, testL10n.downloaded),
+      (TransferStatus.failed, Icons.file_download_off, testL10n.downloadFailed),
     ];
     for (final (status, icon, label) in cases) {
       task.status = status;
@@ -234,7 +236,7 @@ void main() {
     manager.cancel('d1');
     await tester.pump();
     expect(find.byIcon(Icons.file_download_off), findsNothing);
-    expect(find.bySemanticsLabel('下载失败'), findsNothing);
+    expect(find.bySemanticsLabel(testL10n.downloadFailed), findsNothing);
     handle.dispose();
   });
 
@@ -264,7 +266,7 @@ void main() {
               icon: Icons.folder,
               title: '示例文件.pdf',
               subtitle: '副标题内容',
-              semanticsType: 'PDF 文件',
+              semanticsType: testL10n.fileKindPdf,
               badge: const DownloadMarkIcon(markKey: '1:f1'),
               onTap: () {},
             ),
@@ -274,13 +276,19 @@ void main() {
     );
     await tester.pump();
     expect(
-      find.bySemanticsLabel('示例文件.pdf. PDF 文件\n副标题内容\n下载中'),
+      find.bySemanticsLabel(
+        '示例文件.pdf. ${testL10n.fileKindPdf}\n副标题内容\n'
+        '${testL10n.downloading}',
+      ),
       findsOneWidget,
     );
 
     manager.cancel('d1');
     await tester.pump();
-    expect(find.bySemanticsLabel('示例文件.pdf. PDF 文件\n副标题内容'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('示例文件.pdf. ${testL10n.fileKindPdf}\n副标题内容'),
+      findsOneWidget,
+    );
     expect(find.byIcon(Icons.downloading), findsNothing);
     handle.dispose();
   });
@@ -299,20 +307,20 @@ void main() {
   testWidgets('下载菜单 Android 显示系统分享入口', (tester) async {
     await _pumpDownloadMenu(tester, capabilities: PlatformCapabilities.android);
 
-    expect(find.text('分享'), findsOneWidget);
+    expect(find.text(testL10n.share), findsOneWidget);
   });
 
   testWidgets('下载菜单 Windows 显示资源管理器定位入口', (tester) async {
     await _pumpDownloadMenu(tester, capabilities: PlatformCapabilities.windows);
 
-    expect(find.text('打开所在文件夹'), findsOneWidget);
-    expect(find.text('分享'), findsNothing);
+    expect(find.text(testL10n.openContainingFolder), findsOneWidget);
+    expect(find.text(testL10n.share), findsNothing);
   });
 
   testWidgets('下载菜单 iOS 隐藏不可用的分享入口', (tester) async {
     await _pumpDownloadMenu(tester, capabilities: PlatformCapabilities.ios);
 
-    expect(find.text('分享'), findsNothing);
-    expect(find.text('打开所在文件夹'), findsNothing);
+    expect(find.text(testL10n.share), findsNothing);
+    expect(find.text(testL10n.openContainingFolder), findsNothing);
   });
 }

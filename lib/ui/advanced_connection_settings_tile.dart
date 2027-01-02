@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart' hide Icons;
 
 import '../core/transfer_connection_settings_state.dart';
+import '../core/user_agent_defaults.dart';
 import '../l10n/l10n.dart';
 import 'app_icons.dart';
 import 'common.dart';
@@ -15,10 +16,6 @@ enum AdvancedConnectionSetting { apiHost, uploadPath, userAgent }
 /// API 域名显示文本。
 String apiHostLabel(String host) =>
     host == 'up' ? 'up.woozooo.com' : 'pc.woozooo.com';
-
-/// User-Agent 显示文本；空字符串表示使用客户端默认值。
-String userAgentLabel(AppLocalizations l10n, String userAgent) =>
-    userAgent.isEmpty ? l10n.defaultUserAgent : userAgent;
 
 /// 选择蓝奏云接口域名。
 Future<String?> showApiHostPicker(
@@ -49,38 +46,148 @@ Future<String?> showUploadPathPicker(
   );
 }
 
-/// 编辑自定义 User-Agent；返回空字符串表示恢复客户端默认值。
-Future<String?> showUserAgentEditor(
+typedef UserAgentDraft = ({String desktopUserAgent, String mobileUserAgent});
+
+/// 编辑桌面与移动 User-Agent；空覆盖值表示使用内置默认。
+Future<UserAgentDraft?> showUserAgentEditor(
   BuildContext context, {
-  required String current,
+  required String desktopUserAgent,
+  required String mobileUserAgent,
 }) async {
-  final l10n = context.l10n;
-  var draft = current;
-  return showDialog<String>(
+  return showDialog<UserAgentDraft>(
     context: context,
-    builder: (dialogContext) => formDialog(
-      dialogContext,
+    builder: (_) => _UserAgentEditorDialog(
+      desktopUserAgent: desktopUserAgent,
+      mobileUserAgent: mobileUserAgent,
+    ),
+  );
+}
+
+class _UserAgentEditorDialog extends StatefulWidget {
+  const _UserAgentEditorDialog({
+    required this.desktopUserAgent,
+    required this.mobileUserAgent,
+  });
+
+  final String desktopUserAgent;
+  final String mobileUserAgent;
+
+  @override
+  State<_UserAgentEditorDialog> createState() => _UserAgentEditorDialogState();
+}
+
+class _UserAgentEditorDialogState extends State<_UserAgentEditorDialog> {
+  late final TextEditingController _desktop = TextEditingController(
+    text: widget.desktopUserAgent,
+  );
+  late final TextEditingController _mobile = TextEditingController(
+    text: widget.mobileUserAgent,
+  );
+  String? _desktopError;
+  String? _mobileError;
+
+  @override
+  void dispose() {
+    _desktop.dispose();
+    _mobile.dispose();
+    super.dispose();
+  }
+
+  String? _validate(String value, AppLocalizations l10n) {
+    final text = value.trim();
+    if (text.isEmpty) return l10n.userAgentRequired;
+    if (!isValidUserAgent(text)) return l10n.userAgentInvalid;
+    return null;
+  }
+
+  void _save() {
+    final l10n = context.l10n;
+    final desktopError = _validate(_desktop.text, l10n);
+    final mobileError = _validate(_mobile.text, l10n);
+    setState(() {
+      _desktopError = desktopError;
+      _mobileError = mobileError;
+    });
+    if (desktopError != null || mobileError != null) return;
+    Navigator.of(context).pop<UserAgentDraft>((
+      desktopUserAgent: _desktop.text.trim(),
+      mobileUserAgent: _mobile.text.trim(),
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return formDialog(
+      context,
       title: Text(l10n.userAgent),
-      content: TextFormField(
-        contextMenuBuilder: m3eEditableTextContextMenuBuilder,
-        initialValue: current,
-        maxLines: 2,
-        autofocus: true,
-        onChanged: (value) => draft = value,
-        decoration: InputDecoration(hintText: l10n.userAgentHint),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            key: const ValueKey('desktop-user-agent-field'),
+            contextMenuBuilder: m3eEditableTextContextMenuBuilder,
+            controller: _desktop,
+            maxLines: 2,
+            autofocus: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            onChanged: (_) {
+              if (_desktopError != null) {
+                setState(() => _desktopError = null);
+              }
+            },
+            decoration: errorState(
+              context,
+              InputDecoration(
+                border: const OutlineInputBorder(),
+                labelText: l10n.desktopUserAgent,
+                hintText: l10n.userAgentHint,
+              ),
+              _desktopError,
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const ValueKey('mobile-user-agent-field'),
+            contextMenuBuilder: m3eEditableTextContextMenuBuilder,
+            controller: _mobile,
+            maxLines: 2,
+            autocorrect: false,
+            enableSuggestions: false,
+            onChanged: (_) {
+              if (_mobileError != null) {
+                setState(() => _mobileError = null);
+              }
+            },
+            decoration: errorState(
+              context,
+              InputDecoration(
+                border: const OutlineInputBorder(),
+                labelText: l10n.mobileUserAgent,
+                hintText: l10n.userAgentHint,
+              ),
+              _mobileError,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            l10n.userAgentDescription,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(''),
+          onPressed: () => Navigator.of(context)
+              .pop<UserAgentDraft>((desktopUserAgent: '', mobileUserAgent: '')),
           child: Text(l10n.restoreDefault),
         ),
-        FilledButton(
-          onPressed: () => Navigator.of(dialogContext).pop(draft.trim()),
-          child: Text(l10n.save),
-        ),
+        FilledButton(onPressed: _save, child: Text(l10n.save)),
       ],
-    ),
-  );
+    );
+  }
 }
 
 Future<T?> _showChoice<T>(
@@ -149,11 +256,6 @@ class AdvancedConnectionSettingsTile extends ConsumerWidget {
         AdvancedConnectionSetting.userAgent => ListTile(
           leading: const Icon(Icons.badge_outlined),
           title: Text(l10n.userAgent),
-          subtitle: Text(
-            userAgentLabel(l10n, settings.userAgent),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
           onTap: () => unawaited(_editUserAgent(context, settings)),
         ),
       },
@@ -188,8 +290,14 @@ class AdvancedConnectionSettingsTile extends ConsumerWidget {
   ) async {
     final value = await showUserAgentEditor(
       context,
-      current: settings.userAgent,
+      desktopUserAgent: settings.effectiveDesktopUserAgent,
+      mobileUserAgent: settings.effectiveMobileUserAgent,
     );
-    if (value != null) await settings.setUserAgent(value);
+    if (value != null) {
+      await settings.setUserAgents(
+        desktop: value.desktopUserAgent,
+        mobile: value.mobileUserAgent,
+      );
+    }
   }
 }

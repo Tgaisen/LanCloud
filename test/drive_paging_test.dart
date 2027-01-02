@@ -29,6 +29,7 @@ import 'package:lancloud/ui/app_icons.dart' as app_icons;
 import 'package:lancloud/ui/drive_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/l10n_test_support.dart';
 import 'support/transfer_test_support.dart'
     show buildTransferManagerForEnvironment;
 
@@ -430,10 +431,10 @@ void main() {
   });
 
   Future<void> openLoadAllRemaining(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('菜单'));
+    await tester.tap(find.byTooltip(testL10n.menu));
     await tester.pumpAndSettle();
     expect(find.byIcon(app_icons.Icons.last_page), findsOneWidget);
-    await tester.tap(find.text('加载剩余内容'));
+    await tester.tap(find.text(testL10n.loadAllRemaining));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
   }
@@ -463,7 +464,7 @@ void main() {
     expect(client.filePages, [1]);
     expect(find.text(AppLocalizationsZh().searchIncomplete), findsNothing);
 
-    await tester.tap(find.byTooltip('搜索'));
+    await tester.tap(find.byTooltip(testL10n.search));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '不存在的文件');
     await tester.pumpAndSettle();
@@ -503,23 +504,26 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final menuRight = tester.getRect(find.byTooltip('菜单')).right;
+    final menuRight = tester.getRect(find.byTooltip(testL10n.menu)).right;
 
-    await tester.tap(find.byTooltip('搜索'));
+    await tester.tap(find.byTooltip(testL10n.search));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('菜单'), findsNothing);
-    expect(find.byTooltip('搜索选项'), findsOneWidget);
-    expect(tester.getRect(find.byTooltip('搜索选项')).right, menuRight);
+    expect(find.byTooltip(testL10n.menu), findsNothing);
+    expect(find.byTooltip(testL10n.searchOptions), findsOneWidget);
+    expect(
+      tester.getRect(find.byTooltip(testL10n.searchOptions)).right,
+      menuRight,
+    );
 
     await tester.enterText(find.byType(TextField), 'FILE0');
     await tester.pumpAndSettle();
     expect(find.text('file0.zip'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('搜索选项'));
+    await tester.tap(find.byTooltip(testL10n.searchOptions));
     await tester.pumpAndSettle();
-    expect(find.text('区分大小写'), findsOneWidget);
-    expect(find.text('全字匹配'), findsOneWidget);
-    expect(find.text('正则表达式'), findsOneWidget);
+    expect(find.text(testL10n.searchMatchCase), findsOneWidget);
+    expect(find.text(testL10n.searchMatchWholeWord), findsOneWidget);
+    expect(find.text(testL10n.searchUseRegex), findsOneWidget);
     await tester.tapAt(const Offset(4, 4));
     await tester.pumpAndSettle();
 
@@ -561,7 +565,7 @@ void main() {
     expect(client.filePages, contains(2));
     // 并且立刻显示「已加载全部」
     expect(find.text('f0.zip'), findsOneWidget);
-    expect(find.text('已加载全部'), findsOneWidget);
+    expect(find.text(testL10n.reachedEnd), findsOneWidget);
   });
 
   // 下拉刷新会清掉目录缓存并强制重新联网拉第一页；这条路径同样要自动补页，
@@ -591,7 +595,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('已加载全部'), findsOneWidget);
+    expect(find.text(testL10n.reachedEnd), findsOneWidget);
 
     // 下拉刷新：清缓存 + 重新拉第一页
     client.filePages.clear();
@@ -604,7 +608,7 @@ void main() {
 
     expect(client.filePages, contains(1));
     expect(client.filePages, contains(2));
-    expect(find.text('已加载全部'), findsOneWidget);
+    expect(find.text(testL10n.reachedEnd), findsOneWidget);
   });
 
   // 真机上最常见的一条路径：从根目录点进子目录（走目录切换流程），
@@ -647,7 +651,7 @@ void main() {
       reason: '进入子目录后应该请求该目录的分页',
     );
     expect(client.filePages, contains(2), reason: '内容不满一屏时要自动补第二页');
-    expect(find.text('已加载全部'), findsOneWidget);
+    expect(find.text(testL10n.reachedEnd), findsOneWidget);
   });
 
   testWidgets('返回已有缓存的上一级时播放入场动画', (tester) async {
@@ -678,7 +682,7 @@ void main() {
     expect(find.text('f0.zip'), findsOneWidget);
 
     // 点路径栏的根目录回到上一级；父目录已经有缓存，仍应单独播一次入场。
-    await tester.tap(find.text('根目录'));
+    await tester.tap(find.text(testL10n.root));
     await tester.pump();
     // 先完成旧目录淡出 / 切换（170ms），再进入新列表入场动画。
     await tester.pump(const Duration(milliseconds: 180));
@@ -886,7 +890,7 @@ void main() {
     await pumpFrames();
     expect(find.text('f0.zip'), findsOneWidget);
 
-    await tester.tap(find.text('根目录'));
+    await tester.tap(find.text(testL10n.root));
     await pumpFrames();
 
     expect(
@@ -920,7 +924,7 @@ void main() {
     expect(client.filePages, [1]);
 
     await openLoadAllRemaining(tester);
-    expect(find.text('已加载 1 页'), findsOneWidget);
+    expect(find.text(testL10n.loadAllRemainingProgress(1)), findsOneWidget);
     final progressRowRect = tester.getRect(
       find.byKey(const ValueKey('load-pages-progress-row')),
     );
@@ -929,12 +933,12 @@ void main() {
     );
     expect(cancelRect.right, closeTo(progressRowRect.right, 0.1));
 
-    await tester.tap(find.byTooltip('取消'));
+    await tester.tap(find.byTooltip(testL10n.cancel));
     await tester.pump();
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(find.text('已加载 1 页'), findsNothing);
+    expect(find.text(testL10n.loadAllRemainingProgress(1)), findsNothing);
     expect(client.page2CancelToken?.isCancelled, isTrue);
     await tester.pumpAndSettle();
 
@@ -942,10 +946,13 @@ void main() {
     expect(app.environment.drive.cache.get('-1')?.files, hasLength(20));
     expect(app.environment.drive.cache.get('-1')?.page, 1);
 
-    await tester.tap(find.byTooltip('菜单'));
+    await tester.tap(find.byTooltip(testL10n.menu));
     await tester.pumpAndSettle();
     final loadAllTile = tester.widget<ListTile>(
-      find.ancestor(of: find.text('加载剩余内容'), matching: find.byType(ListTile)),
+      find.ancestor(
+        of: find.text(testL10n.loadAllRemaining),
+        matching: find.byType(ListTile),
+      ),
     );
     expect(loadAllTile.enabled, isTrue);
   });
@@ -983,7 +990,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
-    expect(find.text('已加载 2 页'), findsOneWidget);
+    expect(find.text(testL10n.loadAllRemainingProgress(2)), findsOneWidget);
     expect(client.filePages, [1, 2, 3]);
 
     client.thirdPage.complete((
@@ -999,10 +1006,13 @@ void main() {
     expect(snapshot?.page, 3);
     expect(snapshot?.hasMore, isFalse);
 
-    await tester.tap(find.byTooltip('菜单'));
+    await tester.tap(find.byTooltip(testL10n.menu));
     await tester.pumpAndSettle();
     final loadAllTile = tester.widget<ListTile>(
-      find.ancestor(of: find.text('加载剩余内容'), matching: find.byType(ListTile)),
+      find.ancestor(
+        of: find.text(testL10n.loadAllRemaining),
+        matching: find.byType(ListTile),
+      ),
     );
     expect(loadAllTile.enabled, isFalse);
   });
@@ -1033,7 +1043,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(client.filePages, [1, 2]);
-    expect(find.text('已加载 1 页'), findsOneWidget);
+    expect(find.text(testL10n.loadAllRemainingProgress(1)), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('load-pages-cancel')));
     await tester.pump();
     for (var i = 0; i < 5; i++) {
@@ -1091,7 +1101,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(client.filePages, [2]);
-    expect(find.text('已加载 1 页'), findsOneWidget);
+    expect(find.text(testL10n.loadAllRemainingProgress(1)), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('load-pages-cancel')));
     await tester.pump();
     for (var i = 0; i < 5; i++) {

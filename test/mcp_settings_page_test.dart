@@ -19,6 +19,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'support/mcp_test_support.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   testWidgets('MCP 设置页可启停本地服务并展示工具和审计入口', (tester) async {
     final hosts = <FakeMcpHost>[];
@@ -101,60 +103,80 @@ void main() {
       ),
     );
 
-    expect(find.text('连接地址'), findsOneWidget);
-    expect(find.text('启动服务后显示'), findsOneWidget);
+    expect(find.text(testL10n.mcpEndpoint), findsOneWidget);
+    expect(find.text(testL10n.mcpEndpointUnavailable), findsOneWidget);
     final stoppedEndpointTile = tester.widget<ListTile>(
-      find.widgetWithText(ListTile, '连接地址'),
+      find.widgetWithText(ListTile, testL10n.mcpEndpoint),
     );
-    expect((stoppedEndpointTile.subtitle! as Text).data, '启动服务后显示');
+    expect(
+      (stoppedEndpointTile.subtitle! as Text).data,
+      testL10n.mcpEndpointUnavailable,
+    );
     expect(stoppedEndpointTile.enabled, isFalse);
     expect(stoppedEndpointTile.onTap, isNull);
     expect(stoppedEndpointTile.trailing, isNull);
-    expect(find.text('访问权限'), findsOneWidget);
-    expect(find.text('工具'), findsOneWidget);
-    expect(find.text('工具列表'), findsOneWidget);
-    expect(find.text('工具调用记录'), findsOneWidget);
-    expect(find.text('暂无记录'), findsOneWidget);
+    expect(find.text(testL10n.mcpAccessSection), findsOneWidget);
+    expect(find.text(testL10n.mcpCallHistorySection), findsOneWidget);
+    expect(find.text(testL10n.mcpToolList), findsOneWidget);
+    expect(find.text(testL10n.mcpRecentCalls), findsOneWidget);
+    expect(find.text(testL10n.mcpCallHistoryEmpty), findsOneWidget);
+    final serviceHint = find.byType(InfoHintCard);
+    expect(serviceHint, findsOneWidget);
+    final serviceHintRect = tester.getRect(serviceHint);
+    // 页面容器直接提供 16dp 可见留白；上外边距同为 16dp。
+    expect(serviceHintRect.left, closeTo(16, 0.01));
+    expect(serviceHintRect.top, closeTo(serviceHintRect.left, 0.01));
     expect(
-      tester.getTopLeft(find.text('访问权限')).dy,
-      lessThan(tester.getTopLeft(find.text('工具')).dy),
+      tester.getRect(find.byType(SegmentedList).first).top -
+          serviceHintRect.bottom,
+      closeTo(16, 0.01),
+    );
+    expect(
+      tester.getTopLeft(find.text(testL10n.mcpAccessSection)).dy,
+      lessThan(tester.getTopLeft(find.text(testL10n.mcpCallHistorySection)).dy),
     );
     expect(find.byIcon(app_icons.Icons.electrical_services), findsOneWidget);
     expect(find.byIcon(app_icons.Icons.lan), findsOneWidget);
     expect(
       find.descendant(
-        of: find.widgetWithText(ListTile, '工具列表'),
+        of: find.widgetWithText(ListTile, testL10n.mcpToolList),
         matching: find.byIcon(app_icons.Icons.service_toolbox),
       ),
       findsOneWidget,
     );
     expect(
       find.descendant(
-        of: find.widgetWithText(ListTile, '允许的写入操作'),
+        of: find.widgetWithText(ListTile, testL10n.mcpAllowedWriteOperations),
         matching: find.byIcon(app_icons.Icons.checklist),
       ),
       findsOneWidget,
     );
     expect(find.text('list_accounts'), findsNothing);
     final enableTile = tester.widget<SwitchListTile>(
-      find.widgetWithText(SwitchListTile, '启用 MCP 服务'),
+      find.widgetWithText(SwitchListTile, testL10n.mcpEnable),
     );
     expect(enableTile.subtitle, isNull);
     expect(enableTile.onChanged, isNotNull);
     final allowLanTile = tester.widget<SwitchListTile>(
-      find.widgetWithText(SwitchListTile, '允许局域网访问'),
+      find.widgetWithText(SwitchListTile, testL10n.mcpAllowLan),
     );
     expect(allowLanTile.value, isFalse);
     expect(allowLanTile.onChanged, isNotNull);
-    expect((allowLanTile.subtitle! as Text).data, '允许局域网中的私有和链路本地地址');
+    expect((allowLanTile.subtitle! as Text).data, testL10n.mcpAllowLanSubtitle);
     final stoppedTokenTile = tester.widget<ListTile>(
-      find.widgetWithText(ListTile, '访问令牌'),
+      find.widgetWithText(ListTile, testL10n.mcpAccessToken),
     );
-    expect((stoppedTokenTile.subtitle! as Text).data, '启用服务后生成');
+    expect(
+      (stoppedTokenTile.subtitle! as Text).data,
+      testL10n.mcpTokenUnavailable,
+    );
     expect(stoppedTokenTile.trailing, isNull);
     expect(stoppedTokenTile.enabled, isFalse);
     expect(stoppedTokenTile.onTap, isNull);
-    final stoppedRotateTileFinder = find.widgetWithText(ListTile, '更换访问令牌');
+    final stoppedRotateTileFinder = find.widgetWithText(
+      ListTile,
+      testL10n.mcpRotateToken,
+    );
     final stoppedRotateTile = tester.widget<ListTile>(stoppedRotateTileFinder);
     expect(stoppedRotateTile.enabled, isFalse);
     expect(stoppedRotateTile.onTap, isNull);
@@ -165,38 +187,55 @@ void main() {
       ),
       findsOneWidget,
     );
-    for (final title in ['网盘写入操作', '获取网盘分享链接', '获取文件下载直链']) {
+    for (final title in [
+      testL10n.mcpWriteAccess,
+      testL10n.mcpShareLinkAccess,
+      testL10n.mcpDownloadLinkAccess,
+    ]) {
       final tile = tester.widget<ListTile>(
         find.widgetWithText(ListTile, title),
       );
       expect(tile.enabled, isTrue, reason: title);
       expect(tile.onTap, isNotNull, reason: title);
-      expect((tile.subtitle! as Text).data, '禁止', reason: title);
+      expect(
+        (tile.subtitle! as Text).data,
+        testL10n.mcpAccessForbidden,
+        reason: title,
+      );
     }
     final stoppedAllowedWritesTile = tester.widget<ListTile>(
-      find.widgetWithText(ListTile, '允许的写入操作'),
+      find.widgetWithText(ListTile, testL10n.mcpAllowedWriteOperations),
     );
-    expect(find.text('允许的写入操作'), findsOneWidget);
-    expect((stoppedAllowedWritesTile.subtitle! as Text).data, '8 个操作');
+    expect(find.text(testL10n.mcpAllowedWriteOperations), findsOneWidget);
+    expect(
+      (stoppedAllowedWritesTile.subtitle! as Text).data,
+      testL10n.mcpAllowedWriteOperationCount(8),
+    );
     expect(stoppedAllowedWritesTile.enabled, isFalse);
     expect(stoppedAllowedWritesTile.onTap, isNull);
-    expect(find.text('5 个工具'), findsOneWidget);
+    expect(find.text(testL10n.mcpToolListCount(5)), findsOneWidget);
     expect(
-      tester.widget<ListTile>(find.widgetWithText(ListTile, '工具调用记录')).trailing,
+      tester
+          .widget<ListTile>(
+            find.widgetWithText(ListTile, testL10n.mcpRecentCalls),
+          )
+          .trailing,
       isNull,
     );
     expect(
-      tester.widget<ListTile>(find.widgetWithText(ListTile, '工具列表')).trailing,
+      tester
+          .widget<ListTile>(find.widgetWithText(ListTile, testL10n.mcpToolList))
+          .trailing,
       isNull,
     );
 
-    await tester.ensureVisible(find.text('工具调用记录'));
+    await tester.ensureVisible(find.text(testL10n.mcpRecentCalls));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('工具调用记录'));
+    await tester.tap(find.text(testL10n.mcpRecentCalls));
     await tester.pumpAndSettle();
     expect(find.byType(EmptyHint), findsOneWidget);
-    expect(find.text('本次运行还没有工具调用'), findsOneWidget);
-    expect(find.text('仅显示本次运行中的调用记录'), findsNothing);
+    expect(find.text(testL10n.mcpNoCalls), findsOneWidget);
+    expect(find.text(testL10n.mcpHistoryHint), findsNothing);
     expect(
       find.descendant(
         of: find.byType(MeasuredSheet),
@@ -207,17 +246,34 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('工具列表'));
+    await tester.tap(find.text(testL10n.mcpToolList));
     await tester.pumpAndSettle();
     expect(find.byType(SheetNestedScrollView), findsOneWidget);
-    expect(find.text('当前显示 MCP 客户端允许进行的操作'), findsOneWidget);
+    expect(find.text(testL10n.mcpToolListPartialHint), findsOneWidget);
     expect(
       tester.widget<SheetListGroup>(find.byType(SheetListGroup)).margin,
       SheetListGroup.endMargin,
     );
-    expect(find.text('列出账号'), findsOneWidget);
+    final toolHintRect = tester.getRect(
+      find.descendant(
+        of: find.byType(MeasuredSheet),
+        matching: find.byType(InfoHintCard),
+      ),
+    );
+    final firstToolRect = tester.getRect(
+      find.widgetWithText(ListTile, testL10n.mcpToolAccounts),
+    );
+    expect(toolHintRect.left, closeTo(16, 0.01));
+    expect(firstToolRect.left, closeTo(toolHintRect.left, 0.01));
+    expect(firstToolRect.right, closeTo(toolHintRect.right, 0.01));
+    expect(firstToolRect.top - toolHintRect.bottom, closeTo(16, 0.01));
+    expect(find.text(testL10n.mcpToolAccounts), findsOneWidget);
     expect(
-      tester.widget<ListTile>(find.widgetWithText(ListTile, '列出账号')).leading,
+      tester
+          .widget<ListTile>(
+            find.widgetWithText(ListTile, testL10n.mcpToolAccounts),
+          )
+          .leading,
       isNull,
     );
     await tester.binding.handlePopRoute();
@@ -237,45 +293,50 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tester.ensureVisible(find.text('网盘写入操作'));
+    await tester.ensureVisible(find.text(testL10n.mcpWriteAccess));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('网盘写入操作'));
+    await tester.tap(find.text(testL10n.mcpWriteAccess));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
-    expect(
-      find.text('允许创建网盘写入请求，包括新建/重命名文件夹、重命名/移动文件、修改简介及提取码'),
-      findsOneWidget,
-    );
-    expect(find.text('允许'), findsOneWidget);
-    expect(find.text('每次使用询问'), findsOneWidget);
+    expect(find.text(testL10n.mcpWriteAccessSupportingText), findsOneWidget);
+    expect(find.text(testL10n.mcpAccessAllowed), findsOneWidget);
+    expect(find.text(testL10n.mcpAccessAskEveryTime), findsOneWidget);
     final allowedPick = tester.widget<M3ePickTile>(
-      find.widgetWithText(M3ePickTile, '允许'),
+      find.widgetWithText(M3ePickTile, testL10n.mcpAccessAllowed),
     );
     final dialogScheme = Theme.of(tester.element(find.byType(AlertDialog)))
         .colorScheme;
     expect(allowedPick.titleColor, dialogScheme.error);
-    expect(allowedPick.subtitle, 'MCP 客户端将能在已允许的写入操作范围内修改网盘内容，无需再次确认');
+    expect(allowedPick.subtitle, testL10n.mcpWriteAccessAllowedWarning);
     await tester.tap(
       find.descendant(
         of: find.byType(AlertDialog),
-        matching: find.text('每次使用询问'),
+        matching: find.text(testL10n.mcpAccessAskEveryTime),
       ),
     );
     await tester.pumpAndSettle();
     expect(controller.writeMode, McpAccessMode.askEveryTime);
     expect(
       (tester
-                  .widget<ListTile>(find.widgetWithText(ListTile, '网盘写入操作'))
+                  .widget<ListTile>(
+                    find.widgetWithText(ListTile, testL10n.mcpWriteAccess),
+                  )
                   .subtitle!
               as Text)
           .data,
-      '每次使用询问',
+      testL10n.mcpAccessAskEveryTime,
     );
-    expect(find.text('8 个工具'), findsOneWidget);
+    expect(find.text(testL10n.mcpToolListCount(8)), findsOneWidget);
 
-    final allowedWritesFinder = find.widgetWithText(ListTile, '允许的写入操作');
+    final allowedWritesFinder = find.widgetWithText(
+      ListTile,
+      testL10n.mcpAllowedWriteOperations,
+    );
     var allowedWritesTile = tester.widget<ListTile>(allowedWritesFinder);
-    expect((allowedWritesTile.subtitle! as Text).data, '8 个操作');
+    expect(
+      (allowedWritesTile.subtitle! as Text).data,
+      testL10n.mcpAllowedWriteOperationCount(8),
+    );
     expect(allowedWritesTile.enabled, isTrue);
     expect(allowedWritesTile.onTap, isNotNull);
 
@@ -284,20 +345,20 @@ void main() {
     await tester.tap(allowedWritesFinder);
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
-    const writeOperationLabels = [
-      '新建文件夹',
-      '重命名文件夹',
-      '重命名文件',
-      '移动文件',
-      '修改文件简介',
-      '修改文件夹简介',
-      '修改文件提取码',
-      '修改文件夹提取码',
+    final writeOperationLabels = [
+      testL10n.mcpWriteOperationCreateFolder,
+      testL10n.mcpWriteOperationRenameFolder,
+      testL10n.mcpWriteOperationRenameFile,
+      testL10n.mcpWriteOperationMoveFile,
+      testL10n.mcpWriteOperationUpdateFileDescription,
+      testL10n.mcpWriteOperationUpdateFolderDescription,
+      testL10n.mcpWriteOperationUpdateFilePassword,
+      testL10n.mcpWriteOperationUpdateFolderPassword,
     ];
     for (final label in writeOperationLabels) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
-    final confirmButton = find.widgetWithText(FilledButton, '确定');
+    final confirmButton = find.widgetWithText(FilledButton, testL10n.confirm);
     expect(tester.widget<FilledButton>(confirmButton).onPressed, isNotNull);
     for (final label in writeOperationLabels) {
       final option = find.widgetWithText(M3ePickTile, label);
@@ -312,7 +373,7 @@ void main() {
       );
     }
     expect(tester.widget<FilledButton>(confirmButton).onPressed, isNull);
-    await tester.tap(find.widgetWithText(TextButton, '取消'));
+    await tester.tap(find.widgetWithText(TextButton, testL10n.cancel));
     await tester.pumpAndSettle();
     expect(controller.allowedWriteOperations, hasLength(8));
 
@@ -320,12 +381,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(allowedWritesFinder);
     await tester.pumpAndSettle();
-    final renameFileOption = find.widgetWithText(M3ePickTile, '重命名文件');
+    final renameFileOption = find.widgetWithText(
+      M3ePickTile,
+      testL10n.mcpWriteOperationRenameFile,
+    );
     await tester.ensureVisible(renameFileOption);
     await tester.pumpAndSettle();
     await tester.tap(renameFileOption);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, '确定'));
+    await tester.tap(find.widgetWithText(FilledButton, testL10n.confirm));
     await tester.pumpAndSettle();
     expect(controller.allowedWriteOperations, hasLength(7));
     expect(
@@ -333,36 +397,45 @@ void main() {
       isNot(contains(McpDriveChangeKind.renameFile)),
     );
     allowedWritesTile = tester.widget<ListTile>(allowedWritesFinder);
-    expect((allowedWritesTile.subtitle! as Text).data, '7 个操作');
+    expect(
+      (allowedWritesTile.subtitle! as Text).data,
+      testL10n.mcpAllowedWriteOperationCount(7),
+    );
 
-    await chooseAccessMode('获取网盘分享链接', '每次使用询问');
+    await chooseAccessMode(
+      testL10n.mcpShareLinkAccess,
+      testL10n.mcpAccessAskEveryTime,
+    );
     expect(controller.shareLinkMode, McpAccessMode.askEveryTime);
-    await chooseAccessMode('获取文件下载直链', '允许');
+    await chooseAccessMode(
+      testL10n.mcpDownloadLinkAccess,
+      testL10n.mcpAccessAllowed,
+    );
     expect(controller.downloadLinkMode, McpAccessMode.allowed);
-    expect(find.text('10 个工具'), findsOneWidget);
+    expect(find.text(testL10n.mcpToolListCount(10)), findsOneWidget);
 
-    await tester.ensureVisible(find.text('工具列表'));
+    await tester.ensureVisible(find.text(testL10n.mcpToolList));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('工具列表'));
+    await tester.tap(find.text(testL10n.mcpToolList));
     await tester.pumpAndSettle();
     expect(find.textContaining('prepare_drive_request'), findsOneWidget);
     expect(find.textContaining('get_share_link'), findsOneWidget);
     expect(find.textContaining('resolve_download_link'), findsOneWidget);
-    expect(find.text('当前显示 MCP 客户端允许进行的操作'), findsOneWidget);
+    expect(find.text(testL10n.mcpToolListPartialHint), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
     await tester.ensureVisible(
-      find.widgetWithText(SwitchListTile, '启用 MCP 服务'),
+      find.widgetWithText(SwitchListTile, testL10n.mcpEnable),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('启用 MCP 服务'));
+    await tester.tap(find.text(testL10n.mcpEnable));
     await tester.pumpAndSettle();
 
     expect(controller.status, McpServerStatus.running);
     expect(find.text('http://127.0.0.1:19001/mcp'), findsOneWidget);
     final runningEndpointTile = tester.widget<ListTile>(
-      find.widgetWithText(ListTile, '连接地址'),
+      find.widgetWithText(ListTile, testL10n.mcpEndpoint),
     );
     expect(
       (runningEndpointTile.subtitle! as Text).data,
@@ -384,12 +457,16 @@ void main() {
     expect(
       tester
           .widget<SwitchListTile>(
-            find.widgetWithText(SwitchListTile, '允许局域网访问'),
+            find.widgetWithText(SwitchListTile, testL10n.mcpAllowLan),
           )
           .onChanged,
       isNull,
     );
-    for (final title in ['网盘写入操作', '获取网盘分享链接', '获取文件下载直链']) {
+    for (final title in [
+      testL10n.mcpWriteAccess,
+      testL10n.mcpShareLinkAccess,
+      testL10n.mcpDownloadLinkAccess,
+    ]) {
       final tile = tester.widget<ListTile>(
         find.widgetWithText(ListTile, title),
       );
@@ -403,7 +480,10 @@ void main() {
     expect(runningAllowedWritesTile.onTap, isNull);
     final tokenBefore = controller.token;
     expect(tokenBefore, isNotEmpty);
-    final runningTokenTileFinder = find.widgetWithText(ListTile, '访问令牌');
+    final runningTokenTileFinder = find.widgetWithText(
+      ListTile,
+      testL10n.mcpAccessToken,
+    );
     final runningTokenTile = tester.widget<ListTile>(runningTokenTileFinder);
     expect((runningTokenTile.subtitle! as Text).data, tokenBefore);
     expect(runningTokenTile.trailing, isNull);
@@ -421,7 +501,10 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
     expect(clipboard.last, tokenBefore);
 
-    final rotateTileFinder = find.widgetWithText(ListTile, '更换访问令牌');
+    final rotateTileFinder = find.widgetWithText(
+      ListTile,
+      testL10n.mcpRotateToken,
+    );
     expect(tester.widget<ListTile>(rotateTileFinder).enabled, isTrue);
     expect(
       find.descendant(
@@ -436,12 +519,15 @@ void main() {
     await tester.pumpAndSettle();
     final rotateDialog = find.byType(AlertDialog);
     expect(
-      find.descendant(of: rotateDialog, matching: find.text('更换访问令牌')),
+      find.descendant(
+        of: rotateDialog,
+        matching: find.text(testL10n.mcpRotateToken),
+      ),
       findsOneWidget,
     );
-    expect(find.text('更换后，使用旧令牌的客户端会立即断开；如果服务正在运行，会使用新令牌重新启动'), findsOneWidget);
+    expect(find.text(testL10n.mcpRotateBody), findsOneWidget);
     await tester.tap(
-      find.descendant(of: rotateDialog, matching: find.text('取消')),
+      find.descendant(of: rotateDialog, matching: find.text(testL10n.cancel)),
     );
     await tester.pumpAndSettle();
     expect(controller.token, tokenBefore);
@@ -449,42 +535,46 @@ void main() {
       const McpToolInvocation(toolName: 'list_accounts', succeeded: true),
     );
     await tester.pump();
-    expect(find.text('1 条记录'), findsOneWidget);
+    expect(find.text(testL10n.mcpCallHistoryCount(1)), findsOneWidget);
 
     final portTile = tester.widget<ListTile>(
-      find.widgetWithText(ListTile, '监听端口'),
+      find.widgetWithText(ListTile, testL10n.mcpPort),
     );
     expect(portTile.enabled, isFalse);
     expect(
       find.descendant(
-        of: find.widgetWithText(ListTile, '监听端口'),
+        of: find.widgetWithText(ListTile, testL10n.mcpPort),
         matching: find.byIcon(Icons.edit),
       ),
       findsNothing,
     );
     expect(find.textContaining('关闭服务后可修改'), findsNothing);
-    final portY = tester.getTopLeft(find.text('监听端口')).dy;
-    final tokenY = tester.getTopLeft(find.text('访问令牌')).dy;
-    final rotateY = tester.getTopLeft(find.text('更换访问令牌')).dy;
-    final copyY = tester.getTopLeft(find.text('复制连接配置')).dy;
+    final portY = tester.getTopLeft(find.text(testL10n.mcpPort)).dy;
+    final tokenY = tester.getTopLeft(find.text(testL10n.mcpAccessToken)).dy;
+    final rotateY = tester.getTopLeft(find.text(testL10n.mcpRotateToken)).dy;
+    final copyY = tester.getTopLeft(find.text(testL10n.mcpCopyConfig)).dy;
     expect(tokenY, greaterThan(portY));
     expect(rotateY, greaterThan(tokenY));
     expect(copyY, greaterThan(rotateY));
     expect(
-      tester.widget<ListTile>(find.widgetWithText(ListTile, '复制连接配置')).enabled,
+      tester
+          .widget<ListTile>(
+            find.widgetWithText(ListTile, testL10n.mcpCopyConfig),
+          )
+          .enabled,
       isTrue,
     );
 
-    await tester.ensureVisible(find.text('连接地址'));
+    await tester.ensureVisible(find.text(testL10n.mcpEndpoint));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, '连接地址'));
+    await tester.tap(find.widgetWithText(ListTile, testL10n.mcpEndpoint));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
     expect(clipboard.last, 'http://127.0.0.1:19001/mcp');
 
-    await tester.ensureVisible(find.text('复制连接配置'));
+    await tester.ensureVisible(find.text(testL10n.mcpCopyConfig));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('复制连接配置'));
+    await tester.tap(find.text(testL10n.mcpCopyConfig));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
     expect(clipboard, hasLength(3));
@@ -500,39 +590,46 @@ void main() {
       'Bearer ${controller.token}',
     );
 
-    await tester.ensureVisible(find.text('工具调用记录'));
+    await tester.ensureVisible(find.text(testL10n.mcpRecentCalls));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('工具调用记录'));
+    await tester.tap(find.text(testL10n.mcpRecentCalls));
     await tester.pumpAndSettle();
     expect(find.text('list_accounts'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
     await tester.ensureVisible(
-      find.widgetWithText(SwitchListTile, '启用 MCP 服务'),
+      find.widgetWithText(SwitchListTile, testL10n.mcpEnable),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('启用 MCP 服务'));
+    await tester.tap(find.text(testL10n.mcpEnable));
     await tester.pumpAndSettle();
 
     expect(controller.status, McpServerStatus.stopped);
-    expect(find.text('启动服务后显示'), findsOneWidget);
+    expect(find.text(testL10n.mcpEndpointUnavailable), findsOneWidget);
     final reStoppedEndpointTile = tester.widget<ListTile>(
-      find.widgetWithText(ListTile, '连接地址'),
+      find.widgetWithText(ListTile, testL10n.mcpEndpoint),
     );
-    expect((reStoppedEndpointTile.subtitle! as Text).data, '启动服务后显示');
+    expect(
+      (reStoppedEndpointTile.subtitle! as Text).data,
+      testL10n.mcpEndpointUnavailable,
+    );
     expect(reStoppedEndpointTile.enabled, isFalse);
     expect(reStoppedEndpointTile.onTap, isNull);
     expect(hosts.single.stopCalls, 1);
     expect(
       tester
           .widget<SwitchListTile>(
-            find.widgetWithText(SwitchListTile, '允许局域网访问'),
+            find.widgetWithText(SwitchListTile, testL10n.mcpAllowLan),
           )
           .onChanged,
       isNotNull,
     );
-    for (final title in ['网盘写入操作', '获取网盘分享链接', '获取文件下载直链']) {
+    for (final title in [
+      testL10n.mcpWriteAccess,
+      testL10n.mcpShareLinkAccess,
+      testL10n.mcpDownloadLinkAccess,
+    ]) {
       final tile = tester.widget<ListTile>(
         find.widgetWithText(ListTile, title),
       );
@@ -544,14 +641,17 @@ void main() {
     );
     expect(stoppedAllowedWritesAgain.enabled, isTrue);
     expect(stoppedAllowedWritesAgain.onTap, isNotNull);
-    expect((stoppedAllowedWritesAgain.subtitle! as Text).data, '7 个操作');
+    expect(
+      (stoppedAllowedWritesAgain.subtitle! as Text).data,
+      testL10n.mcpAllowedWriteOperationCount(7),
+    );
 
-    final portTileFinder = find.widgetWithText(ListTile, '监听端口');
+    final portTileFinder = find.widgetWithText(ListTile, testL10n.mcpPort);
     await tester.ensureVisible(portTileFinder);
     await tester.pumpAndSettle();
     await tester.tap(portTileFinder);
     await tester.pumpAndSettle();
-    expect(find.text('修改 MCP 监听端口'), findsOneWidget);
+    expect(find.text(testL10n.mcpPortDialogTitle), findsOneWidget);
     expect(
       tester.widget<TextField>(find.byType(TextField)).decoration!.border,
       isA<OutlineInputBorder>(),
@@ -559,7 +659,7 @@ void main() {
     expect(find.byIcon(app_icons.Icons.error), findsNothing);
     await tester.enterText(find.byType(TextField), '80');
     await tester.pump();
-    expect(find.text('请输入 1024 到 65535 之间的端口'), findsOneWidget);
+    expect(find.text(testL10n.mcpPortInvalid), findsOneWidget);
     final portErrorIcon = tester.widget<Icon>(
       find.byIcon(app_icons.Icons.error),
     );
@@ -570,7 +670,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '19001');
     await tester.pump();
     expect(find.byIcon(app_icons.Icons.error), findsNothing);
-    await tester.tap(find.text('取消'));
+    await tester.tap(find.text(testL10n.cancel));
     await tester.pumpAndSettle();
   });
 
@@ -670,9 +770,17 @@ void main() {
     await tester.tap(find.text('打开调用记录'));
     await tester.pumpAndSettle();
     expect(find.byType(SheetNestedScrollView), findsOneWidget);
-    expect(find.text('仅显示本次运行中的调用记录'), findsOneWidget);
+    expect(find.text(testL10n.mcpHistoryHint), findsOneWidget);
     expect(find.byType(InfoHintCard), findsOneWidget);
     expect(find.text('list_accounts'), findsOneWidget);
+    final historyHintRect = tester.getRect(find.byType(InfoHintCard));
+    final firstHistoryRect = tester.getRect(
+      find.widgetWithText(ListTile, 'list_accounts'),
+    );
+    expect(historyHintRect.left, closeTo(16, 0.01));
+    expect(firstHistoryRect.left, closeTo(historyHintRect.left, 0.01));
+    expect(firstHistoryRect.right, closeTo(historyHintRect.right, 0.01));
+    expect(firstHistoryRect.top - historyHintRect.bottom, closeTo(16, 0.01));
     expect(
       tester.getTopLeft(find.byType(InfoHintCard)).dy,
       lessThan(tester.getTopLeft(find.text('list_accounts')).dy),
@@ -756,25 +864,35 @@ void main() {
       ),
     );
 
-    expect(find.text('允许局域网访问'), findsOneWidget);
+    expect(find.text(testL10n.mcpAllowLan), findsOneWidget);
     expect(find.byIcon(app_icons.Icons.lan), findsOneWidget);
     expect(find.byType(InfoHintCard), findsOneWidget);
     expect(find.textContaining('Android 默认只监听 127.0.0.1'), findsNothing);
     expect(find.textContaining('adb forward tcp:19002'), findsNothing);
 
-    await tester.tap(find.text('启用 MCP 服务'));
+    await tester.tap(find.text(testL10n.mcpEnable));
     await tester.pumpAndSettle();
 
     expect(foreground.permissionRequests, 1);
     expect(hosts, isEmpty);
     expect(controller.status, McpServerStatus.error);
     expect(controller.error, McpServerError.notificationPermission);
-    expect(find.text('需要允许通知权限才能显示 MCP 前台服务通知，请在系统设置中允许后重试'), findsOneWidget);
+    expect(find.text(testL10n.mcpErrorNotificationPermission), findsOneWidget);
+    final hints = find.byType(InfoHintCard);
+    expect(hints, findsNWidgets(2));
+    final firstHintRect = tester.getRect(hints.at(0));
+    final errorHintRect = tester.getRect(hints.at(1));
+    expect(errorHintRect.top - firstHintRect.bottom, closeTo(16, 0.01));
+    expect(
+      tester.getRect(find.byType(SegmentedList).first).top -
+          errorHintRect.bottom,
+      closeTo(16, 0.01),
+    );
 
     foreground.grantOnRequest = true;
-    await tester.ensureVisible(find.text('重试启动'));
+    await tester.ensureVisible(find.text(testL10n.mcpRetry));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('重试启动'));
+    await tester.tap(find.text(testL10n.mcpRetry));
     await tester.pumpAndSettle();
 
     expect(controller.status, McpServerStatus.running);
@@ -783,7 +901,7 @@ void main() {
     expect(
       tester
           .widget<SwitchListTile>(
-            find.widgetWithText(SwitchListTile, '允许局域网访问'),
+            find.widgetWithText(SwitchListTile, testL10n.mcpAllowLan),
           )
           .onChanged,
       isNull,
@@ -792,8 +910,8 @@ void main() {
     foreground.running = false;
     await controller.refreshForegroundState();
     await tester.pumpAndSettle();
-    expect(find.text('Android 前台服务未能保持运行，MCP 监听已关闭，请重试启动'), findsOneWidget);
-    expect(find.text('允许局域网访问'), findsOneWidget);
+    expect(find.text(testL10n.mcpErrorForegroundService), findsOneWidget);
+    expect(find.text(testL10n.mcpAllowLan), findsOneWidget);
   });
 
   testWidgets('Android 局域网开关复用现有设置并在授权后显示局域网地址', (tester) async {
@@ -877,32 +995,29 @@ void main() {
       ),
     );
 
-    await tester.ensureVisible(find.text('允许局域网访问'));
+    await tester.ensureVisible(find.text(testL10n.mcpAllowLan));
     await tester.pumpAndSettle();
     expect(
       tester
           .widget<SwitchListTile>(
-            find.widgetWithText(SwitchListTile, '允许局域网访问'),
+            find.widgetWithText(SwitchListTile, testL10n.mcpAllowLan),
           )
           .value,
       isFalse,
     );
 
-    await tester.tap(find.text('允许局域网访问'));
+    await tester.tap(find.text(testL10n.mcpAllowLan));
     await tester.pumpAndSettle();
 
     expect(lanPermission.requests, 1);
     expect(controller.allowLanAccess, isFalse);
     expect(controller.error, McpServerError.localNetworkPermission);
-    expect(
-      find.text('需要允许系统“本地网络”权限才能开放 Android 局域网访问，请在系统设置中允许后重试'),
-      findsOneWidget,
-    );
+    expect(find.text(testL10n.mcpErrorLocalNetworkPermission), findsOneWidget);
 
     lanPermission.grantOnRequest = true;
-    await tester.ensureVisible(find.text('允许局域网访问'));
+    await tester.ensureVisible(find.text(testL10n.mcpAllowLan));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('允许局域网访问'));
+    await tester.tap(find.text(testL10n.mcpAllowLan));
     await tester.pumpAndSettle();
 
     expect(lanPermission.requests, 2);
@@ -910,37 +1025,40 @@ void main() {
     expect(
       tester
           .widget<SwitchListTile>(
-            find.widgetWithText(SwitchListTile, '允许局域网访问'),
+            find.widgetWithText(SwitchListTile, testL10n.mcpAllowLan),
           )
           .value,
       isTrue,
     );
 
-    await tester.ensureVisible(find.text('启用 MCP 服务'));
+    await tester.ensureVisible(find.text(testL10n.mcpEnable));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('启用 MCP 服务'));
+    await tester.tap(find.text(testL10n.mcpEnable));
     await tester.pumpAndSettle();
 
     expect(controller.status, McpServerStatus.running);
     expect(hosts.single.allowLanAccess, isTrue);
     expect(foreground.running, isTrue);
     final endpointTile = tester.widget<ListTile>(
-      find.widgetWithText(ListTile, '连接地址'),
+      find.widgetWithText(ListTile, testL10n.mcpEndpoint),
     );
-    expect((endpointTile.subtitle! as Text).data, '2 个地址');
+    expect((endpointTile.subtitle! as Text).data, testL10n.mcpEndpointCount(2));
     expect(endpointTile.enabled, isTrue);
     expect(endpointTile.onTap, isNotNull);
     expect(endpointTile.trailing, isNull);
     expect(find.text('http://127.0.0.1:19003/mcp'), findsNothing);
     expect(find.text('http://192.168.1.20:19003/mcp'), findsNothing);
-    expect(find.text('2 个地址'), findsOneWidget);
+    expect(find.text(testL10n.mcpEndpointCount(2)), findsOneWidget);
 
     Future<void> openEndpointDialog() async {
-      final endpointEntry = find.widgetWithText(ListTile, '连接地址');
+      final endpointEntry = find.widgetWithText(ListTile, testL10n.mcpEndpoint);
       await tester.ensureVisible(endpointEntry);
       await tester.pumpAndSettle();
       expect(
-        find.descendant(of: endpointEntry, matching: find.byTooltip('复制')),
+        find.descendant(
+          of: endpointEntry,
+          matching: find.byTooltip(testL10n.copy),
+        ),
         findsNothing,
       );
       await tester.tap(endpointEntry);
@@ -948,7 +1066,7 @@ void main() {
       final dialog = find.byType(AlertDialog);
       expect(dialog, findsOneWidget);
       expect(
-        find.descendant(of: dialog, matching: find.text('连接地址')),
+        find.descendant(of: dialog, matching: find.text(testL10n.mcpEndpoint)),
         findsOneWidget,
       );
       expect(
@@ -966,8 +1084,8 @@ void main() {
         'http://192.168.1.20:19003/mcp',
       ]);
       expect(options.map((tile) => (tile.subtitle! as Text).data), [
-        '本机',
-        '局域网',
+        testL10n.mcpEndpointLocal,
+        testL10n.mcpEndpointLan,
       ]);
       expect(options.every((tile) => tile.trailing == null), isTrue);
       expect(
@@ -1000,9 +1118,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(clipboard.last, 'http://192.168.1.20:19003/mcp');
 
-    await tester.ensureVisible(find.text('复制连接配置'));
+    await tester.ensureVisible(find.text(testL10n.mcpCopyConfig));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('复制连接配置'));
+    await tester.tap(find.text(testL10n.mcpCopyConfig));
     await tester.pumpAndSettle();
     final configDialog = find.byType(AlertDialog);
     expect(configDialog, findsOneWidget);

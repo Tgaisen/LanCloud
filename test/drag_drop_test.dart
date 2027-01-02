@@ -32,6 +32,8 @@ import 'package:lancloud/l10n/delegates.dart';
 
 import 'support/transfer_test_support.dart';
 
+import 'support/l10n_test_support.dart';
+
 class _PickerUploadClient extends LanzouClient {
   _PickerUploadClient() : super(uid: 'u1');
 
@@ -122,6 +124,7 @@ void main() {
 
   test('parseAll：单条链接时整段文本里找密码；没有链接时返回空', () {
     final single = LanzouLink.parseAll(
+      // l10n-ignore: 分享文本解析样例
       '提取码：5a88\nhttps://wwx.lanzoux.com/i123456',
     );
     expect(single.length, 1);
@@ -309,7 +312,7 @@ void main() {
     expect(find.text(l10n.dropLinksCount(2)), findsOneWidget);
     expect(find.text(l10n.dropAddFavorites), findsOneWidget);
 
-    await tester.tap(find.text('取消'));
+    await tester.tap(find.text(testL10n.cancel));
     await tester.pumpAndSettle();
     expect(outcome?.canceled, isTrue);
   });
@@ -486,10 +489,10 @@ void main() {
     await tester.tap(find.text('drop'));
     await tester.pumpAndSettle();
     expect(find.byType(FolderPickerDialog), findsOneWidget);
-    expect(find.text('选择目标文件夹'), findsOneWidget);
+    expect(find.text(testL10n.chooseTargetFolder), findsOneWidget);
     expect(find.text('note.txt'), findsOneWidget);
 
-    await tester.tap(find.text('上传到此'));
+    await tester.tap(find.text(testL10n.uploadHere));
     await tester.pumpAndSettle();
 
     expect(client.requestedFolders, ['-1']);
@@ -517,7 +520,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('松开后上传文件'), findsOneWidget);
+    expect(find.text(testL10n.dropHoverPickFolder), findsOneWidget);
     final material = find.descendant(
       of: find.byType(DropHoverBanner),
       matching: find.byType(Material),

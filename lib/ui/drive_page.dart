@@ -19,6 +19,7 @@ import '../core/cache_page_settings_state.dart';
 import '../core/data/app_db.dart';
 import '../core/data/app_db_provider.dart';
 import '../core/drive_cache.dart';
+import '../core/drive_mutation_service.dart';
 import '../core/drive_state.dart';
 import '../core/duplicate_files.dart';
 import '../core/file_picker_channel.dart';
@@ -408,6 +409,8 @@ class _DrivePageState extends ConsumerState<DrivePage>
   /// 目录快照的代数：刷新、切目录或换账号后，旧请求不得再写入当前列表。
   int _listingGeneration = 0;
   CancelToken? _listingCancelToken;
+  bool _cacheRefreshRunning = false;
+  bool _cacheRefreshPending = false;
 
   /// 目录导航代数：返回键可以立即取代正在进行的进入目录动作。
   int _directoryNavGeneration = 0;
@@ -502,14 +505,14 @@ class _DrivePageState extends ConsumerState<DrivePage>
       ..options.addListener(_onSearchOptionsChanged);
     _sortMode = _listHome.sortMode;
     _sortAscending = _listHome.sortAscending;
-    _transfers = ref.read(transferManagerProvider)
-      ..addTaskListener(_onTaskDone);
+    _transfers = ref.read(transferManagerProvider);
     if (widget.initialName != null) {
       _path = [PathNode(id: widget.initialFolderId, name: widget.initialName!)];
     }
     _scroll.addListener(_onScroll);
     _previewPaneLayoutAnim.addListener(_onPreviewPaneLayoutChanged);
     _drive.folderRequest.addListener(_onDriveFolderRequest);
+    _drive.cache.addChangeListener(_onDriveCacheChanged);
     if (_drive.folderRequest.value != null) {
       // 首页请求的目录：直接加载目标目录，不再先加载根目录
       WidgetsBinding.instance.addPostFrameCallback(
@@ -528,7 +531,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
     _drive.removeDriveProbe(_dropProbe);
     _keyboardUp.dispose();
     _drive.folderRequest.removeListener(_onDriveFolderRequest);
-    _transfers.removeTaskListener(_onTaskDone);
+    _drive.cache.removeChangeListener(_onDriveCacheChanged);
     _searchSettings.options.removeListener(_onSearchOptionsChanged);
     _listingCancelToken?.cancel();
     if (_isShellPage) {
@@ -782,16 +785,6 @@ class _DrivePageState extends ConsumerState<DrivePage>
     }
   }
 
-  /// 上传完成后，若目标是当前目录，只刷新文件列表（局部刷新）。
-  void _onTaskDone(TransferTask task) {
-    if (task.kind != TransferKind.upload ||
-        task.folderId != _folderId ||
-        !mounted) {
-      return;
-    }
-    _refreshInPlace();
-  }
-
   LanzouClient? _activeClient() {
     final accounts = _accounts.store;
     final uid = accounts.activeUid;
@@ -799,6 +792,39 @@ class _DrivePageState extends ConsumerState<DrivePage>
     return ref
         .read(lanzouClientRegistryProvider)
         .clientFor(uid, cookie: accounts.byUid(uid)?.cookie);
+  }
+
+  /// 其它页面、MCP 或后台上传改动目录后，刷新当前仍受影响的页面。
+  void _onDriveCacheChanged(DriveCacheInvalidation change) {
+    if (!mounted || identical(change.origin, this)) return;
+    final activeUid = _loadedUid ?? _accounts.store.activeUid;
+    if (activeUid == null || change.accountUid != activeUid) return;
+    final itemId = change.itemId;
+    final subtreeChanged =
+        itemId != null &&
+        (change.kind == DriveMutationKind.renameFolder ||
+            change.kind == DriveMutationKind.deleteFolder) &&
+        (_folderId == itemId || _path.any((node) => node.id == itemId));
+    if (!change.folderIds.contains(_folderId) && !subtreeChanged) return;
+    _cacheRefreshPending = true;
+    unawaited(_drainCacheRefresh());
+  }
+
+  Future<void> _drainCacheRefresh() async {
+    if (_cacheRefreshRunning) return;
+    _cacheRefreshRunning = true;
+    try {
+      while (mounted && _cacheRefreshPending) {
+        _cacheRefreshPending = false;
+        final ok = await _refreshInPlace(refreshFolders: true);
+        if (!mounted) return;
+        if (!ok && !_cacheRefreshPending) {
+          await _reloadAfterChange();
+        }
+      }
+    } finally {
+      _cacheRefreshRunning = false;
+    }
   }
 
   void _cancelListingRequest() {
@@ -858,10 +884,13 @@ class _DrivePageState extends ConsumerState<DrivePage>
   Future<bool> _refreshInPlace({bool refreshFolders = false}) async {
     final client = _activeClient();
     if (client == null) return false;
+    if (_loadingMore) setState(() => _loadingMore = false);
     _cancelListingRequest();
     final cancelToken = CancelToken();
     _listingCancelToken = cancelToken;
     final generation = ++_listingGeneration;
+    final folderId = _folderId;
+    final cacheToken = _drive.cache.tokenFor(folderId);
     try {
       // 已经加载过几页就刷新几页，避免局部刷新把后面的条目吞掉
       final listing = await _fetchListing(
@@ -870,12 +899,19 @@ class _DrivePageState extends ConsumerState<DrivePage>
         withFolders: refreshFolders,
         cancelToken: cancelToken,
       );
-      if (!mounted || generation != _listingGeneration) return false;
+      if (!mounted ||
+          generation != _listingGeneration ||
+          _folderId != folderId ||
+          !_drive.cache.isFresh(cacheToken)) {
+        return false;
+      }
       _applyListing(
         folders: refreshFolders ? listing.folders : _folders,
         files: listing.files,
+        path: refreshFolders ? listing.path : null,
         page: listing.page,
         hasMore: listing.hasMore,
+        cacheToken: cacheToken,
       );
       return true;
     } catch (_) {
@@ -971,10 +1007,20 @@ class _DrivePageState extends ConsumerState<DrivePage>
     int? page,
     bool? hasMore,
     List<PathNode>? path,
+    required DriveCacheToken cacheToken,
   }) {
     final animate = _animationsEnabled;
-    final oldFolders = _folders;
-    final oldFiles = _files;
+    final generation = _listingGeneration;
+    final folderId = _folderId;
+    // 以逻辑上仍存在的条目为比较基准；新一轮刷新会接管旧动画的收尾。
+    final oldFolders = [
+      for (final folder in _folders)
+        if (!_removingFolders.contains(folder.id)) folder,
+    ];
+    final oldFiles = [
+      for (final file in _files)
+        if (!_removingFiles.contains(file.id)) file,
+    ];
     final oldFolderIds = {for (final f in oldFolders) f.id};
     final oldFileIds = {for (final f in oldFiles) f.id};
     final folderIds = {for (final f in folders) f.id};
@@ -989,6 +1035,10 @@ class _DrivePageState extends ConsumerState<DrivePage>
         : const <String>{};
 
     setState(() {
+      _removingFolders.clear();
+      _removingFiles.clear();
+      _appearingFolders.clear();
+      _appearingFiles.clear();
       _removingFolders.addAll(goneFolders);
       _removingFiles.addAll(goneFiles);
       _appearingFolders.addAll(addedFolders);
@@ -1012,7 +1062,11 @@ class _DrivePageState extends ConsumerState<DrivePage>
 
     if (addedFolders.isNotEmpty || addedFiles.isNotEmpty) {
       Future<void>.delayed(const Duration(milliseconds: 420), () {
-        if (!mounted) return;
+        if (!mounted ||
+            generation != _listingGeneration ||
+            _folderId != folderId) {
+          return;
+        }
         setState(() {
           _appearingFolders.removeAll(addedFolders);
           _appearingFiles.removeAll(addedFiles);
@@ -1021,7 +1075,11 @@ class _DrivePageState extends ConsumerState<DrivePage>
     }
     if (goneFolders.isNotEmpty || goneFiles.isNotEmpty) {
       Future<void>.delayed(const Duration(milliseconds: 240), () {
-        if (!mounted) return;
+        if (!mounted ||
+            generation != _listingGeneration ||
+            _folderId != folderId) {
+          return;
+        }
         setState(() {
           _removingFolders.removeAll(goneFolders);
           _removingFiles.removeAll(goneFiles);
@@ -1029,10 +1087,10 @@ class _DrivePageState extends ConsumerState<DrivePage>
           _files = files;
           _previewTarget = _validatedPreviewTarget();
         });
-        _updateCacheSnapshot();
+        _updateCacheSnapshot(cacheToken);
       });
     } else {
-      _updateCacheSnapshot();
+      _updateCacheSnapshot(cacheToken);
     }
   }
 
@@ -1058,13 +1116,14 @@ class _DrivePageState extends ConsumerState<DrivePage>
     Set<String> folderIds = const {},
   }) async {
     if (fileIds.isEmpty && folderIds.isEmpty) return;
+    final folderId = _folderId;
     if (_animationsEnabled) {
       setState(() {
         _removingFiles.addAll(fileIds);
         _removingFolders.addAll(folderIds);
       });
       await Future<void>.delayed(const Duration(milliseconds: 200));
-      if (!mounted) return;
+      if (!mounted || _folderId != folderId) return;
     }
     setState(() {
       _removingFiles.removeAll(fileIds);
@@ -1079,7 +1138,6 @@ class _DrivePageState extends ConsumerState<DrivePage>
       ];
       _previewTarget = _validatedPreviewTarget();
     });
-    _updateCacheSnapshot();
   }
 
   /// 条目内容被修改后播放一次高亮闪烁。
@@ -1276,10 +1334,9 @@ class _DrivePageState extends ConsumerState<DrivePage>
     hasMore: _hasMore,
   );
 
-  void _updateCacheSnapshot() {
-    if (_cacheSettings.cacheFolders) {
-      _drive.cache.put(_folderId, _snapshot());
-    }
+  void _updateCacheSnapshot(DriveCacheToken cacheToken) {
+    if (!_cacheSettings.cacheFolders) return;
+    _drive.cache.putIfFresh(_folderId, _snapshot(), cacheToken);
   }
 
   Future<void> _load({bool force = false, bool animateEnter = false}) async {
@@ -1289,9 +1346,11 @@ class _DrivePageState extends ConsumerState<DrivePage>
     if (client == null) return;
     _cancelListingRequest();
     final generation = ++_listingGeneration;
+    final folderId = _folderId;
+    final cacheToken = _drive.cache.tokenFor(folderId);
 
     final cached = _cacheSettings.cacheFolders
-        ? _drive.cache.get(_folderId)
+        ? _drive.cache.get(folderId)
         : null;
     if (!force && cached != null) {
       _exitAnim.value = 0;
@@ -1336,7 +1395,12 @@ class _DrivePageState extends ConsumerState<DrivePage>
         showProgress: _cacheSettings.loadAllPages,
         cancelToken: cancelToken,
       );
-      if (!mounted || generation != _listingGeneration) return;
+      if (!mounted ||
+          generation != _listingGeneration ||
+          _folderId != folderId ||
+          !_drive.cache.isFresh(cacheToken)) {
+        return;
+      }
       _exitAnim.value = 0;
       setState(() {
         _folders = listing.folders;
@@ -1365,7 +1429,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
         _fillViewportIfNeeded();
       }
       if (_cacheSettings.cacheFolders) {
-        _drive.cache.put(_folderId, _snapshot());
+        _drive.cache.putIfFresh(folderId, _snapshot(), cacheToken);
       }
     } on DioException catch (error) {
       if (error.type == DioExceptionType.cancel || cancelToken.isCancelled) {
@@ -1402,6 +1466,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
     final folderId = _folderId;
     final uid = _loadedUid;
     final generation = _listingGeneration;
+    final cacheToken = _drive.cache.tokenFor(folderId);
     final cancelToken = CancelToken();
     _listingCancelToken = cancelToken;
     setState(() {
@@ -1418,7 +1483,8 @@ class _DrivePageState extends ConsumerState<DrivePage>
           cancelToken.isCancelled ||
           generation != _listingGeneration ||
           _folderId != folderId ||
-          _loadedUid != uid) {
+          _loadedUid != uid ||
+          !_drive.cache.isFresh(cacheToken)) {
         return;
       }
       setState(() {
@@ -1429,7 +1495,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
       });
       _autoRetriesLeft = _maxAutoRetries;
       if (_cacheSettings.cacheFolders) {
-        _drive.cache.put(_folderId, _snapshot());
+        _drive.cache.putIfFresh(folderId, _snapshot(), cacheToken);
       }
       // 内容还不满一屏时继续补页：否则「已经到底了」要等用户滑一下才出现
       _fillViewportIfNeeded();
@@ -1499,6 +1565,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
     });
     try {
       while (mounted && !cancelRequested && _hasMore) {
+        final cacheToken = _drive.cache.tokenFor(folderId);
         final next = await client.listFilesPage(
           folderId,
           _page + 1,
@@ -1508,7 +1575,8 @@ class _DrivePageState extends ConsumerState<DrivePage>
             cancelRequested ||
             generation != _listingGeneration ||
             _folderId != folderId ||
-            _loadedUid != uid) {
+            _loadedUid != uid ||
+            !_drive.cache.isFresh(cacheToken)) {
           break;
         }
         setState(() {
@@ -1519,7 +1587,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
         loadedPages.value = _page;
         _autoRetriesLeft = _maxAutoRetries;
         if (_cacheSettings.cacheFolders) {
-          _drive.cache.put(folderId, _snapshot());
+          _drive.cache.putIfFresh(folderId, _snapshot(), cacheToken);
         }
       }
     } catch (e) {
@@ -2282,8 +2350,16 @@ class _DrivePageState extends ConsumerState<DrivePage>
     if (result == null || !mounted) return;
     // 名称为空由弹窗自己的 error state 拦住，到这里一定非空
     final name = result.name;
+    final client = _activeClient();
+    if (client == null) return;
     try {
-      await _activeClient()?.mkdir(_folderId, name, desc: result.desc);
+      await _drive.mutations.createFolder(
+        client,
+        _folderId,
+        name,
+        desc: result.desc,
+        origin: this,
+      );
       // 局部刷新：只重新拉取文件夹列表，新文件夹淡入出现
       final ok = await _refreshInPlace(refreshFolders: true);
       if (!ok) await _reloadAfterChange();
@@ -2390,6 +2466,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
         canceled: false,
       );
     }
+    final parentId = _folderId;
 
     final fileNames = {for (final f in _files) f.id: f.name};
     final folderNames = {for (final f in _folders) f.id: f.name};
@@ -2407,10 +2484,12 @@ class _DrivePageState extends ConsumerState<DrivePage>
           if (cancelToken.isCancelled) break;
           report(++done, fileNames[id] ?? '');
           try {
-            await client.deleteItem(
-              id: id,
-              isFile: true,
+            await _drive.mutations.deleteFile(
+              client,
+              parentId: parentId,
+              fileId: id,
               cancelToken: cancelToken,
+              origin: this,
             );
             deletedFileIds.add(id);
           } on DioException catch (error) {
@@ -2425,10 +2504,12 @@ class _DrivePageState extends ConsumerState<DrivePage>
           if (cancelToken.isCancelled) break;
           report(++done, folderNames[id] ?? '');
           try {
-            await client.deleteItem(
-              id: id,
-              isFile: false,
+            await _drive.mutations.deleteFolder(
+              client,
+              parentId: parentId,
+              folderId: id,
               cancelToken: cancelToken,
+              origin: this,
             );
             deletedFolderIds.add(id);
           } on DioException catch (error) {
@@ -2757,6 +2838,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
       excludeIds: fileIds.toSet(),
     );
     if (target == null || !mounted) return;
+    final sourceFolderId = _folderId;
     final fileNames = {for (final f in _files) f.id: f.name};
     var failed = 0;
     var moved = 0;
@@ -2771,10 +2853,13 @@ class _DrivePageState extends ConsumerState<DrivePage>
           if (cancelToken.isCancelled) break;
           report(++done, fileNames[id] ?? '');
           try {
-            await client.moveFile(
-              id,
-              target.folderId,
+            await _drive.mutations.moveFile(
+              client,
+              sourceFolderId: sourceFolderId,
+              targetFolderId: target.folderId,
+              fileId: id,
               cancelToken: cancelToken,
+              origin: this,
             );
             moved += 1;
           } on DioException catch (error) {
@@ -2852,6 +2937,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
 
     final client = _activeClient();
     if (client == null) return;
+    final parentId = _folderId;
     final successful = <String, String>{};
     var failed = 0;
     final batch = await runBatchWithProgress(
@@ -2866,18 +2952,24 @@ class _DrivePageState extends ConsumerState<DrivePage>
           report(++done, change.originalName);
           try {
             if (fileTargets[change.id] case final file?) {
-              await client.setFileName(
-                file.id,
-                change.newName,
+              await _drive.mutations.renameFile(
+                client,
+                parentId: parentId,
+                fileId: file.id,
+                name: change.newName,
                 cancelToken: cancelToken,
+                origin: this,
               );
             } else {
               final folder = folderTargets[change.id];
               if (folder == null) continue;
-              await client.renameFolder(
-                folder.id,
-                change.newName,
+              await _drive.mutations.renameFolder(
+                client,
+                parentId: parentId,
+                folderId: folder.id,
+                name: change.newName,
                 cancelToken: cancelToken,
+                origin: this,
               );
             }
             successful[change.id] = change.newName;
@@ -2940,14 +3032,10 @@ class _DrivePageState extends ConsumerState<DrivePage>
         ];
         _previewTarget = _validatedPreviewTarget();
       });
-      for (final entry in renamedFolders.entries) {
-        _drive.cache.renameFolder(entry.key, entry.value);
-      }
       _pulseItems(
         fileIds: renamedFiles.keys.toSet(),
         folderIds: renamedFolders.keys.toSet(),
       );
-      _updateCacheSnapshot();
     }
     if (!mounted) return;
     if (batch.canceled) {
@@ -2976,6 +3064,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
     if (desc == null || !mounted) return;
     final client = _activeClient();
     if (client == null) return;
+    final parentId = _folderId;
     final fileIds = _selectedFiles.toList();
     final folderIds = _selectedFolders.toList();
     final fileNames = {for (final f in _files) f.id: f.name};
@@ -2994,7 +3083,14 @@ class _DrivePageState extends ConsumerState<DrivePage>
           if (cancelToken.isCancelled) break;
           report(++done, fileNames[id] ?? '');
           try {
-            await client.setDesc(id, desc, cancelToken: cancelToken);
+            await _drive.mutations.updateFileDescription(
+              client,
+              parentId: parentId,
+              fileId: id,
+              description: desc,
+              cancelToken: cancelToken,
+              origin: this,
+            );
             successfulFileIds.add(id);
           } on DioException catch (error) {
             if (error.type == DioExceptionType.cancel) rethrow;
@@ -3008,7 +3104,14 @@ class _DrivePageState extends ConsumerState<DrivePage>
           if (cancelToken.isCancelled) break;
           report(++done, folderNames[id] ?? '');
           try {
-            await client.setFolderDesc(id, desc, cancelToken: cancelToken);
+            await _drive.mutations.updateFolderDescription(
+              client,
+              parentId: parentId,
+              folderId: id,
+              description: desc,
+              cancelToken: cancelToken,
+              origin: this,
+            );
             successfulFolderIds.add(id);
           } on DioException catch (error) {
             if (error.type == DioExceptionType.cancel) rethrow;
@@ -3051,7 +3154,6 @@ class _DrivePageState extends ConsumerState<DrivePage>
       _previewTarget = _validatedPreviewTarget();
     });
     _pulseItems(fileIds: successfulFileIds, folderIds: successfulFolderIds);
-    _updateCacheSnapshot();
     if (!mounted) return;
     if (batch.canceled) {
       await _refreshInPlace(refreshFolders: true);
@@ -3101,6 +3203,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
     }
     final client = _activeClient();
     if (client == null) return;
+    final parentId = _folderId;
     final fileNames = {for (final f in _files) f.id: f.name};
     final folderNames = {for (final f in _folders) f.id: f.name};
     final successfulFileIds = <String>{};
@@ -3117,7 +3220,14 @@ class _DrivePageState extends ConsumerState<DrivePage>
           if (cancelToken.isCancelled) break;
           report(++done, fileNames[id] ?? '');
           try {
-            await client.setPasswd(id, filePwd, cancelToken: cancelToken);
+            await _drive.mutations.updateFilePassword(
+              client,
+              parentId: parentId,
+              fileId: id,
+              password: filePwd,
+              cancelToken: cancelToken,
+              origin: this,
+            );
             successfulFileIds.add(id);
           } on DioException catch (error) {
             if (error.type == DioExceptionType.cancel) rethrow;
@@ -3131,10 +3241,13 @@ class _DrivePageState extends ConsumerState<DrivePage>
           if (cancelToken.isCancelled) break;
           report(++done, folderNames[id] ?? '');
           try {
-            await client.setFolderPasswd(
-              id,
-              folderPwd,
+            await _drive.mutations.updateFolderPassword(
+              client,
+              parentId: parentId,
+              folderId: id,
+              password: folderPwd,
               cancelToken: cancelToken,
+              origin: this,
             );
             successfulFolderIds.add(id);
           } on DioException catch (error) {
@@ -3179,7 +3292,6 @@ class _DrivePageState extends ConsumerState<DrivePage>
       _previewTarget = _validatedPreviewTarget();
     });
     _pulseItems(fileIds: successfulFileIds, folderIds: successfulFolderIds);
-    _updateCacheSnapshot();
     if (batch.canceled) {
       await _refreshInPlace(refreshFolders: true);
       if (!mounted) return;
@@ -3412,8 +3524,15 @@ class _DrivePageState extends ConsumerState<DrivePage>
       excludeIds: {file.id},
     );
     if (target == null || !mounted) return false;
+    final sourceFolderId = _folderId;
     try {
-      await client.moveFile(file.id, target.folderId);
+      await _drive.mutations.moveFile(
+        client,
+        sourceFolderId: sourceFolderId,
+        targetFolderId: target.folderId,
+        fileId: file.id,
+        origin: this,
+      );
       // 局部刷新：被移走的条目原位淡出
       final ok = await _refreshInPlace(refreshFolders: true);
       if (!ok) await _reloadAfterChange();
@@ -3461,8 +3580,15 @@ class _DrivePageState extends ConsumerState<DrivePage>
     );
     if (result == null || !mounted) return;
     final pwd = result.enabled ? result.pwd : '';
+    final parentId = _folderId;
     try {
-      await client.setPasswd(file.id, pwd);
+      await _drive.mutations.updateFilePassword(
+        client,
+        parentId: parentId,
+        fileId: file.id,
+        password: pwd,
+        origin: this,
+      );
       if (!mounted) return;
       setState(() {
         _files = [
@@ -3482,7 +3608,6 @@ class _DrivePageState extends ConsumerState<DrivePage>
         _previewTarget = _validatedPreviewTarget();
       });
       _pulseItems(fileIds: {file.id});
-      _updateCacheSnapshot();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -3566,6 +3691,11 @@ class _DrivePageState extends ConsumerState<DrivePage>
     }
   }
 
+  String _parentIdForFolder(String folderId) {
+    if (folderId != _folderId) return _folderId;
+    return _path.length >= 2 ? _path[_path.length - 2].id : '-1';
+  }
+
   /// 文件夹改名 / 简介 / 密码变化后同步到列表、路径与缓存。
   void _applyFolderUpdate(
     String folderId, {
@@ -3594,11 +3724,6 @@ class _DrivePageState extends ConsumerState<DrivePage>
       _previewTarget = _validatedPreviewTarget();
     });
     _pulseItems(folderIds: {folderId});
-    // 缓存里也要改名，否则再进入该目录时路径栏会显示旧名称
-    if (name != null) {
-      _drive.cache.renameFolder(folderId, name);
-    }
-    _updateCacheSnapshot();
   }
 
   /// 文件夹提取码：先取当前是否启用与密码，再弹开关 + 密码框。
@@ -3634,8 +3759,15 @@ class _DrivePageState extends ConsumerState<DrivePage>
     );
     if (result == null || !mounted) return;
     final pwd = result.enabled ? result.pwd : '';
+    final parentId = _parentIdForFolder(folder.id);
     try {
-      await client.setFolderPasswd(folder.id, pwd);
+      await _drive.mutations.updateFolderPassword(
+        client,
+        parentId: parentId,
+        folderId: folder.id,
+        password: pwd,
+        origin: this,
+      );
       if (!mounted) return;
       _applyFolderUpdate(folder.id, hasPwd: pwd.isNotEmpty);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -3669,8 +3801,15 @@ class _DrivePageState extends ConsumerState<DrivePage>
     );
     if (name == null || !mounted) return null;
     if (name == file.name) return name;
+    final parentId = _folderId;
     try {
-      await client.setFileName(file.id, name);
+      await _drive.mutations.renameFile(
+        client,
+        parentId: parentId,
+        fileId: file.id,
+        name: name,
+        origin: this,
+      );
       if (!mounted) return null;
       setState(() {
         _files = [
@@ -3690,7 +3829,6 @@ class _DrivePageState extends ConsumerState<DrivePage>
         _previewTarget = _validatedPreviewTarget();
       });
       _pulseItems(fileIds: {file.id});
-      _updateCacheSnapshot();
       if (!mounted) return null;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(context.l10n.renamedItems(1))));
@@ -3712,8 +3850,15 @@ class _DrivePageState extends ConsumerState<DrivePage>
       builder: (_) => _EditDescDialog(initialDesc: desc),
     );
     if (newDesc == null || !mounted) return null;
+    final parentId = _folderId;
     try {
-      await client.setDesc(file.id, newDesc);
+      await _drive.mutations.updateFileDescription(
+        client,
+        parentId: parentId,
+        fileId: file.id,
+        description: newDesc,
+        origin: this,
+      );
       if (!mounted) return null;
       setState(() {
         _files = [
@@ -3733,7 +3878,6 @@ class _DrivePageState extends ConsumerState<DrivePage>
         _previewTarget = _validatedPreviewTarget();
       });
       _pulseItems(fileIds: {file.id});
-      _updateCacheSnapshot();
       if (!mounted) return null;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(context.l10n.descUpdated)));
@@ -3758,8 +3902,15 @@ class _DrivePageState extends ConsumerState<DrivePage>
     );
     if (name == null || !mounted) return null;
     if (name == folder.name) return name;
+    final parentId = _parentIdForFolder(folder.id);
     try {
-      await client.renameFolder(folder.id, name);
+      await _drive.mutations.renameFolder(
+        client,
+        parentId: parentId,
+        folderId: folder.id,
+        name: name,
+        origin: this,
+      );
       if (!mounted) return null;
       _applyFolderUpdate(folder.id, name: name);
       ScaffoldMessenger.of(context)
@@ -3782,8 +3933,15 @@ class _DrivePageState extends ConsumerState<DrivePage>
       builder: (_) => _EditDescDialog(initialDesc: folder.desc),
     );
     if (desc == null || !mounted) return null;
+    final parentId = _parentIdForFolder(folder.id);
     try {
-      await client.setFolderDesc(folder.id, desc);
+      await _drive.mutations.updateFolderDescription(
+        client,
+        parentId: parentId,
+        folderId: folder.id,
+        description: desc,
+        origin: this,
+      );
       if (!mounted) return null;
       _applyFolderUpdate(folder.id, desc: desc);
       ScaffoldMessenger.of(context)
@@ -4164,8 +4322,14 @@ class _DrivePageState extends ConsumerState<DrivePage>
     if (!mounted) return false;
     final client = _activeClient();
     if (client == null) return false;
+    final parentId = _folderId;
     try {
-      await client.deleteItem(id: file.id, isFile: true);
+      await _drive.mutations.deleteFile(
+        client,
+        parentId: parentId,
+        fileId: file.id,
+        origin: this,
+      );
       if (!mounted) return true;
       await _removeItemsWithAnimation(fileIds: {file.id});
       return true;
@@ -4189,16 +4353,21 @@ class _DrivePageState extends ConsumerState<DrivePage>
     // 删的是当前所在目录：删除成功后这个目录已经不存在了，要退回上一级
     final deletingCurrent = folder.id == _folderId;
     final activeUid = _accounts.store.activeUid ?? '';
+    final parentId = _parentIdForFolder(folder.id);
     try {
-      await client.deleteItem(id: folder.id, isFile: false);
+      await _drive.mutations.deleteFolder(
+        client,
+        parentId: parentId,
+        folderId: folder.id,
+        origin: this,
+      );
       // 删除已经在服务端完成：即使页面随后被卸载，也要清理本地颜色。
       await _db.removeFolderColors(activeUid, [folder.id]);
       if (!mounted) return true;
       // 删除的目录如果固定在快速访问里，一并移除
       await _db.removePin(folder.id);
       if (deletingCurrent) {
-        // 不清缓存的话，退回父目录会读到仍包含这一项的旧快照
-        _drive.cache.clear();
+        // 父目录与当前目录子树已由统一写入服务作废，退回时重新拉取。
         await _jumpTo(_path.length - 2);
         return true;
       }
@@ -4796,7 +4965,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
             ? SizedBox(
                 height: viewportRest,
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(24, 16, 24, emptyBottom),
+                  padding: EdgeInsets.fromLTRB(16, 16, 16, emptyBottom),
                   child: EmptyHint(
                     icon: Icons.document_search,
                     text: context.l10n.previewPaneEmpty,
@@ -4917,8 +5086,8 @@ class _DrivePageState extends ConsumerState<DrivePage>
     return [
       if (grid && showFolders && folders.isNotEmpty)
         SliverPadding(
-          // 网格视图：顶部留白与左右一致（12dp）
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          // 网格与列表共用普通页的 16dp 可见留白。
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
           sliver: SliverGrid.builder(
             gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
               maxCrossAxisExtent: 150,
@@ -4938,7 +5107,7 @@ class _DrivePageState extends ConsumerState<DrivePage>
         ),
       if (grid && files.isNotEmpty)
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
           sliver: SliverGrid.builder(
             gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
               maxCrossAxisExtent: 150,
@@ -4958,8 +5127,8 @@ class _DrivePageState extends ConsumerState<DrivePage>
         ),
       if (!grid && listItemCount > 0)
         SliverPadding(
-          // 外层 12 + SegmentedSliverList 自带 4：顶部与左右留白一致（16dp）。
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          // 列表组自身不再叠加外边距，页面容器直接给 16dp。
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
           // 列表视图始终单列：多栏浏览由显式网格模式承担，避免用户选了
           // 列表却在大窗口里被自动改成多列按钮卡片；其他页面仍按各自的
           // SegmentedSliverList(adaptive: true) 自适应多列。
@@ -5407,7 +5576,7 @@ class _EmptyFolderView extends StatelessWidget {
       icon: Icons.folder_open,
       text: filter.isEmpty
           ? context.l10n.emptyFolder
-          : context.l10n.noMatchContent(filter),
+          : context.l10n.noMatchContent,
     );
     if (!searchIncomplete) return hint;
     return Center(
@@ -7132,6 +7301,7 @@ Future<FolderPickResult?> showFolderPicker(
   final sortSettings = container.read(listHomeSettingsStateProvider);
   final memory = container.read(folderPickerMemoryProvider);
   final db = container.read(appDbProvider);
+  final mutations = container.read(driveStateProvider).mutations;
   final remembered = initialFolderId == null
       ? memory.targetFor(accountUid: client.uid, purpose: purpose)
       : null;
@@ -7145,6 +7315,7 @@ Future<FolderPickResult?> showFolderPicker(
       confirmLabel: confirmLabel,
       initialName: initialName,
       initialFolderId: startFolderId,
+      mutations: mutations,
       loadMetadata: () => _loadFolderPickerMetadata(db, client.uid),
       onInitialFolderUnavailable: remembered == null
           ? null
@@ -7172,6 +7343,7 @@ class FolderPickerDialog extends StatefulWidget {
     this.confirmLabel,
     this.initialName,
     this.initialFolderId = '-1',
+    required this.mutations,
     this.loadMetadata,
     this.onInitialFolderUnavailable,
   });
@@ -7186,6 +7358,7 @@ class FolderPickerDialog extends StatefulWidget {
   /// 上传时预填的文件名；为 null 表示移动模式，不显示名称输入框。
   final String? initialName;
   final String initialFolderId;
+  final DriveMutationService mutations;
 
   /// 读取当前账号的文件夹颜色与快速访问记录，用于列表项的外观和标记。
   final FolderPickerMetadataLoader? loadMetadata;
@@ -7311,7 +7484,7 @@ class _FolderPickerDialogState extends State<FolderPickerDialog> {
     // 名称为空由弹窗自己的 error state 拦住
     if (name == null || !mounted) return;
     try {
-      await widget.client.mkdir(_folderId, name);
+      await widget.mutations.createFolder(widget.client, _folderId, name);
       await _load(_folderId);
     } catch (e) {
       if (!mounted) return;

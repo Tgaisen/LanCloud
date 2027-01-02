@@ -756,8 +756,8 @@ class AppDb {
 
   /// 用户从收藏菜单把全部文件夹的更新标记一次性视为已读。
   ///
-  /// 保留现有首项快照，下一次检测仍能与最近一次已确认的内容比较；只清除
-  /// 未读状态，避免用户再从每条记录逐项打开后才能消掉 badge。
+  /// 检测命中时首项快照已经更新为当前内容，因此保留快照即可把它作为已确认
+  /// 基线：内容不变时再次检测不会命中，只有首项再次变化才重新标记。
   Future<int> clearFavoriteFolderUpdates() async {
     final database = await db;
     final changed = await database.update(
@@ -768,6 +768,22 @@ class AppDb {
     );
     if (changed > 0) _touch();
     return changed;
+  }
+
+  /// 用户从收藏项菜单消除单个文件夹的更新标记。
+  ///
+  /// 与批量消除保持同一口径：只清未读状态，保留已更新为首项的快照，供下次
+  /// 检测继续比较；返回是否确实清掉了一条更新记录。
+  Future<bool> clearFavoriteFolderUpdateFlag(int id) async {
+    final database = await db;
+    final changed = await database.update(
+      'favorites',
+      {'folder_has_update': 0, 'folder_update_at': null},
+      where: 'id = ? AND kind = ? AND folder_has_update = 1',
+      whereArgs: [id, 'shareFolder'],
+    );
+    if (changed > 0) _touch();
+    return changed > 0;
   }
 
   /// 修改分享链接后，旧快照与访问结果都不再属于同一分享。

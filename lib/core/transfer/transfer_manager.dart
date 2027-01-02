@@ -10,6 +10,7 @@ import '../api/lanzou_client.dart';
 import '../api/models.dart';
 import '../app_cache.dart';
 import '../download_target.dart';
+import '../drive_cache.dart';
 import '../foreground_task_coordinator.dart';
 import '../notifications.dart';
 import '../saf_storage.dart';
@@ -1359,6 +1360,19 @@ class TransferManager extends ChangeNotifier {
         _pump();
         _syncTaskNotification(task);
         if (task.status == TransferStatus.done) {
+          if (task.kind == TransferKind.upload) {
+            final uid = _uploadAccountUid(task);
+            final mutations = _dependencies.mutations;
+            if (uid.isNotEmpty && mutations != null) {
+              await mutations.record(
+                DriveMutation(
+                  accountUid: uid,
+                  kind: DriveMutationKind.uploadFile,
+                  parentId: task.folderId,
+                ),
+              );
+            }
+          }
           for (final listener in _taskListeners) {
             listener(task);
           }
@@ -1538,7 +1552,7 @@ class TransferManager extends ChangeNotifier {
           expectedTotal: task.total,
           cancelToken: task.cancelToken,
           headers: <String, String>{
-            'User-Agent': kUserAgent,
+            'User-Agent': LanzouClient.desktopUserAgent,
             if (task.referer.isNotEmpty) 'Referer': task.referer,
           },
           receiveTimeout: const Duration(hours: 2),

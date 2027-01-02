@@ -12,6 +12,7 @@ import 'app_icons.dart';
 import 'common.dart';
 import 'm3e.dart';
 import 'onboarding_layout.dart';
+import 'predictive_back_transitions.dart';
 import 'restore_page.dart';
 import 'system_ui.dart';
 import 'web_login_page.dart';
@@ -60,8 +61,9 @@ class LoginEntries extends StatelessWidget {
   final VoidCallback? onRestore;
 
   Future<void> _webLogin(BuildContext context) async {
-    final ok = await Navigator.of(context)
-        .push<bool>(MaterialPageRoute(builder: (_) => const WebLoginPage()));
+    final ok = await Navigator.of(
+      context,
+    ).push<bool>(LanCloudPageRoute<bool>(builder: (_) => const WebLoginPage()));
     if (!context.mounted || ok != true) return;
     // 弹窗场景：登录成功后关闭弹窗；页面场景：外壳会自动切到主界面
     if (Navigator.of(context).canPop()) Navigator.of(context).pop(true);
@@ -101,7 +103,8 @@ class LoginEntries extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        M3eSectionHeader(l10n.login),
+        // 页面或右窗格容器已负责顶部 16dp。
+        M3eSectionHeader(l10n.login, topPadding: 0),
         SegmentedList(children: loginChildren),
         if (onRestore != null) ...[
           M3eSectionHeader(l10n.restoreGroupTitle),
@@ -284,7 +287,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
   Future<void> _restoreThroughRoute() async {
     final result = await Navigator.of(context).push<RestorePageResult>(
-      MaterialPageRoute(builder: (_) => const RestorePage()),
+      LanCloudPageRoute<RestorePageResult>(builder: (_) => const RestorePage()),
     );
     if (!mounted) return;
     // 完整恢复会由 RootShell 自动切到主界面；仅恢复数据时仍停留在这里。
@@ -485,59 +488,128 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   Widget _responsiveBody({EdgeInsets systemInsets = EdgeInsets.zero}) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final wide = constraints.maxWidth >= kOnboardingWideBreakpoint;
-        final pagePadding = onboardingHorizontalPadding(constraints.maxWidth);
-        // 非首次启动的添加账号页保持原宽度；引导流程与恢复页共用正文上限。
-        final contentMaxWidth = widget.firstRun
-            ? kOnboardingContentMaxWidth
-            : 480.0;
-        final contentHeight = math.max(
-          0.0,
-          constraints.maxHeight - systemInsets.vertical,
+        return _responsiveBodyForSize(
+          context,
+          availableWidth: constraints.maxWidth,
+          availableHeight: constraints.maxHeight,
+          systemInsets: systemInsets,
         );
-        final actions = _actions(context);
-        return SingleChildScrollView(
+      },
+    );
+  }
+
+  Widget _responsiveBodyForSize(
+    BuildContext context, {
+    required double availableWidth,
+    required double availableHeight,
+    EdgeInsets systemInsets = EdgeInsets.zero,
+  }) {
+    final wide = availableWidth >= kOnboardingWideBreakpoint;
+    // 宽屏添加账号与引导页一样是左右窗格。左品牌列保持原位置和宽度，
+    // 右操作区延伸到窗口右缘，再按普通列表-详情的 16 / 1000dp 规则留白。
+    if (wide && !widget.firstRun) {
+      return _buildWideAddAccount(context, availableWidth, availableHeight);
+    }
+    final pagePadding = onboardingHorizontalPadding(availableWidth);
+    // 非首次启动的添加账号页保持原宽度；引导流程与恢复页共用正文上限。
+    final contentMaxWidth = widget.firstRun
+        ? kOnboardingContentMaxWidth
+        : 480.0;
+    final contentHeight = math.max(
+      0.0,
+      availableHeight - systemInsets.vertical,
+    );
+    final actions = _actions(context);
+    return SingleChildScrollView(
+      child: Padding(
+        padding: systemInsets,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: contentHeight),
           child: Padding(
-            padding: systemInsets,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: contentHeight),
-              child: Padding(
-                padding: EdgeInsets.all(pagePadding),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1120),
-                    child: wide
-                        ? Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Expanded(
-                                flex: 5,
-                                child: _brand(context, wide: true),
-                              ),
-                              const SizedBox(width: 48),
-                              SizedBox(width: contentMaxWidth, child: actions),
-                            ],
-                          )
-                        : ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxWidth: contentMaxWidth,
-                            ),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                _brand(context, wide: false),
-                                const SizedBox(height: 32),
-                                actions,
-                              ],
-                            ),
-                          ),
-                  ),
-                ),
+            padding: EdgeInsets.all(pagePadding),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1120),
+                child: wide
+                    ? Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Expanded(flex: 5, child: _brand(context, wide: true)),
+                          const SizedBox(width: 48),
+                          SizedBox(width: contentMaxWidth, child: actions),
+                        ],
+                      )
+                    : ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: contentMaxWidth),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            _brand(context, wide: false),
+                            const SizedBox(height: 32),
+                            actions,
+                          ],
+                        ),
+                      ),
               ),
             ),
           ),
-        );
-      },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWideAddAccount(
+    BuildContext context,
+    double availableWidth,
+    double availableHeight,
+  ) {
+    // 添加账号原先在一个最宽 1120dp 的居中行里，左侧品牌占去间距和 480dp
+    // 操作列以外的空间。保留这段左栏几何，只把右窗格延伸到窗口右侧。
+    const legacyPageGutter = 24.0;
+    const legacyContentMaxWidth = 1120.0;
+    const paneGap = 48.0;
+    const legacyActionWidth = 480.0;
+    final rowWidth = math.max(
+      0.0,
+      math.min(availableWidth - legacyPageGutter * 2, legacyContentMaxWidth),
+    );
+    final rowStart = (availableWidth - rowWidth) / 2;
+    final brandWidth = math.max(0.0, rowWidth - paneGap - legacyActionWidth);
+    final paneWidth = math.max(
+      0.0,
+      availableWidth - rowStart - brandWidth - paneGap,
+    );
+    final horizontalPadding = onboardingHorizontalPadding(paneWidth);
+    const verticalPadding = 16.0;
+    final viewportHeight = math.max(0.0, availableHeight - verticalPadding * 2);
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(vertical: verticalPadding),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: viewportHeight),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            SizedBox(width: rowStart),
+            SizedBox(
+              width: brandWidth,
+              // 与原 Expanded 一样保持左对齐的紧宽约束，
+              // 不能把品牌列缩成自身宽度后居中。
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: _brand(context, wide: true),
+              ),
+            ),
+            const SizedBox(width: paneGap),
+            SizedBox(
+              width: paneWidth,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+                child: _actions(context),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -564,9 +636,24 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         // 内容自带 SafeArea 让开导航栏，末尾不用再补一段留白
         bottomSafeInset: false,
         slivers: [
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: SafeArea(top: false, child: _responsiveBody()),
+          SliverLayoutBuilder(
+            builder: (context, constraints) {
+              final bottomInset = MediaQuery.paddingOf(context).bottom;
+              return SliverFillRemaining(
+                hasScrollBody: false,
+                child: SafeArea(
+                  top: false,
+                  child: _responsiveBodyForSize(
+                    context,
+                    availableWidth: constraints.crossAxisExtent,
+                    availableHeight: math.max(
+                      0,
+                      constraints.remainingPaintExtent - bottomInset,
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
         ],
       );

@@ -18,12 +18,15 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/l10n_test_support.dart';
+
 class _FakeGateway implements FavoriteCheckGateway {
   @override
   Future<FolderShareDetail> resolveFolder({
     required String url,
     required String pwd,
     CancelToken? cancelToken,
+    // l10n-ignore: 测试用文件夹名称
   }) async => FolderShareDetail(name: '文件夹');
 
   @override
@@ -98,7 +101,7 @@ void main() {
 
     expect(permission, isFalse);
     expect(environment.favoriteMonitorSettings.autoCheck, isTrue);
-    expect(find.text('通知权限未开启，请到系统设置中允许通知'), findsOneWidget);
+    expect(find.text(testL10n.notifPermissionDeniedHint), findsOneWidget);
   });
 
   testWidgets('自动检测关闭时，范围和频率行禁用', (tester) async {
@@ -118,16 +121,16 @@ void main() {
     );
 
     final scope = tester.widget<ListTile>(
-      find.widgetWithText(ListTile, '检测范围'),
+      find.widgetWithText(ListTile, testL10n.favoriteCheckScope),
     );
     final frequency = tester.widget<ListTile>(
-      find.widgetWithText(ListTile, '检测频率'),
+      find.widgetWithText(ListTile, testL10n.favoriteCheckFrequency),
     );
     expect(scope.enabled, isFalse);
     expect(frequency.enabled, isFalse);
     expect(scope.trailing, isNull);
     expect(frequency.trailing, isNull);
-    expect(find.text('上次检测：尚未检测'), findsNothing);
+    expect(find.text(testL10n.favoriteLastCheckNever), findsNothing);
   });
 
   testWidgets('收藏更新通知默认开启，无系统权限时仍保存开关值', (tester) async {
@@ -147,7 +150,7 @@ void main() {
     final toggle = tester.widget<SwitchListTile>(find.byType(SwitchListTile));
     expect(toggle.value, isTrue);
     expect((toggle.secondary! as Icon).icon, Icons.cards_star);
-    expect(find.text('检测到收藏文件夹更新时通知'), findsOneWidget);
+    expect(find.text(testL10n.favoriteUpdateNotifySubtitle), findsOneWidget);
     await tester.tap(find.byType(SwitchListTile));
     await tester.pumpAndSettle();
 
@@ -176,7 +179,7 @@ void main() {
                   ),
                 );
               },
-              child: const Text('选择'),
+              child: Text(testL10n.select),
             ),
           ),
         ),
@@ -200,9 +203,9 @@ void main() {
         }) ??
         <FavoriteItem>[];
 
-    await tester.tap(find.text('选择'));
+    await tester.tap(find.text(testL10n.select));
     await tester.pumpAndSettle();
-    expect(find.text('全部收藏文件夹'), findsOneWidget);
+    expect(find.text(testL10n.favoriteCheckScopeAll), findsOneWidget);
     expect(find.text('文件夹 A'), findsOneWidget);
     expect(find.text('文件夹 B'), findsOneWidget);
     final dialog = find.byType(AlertDialog);
@@ -216,12 +219,12 @@ void main() {
       findsNWidgets(3),
     );
     expect(find.byType(CheckboxListTile), findsNothing);
-    expect(find.widgetWithText(TextButton, '取消'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, '确定'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, testL10n.cancel), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, testL10n.confirm), findsOneWidget);
 
     await tester.tap(find.widgetWithText(M3ePickTile, '文件夹 B'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('确定'));
+    await tester.tap(find.text(testL10n.confirm));
     await tester.pumpAndSettle();
 
     expect(result, isNotNull);
@@ -240,7 +243,7 @@ void main() {
         const Center(child: FavoriteCheckFrequencySettingsTile()),
       ),
     );
-    await tester.tap(find.text('检测频率'));
+    await tester.tap(find.text(testL10n.favoriteCheckFrequency));
     await tester.pumpAndSettle();
 
     final dialog = find.byType(AlertDialog);
@@ -257,9 +260,9 @@ void main() {
       find.byKey(const ValueKey('favorite-check-frequency-supporting-text')),
       findsOneWidget,
     );
-    expect(find.text('上次检测：尚未检测'), findsOneWidget);
+    expect(find.text(testL10n.favoriteLastCheckNever), findsOneWidget);
 
-    await tester.tap(find.text('每月'));
+    await tester.tap(find.text(testL10n.favoriteCheckMonthly));
     await tester.pumpAndSettle();
     expect(
       environment.favoriteMonitorSettings.frequency,

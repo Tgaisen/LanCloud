@@ -4,6 +4,8 @@ import 'package:lancloud/ui/common.dart';
 import 'package:lancloud/ui/m3e.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/l10n_test_support.dart';
+
 Future<Future<String?> Function()> _pumpMenu(
   WidgetTester tester, {
   required Size size,
@@ -34,6 +36,7 @@ Future<Future<String?> Function()> _pumpMenu(
                   items: const [
                     M3eMenuItem(
                       value: 'open',
+                      // l10n-ignore: 通用菜单组件的合成标签
                       label: '打开',
                       icon: Icons.open_in_new,
                     ),
@@ -76,7 +79,7 @@ void main() {
     expect(disabled.enabled, isFalse);
     expect(disabled.onTap, isNull);
 
-    await tester.tap(find.text('打开'));
+    await tester.tap(find.text(testL10n.open));
     await tester.pumpAndSettle();
     expect(await opened(), 'open');
   });

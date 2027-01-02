@@ -1,4 +1,5 @@
 import 'package:animations/animations.dart' show SharedAxisTransition;
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransition;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,8 @@ import 'package:lancloud/ui/system_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:lancloud/l10n/delegates.dart';
+
+import 'support/l10n_test_support.dart';
 
 void main() {
   testWidgets('安全区在 Scaffold 清空 padding 后仍保留 viewPadding', (tester) async {
@@ -77,59 +80,97 @@ void main() {
     expect(find.byType(Image), findsNothing);
   });
 
-  testWidgets('引导页切换宿主用不透明背景承接双页 Shared Axis 转场', (tester) async {
-    tester.view.physicalSize = const Size(1200, 800);
+  testWidgets('引导页切换宿主：PC 与移动端宽屏用 Shared Axis，移动端窄屏保留 Cupertino', (
+    tester,
+  ) async {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final showStart = ValueNotifier(false);
     addTearDown(showStart.dispose);
+    final scenarios = <({TargetPlatform platform, Size size, bool sharedAxis})>[
+      (
+        platform: TargetPlatform.windows,
+        size: const Size(1200, 800),
+        sharedAxis: true,
+      ),
+      (
+        platform: TargetPlatform.android,
+        size: const Size(1200, 800),
+        sharedAxis: true,
+      ),
+      (
+        platform: TargetPlatform.android,
+        size: const Size(400, 800),
+        sharedAxis: false,
+      ),
+    ];
 
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: ThemeData(platform: TargetPlatform.windows),
-        localizationsDelegates: appLocalizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        locale: const Locale('zh'),
-        home: ValueListenableBuilder<bool>(
-          valueListenable: showStart,
-          builder: (context, start, _) {
-            final scheme = Theme.of(context).colorScheme;
-            return OnboardingPageTransitionSwitcher(
-              child: KeyedSubtree(
-                key: ValueKey(start),
-                child: Scaffold(
-                  backgroundColor: scheme.surfaceContainer,
-                  body: Center(child: Text(start ? '开始使用' : '欢迎使用')),
+    for (final scenario in scenarios) {
+      tester.view.physicalSize = scenario.size;
+      showStart.value = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(platform: scenario.platform),
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('zh'),
+          home: ValueListenableBuilder<bool>(
+            valueListenable: showStart,
+            builder: (context, start, _) {
+              final scheme = Theme.of(context).colorScheme;
+              final l10n = AppLocalizations.of(context);
+              return OnboardingPageTransitionSwitcher(
+                child: KeyedSubtree(
+                  key: ValueKey(start),
+                  child: Scaffold(
+                    backgroundColor: scheme.surfaceContainer,
+                    body: Center(
+                      child: Text(
+                        start ? l10n.startUsingTitle : l10n.firstRunWelcome,
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    showStart.value = true;
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 150));
-    expect(find.byType(SharedAxisTransition), findsWidgets);
-    expect(find.text('欢迎使用'), findsOneWidget);
-    expect(find.text('开始使用'), findsOneWidget);
-    final scheme = Theme.of(tester.element(find.text('欢迎使用'))).colorScheme;
-    expect(
-      find.ancestor(
-        of: find.text('欢迎使用'),
-        matching: find.byWidgetPredicate(
-          (widget) =>
-              widget is ColoredBox && widget.color == scheme.surfaceContainer,
-        ),
-      ),
-      findsWidgets,
-    );
+      showStart.value = true;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      if (scenario.sharedAxis) {
+        expect(find.byType(SharedAxisTransition), findsWidgets);
+        expect(find.byType(CupertinoPageTransition), findsNothing);
+      } else {
+        expect(find.byType(CupertinoPageTransition), findsWidgets);
+        expect(find.byType(SharedAxisTransition), findsNothing);
+      }
+      expect(find.text(testL10n.firstRunWelcome), findsOneWidget);
+      expect(find.text(testL10n.startUsingTitle), findsOneWidget);
+      if (scenario.size.width >= kOnboardingWideBreakpoint) {
+        final scheme = Theme.of(
+          tester.element(find.text(testL10n.firstRunWelcome)),
+        ).colorScheme;
+        expect(
+          find.ancestor(
+            of: find.text(testL10n.firstRunWelcome),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is ColoredBox &&
+                  widget.color == scheme.surfaceContainer,
+            ),
+          ),
+          findsWidgets,
+        );
+      }
 
-    await tester.pumpAndSettle();
-    expect(find.text('欢迎使用'), findsNothing);
-    expect(find.text('开始使用'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.text(testL10n.firstRunWelcome), findsNothing);
+      expect(find.text(testL10n.startUsingTitle), findsOneWidget);
+    }
   });
 
   testWidgets('窄屏英文大字号下协议行仍整体居中且可正常勾选', (tester) async {
@@ -156,7 +197,10 @@ void main() {
     final consentRow = find
         .ancestor(of: checkbox, matching: find.byType(Row))
         .first;
-    final next = find.widgetWithText(M3eButton, 'Next');
+    final next = find.widgetWithText(
+      M3eButton,
+      lookupAppLocalizations(const Locale('en')).agreeAndContinue,
+    );
     expect(
       tester.getCenter(consentRow).dx,
       closeTo(tester.getCenter(next).dx, 1),
@@ -212,9 +256,17 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.bySemanticsLabel('我已阅读并同意用户协议与隐私政策'), findsOneWidget);
-    expect(find.bySemanticsLabel('用户协议'), findsOneWidget);
-    expect(find.bySemanticsLabel('隐私政策'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(
+        '${testL10n.agreementConsentPrefix}'
+        '${testL10n.aboutTerms}'
+        '${testL10n.agreementConjunction}'
+        '${testL10n.aboutPrivacy}',
+      ),
+      findsOneWidget,
+    );
+    expect(find.bySemanticsLabel(testL10n.aboutTerms), findsOneWidget);
+    expect(find.bySemanticsLabel(testL10n.aboutPrivacy), findsOneWidget);
     semantics.dispose();
   });
 
@@ -257,8 +309,8 @@ void main() {
       lessThan(cardRect.left),
     );
 
-    final next = find.widgetWithText(M3eButton, '下一步');
-    final exit = find.widgetWithText(M3eButton, '不同意并退出');
+    final next = find.widgetWithText(M3eButton, testL10n.agreeAndContinue);
+    final exit = find.widgetWithText(M3eButton, testL10n.disagreeAndExit);
     expect(next, findsOneWidget);
     expect(exit, findsOneWidget);
     // 两个按钮统一尺寸，只通过颜色区分主次。
@@ -273,7 +325,7 @@ void main() {
       ),
     );
     expect(contentBox, findsOneWidget);
-    expect(tester.getSize(contentBox).width, 808);
+    expect(tester.getSize(contentBox).width, 824);
     expect(tester.widget<M3eButton>(next).onPressed, isNull);
     expect(tester.widget<M3eButton>(exit).onPressed, isNotNull);
     expect(tester.widget<M3eButton>(next).style, M3EButtonStyle.filled);
@@ -340,6 +392,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(radiusOf(exit), moreOrLessEquals(12, epsilon: 0.5));
 
+    // 超宽窗口：右卡片超过 1032dp 后，正文保持 1000dp 并随宽度居中扩张留白。
+    tester.view.physicalSize = const Size(1800, 900);
+    await tester.pumpAndSettle();
+    final ultraCardRect = tester.getRect(cardFinder);
+    expect(tester.getSize(contentBox).width, closeTo(1000, 0.01));
+    expect(
+      tester.getTopLeft(contentBox).dx,
+      closeTo(ultraCardRect.left + (ultraCardRect.width - 1000) / 2, 0.01),
+    );
+
     await tester.tap(next);
     await tester.pumpAndSettle();
     expect(accepted, isTrue);
@@ -361,7 +423,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(M3eButton, '不同意并退出'));
+    await tester.tap(find.widgetWithText(M3eButton, testL10n.disagreeAndExit));
     await tester.pumpAndSettle();
     expect(exited, isTrue);
   });

@@ -4,16 +4,66 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/core/app_cache.dart';
 import 'package:lancloud/core/data/settings_store.dart';
+import 'package:lancloud/core/drive_cache.dart';
+import 'package:lancloud/core/drive_mutation_service.dart';
 import 'package:lancloud/core/notifications.dart';
 import 'package:lancloud/core/transfer/transfer_dependencies.dart';
 import 'package:lancloud/core/transfer/transfer_manager.dart';
 import 'package:lancloud/core/transfer/transfer_settings_port.dart';
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/transfer_manager_test_support.dart';
 
 void main() {
   group('TransferManager 暂停与继续', () {
+    test('should 上传完成后作废目标目录缓存', () async {
+      SharedPreferences.setMockInitialValues({});
+      final cache = DriveCache();
+      await cache.bindAccount('u1');
+      cache.put(
+        'target-folder',
+        CachedFolder(
+          folders: const [],
+          files: const [],
+          path: const [],
+          page: 1,
+          hasMore: false,
+        ),
+      );
+      final invalidations = <DriveCacheInvalidation>[];
+      cache.addChangeListener(invalidations.add);
+      final manager = TransferManager.withDependencies(
+        TransferDependencies(
+          store: FakeTransferStore(),
+          accounts: ImmediateUploadAccountPort(),
+          download: const FakeTransferDownloadPort(''),
+          settings: StoreTransferSettingsPort(SettingsStore()),
+          mutations: DriveMutationService(cache),
+        ),
+      );
+      addTearDown(manager.dispose);
+      addTearDown(cache.dispose);
+
+      manager.addUpload(
+        name: 'uploaded.zip',
+        folderId: 'target-folder',
+        streamFactory: () => Stream<List<int>>.value(const [1]),
+        size: 1,
+      );
+      await waitForTransferCondition(
+        () =>
+            manager.tasks.single.status == TransferStatus.done &&
+            cache.get('target-folder') == null,
+      );
+
+      expect(cache.get('target-folder'), isNull);
+      expect(invalidations, hasLength(1));
+      expect(invalidations.single.accountUid, 'u1');
+      expect(invalidations.single.folderIds, {'target-folder'});
+      expect(invalidations.single.kind, DriveMutationKind.uploadFile);
+    });
+
     test('should 上传完成后删除临时源副本并保留普通文件', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       final cacheDir = Directory.systemTemp.createTempSync(

@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 
 import 'support/drive_property_test_support.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   testWidgets('Android 能力下添加菜单包含从其他应用上传', (tester) async {
     final app = FakeDriveApp(FakeDriveClient());
@@ -52,7 +54,10 @@ void main() {
     expect(third.dy, greaterThan(second.dy));
     expect(find.byType(AdaptiveSliverRows), findsNothing);
     expect(
-      find.text('${prettyLzSize('1 M')} · 1 天前 · 下载数 5'),
+      find.text(
+        '${prettyLzSize('1 M')} · 1 天前 · '
+        '${testL10n.propertyDownloadCount} 5',
+      ),
       findsNWidgets(3),
     );
   });
@@ -63,15 +68,18 @@ void main() {
     await pumpDrive(tester, app, viewSize: const Size(320, 800));
 
     expect(tester.getSize(find.byType(PathBar)).height, 48);
-    final titleLeft = tester.getTopLeft(find.text('网盘')).dx;
+    final titleLeft = tester.getTopLeft(find.text(testL10n.tabDrive)).dx;
     final rootLeft = tester
         .getTopLeft(
-          find.descendant(of: find.byType(PathBar), matching: find.text('根目录')),
+          find.descendant(
+            of: find.byType(PathBar),
+            matching: find.text(testL10n.root),
+          ),
         )
         .dx;
     expect(rootLeft, closeTo(titleLeft, 0.5));
-    final sortButton = find.byTooltip('排序');
-    final viewButton = find.byTooltip('视图');
+    final sortButton = find.byTooltip(testL10n.sort);
+    final viewButton = find.byTooltip(testL10n.viewMode);
     expect(sortButton, findsOneWidget);
     expect(viewButton, findsOneWidget);
     final sortIconButton = tester.widget<M3eIconButton>(
@@ -106,9 +114,9 @@ void main() {
 
     await tester.tap(viewButton);
     await settleSheet(tester);
-    expect(find.text('列表视图'), findsOneWidget);
-    expect(find.text('网格视图'), findsOneWidget);
-    await tester.tap(find.text('网格视图'));
+    expect(find.text(testL10n.listView), findsOneWidget);
+    expect(find.text(testL10n.gridView), findsOneWidget);
+    await tester.tap(find.text(testL10n.gridView));
     await settleSheet(tester);
     expect(app.environment.cachePageSettings.store.gridView, isTrue);
 
@@ -119,13 +127,13 @@ void main() {
     expect(tester.getSize(layoutGroup).width, 98);
     expect(
       find
-          .descendant(of: layoutGroup, matching: find.text('网格视图'))
+          .descendant(of: layoutGroup, matching: find.text(testL10n.gridView))
           .hitTestable(),
       findsNothing,
       reason: '连接组只显示图标；读屏文字不参与视觉显示',
     );
-    expect(find.byTooltip('列表视图'), findsOneWidget);
-    expect(find.byTooltip('网格视图'), findsOneWidget);
+    expect(find.byTooltip(testL10n.listView), findsOneWidget);
+    expect(find.byTooltip(testL10n.gridView), findsOneWidget);
   });
 
   testWidgets('排序升降序：文件夹时间反转、大小与下载数保持原序', (tester) async {
@@ -134,7 +142,7 @@ void main() {
     await pumpDrive(tester, app, viewSize: const Size(420, 900));
 
     Future<void> openSort() async {
-      await tester.tap(find.byTooltip('排序'));
+      await tester.tap(find.byTooltip(testL10n.sort));
       await settleSheet(tester);
     }
 
@@ -153,20 +161,23 @@ void main() {
 
     await openSort();
     expect(find.byType(Radio<bool>), findsNWidgets(4));
-    expect(find.text('大小'), findsOneWidget);
+    expect(find.text(testL10n.sortSize), findsOneWidget);
     expect(
-      tester.getTopLeft(find.text('大小')).dy,
-      lessThan(tester.getTopLeft(find.text('下载数')).dy),
+      tester.getTopLeft(find.text(testL10n.sortSize)).dy,
+      lessThan(tester.getTopLeft(find.text(testL10n.propertyDownloadCount)).dy),
     );
     final downloadTile = tester.widget<M3ePickTile>(
-      find.ancestor(of: find.text('下载数'), matching: find.byType(M3ePickTile)),
+      find.ancestor(
+        of: find.text(testL10n.propertyDownloadCount),
+        matching: find.byType(M3ePickTile),
+      ),
     );
     expect(
       downloadTile.leading,
       isA<Icon>().having((icon) => icon.icon, 'icon', Icons.download),
     );
     expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
-    await tester.tap(find.text('升序'));
+    await tester.tap(find.text(testL10n.ascending));
     await tester.pump();
     await closeSort();
 
@@ -176,11 +187,11 @@ void main() {
     expect(top('b.zip'), lessThan(top('a.zip')));
 
     await openSort();
-    await tester.tap(find.text('升序'));
+    await tester.tap(find.text(testL10n.ascending));
     await tester.pump();
-    await tester.tap(find.text('大小'));
+    await tester.tap(find.text(testL10n.sortSize));
     await tester.pumpAndSettle();
-    expect(find.text('时间'), findsNothing);
+    expect(find.text(testL10n.sortTime), findsNothing);
 
     // 大小无法比较文件夹：保持服务端原顺序；文件按 1M / 2M / 3M 升序。
     expect(top('文件夹 B'), lessThan(top('文件夹 A')));
@@ -189,7 +200,7 @@ void main() {
     expect(top('b.zip'), lessThan(top('a.zip')));
 
     await openSort();
-    await tester.tap(find.text('下载数'));
+    await tester.tap(find.text(testL10n.propertyDownloadCount));
     await tester.pumpAndSettle();
 
     // 下载数也不适用于文件夹：仍保持服务端原顺序；文件按 1 / 2 / 3 升序。

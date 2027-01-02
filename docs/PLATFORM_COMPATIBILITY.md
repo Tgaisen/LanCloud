@@ -22,15 +22,20 @@
 
 Android 的文件选择、保存和下载包含 SAF 与公共 Downloads 两条路径；分享接收、
 深链、运行时通知权限和前台服务由原生集成提供。系统选择器、权限和分享入口的
-真机流程见 [DEVICE_ACCEPTANCE.md](DEVICE_ACCEPTANCE.md)。
+真机流程见 [MANUAL_ACCEPTANCE.md](MANUAL_ACCEPTANCE.md)。
 
 Windows 使用系统另存为、拖放和终态通知。网页登录依赖 WebView2；没有 Android
 式前台服务、SAF 或移动相机能力。桌面窗口关闭后，传输和后台任务随进程停止。
 
 Linux 使用 WebKitGTK 4.1、GTK 单实例、XDG portal 文件保存、桌面拖放和终态
 通知。敏感 Cookie 操作通过 Polkit 策略做系统认证；策略或认证代理不可用时保持
-fail closed。构建、依赖和 WSLg 运行见 [LINUX_BUILD.md](LINUX_BUILD.md)，安装包、
-桌面集成和仍需补测的真实环境流程见 [LINUX_ACCEPTANCE.md](LINUX_ACCEPTANCE.md)。
+fail closed。构建、打包、安装与冷启动冒烟以
+[linux-ci.yml](../.github/workflows/linux-ci.yml)、`tools/release/build_linux_deb.sh`
+和 `tools/release/build_linux_rpm.sh` 为准。本地 Linux 构建必须使用 Linux 版 Flutter
+SDK；WSLg 运行 bundle 需要可用的 D-Bus 用户会话和 `gnome-keyring`，可设置
+`GDK_BACKEND=x11`，DRI3/Vulkan 软件渲染警告不表示失败。切回 Windows 工具链前运行
+`tools\agent.cmd pub-get --enforce-lockfile` 恢复 package config。真机已确认范围与
+仍需补测的真实环境流程见 [MANUAL_ACCEPTANCE.md](MANUAL_ACCEPTANCE.md)。
 
 iOS 当前只有共享 Dart 代码和基础 Flutter 工程。macOS、HarmonyOS NEXT 的适配
 工作需要先立项，并单独确认工具链、依赖和原生边界。
@@ -46,6 +51,5 @@ iOS 当前只有共享 Dart 代码和基础 Flutter 工程。macOS、HarmonyOS N
 - 新增平台实现时，更新能力矩阵、相关单元测试和本文对应边界；未知平台测试必须
   继续 fail closed。
 - 平台值只有在有实现、可执行路径和对应验证后才能开启。人工流程分别记录在
-  [DEVICE_ACCEPTANCE.md](DEVICE_ACCEPTANCE.md) 与
-  [LINUX_ACCEPTANCE.md](LINUX_ACCEPTANCE.md)，不要把构建通过记成功能验收。
+  [MANUAL_ACCEPTANCE.md](MANUAL_ACCEPTANCE.md)，不要把构建通过记成功能验收。
 - 平台输入、语义和目录变化先查 [ARCHITECTURE.md](ARCHITECTURE.md) 的需求映射。

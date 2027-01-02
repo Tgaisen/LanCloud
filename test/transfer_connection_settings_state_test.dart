@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/core/api/lanzou_client.dart';
 import 'package:lancloud/core/data/settings_store.dart';
 import 'package:lancloud/core/transfer_connection_settings_state.dart';
+import 'package:lancloud/core/user_agent_defaults.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -10,14 +11,14 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     LanzouClient.requestInterval = const Duration(milliseconds: 300);
     LanzouClient.apiBase = 'https://pc.woozooo.com';
-    LanzouClient.userAgent = '';
+    LanzouClient.configureUserAgents(desktop: '', mobile: '');
     LanzouClient.uploadPath = 'html5up.php';
   });
 
   tearDown(() {
     LanzouClient.requestInterval = const Duration(milliseconds: 300);
     LanzouClient.apiBase = 'https://pc.woozooo.com';
-    LanzouClient.userAgent = '';
+    LanzouClient.configureUserAgents(desktop: '', mobile: '');
     LanzouClient.uploadPath = 'html5up.php';
   });
 
@@ -34,7 +35,7 @@ void main() {
     await state.setMaxDownloads(4);
     await state.setDownloadConnections(3);
     await state.setApiHost('up');
-    await state.setUserAgent('test-agent');
+    await state.setUserAgents(desktop: 'desktop-agent', mobile: 'mobile-agent');
     await state.setUploadPath('fileup.php');
     await state.setSkipOversizeUploads(false);
     await state.setSkipUnsupportedUploads(false);
@@ -46,14 +47,16 @@ void main() {
     expect(state.maxDownloads, 4);
     expect(state.downloadConnections, 3);
     expect(state.apiHost, 'up');
-    expect(state.userAgent, 'test-agent');
+    expect(state.desktopUserAgent, 'desktop-agent');
+    expect(state.mobileUserAgent, 'mobile-agent');
     expect(state.uploadPath, 'fileup.php');
     expect(state.skipOversizeUploads, isFalse);
     expect(state.skipUnsupportedUploads, isFalse);
     expect(state.autoStartUploads, isFalse);
     expect(LanzouClient.requestInterval, const Duration(milliseconds: 250));
     expect(LanzouClient.apiBase, 'https://up.woozooo.com');
-    expect(LanzouClient.userAgent, 'test-agent');
+    expect(LanzouClient.desktopUserAgent, kDefaultDesktopUserAgent);
+    expect(LanzouClient.mobileUserAgent, kDefaultMobileUserAgent);
     expect(LanzouClient.uploadPath, 'fileup.php');
   });
 

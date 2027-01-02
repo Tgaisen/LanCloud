@@ -6,6 +6,8 @@ import 'package:lancloud/l10n/delegates.dart';
 import 'package:lancloud/ui/app_icons.dart';
 import 'package:lancloud/ui/common.dart';
 
+import 'support/l10n_test_support.dart';
+
 Widget host(Widget child) => MaterialApp(
   localizationsDelegates: appLocalizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
@@ -108,8 +110,8 @@ void main() {
       find.byKey(const ValueKey('property-description-toggle')),
       findsNothing,
     );
-    expect(find.text('展开'), findsNothing);
-    expect(find.text('收起'), findsNothing);
+    expect(find.text(testL10n.expand), findsNothing);
+    expect(find.text(testL10n.collapse), findsNothing);
     expect(
       tester.widget<Text>(find.text(longDescription)).maxLines,
       isNull,
@@ -136,18 +138,18 @@ void main() {
   testWidgets('属性详情值更新时淡入并轻微上移', (tester) async {
     final semantics = tester.ensureSemantics();
     await tester.pumpWidget(
-      host(const PropertyDetailRow(label: '大小', value: '—')),
+      host(PropertyDetailRow(label: testL10n.propertySize, value: '—')),
     );
     await tester.pumpAndSettle();
     final detailSemantics = tester
         .getSemantics(find.byType(PropertyDetailRow))
         .getSemanticsData();
-    expect(detailSemantics.label, contains('大小'));
+    expect(detailSemantics.label, contains(testL10n.propertySize));
     expect(detailSemantics.label, contains('—'));
     final widthBefore = tester.getSize(find.byType(AnimatedSize)).width;
 
     await tester.pumpWidget(
-      host(const PropertyDetailRow(label: '大小', value: '2.0 MB')),
+      host(PropertyDetailRow(label: testL10n.propertySize, value: '2.0 MB')),
     );
     await tester.pump();
 

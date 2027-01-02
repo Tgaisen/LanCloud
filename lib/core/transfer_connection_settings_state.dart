@@ -21,7 +21,10 @@ class TransferConnectionSettingsState {
   int get maxDownloads => store.maxDownloads;
   int get downloadConnections => store.downloadConnections;
   String get apiHost => store.apiHost;
-  String get userAgent => store.userAgent;
+  String get desktopUserAgent => store.desktopUserAgent;
+  String get mobileUserAgent => store.mobileUserAgent;
+  String get effectiveDesktopUserAgent => store.effectiveDesktopUserAgent;
+  String get effectiveMobileUserAgent => store.effectiveMobileUserAgent;
   String get uploadPath => store.uploadPath;
   bool get skipOversizeUploads => store.skipOversizeUploads;
   bool get skipUnsupportedUploads => store.skipUnsupportedUploads;
@@ -54,9 +57,11 @@ class TransferConnectionSettingsState {
     revision.value += 1;
   }
 
-  Future<void> setUserAgent(String value) async {
-    await store.setUserAgent(value);
-    LanzouClient.userAgent = value;
+  Future<void> setUserAgents({
+    required String desktop,
+    required String mobile,
+  }) async {
+    await store.setUserAgents(desktop: desktop, mobile: mobile);
     revision.value += 1;
   }
 

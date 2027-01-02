@@ -190,30 +190,22 @@ class ThemeSettingsTile extends ConsumerWidget {
           // MD3E：行内直接放一颗 tonal 连接式按钮组，点一下即切换。
           subtitle: Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Align(
-              alignment: Alignment.centerRight,
-              heightFactor: 1,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: kSnackBarMaxWidth),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: M3eConnectedButtonGroup<String>(
-                    values: const ['system', 'light', 'dark'],
-                    selected: settings.themeMode,
-                    onSelected: (value) =>
-                        unawaited(settings.setThemeMode(value)),
-                    labelOf: (value) => Text(
-                      switch (value) {
-                        'light' => l10n.light,
-                        'dark' => l10n.dark,
-                        _ => l10n.system,
-                      },
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    semanticLabel: l10n.themeMode,
-                  ),
+            child: SizedBox(
+              width: double.infinity,
+              child: M3eConnectedButtonGroup<String>(
+                values: const ['system', 'light', 'dark'],
+                selected: settings.themeMode,
+                onSelected: (value) => unawaited(settings.setThemeMode(value)),
+                labelOf: (value) => Text(
+                  switch (value) {
+                    'light' => l10n.light,
+                    'dark' => l10n.dark,
+                    _ => l10n.system,
+                  },
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
+                semanticLabel: l10n.themeMode,
               ),
             ),
           ),

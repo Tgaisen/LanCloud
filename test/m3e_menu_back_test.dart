@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/ui/m3e.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/l10n_test_support.dart';
+
 /// 系统返回键与 MD3E 弹出菜单的优先级：
 ///
 /// 外壳（app.dart）用 `PopScope(canPop: false)` 接管返回键（例如在网盘标签页
@@ -31,7 +33,7 @@ void main() {
                       M3eMenuItem(value: 'a', label: '甲', icon: Icons.add),
                     ],
                   ),
-                  child: const Text('打开'),
+                  child: Text(testL10n.open),
                 ),
               ),
             ),
@@ -40,7 +42,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('打开'));
+    await tester.tap(find.text(testL10n.open));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 600));

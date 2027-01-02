@@ -2,11 +2,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/ui/app_scroll.dart';
 import 'package:lancloud/ui/common.dart';
+
+import 'support/l10n_test_support.dart';
+
 import 'package:lancloud/ui/app_icons.dart' as app_icons;
 
 /// 根目录 + [count] 层长名称目录，用来把路径栏撑到需要横向滚动。
 List<PathSegment> segments(int count) => [
-  const PathSegment(id: '-1', label: '根目录'),
+  PathSegment(id: '-1', label: testL10n.root),
   for (var i = 0; i < count; i++) PathSegment(id: '$i', label: '很长的目录名称$i'),
 ];
 
@@ -104,12 +107,12 @@ void main() {
 
     final scheme = Theme.of(tester.element(find.byType(PathBar))).colorScheme;
     final currentText = tester.widget<Text>(find.text('很长的目录名称0'));
-    final parentText = tester.widget<Text>(find.text('根目录'));
+    final parentText = tester.widget<Text>(find.text(testL10n.root));
     expect(currentText.style?.color, scheme.onSurface);
     expect(currentText.style?.fontWeight, FontWeight.w600);
     expect(parentText.style?.color, scheme.onSurfaceVariant);
 
-    for (final label in ['根目录', '很长的目录名称0']) {
+    for (final label in [testL10n.root, '很长的目录名称0']) {
       final material = tester.widget<Material>(
         find
             .descendant(
@@ -161,7 +164,7 @@ void main() {
       reason: '路径栏滚动条不能继承页面底栏的系统底部留白',
     );
 
-    for (final label in ['根目录', '很长的目录名称0']) {
+    for (final label in [testL10n.root, '很长的目录名称0']) {
       final chip = find.ancestor(
         of: find.text(label),
         matching: find.byType(PathChip),
@@ -176,7 +179,7 @@ void main() {
       tester
           .getRect(
             find.ancestor(
-              of: find.text('根目录'),
+              of: find.text(testL10n.root),
               matching: find.byType(PathChip),
             ),
           )

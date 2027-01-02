@@ -39,6 +39,7 @@ void main() {
         home: Builder(
           builder: (context) => Center(
             child: ElevatedButton(
+              // l10n-ignore: 轻提示截断测试的合成长文本
               onPressed: () => showAppToast(context, '解析分享失败：很长的错误详情信息' * 20),
               child: const Text('toast'),
             ),

@@ -1,9 +1,20 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/core/api/models.dart';
+import 'package:lancloud/core/drive_cache.dart';
+import 'package:lancloud/core/drive_mutation_service.dart';
 import 'package:lancloud/core/mcp/mcp_drive_service.dart';
 import 'package:lancloud/core/mcp/mcp_drive_write_service.dart';
 
 import 'support/mcp_test_support.dart';
+
+final class _RecordingMutationSink implements DriveMutationSink {
+  final List<DriveMutation> mutations = [];
+
+  @override
+  Future<void> record(DriveMutation mutation) async {
+    mutations.add(mutation);
+  }
+}
 
 void main() {
   late FakeMcpDriveGateway gateway;
@@ -127,6 +138,82 @@ void main() {
         ),
       ),
     );
+  });
+
+  test('MCP 写入成功后按操作上报受影响目录，失败项不上报', () async {
+    final sink = _RecordingMutationSink();
+    final localWrites = McpDriveWriteService(
+      gateway: gateway,
+      reads: reads,
+      mutations: sink,
+      now: () => now,
+      planIdGenerator: () => 'plan_mutation_1',
+      pendingTtl: const Duration(minutes: 10),
+      approvedTtl: const Duration(minutes: 5),
+    );
+    addTearDown(localWrites.dispose);
+    final plan = await localWrites.prepare(
+      actions: const [
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.createFolder,
+          parentId: '-1',
+          newName: '新文件夹',
+        ),
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.renameFolder,
+          parentId: '-1',
+          itemId: 'folder-a',
+          newName: '相册',
+        ),
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.renameFile,
+          parentId: '-1',
+          itemId: 'file-1',
+          newName: '新名字.txt',
+        ),
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.moveFile,
+          parentId: '-1',
+          itemId: 'file-2',
+          targetFolderId: 'folder-b',
+        ),
+      ],
+    );
+    localWrites.approve(plan.id);
+
+    final result = await localWrites.apply(plan.id);
+
+    expect(result.plan.status, McpDrivePlanStatus.completed);
+    expect(sink.mutations.map((item) => item.kind), [
+      DriveMutationKind.createFolder,
+      DriveMutationKind.renameFolder,
+      DriveMutationKind.renameFile,
+      DriveMutationKind.moveFile,
+    ]);
+    expect(sink.mutations[0].accountUid, 'uid-1');
+    expect(sink.mutations[0].parentId, '-1');
+    expect(sink.mutations[1].itemId, 'folder-a');
+    expect(sink.mutations[3].parentId, '-1');
+    expect(sink.mutations[3].targetFolderId, 'folder-b');
+    expect(sink.mutations[3].itemId, 'file-2');
+
+    gateway.failMutation = 'renameFile';
+    final failedPlan = await localWrites.prepare(
+      actions: const [
+        McpDriveActionRequest(
+          kind: McpDriveChangeKind.renameFile,
+          parentId: '-1',
+          itemId: 'file-1',
+          newName: '不会成功.txt',
+        ),
+      ],
+    );
+    localWrites.approve(failedPlan.id);
+    final recordedBeforeFailure = sink.mutations.length;
+    final failedResult = await localWrites.apply(failedPlan.id);
+
+    expect(failedResult.plan.status, McpDrivePlanStatus.completedWithErrors);
+    expect(sink.mutations, hasLength(recordedBeforeFailure));
   });
 
   test('用户拒绝后写入请求结束且不会调用任何写接口', () async {

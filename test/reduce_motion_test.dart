@@ -4,6 +4,9 @@ import 'package:lancloud/core/system_motion.dart';
 import 'package:lancloud/ui/common.dart';
 import 'package:lancloud/ui/m3e.dart';
 import 'package:lancloud/ui/predictive_back_transitions.dart';
+
+import 'support/l10n_test_support.dart';
+
 // 出口只透出 wrapper；要断言 m3e_core 的具体控件就直连它（同 m3e_test.dart）。
 import 'package:m3e_core/m3e_core.dart'
     show
@@ -202,7 +205,7 @@ void main() {
             body: Center(
               child: TextButton(
                 onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
+                  LanCloudPageRoute<void>(
                     builder: (_) => const Scaffold(
                       body: Align(
                         alignment: Alignment.topLeft,
@@ -211,7 +214,7 @@ void main() {
                     ),
                   ),
                 ),
-                child: const Text('打开'),
+                child: Text(testL10n.open),
               ),
             ),
           ),
@@ -224,10 +227,15 @@ void main() {
     addTearDown(tester.platformDispatcher.clearAllTestValues);
     await tester.pump();
 
-    await tester.tap(find.text('打开'));
+    await tester.tap(find.text(testL10n.open));
     await tester.pump();
     await tester.pump();
     final firstFrame = tester.getTopLeft(find.text('第二页'));
+    expect(
+      ModalRoute.of(tester.element(find.text('第二页')))?.barrierColor,
+      isNull,
+    );
+    expect(find.byType(AnimatedModalBarrier), findsNothing);
 
     await tester.pumpAndSettle();
     expect(

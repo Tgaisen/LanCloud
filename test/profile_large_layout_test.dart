@@ -16,6 +16,8 @@ import 'package:lancloud/l10n/delegates.dart';
 
 import 'support/profile_page_test_support.dart';
 
+import 'support/l10n_test_support.dart';
+
 double centeredContentWidth(Rect pane) {
   final available = pane.width - kM3eSectionPagePadding.horizontal;
   return available < kProfileDetailPaneContentMaxWidth
@@ -51,20 +53,20 @@ void main() {
 
     // 左窗格：账号 / 设置 5 大类 / 关于；默认选中账号，右窗格是账号面板
     // 三个分组都有小标题（账号 / 设置 / 应用），账号条目改名「账号管理」
-    expect(find.text('账号'), findsOneWidget);
+    expect(find.text(testL10n.accountTitle), findsOneWidget);
     // 「账号管理」既是左窗格条目，也是右窗格顶栏标题
-    expect(find.text('账号管理'), findsNWidgets(2));
-    expect(find.text('设置'), findsOneWidget);
-    expect(find.text('外观与布局'), findsOneWidget);
-    expect(find.text('关于'), findsOneWidget);
-    expect(find.text('应用'), findsOneWidget);
-    expect(find.text('切换'), findsOneWidget);
-    expect(find.text('网页版'), findsOneWidget);
+    expect(find.text(testL10n.accountManagement), findsNWidgets(2));
+    expect(find.text(testL10n.settings), findsOneWidget);
+    expect(find.text(testL10n.categoryAppearanceLayout), findsOneWidget);
+    expect(find.text(testL10n.about), findsOneWidget);
+    expect(find.text(testL10n.appSection), findsOneWidget);
+    expect(find.text(testL10n.switchAccountShort), findsOneWidget);
+    expect(find.text(testL10n.webManagement), findsOneWidget);
     // 顶栏标题跟随右窗格；账号 / 关于没有搜索入口，设置类别才有
     Finder appBarTitle(String text) =>
         find.descendant(of: find.byType(AppBar), matching: find.text(text));
-    expect(appBarTitle('账号管理'), findsOneWidget);
-    expect(find.byTooltip('搜索设置项'), findsNothing);
+    expect(appBarTitle(testL10n.accountManagement), findsOneWidget);
+    expect(find.byTooltip(testL10n.searchSettings), findsNothing);
 
     // 左右窗格之间没有额外间距：两张窗格（各自的滚动视图）直接相接，
     // 左窗格条目自带的 16dp 内边距就是全部（不再是 16 + 16 的双重边距）；
@@ -80,12 +82,13 @@ void main() {
       tester.getSize(find.byType(TopBarOverlay)).width,
       detailPaneRect.width,
     );
-    // 右窗格本身铺满剩余空间，正文列最多 1000dp 并在窗格内居中。
-    final accountTile = find.widgetWithText(ListTile, '未登录');
+    // 右窗格本身铺满剩余空间，正文列最多 1000dp 并在窗格内居中；
+    // 列表组不再额外叠加外边距，隐式列表项即铺满正文列。
+    final accountTile = find.widgetWithText(ListTile, testL10n.notLoggedIn);
     final accountRect = tester.getRect(accountTile);
     expect(
       accountRect.width,
-      moreOrLessEquals(centeredContentWidth(detailPaneRect) - 8, epsilon: 0.01),
+      moreOrLessEquals(centeredContentWidth(detailPaneRect), epsilon: 0.01),
     );
     expect(
       accountRect.center.dx,
@@ -99,38 +102,38 @@ void main() {
     expect(tester.getRect(panes.at(1)).bottom, screenBottom - 8);
 
     // 选中「传输与连接」：右窗格换成该类别的设置页
-    await tester.tap(find.text('传输与连接'));
+    await tester.tap(find.text(testL10n.categoryTransferConnection));
     await tester.pumpAndSettle();
-    expect(find.text('下载目录'), findsOneWidget);
-    expect(find.text('切换'), findsNothing);
-    final categoryTile = find.widgetWithText(ListTile, '下载目录');
+    expect(find.text(testL10n.downloadDir), findsOneWidget);
+    expect(find.text(testL10n.switchAccountShort), findsNothing);
+    final categoryTile = find.widgetWithText(ListTile, testL10n.downloadDir);
     final categoryRect = tester.getRect(categoryTile);
     expect(
       categoryRect.width,
-      moreOrLessEquals(centeredContentWidth(detailPaneRect) - 8, epsilon: 0.01),
+      moreOrLessEquals(centeredContentWidth(detailPaneRect), epsilon: 0.01),
     );
     expect(
       categoryRect.center.dx,
       moreOrLessEquals(detailPaneRect.center.dx, epsilon: 0.01),
     );
     // 两栏标题用类别名（与单栏态 push 出来的类别页一致）
-    expect(appBarTitle('传输与连接'), findsOneWidget);
-    expect(find.byTooltip('搜索设置项'), findsOneWidget);
+    expect(appBarTitle(testL10n.categoryTransferConnection), findsOneWidget);
+    expect(find.byTooltip(testL10n.searchSettings), findsOneWidget);
 
     // 选中「关于」：右窗格换成关于内容
-    await tester.tap(find.text('关于'));
+    await tester.tap(find.text(testL10n.about));
     await tester.pumpAndSettle();
-    expect(find.text('开源许可'), findsOneWidget);
-    expect(find.text('下载目录'), findsNothing);
-    expect(appBarTitle('关于'), findsOneWidget);
-    expect(find.byTooltip('搜索设置项'), findsNothing);
+    expect(find.text(testL10n.aboutLicenses), findsOneWidget);
+    expect(find.text(testL10n.downloadDir), findsNothing);
+    expect(appBarTitle(testL10n.about), findsOneWidget);
+    expect(find.byTooltip(testL10n.searchSettings), findsNothing);
 
     // 选中「更新」：右窗格换成更新页内容（更新在「关于」前面，同一分组）
-    await tester.tap(find.text('更新'));
+    await tester.tap(find.text(testL10n.update));
     await tester.pumpAndSettle();
-    expect(find.text('更新通道'), findsOneWidget);
-    expect(find.text('开源许可'), findsNothing);
-    expect(appBarTitle('更新'), findsOneWidget);
+    expect(find.text(testL10n.updateChannel), findsOneWidget);
+    expect(find.text(testL10n.aboutLicenses), findsNothing);
+    expect(appBarTitle(testL10n.update), findsOneWidget);
   });
 
   testWidgets('默认窗口尺寸下左窗格可滚动：最后一条「关于」能滚到可见', (tester) async {
@@ -169,7 +172,7 @@ void main() {
     expect(paneScroll.maxScrollExtent, greaterThan(0));
     paneScroll.jumpTo(paneScroll.maxScrollExtent);
     await tester.pumpAndSettle();
-    final aboutRect = tester.getRect(find.text('关于'));
+    final aboutRect = tester.getRect(find.text(testL10n.about));
     expect(aboutRect.top, greaterThanOrEqualTo(0));
     expect(aboutRect.bottom, lessThanOrEqualTo(574));
   });
@@ -246,44 +249,44 @@ void main() {
       return tester.getRect(tile).top - appBarBottom;
     }
 
-    final accountTile = find.widgetWithText(ListTile, '未登录');
-    // 正文列按 1000dp 上限居中；组自身的 4dp 外边距仍在列内，顶部留白不变。
-    expect(listLeftInset(accountTile), 4);
-    expect(listTopInset(accountTile), 20);
+    final accountTile = find.widgetWithText(ListTile, testL10n.notLoggedIn);
+    // 正文列按 1000dp 上限居中；列表组与外层容器共用 16dp 可见标尺。
+    expect(listLeftInset(accountTile), 0);
+    expect(listTopInset(accountTile), 16);
 
     // 传输与连接 → 高级覆盖项：在右窗格内打开（左窗格还在 == 不是整页 push）
-    await tester.tap(find.text('传输与连接'));
+    await tester.tap(find.text(testL10n.categoryTransferConnection));
     await tester.pumpAndSettle();
-    final advancedTile = find.widgetWithText(ListTile, '高级覆盖项');
+    final advancedTile = find.widgetWithText(ListTile, testL10n.advanced);
     await tester.ensureVisible(advancedTile);
     await tester.pumpAndSettle();
     await tester.tap(advancedTile);
     await tester.pumpAndSettle();
-    expect(appBarTitle('高级覆盖项'), findsOneWidget);
-    expect(find.text('正常情况下不宜更改这些选项，否则可能导致相关功能故障'), findsOneWidget);
-    expect(find.text('网盘接口域名'), findsOneWidget);
-    expect(find.text('外观与布局'), findsOneWidget);
+    expect(appBarTitle(testL10n.advanced), findsOneWidget);
+    expect(find.text(testL10n.advancedHint), findsOneWidget);
+    expect(find.text(testL10n.apiHost), findsOneWidget);
+    expect(find.text(testL10n.categoryAppearanceLayout), findsOneWidget);
 
     // 返回：回到类别层
     await tester.tap(find.byTooltip('返回'));
     await tester.pumpAndSettle();
-    expect(appBarTitle('传输与连接'), findsOneWidget);
-    expect(find.text('网络请求间隔'), findsOneWidget);
-    expect(find.text('正常情况下不宜更改这些选项，否则可能导致相关功能故障'), findsNothing);
+    expect(appBarTitle(testL10n.categoryTransferConnection), findsOneWidget);
+    expect(find.text(testL10n.requestInterval), findsOneWidget);
+    expect(find.text(testL10n.advancedHint), findsNothing);
 
     // 隐私与数据 → 备份与恢复：同样进右窗格
-    await tester.tap(find.text('隐私与数据'));
+    await tester.tap(find.text(testL10n.categoryPrivacyData));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, '备份与恢复'));
+    await tester.tap(find.widgetWithText(ListTile, testL10n.backupAndRestore));
     await tester.pumpAndSettle();
-    expect(appBarTitle('备份与恢复'), findsOneWidget);
-    expect(find.text('本地备份'), findsOneWidget);
-    expect(find.text('外观与布局'), findsOneWidget);
+    expect(appBarTitle(testL10n.backupAndRestore), findsOneWidget);
+    expect(find.text(testL10n.localBackup), findsOneWidget);
+    expect(find.text(testL10n.categoryAppearanceLayout), findsOneWidget);
 
     // 从备份与恢复继续进入“备份选项”：仍在右窗格，顶栏和确认动作归外层。
-    await tester.tap(find.widgetWithText(ListTile, '备份选项'));
+    await tester.tap(find.widgetWithText(ListTile, testL10n.backupOptions));
     await tester.pumpAndSettle();
-    expect(appBarTitle('备份选项'), findsOneWidget);
+    expect(appBarTitle(testL10n.backupOptions), findsOneWidget);
     expect(find.byType(BackupOptionsPage), findsOneWidget);
     final optionsRect = tester.getRect(find.byType(BackupOptionsPage));
     final paneRect = tester.getRect(find.byType(CustomScrollView).last);
@@ -295,53 +298,53 @@ void main() {
     );
     expect(
       tester
-          .widget<TextButton>(find.widgetWithText(TextButton, '保存'))
+          .widget<TextButton>(find.widgetWithText(TextButton, testL10n.save))
           .onPressed,
       isNull,
     );
-    expect(find.text('外观与布局'), findsOneWidget);
+    expect(find.text(testL10n.categoryAppearanceLayout), findsOneWidget);
 
     await tester.tap(
       find.descendant(
         of: find.byType(BackupOptionsPage),
-        matching: find.text('设置项'),
+        matching: find.text(testL10n.backupSectionSettings),
       ),
     );
     await tester.pumpAndSettle();
     expect(
       tester
-          .widget<TextButton>(find.widgetWithText(TextButton, '保存'))
+          .widget<TextButton>(find.widgetWithText(TextButton, testL10n.save))
           .onPressed,
       isNotNull,
     );
 
     await tester.tap(find.byTooltip('返回'));
     await tester.pumpAndSettle();
-    expect(appBarTitle('备份与恢复'), findsOneWidget);
+    expect(appBarTitle(testL10n.backupAndRestore), findsOneWidget);
 
     // 本地立即备份的选项页使用“备份”标题，也回到同一右窗格。
-    await tester.tap(find.widgetWithText(ListTile, '立即备份'));
+    await tester.tap(find.widgetWithText(ListTile, testL10n.backupNow));
     await tester.pumpAndSettle();
-    expect(appBarTitle('备份'), findsOneWidget);
+    expect(appBarTitle(testL10n.backupPageTitle), findsOneWidget);
     expect(find.byType(BackupOptionsPage), findsOneWidget);
-    expect(find.text('外观与布局'), findsOneWidget);
+    expect(find.text(testL10n.categoryAppearanceLayout), findsOneWidget);
 
     await tester.tap(find.byTooltip('返回'));
     await tester.pumpAndSettle();
-    expect(appBarTitle('备份与恢复'), findsOneWidget);
+    expect(appBarTitle(testL10n.backupAndRestore), findsOneWidget);
 
     await tester.tap(find.byTooltip('返回'));
     await tester.pumpAndSettle();
-    expect(appBarTitle('隐私与数据'), findsOneWidget);
-    expect(find.text('本地备份'), findsNothing);
+    expect(appBarTitle(testL10n.categoryPrivacyData), findsOneWidget);
+    expect(find.text(testL10n.localBackup), findsNothing);
 
     // 关于 → 开源许可：同样进右窗格
-    await tester.tap(find.text('关于'));
+    await tester.tap(find.text(testL10n.about));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, '开源许可'));
+    await tester.tap(find.widgetWithText(ListTile, testL10n.aboutLicenses));
     await tester.pumpAndSettle();
-    expect(appBarTitle('开源许可'), findsOneWidget);
-    expect(find.text('外观与布局'), findsOneWidget);
+    expect(appBarTitle(testL10n.aboutLicenses), findsOneWidget);
+    expect(find.text(testL10n.categoryAppearanceLayout), findsOneWidget);
 
     final packageTile = find
         .descendant(
@@ -353,24 +356,24 @@ void main() {
         (tester.widget<ListTile>(packageTile).title! as Text).data!;
     final packageLeft = tester.getRect(packageTile).left;
     final packageTop = tester.getRect(packageTile).top;
-    expect(listLeftInset(packageTile), 4);
-    expect(listTopInset(packageTile), 20);
+    expect(listLeftInset(packageTile), 0);
+    expect(listTopInset(packageTile), 16);
     await tester.tap(packageTile);
     await tester.pumpAndSettle();
     expect(appBarTitle(packageName), findsOneWidget);
     expect(find.byType(LicenseDetailContent), findsOneWidget);
-    expect(find.text('外观与布局'), findsOneWidget);
+    expect(find.text(testL10n.categoryAppearanceLayout), findsOneWidget);
     final detailCard = find.byKey(const ValueKey('license-detail-card-0'));
     expect(tester.getTopLeft(detailCard).dx, closeTo(packageLeft, 0.01));
     expect(tester.getTopLeft(detailCard).dy, closeTo(packageTop, 0.01));
 
     await tester.tap(find.byTooltip('返回'));
     await tester.pumpAndSettle();
-    expect(appBarTitle('开源许可'), findsOneWidget);
+    expect(appBarTitle(testL10n.aboutLicenses), findsOneWidget);
 
     await tester.tap(find.byTooltip('返回'));
     await tester.pumpAndSettle();
-    expect(appBarTitle('关于'), findsOneWidget);
+    expect(appBarTitle(testL10n.about), findsOneWidget);
   });
 
   testWidgets('切换窗格内容时把收起的顶栏调出来', (tester) async {
@@ -393,16 +396,16 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('传输与连接'));
+    await tester.tap(find.text(testL10n.categoryTransferConnection));
     await tester.pumpAndSettle();
 
     // 上滑把顶栏收起
-    await tester.drag(find.text('下载目录'), const Offset(0, -200));
+    await tester.drag(find.text(testL10n.downloadDir), const Offset(0, -200));
     await tester.pumpAndSettle();
     expect(app.navigation.topBarHide.value, greaterThan(0));
 
     // 切换类别：新视图要带着顶栏出现（不再保持收起）
-    await tester.tap(find.text('外观与布局'));
+    await tester.tap(find.text(testL10n.categoryAppearanceLayout));
     await tester.pumpAndSettle();
     expect(app.navigation.topBarHide.value, 0);
   });
@@ -454,7 +457,7 @@ void main() {
     );
 
     // 同级类别切换使用 Top level 视觉。
-    await tester.tap(find.text('行为与权限'));
+    await tester.tap(find.text(testL10n.categoryBehaviorPermissions));
     await tester.pump();
     expect(find.byType(TopLevelTransition), findsNWidgets(2));
     // 旧、新右窗格各自作为一个完整页面：卡片与 AppBar 一起淡入淡出。
@@ -483,9 +486,9 @@ void main() {
     await tester.pumpAndSettle();
 
     // 类别 → 二级页是层级前进，使用水平 Shared Axis。
-    await tester.tap(find.text('传输与连接'));
+    await tester.tap(find.text(testL10n.categoryTransferConnection));
     await tester.pumpAndSettle();
-    final advancedTile = find.widgetWithText(ListTile, '高级覆盖项');
+    final advancedTile = find.widgetWithText(ListTile, testL10n.advanced);
     await tester.ensureVisible(advancedTile);
     await tester.pumpAndSettle();
     await tester.tap(advancedTile);
@@ -548,9 +551,9 @@ void main() {
 
   testWidgets('大屏备份与恢复：进入立即备份 / 备份选项走水平 SharedAxis', (tester) async {
     await pumpTwoPane(tester);
-    await tester.tap(find.text('隐私与数据'));
+    await tester.tap(find.text(testL10n.categoryPrivacyData));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, '备份与恢复'));
+    await tester.tap(find.widgetWithText(ListTile, testL10n.backupAndRestore));
     await tester.pumpAndSettle();
 
     List<SharedAxisTransition> horizontalTransitions() => tester
@@ -562,10 +565,10 @@ void main() {
         .toList();
 
     // 立即备份：进入时旧内容仍在参与退场，转场结束后才让位。
-    await tester.tap(find.widgetWithText(ListTile, '立即备份'));
+    await tester.tap(find.widgetWithText(ListTile, testL10n.backupNow));
     await tester.pump();
     expect(find.byType(BackupOptionsPage), findsOneWidget);
-    expect(find.text('本地备份'), findsOneWidget);
+    expect(find.text(testL10n.localBackup), findsOneWidget);
     final cardFinder = find.byKey(const ValueKey('profile-detail-card'));
     expect(cardFinder, findsNWidgets(2));
     expect(
@@ -594,13 +597,13 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(BackupOptionsPage), findsOneWidget);
-    expect(find.text('本地备份'), findsNothing);
+    expect(find.text(testL10n.localBackup), findsNothing);
 
     // 返回：退出动画期间仍保留选项页，结束后卸载并回到备份与恢复。
     await tester.tap(find.byTooltip('返回'));
     await tester.pump();
     expect(find.byType(BackupOptionsPage), findsOneWidget);
-    expect(find.text('本地备份'), findsOneWidget);
+    expect(find.text(testL10n.localBackup), findsOneWidget);
     expect(cardFinder, findsNWidgets(2));
     expect(
       find.descendant(
@@ -619,13 +622,13 @@ void main() {
     expect(horizontalTransitions().length, greaterThanOrEqualTo(2));
     await tester.pumpAndSettle();
     expect(find.byType(BackupOptionsPage), findsNothing);
-    expect(find.text('本地备份'), findsOneWidget);
+    expect(find.text(testL10n.localBackup), findsOneWidget);
 
     // WebDAV 的备份选项入口同样使用层级 Shared Axis。
-    await tester.tap(find.widgetWithText(ListTile, '备份选项'));
+    await tester.tap(find.widgetWithText(ListTile, testL10n.backupOptions));
     await tester.pump();
     expect(find.byType(BackupOptionsPage), findsOneWidget);
-    expect(find.text('本地备份'), findsOneWidget);
+    expect(find.text(testL10n.localBackup), findsOneWidget);
     expect(horizontalTransitions().length, greaterThanOrEqualTo(2));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('返回'));
@@ -633,34 +636,96 @@ void main() {
     expect(find.byType(BackupOptionsPage), findsNothing);
   });
 
-  testWidgets('大屏移动端：右栏下级页面使用 Cupertino，类别切换仍用 Top level', (tester) async {
+  testWidgets('大屏移动端：右栏下级页面使用横向 Shared Axis，类别切换仍用 Top level', (tester) async {
     await pumpTwoPane(tester, platform: TargetPlatform.android);
 
-    await tester.tap(find.text('传输与连接'));
+    Finder inPane(Finder matching) => find.descendant(
+      of: find.byType(PageTransitionSwitcher),
+      matching: matching,
+    );
+    List<SharedAxisTransition> paneTransitions() => tester
+        .widgetList<SharedAxisTransition>(
+          inPane(find.byType(SharedAxisTransition)),
+        )
+        .toList();
+
+    await tester.tap(find.text(testL10n.categoryTransferConnection));
     await tester.pump();
     expect(find.byType(TopLevelTransition), findsNWidgets(2));
     await tester.pumpAndSettle();
 
-    final advancedTile = find.widgetWithText(ListTile, '高级覆盖项');
+    final advancedTile = find.widgetWithText(ListTile, testL10n.advanced);
     await tester.ensureVisible(advancedTile);
     await tester.pumpAndSettle();
     await tester.tap(advancedTile);
     await tester.pump();
-    expect(find.byType(CupertinoPageTransition), findsWidgets);
-    expect(find.byType(SharedAxisTransition), findsNothing);
+    expect(inPane(find.byType(CupertinoPageTransition)), findsNothing);
+    expect(inPane(find.byType(SharedAxisTransition)), findsNWidgets(2));
+    for (final transition in paneTransitions()) {
+      expect(transition.transitionType, SharedAxisTransitionType.horizontal);
+      expect(transition.fillColor, Colors.transparent);
+    }
     expect(
       find.descendant(
-        of: find.byType(CupertinoPageTransition),
+        of: inPane(find.byType(SharedAxisTransition)),
         matching: find.byType(AppBar),
       ),
-      findsWidgets,
+      findsNWidgets(2),
+    );
+    expect(
+      tester
+          .widget<PageTransitionSwitcher>(find.byType(PageTransitionSwitcher))
+          .reverse,
+      isFalse,
     );
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('返回'));
     await tester.pump();
-    expect(find.byType(CupertinoPageTransition), findsWidgets);
-    expect(find.byType(SharedAxisTransition), findsNothing);
+    expect(inPane(find.byType(CupertinoPageTransition)), findsNothing);
+    expect(inPane(find.byType(SharedAxisTransition)), findsNWidgets(2));
+    for (final transition in paneTransitions()) {
+      expect(transition.transitionType, SharedAxisTransitionType.horizontal);
+      expect(transition.fillColor, Colors.transparent);
+    }
+    expect(
+      tester
+          .widget<PageTransitionSwitcher>(find.byType(PageTransitionSwitcher))
+          .reverse,
+      isTrue,
+    );
     await tester.pumpAndSettle();
+
+    // 备份选项由右窗格内的 [_ProfilePaneReveal] 接管，也必须同样使用 Shared Axis。
+    await tester.tap(find.text(testL10n.categoryPrivacyData));
+    await tester.pumpAndSettle();
+    final backupTile = find.widgetWithText(ListTile, testL10n.backupAndRestore);
+    await tester.ensureVisible(backupTile);
+    await tester.pumpAndSettle();
+    await tester.tap(backupTile);
+    await tester.pumpAndSettle();
+
+    final immediateBackupTile = find.widgetWithText(
+      ListTile,
+      testL10n.backupNow,
+    );
+    await tester.ensureVisible(immediateBackupTile);
+    await tester.pumpAndSettle();
+    await tester.tap(immediateBackupTile);
+    await tester.pump();
+    expect(find.byType(BackupOptionsPage), findsOneWidget);
+    expect(inPane(find.byType(CupertinoPageTransition)), findsNothing);
+    // 外层窗格稳定后仍保留 1 个 SharedAxis，内部备份选项显隐再叠 2 个。
+    expect(inPane(find.byType(SharedAxisTransition)), findsAtLeastNWidgets(2));
+    for (final transition in paneTransitions()) {
+      expect(transition.transitionType, SharedAxisTransitionType.horizontal);
+      expect(transition.fillColor, Colors.transparent);
+    }
+    await tester.pumpAndSettle();
+    expect(find.byType(BackupOptionsPage), findsOneWidget);
+
+    await tester.tap(find.byTooltip('返回'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BackupOptionsPage), findsNothing);
   });
 }

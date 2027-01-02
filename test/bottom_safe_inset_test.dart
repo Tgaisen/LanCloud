@@ -35,6 +35,7 @@ Future<void> pumpOverlayPage(
       environment,
       MaterialApp(
         home: TopBarOverlayScaffold(
+          // l10n-ignore: 布局测试的合成页标题
           appBar: AppBar(title: const Text('设置')),
           bottomSafeInset: bottomSafeInset,
           slivers: const [SliverToBoxAdapter(child: SizedBox(height: 700))],
@@ -91,6 +92,7 @@ void main() {
             home: Md3ePageFrame(
               child: Scaffold(
                 appBar: AppBar(
+                  // l10n-ignore: 布局测试的合成页标题
                   title: const Text('设置'),
                   actions: [
                     IconButton(
@@ -172,6 +174,7 @@ void main() {
           MaterialApp(
             home: TopBarOverlayScaffold(
               appBar: AppBar(
+                // l10n-ignore: 布局测试的合成页标题
                 title: const Text('设置'),
                 actions: [
                   IconButton(icon: const Icon(Icons.search), onPressed: () {}),

@@ -14,6 +14,7 @@ import 'package:lancloud/ui/share_folder_page.dart';
 
 import 'package:lancloud/l10n/delegates.dart';
 
+import 'support/l10n_test_support.dart';
 import 'support/transfer_test_support.dart'
     show buildTransferManagerForEnvironment;
 
@@ -89,8 +90,9 @@ void main() {
       find.byKey(const ValueKey('md3e-card-background')),
     );
     expect(clip.top, closeTo(card.top!, 0.01));
-    expect(clip.left, 0);
-    expect(clip.right, clipSize.width);
+    // 顶栏已延伸到安全区边缘，正文裁剪范围必须与内缩后的卡片边界重合。
+    expect(clip.left, closeTo(card.left!, 0.01));
+    expect(clip.right, closeTo(clipSize.width - card.right!, 0.01));
     expect(clip.bottom, clipSize.height);
 
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -400));
@@ -133,7 +135,7 @@ void main() {
 
     await tester.pumpAndSettle();
     expect(fade.opacity.value, 1.0);
-    expect(find.text('已选择 1 项'), findsOneWidget);
+    expect(find.text(testL10n.selectedCount(1)), findsOneWidget);
   });
 
   testWidgets('分享文件夹页：说明 / 子目录 / 文件正常渲染，顶栏为浮层', (tester) async {
@@ -197,7 +199,10 @@ void main() {
         matching: find.byType(Md3ListItem),
       );
       await tester.tap(
-        find.descendant(of: row, matching: find.byTooltip('更多操作')),
+        find.descendant(
+          of: row,
+          matching: find.byTooltip(testL10n.moreActions),
+        ),
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
@@ -207,25 +212,35 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byKey(const ValueKey('share-normal-appbar')),
-        matching: find.byTooltip('更多操作'),
+        matching: find.byTooltip(testL10n.moreActions),
       ),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
-    expect(menuLabels(), ['多选', '复制链接', '加载剩余内容', '收藏']);
+    expect(menuLabels(), [
+      testL10n.multiSelect,
+      testL10n.copyLink,
+      testL10n.loadAllRemaining,
+      testL10n.favorite,
+    ]);
     await tester.tapAt(const Offset(5, 300));
     await tester.pumpAndSettle();
 
     // 子文件夹：打开 / 复制链接 / 收藏
     await openMenu('子目录');
-    expect(menuLabels(), ['打开', '复制链接', '收藏']);
+    expect(menuLabels(), [testL10n.open, testL10n.copyLink, testL10n.favorite]);
     // 点菜单外收起（菜单有遮罩，点不到下面的列表）
     await tester.tapAt(const Offset(5, 300));
     await tester.pumpAndSettle();
 
     // 文件：查看 / 下载 / 复制链接 / 收藏
     await openMenu('a.txt');
-    expect(menuLabels(), ['查看', '下载', '复制链接', '收藏']);
+    expect(menuLabels(), [
+      testL10n.view,
+      testL10n.download,
+      testL10n.copyLink,
+      testL10n.favorite,
+    ]);
     await tester.tapAt(const Offset(5, 300));
     await tester.pumpAndSettle();
   });
@@ -265,7 +280,7 @@ void main() {
       matching: find.byType(Md3ListItem),
     );
     await tester.tap(
-      find.descendant(of: row, matching: find.byTooltip('更多操作')),
+      find.descendant(of: row, matching: find.byTooltip(testL10n.moreActions)),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
@@ -274,7 +289,7 @@ void main() {
       find.ancestor(
         of: find.descendant(
           of: find.byKey(const ValueKey('adaptive-m3e-menu-sheet')),
-          matching: find.text('下载'),
+          matching: find.text(testL10n.download),
         ),
         matching: find.byType(ListTile),
       ),
@@ -285,7 +300,7 @@ void main() {
   testWidgets('空分享居中显示提示', (tester) async {
     await pumpShareFolder(tester, FolderShareDetail(name: '空分享'));
 
-    expect(find.text('这个分享里没有文件'), findsOneWidget);
+    expect(find.text(testL10n.shareEmpty), findsOneWidget);
     expect(find.byType(TopBarOverlayScaffold), findsOneWidget);
   });
 

@@ -287,6 +287,12 @@ abstract class AppLocalizations {
   /// **'文件夹不存在或已取消分享'**
   String get lanzouFolderShareUnavailable;
 
+  /// No description provided for @lanzouFolderPasswordProtected.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件夹受密码保护，请输入密码继续查看'**
+  String get lanzouFolderPasswordProtected;
+
   /// No description provided for @lanzouSharePageParseFailed.
   ///
   /// In zh, this message translates to:
@@ -758,8 +764,8 @@ abstract class AppLocalizations {
   /// No description provided for @removeAccountMessage.
   ///
   /// In zh, this message translates to:
-  /// **'将从本机移除账号 {uid} 及其登录信息，云端文件不受影响'**
-  String removeAccountMessage(String uid);
+  /// **'将从本机移除此账号及其登录信息'**
+  String get removeAccountMessage;
 
   /// No description provided for @clearUsageData.
   ///
@@ -1730,13 +1736,13 @@ abstract class AppLocalizations {
   /// No description provided for @openInNewPage.
   ///
   /// In zh, this message translates to:
-  /// **'新页面'**
+  /// **'在新页面打开'**
   String get openInNewPage;
 
   /// No description provided for @openInDriveTab.
   ///
   /// In zh, this message translates to:
-  /// **'网盘页'**
+  /// **'跳转至网盘视图'**
   String get openInDriveTab;
 
   /// No description provided for @cacheFolders.
@@ -1748,7 +1754,7 @@ abstract class AppLocalizations {
   /// No description provided for @cacheFoldersSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'返回上一级时不再重新加载'**
+  /// **'返回上一级时不再重新加载，涉及写入操作除外'**
   String get cacheFoldersSubtitle;
 
   /// No description provided for @cacheFoldersKeywords.
@@ -1928,14 +1934,44 @@ abstract class AppLocalizations {
   /// No description provided for @defaultUserAgent.
   ///
   /// In zh, this message translates to:
-  /// **'默认（模拟桌面浏览器）'**
+  /// **'默认'**
   String get defaultUserAgent;
 
   /// No description provided for @userAgentKeywords.
   ///
   /// In zh, this message translates to:
-  /// **'ua user-agent 浏览器'**
+  /// **'ua user-agent 桌面 移动 浏览器'**
   String get userAgentKeywords;
+
+  /// No description provided for @desktopUserAgent.
+  ///
+  /// In zh, this message translates to:
+  /// **'桌面 User-Agent'**
+  String get desktopUserAgent;
+
+  /// No description provided for @mobileUserAgent.
+  ///
+  /// In zh, this message translates to:
+  /// **'移动 User-Agent'**
+  String get mobileUserAgent;
+
+  /// No description provided for @userAgentDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅影响应用发起的网盘接口、分享解析与下载请求。应用优先使用桌面 User-Agent，在部分场景会改用移动 User-Agent。设置后需重启应用生效，错误的 User-Agent 可能导致登录、解析或下载失败'**
+  String get userAgentDescription;
+
+  /// No description provided for @userAgentRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入 User-Agent'**
+  String get userAgentRequired;
+
+  /// No description provided for @userAgentInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'User-Agent 不能包含换行或控制字符，且长度不能超过 1024'**
+  String get userAgentInvalid;
 
   /// No description provided for @advanced.
   ///
@@ -2312,7 +2348,7 @@ abstract class AppLocalizations {
   /// No description provided for @userAgentHint.
   ///
   /// In zh, this message translates to:
-  /// **'留空表示使用默认值'**
+  /// **'输入完整的 User-Agent'**
   String get userAgentHint;
 
   /// No description provided for @categoryAppearance.
@@ -2552,7 +2588,7 @@ abstract class AppLocalizations {
   /// No description provided for @deleteConfirmSingle.
   ///
   /// In zh, this message translates to:
-  /// **'将把「{name}」移入回收站，继续吗？'**
+  /// **'将把 {name} 移入回收站，继续吗？'**
   String deleteConfirmSingle(String name);
 
   /// No description provided for @deleteRecord.
@@ -2942,7 +2978,7 @@ abstract class AppLocalizations {
   /// No description provided for @movedTo.
   ///
   /// In zh, this message translates to:
-  /// **'已移动 {count} 个条目到「{name}」'**
+  /// **'已移动 {count} 个条目到 {name}'**
   String movedTo(int count, String name);
 
   /// No description provided for @movedPartial.
@@ -3134,8 +3170,14 @@ abstract class AppLocalizations {
   /// No description provided for @clearFavoriteUpdateFlags.
   ///
   /// In zh, this message translates to:
-  /// **'消除更新标志'**
+  /// **'消除所有更新标志'**
   String get clearFavoriteUpdateFlags;
+
+  /// No description provided for @clearFavoriteUpdateFlag.
+  ///
+  /// In zh, this message translates to:
+  /// **'消除更新标志'**
+  String get clearFavoriteUpdateFlag;
 
   /// No description provided for @moreActions.
   ///
@@ -3482,8 +3524,8 @@ abstract class AppLocalizations {
   /// No description provided for @noMatchContent.
   ///
   /// In zh, this message translates to:
-  /// **'没有匹配「{query}」的内容'**
-  String noMatchContent(String query);
+  /// **'没有匹配的内容'**
+  String get noMatchContent;
 
   /// No description provided for @emptyFolder.
   ///

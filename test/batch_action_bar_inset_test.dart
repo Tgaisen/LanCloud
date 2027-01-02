@@ -10,6 +10,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:lancloud/l10n/delegates.dart';
 
+import 'support/l10n_test_support.dart';
+
 /// 外壳底栏高度（与 app.dart 保持一致）：悬浮 92 + 手势区，普通 80 + 手势区。
 const double _gestureInset = 24;
 
@@ -70,20 +72,24 @@ void main() {
           ),
         ],
         child: MaterialApp(
-          home: const Scaffold(
+          home: Scaffold(
             body: Align(
               alignment: Alignment.bottomCenter,
               child: BatchActionBar(
                 children: [
                   BatchAction(
                     icon: Icons.download_outlined,
-                    label: '下载',
+                    label: testL10n.download,
                     onPressed: null,
                   ),
-                  BatchAction(icon: Icons.copy, label: '复制', onPressed: null),
+                  BatchAction(
+                    icon: Icons.copy,
+                    label: testL10n.copy,
+                    onPressed: null,
+                  ),
                   BatchAction(
                     icon: Icons.delete_outline,
-                    label: '删除',
+                    label: testL10n.delete,
                     onPressed: null,
                   ),
                 ],

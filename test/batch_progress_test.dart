@@ -7,6 +7,8 @@ import 'package:lancloud/l10n/delegates.dart';
 import 'package:lancloud/ui/common.dart';
 import 'package:lancloud/ui/m3e.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   testWidgets('批量进度弹窗：标准标题、右侧计数与可取消进度，完成后自动关闭', (tester) async {
     late BuildContext pageContext;
@@ -30,7 +32,7 @@ void main() {
     late BatchProgressReport reportRef;
     final future = runBatchWithProgress(
       pageContext,
-      title: '批量下载',
+      title: testL10n.batchDownload,
       total: 20,
       cancelable: true,
       run: (report, _) async {
@@ -43,7 +45,10 @@ void main() {
 
     await tester.pump();
     // 使用 AlertDialog 默认标题，不再单独居中覆盖。
-    expect(tester.widget<Text>(find.text('批量下载')).textAlign, isNull);
+    expect(
+      tester.widget<Text>(find.text(testL10n.batchDownload)).textAlign,
+      isNull,
+    );
     // 进度条 + 取消 + 计数 + 当前项
     expect(find.byType(M3eLinearProgressIndicator), findsOneWidget);
     expect(find.byKey(const ValueKey('batch-progress-cancel')), findsOneWidget);

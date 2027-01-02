@@ -10,6 +10,7 @@ import '../core/navigation_appearance_settings_state.dart';
 import '../core/navigation_state.dart';
 import '../core/search_options.dart';
 import '../core/search_settings_state.dart';
+import '../core/transfer/transfer_manager_provider.dart';
 import 'download_mark.dart';
 import '../core/data/app_db.dart';
 import '../l10n/l10n.dart';
@@ -22,7 +23,15 @@ import 'share_file_sheet.dart';
 import 'share_page.dart';
 
 /// 收藏条目 ⋯ 菜单里的动作。
-enum _FavoriteItemAction { open, copyLink, edit, checkUpdate, unfavorite }
+enum _FavoriteItemAction {
+  open,
+  download,
+  copyLink,
+  edit,
+  checkUpdate,
+  clearUpdate,
+  unfavorite,
+}
 
 /// 收藏页顶栏菜单里的动作。
 enum _FavoritesMenuAction {
@@ -596,6 +605,25 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
     }
   }
 
+  /// 收藏文件菜单的「下载」：沿用网盘文件菜单的传输列表去重与入队提示。
+  ///
+  /// 收藏项已经持有分享链接与提取码，直接以空直链入队，由传输管理器统一解析，
+  /// 避免菜单点击时再等待一次网络请求。
+  void _downloadFavoriteFile(FavoriteItem item) {
+    final transfers = ref.read(transferManagerProvider);
+    if (shouldSkipDriveBatchDownload(ref: item.ref, transfers: transfers)) {
+      showAppToast(context, context.l10n.downloadSkippedInTransfers);
+      return;
+    }
+    transfers.addDownload(
+      url: '',
+      name: item.name,
+      referer: item.ref,
+      pwd: item.pwd,
+    );
+    showAppToast(context, context.l10n.downloadStarted);
+  }
+
   /// 打开收藏的分享文件夹：先用收藏里的提取码解析；提取码失效时弹
   /// 「此文件夹需要密码」，验证通过后把新密码写回收藏，再进入浏览页。
   Future<void> _openFolder(FavoriteItem item) async {
@@ -619,6 +647,10 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
   }) async {
     final anchor = m3eMenuAnchorOf(anchorContext);
     if (anchor == null) return;
+    final isFolder = item.kind == 'shareFolder';
+    final hasUpdate =
+        isFolder && item.folderHasUpdate && item.shareStatus.accessible;
+    final checking = ref.read(favoriteCheckRunningProvider);
     final _FavoriteItemAction? action =
         await showAdaptiveM3eMenu<_FavoriteItemAction>(
           context: context,
@@ -634,17 +666,30 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
                   label: context.l10n.open,
                   icon: Icons.open_in_new,
                 ),
+                if (item.kind == 'shareFile')
+                  M3eMenuItem(
+                    value: _FavoriteItemAction.download,
+                    label: context.l10n.download,
+                    icon: Icons.download_outlined,
+                  ),
                 M3eMenuItem(
                   value: _FavoriteItemAction.copyLink,
                   label: context.l10n.copyLink,
                   icon: Icons.copy,
                 ),
-                if (item.kind == 'shareFolder')
+                if (isFolder)
                   M3eMenuItem(
                     value: _FavoriteItemAction.checkUpdate,
                     label: context.l10n.checkFavoriteFolderUpdateShort,
                     icon: Icons.folder_check,
-                    enabled: !ref.read(favoriteCheckRunningProvider),
+                    enabled: !checking,
+                  ),
+                if (hasUpdate)
+                  M3eMenuItem(
+                    value: _FavoriteItemAction.clearUpdate,
+                    label: context.l10n.clearFavoriteUpdateFlag,
+                    icon: Icons.check_circle_unread,
+                    enabled: !checking,
                   ),
               ],
             ),
@@ -669,6 +714,8 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
     switch (action) {
       case _FavoriteItemAction.open:
         await _open(item);
+      case _FavoriteItemAction.download:
+        _downloadFavoriteFile(item);
       case _FavoriteItemAction.copyLink:
         await copyText(
           context,
@@ -680,6 +727,10 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
         await _editFavorite(item);
       case _FavoriteItemAction.checkUpdate:
         await _checkOneFolder(item);
+      case _FavoriteItemAction.clearUpdate:
+        await ref
+            .read(favoriteMonitorProvider.notifier)
+            .markFolderUpdateRead(item);
       case _FavoriteItemAction.unfavorite:
         setState(() => _removing.add(item.id));
         await Future<void>.delayed(const Duration(milliseconds: 220));
@@ -894,6 +945,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
     final scheme = Theme.of(context).colorScheme;
     final l10n = context.l10n;
     final headerHeight = MediaQuery.paddingOf(context).top + kToolbarHeight;
+    final compactHeader = useCompactSectionHeader(context);
     final selectedCount = _selected.length;
     final folders = _visible(_folders);
     final files = _visible(_files);
@@ -967,8 +1019,8 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
                         )
                       else
                         SliverPadding(
-                          // 底部留白与首页 / 网盘 / 传输保持一致
-                          padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
+                          // 稳定操作栏标题自带顶部 16dp，外层不再叠加。
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                           sliver: SliverMainAxisGroup(
                             slivers: [
                               if (folders.isNotEmpty) ...[
@@ -979,7 +1031,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
                                     ),
                                     title: l10n.favoriteFolders,
                                     count: folders.length,
-                                    compact: useCompactSectionHeader(context),
+                                    compact: compactHeader,
                                     stableActionHeight: true,
                                     actions: _sectionActions(
                                       l10n: l10n,
@@ -1007,9 +1059,6 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
                                     child: _tile(folders[index]),
                                   ),
                                 ),
-                                const SliverToBoxAdapter(
-                                  child: SizedBox(height: 20),
-                                ),
                               ],
                               if (files.isNotEmpty) ...[
                                 SliverToBoxAdapter(
@@ -1019,7 +1068,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage>
                                     ),
                                     title: l10n.favoriteFiles,
                                     count: files.length,
-                                    compact: useCompactSectionHeader(context),
+                                    compact: compactHeader,
                                     stableActionHeight: true,
                                     actions: _sectionActions(
                                       l10n: l10n,

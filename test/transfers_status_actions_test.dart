@@ -7,21 +7,26 @@ import 'package:lancloud/ui/common.dart';
 
 import 'support/transfer_page_test_support.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   testWidgets('上传失败与已完成分栏分别清空各自记录', (tester) async {
     final (app, manager) = await host(tester);
 
-    expect(find.text('失败'), findsOneWidget);
-    expect(find.text('已完成'), findsOneWidget);
+    expect(find.text(testL10n.failed), findsOneWidget);
+    expect(find.text(testL10n.finished), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('transfers-clear-finished')));
     await tester.pumpAndSettle();
-    expect(find.text('清空已完成任务'), findsOneWidget);
-    expect(find.text('将清空全部 1 条已完成的上传任务记录，继续吗？'), findsOneWidget);
-    expect(find.text('同时删除文件'), findsNothing);
+    expect(find.text(testL10n.clearFinishedTransfers), findsOneWidget);
+    expect(
+      find.text(testL10n.clearFinishedUploadsConfirmMessage(1)),
+      findsOneWidget,
+    );
+    expect(find.text(testL10n.deleteFilesToo), findsNothing);
 
     // 取消：记录原样
-    await tester.tap(find.text('取消'));
+    await tester.tap(find.text(testL10n.cancel));
     await tester.pumpAndSettle();
     expect(manager.tasks, hasLength(3));
 
@@ -38,12 +43,12 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('transfers-clear-failed')));
     await tester.pumpAndSettle();
-    expect(find.text('清空失败任务'), findsOneWidget);
-    expect(find.text('将清空全部 2 条失败任务记录，继续吗？'), findsOneWidget);
+    expect(find.text(testL10n.clearFailedTransfers), findsOneWidget);
+    expect(find.text(testL10n.clearFailedConfirmMessage(2)), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('transfer-delete-confirm')));
     await tester.pumpAndSettle();
     expect(manager.tasks, isEmpty);
-    expect(find.text('暂无上传任务'), findsOneWidget);
+    expect(find.text(testL10n.noUploads), findsOneWidget);
     app.dispose();
   });
 
@@ -54,7 +59,7 @@ void main() {
     ]);
 
     expect(find.text('10.0 MB'), findsOneWidget);
-    expect(find.textContaining('已完成 ·'), findsNothing);
+    expect(find.textContaining('${testL10n.completed} ·'), findsNothing);
     app.dispose();
   });
 
@@ -92,9 +97,12 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('transfers-cancel-all')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('取消进行中任务'), findsOneWidget);
-    expect(find.text('将取消并移除全部 2 个进行中的上传任务，继续吗？'), findsOneWidget);
-    expect(find.text('同时删除文件'), findsNothing);
+    expect(find.text(testL10n.cancelInProgressTransfers), findsOneWidget);
+    expect(
+      find.text(testL10n.cancelAllUploadsConfirmMessage(2)),
+      findsOneWidget,
+    );
+    expect(find.text(testL10n.deleteFilesToo), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('transfer-delete-confirm')));
     await tester.pumpAndSettle();
@@ -122,7 +130,7 @@ void main() {
       )..status = TransferStatus.paused,
     ]);
     app.settingsState.store.maxDownloads = 0;
-    await tester.tap(find.text('下载').hitTestable());
+    await tester.tap(find.text(testL10n.download).hitTestable());
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
 
@@ -155,7 +163,7 @@ void main() {
         accountUid: '',
       )..status = TransferStatus.queued,
     ]);
-    await tester.tap(find.text('下载').hitTestable());
+    await tester.tap(find.text(testL10n.download).hitTestable());
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
 
@@ -169,7 +177,8 @@ void main() {
       of: pauseButton,
       matching: find.byType(SectionHeader),
     );
-    expect(tester.getSize(header).height, lessThanOrEqualTo(48));
+    // 紧凑标题保留 48dp 操作区，并补回底部 8dp 间距。
+    expect(tester.getSize(header).height, closeTo(56, 0.01));
     await tester.tap(pauseButton);
     await tester.pumpAndSettle();
 
@@ -201,13 +210,16 @@ void main() {
         ..status = TransferStatus.paused
         ..savedPath = file.path,
     ]);
-    await tester.tap(find.text('下载').hitTestable());
+    await tester.tap(find.text(testL10n.download).hitTestable());
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('transfers-cancel-all')));
     await tester.pumpAndSettle();
-    expect(find.text('将取消并移除全部 1 个进行中的下载任务，继续吗？'), findsOneWidget);
-    expect(find.text('同时删除文件'), findsNothing);
+    expect(
+      find.text(testL10n.cancelAllDownloadsConfirmMessage(1)),
+      findsOneWidget,
+    );
+    expect(find.text(testL10n.deleteFilesToo), findsNothing);
     await tester.tap(find.byKey(const ValueKey('transfer-delete-confirm')));
     await tester.pump();
     expect(manager.tasks, isEmpty);
@@ -241,13 +253,13 @@ void main() {
         ..status = TransferStatus.done
         ..savedPath = file.path,
     ]);
-    await tester.tap(find.text('下载').hitTestable());
+    await tester.tap(find.text(testL10n.download).hitTestable());
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('transfers-clear-finished')));
     await tester.pumpAndSettle();
-    expect(find.text('同时删除文件'), findsOneWidget);
-    await tester.tap(find.text('同时删除文件'));
+    expect(find.text(testL10n.deleteFilesToo), findsOneWidget);
+    await tester.tap(find.text(testL10n.deleteFilesToo));
     await tester.tap(find.byKey(const ValueKey('transfer-delete-confirm')));
     await tester.pump();
 

@@ -15,6 +15,7 @@ import 'package:lancloud/ui/top_level_transition.dart';
 import 'package:lancloud/ui/transfers_page.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/l10n_test_support.dart';
 import 'support/transfer_test_support.dart'
     show buildTransferManagerForEnvironment;
 
@@ -99,7 +100,7 @@ void main() {
     expect(switcher.duration, kTopLevelTransitionDuration);
     expect(find.byType(TopLevelTransition), findsOneWidget);
 
-    await tester.tap(find.text('上传').hitTestable());
+    await tester.tap(find.text(testL10n.upload).hitTestable());
     await tester.pump();
 
     expect(find.byType(TopLevelTransition), findsNWidgets(2));
@@ -128,9 +129,9 @@ void main() {
       )..status = TransferStatus.done,
     ]);
 
-    await tester.tap(find.text('上传').hitTestable());
+    await tester.tap(find.text(testL10n.upload).hitTestable());
     await tester.pump(const Duration(milliseconds: 40));
-    await tester.tap(find.text('下载').hitTestable());
+    await tester.tap(find.text(testL10n.download).hitTestable());
     await tester.pump(const Duration(milliseconds: 40));
     await tester.pumpAndSettle();
 

@@ -176,6 +176,7 @@ class ShareFolderPaging {
     this.endpoint,
     this.fallbackEndpoints = const [],
     this.enforcePublicNetwork = false,
+    this.formFields = const {},
   });
 
   final String base;
@@ -196,6 +197,9 @@ class ShareFolderPaging {
 
   /// MCP 公开解析启用的逐跳公网地址校验。
   final bool enforcePublicNetwork;
+
+  /// 分享页 AJAX 配置中的原始表单字段；请求时由当前页参数覆盖动态值。
+  final Map<String, String> formFields;
 }
 
 class DirectFile {

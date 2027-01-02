@@ -4,6 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/ui/common.dart';
 import 'package:lancloud/ui/m3e.dart';
+
+import 'support/l10n_test_support.dart';
+
 // 出口只透出自己的 wrapper；测试要断言 m3e_core 的具体控件就直连它。
 import 'package:m3e_core/m3e_core.dart'
     show
@@ -56,6 +59,17 @@ void main() {
       kProfileDetailPaneContentMaxWidth,
     );
     expect(await measure(400), 400 - kM3eSectionPagePadding.horizontal);
+
+    // 列表-详情右窗格：未到上限时保持普通页 16dp；超过后内容固定 1000dp，
+    // 两侧留白按窗格宽度继续扩大。
+    expect(centeredContentHorizontalPadding(856), 16);
+    expect(centeredContentHorizontalPadding(1000), 16);
+    expect(centeredContentHorizontalPadding(1032), 16);
+    expect(centeredContentHorizontalPadding(1040), 20);
+    expect(centeredContentHorizontalPadding(1200), 100);
+    expect(centeredContentWidth(856), 824);
+    expect(centeredContentWidth(1032), 1000);
+    expect(centeredContentWidth(1200), 1000);
   });
 
   testWidgets('MD3E 加载指示器 / 进度条能在框架主题下渲染', (tester) async {
@@ -134,7 +148,7 @@ void main() {
                     child: SizedBox(height: 120),
                   ),
                 ),
-                child: const Text('打开'),
+                child: Text(testL10n.open),
               ),
             ),
           ),
@@ -142,7 +156,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('打开'));
+    await tester.tap(find.text(testL10n.open));
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
@@ -213,20 +227,20 @@ void main() {
 
     final result = runWithLoadingDialog<int>(
       pageContext,
-      text: '正在添加上传任务…',
+      text: testL10n.addingUploadTasks,
       action: () => action.future,
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 32));
 
-    expect(find.text('正在添加上传任务…'), findsOneWidget);
+    expect(find.text(testL10n.addingUploadTasks), findsOneWidget);
     expect(find.byType(M3eCircularProgressIndicator), findsOneWidget);
 
     action.complete(3);
     expect(await result, 3);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
-    expect(find.text('正在添加上传任务…'), findsNothing);
+    expect(find.text(testL10n.addingUploadTasks), findsNothing);
   });
 
   testWidgets('弹窗打开期间切换深浅色，弹窗背景跟着变', (tester) async {

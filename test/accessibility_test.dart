@@ -15,6 +15,8 @@ import 'package:lancloud/l10n/delegates.dart';
 
 import 'support/app_test_scope.dart';
 
+import 'support/l10n_test_support.dart';
+
 Widget host(Widget child) {
   return MaterialApp(
     localizationsDelegates: appLocalizationsDelegates,
@@ -85,31 +87,31 @@ List<SemanticsNode> semanticsNodes(WidgetTester tester) {
 }
 
 void main() {
-  const navigationItems = <M3eShellNavigationItem>[
+  final navigationItems = <M3eShellNavigationItem>[
     M3eShellNavigationItem(
       icon: Icon(Icons.home_outlined),
       selectedIcon: Icon(Icons.home_outlined),
-      label: '首页',
+      label: testL10n.tabHome,
     ),
     M3eShellNavigationItem(
       icon: Icon(Icons.folder_outlined),
       selectedIcon: Icon(Icons.folder),
-      label: '网盘',
+      label: testL10n.tabDrive,
     ),
     M3eShellNavigationItem(
       icon: Icon(Icons.swap_vert_outlined),
       selectedIcon: Icon(Icons.swap_vert),
-      label: '传输',
+      label: testL10n.tabTransfers,
     ),
     M3eShellNavigationItem(
       icon: Icon(Icons.star_border),
       selectedIcon: Icon(Icons.star_outline),
-      label: '收藏',
+      label: testL10n.favorite,
     ),
     M3eShellNavigationItem(
       icon: Icon(Icons.person_outline),
       selectedIcon: Icon(Icons.person),
-      label: '我的',
+      label: testL10n.tabProfile,
     ),
   ];
 
@@ -180,12 +182,12 @@ void main() {
     final drive = tester
         .getSemantics(find.byKey(const ValueKey('m3e-nav-tab-1-of-5')))
         .getSemanticsData();
-    expect(home.label, contains('首页'));
+    expect(home.label, contains(testL10n.tabHome));
     expect(home.label, contains('1'));
     expect(home.flagsCollection.isSelected.name, 'isTrue');
     expect(home.flagsCollection.isButton, isTrue);
     expect(home.hasAction(SemanticsAction.tap), isTrue);
-    expect(drive.label, contains('网盘'));
+    expect(drive.label, contains(testL10n.tabDrive));
     expect(drive.flagsCollection.isSelected.name, 'isFalse');
 
     final owner = tester.binding.renderViews.first.owner!.semanticsOwner!;
@@ -312,7 +314,7 @@ void main() {
       host(
         ExpressiveIconButton(
           icon: Icons.open_in_new,
-          label: '打开链接',
+          label: testL10n.openLink,
           onPressed: () {},
         ),
       ),
@@ -322,7 +324,7 @@ void main() {
     final data = tester
         .getSemantics(find.byType(ExpressiveIconButton))
         .getSemanticsData();
-    expect(data.label, '打开链接');
+    expect(data.label, testL10n.openLink);
     expect(data.hasAction(SemanticsAction.tap), isTrue);
     handle.dispose();
   });
@@ -334,7 +336,7 @@ void main() {
       host(
         ExpressiveIconButton(
           icon: Icons.swap_vert,
-          label: '传输',
+          label: testL10n.tabTransfers,
           badge: '2',
           onPressed: () {},
         ),
@@ -346,7 +348,7 @@ void main() {
         .getSemantics(find.byType(ExpressiveIconButton))
         .getSemanticsData()
         .label;
-    expect(label, contains('传输'));
+    expect(label, contains(testL10n.tabTransfers));
     expect(label, contains('2'));
     handle.dispose();
   });
@@ -354,18 +356,23 @@ void main() {
   testWidgets('带数量角标的分栏标题合并为一个语义节点', (tester) async {
     final handle = tester.ensureSemantics();
 
-    await tester.pumpWidget(host(const SectionHeader(title: '进行中', count: 3)));
+    await tester.pumpWidget(
+      host(SectionHeader(title: testL10n.inProgress, count: 3)),
+    );
     await tester.pumpAndSettle();
 
     final nodes = semanticsNodes(tester)
         .where(
           (node) =>
-              node.getSemanticsData().label.contains('进行中') ||
+              node.getSemanticsData().label.contains(testL10n.inProgress) ||
               node.getSemanticsData().label == '3',
         )
         .toList();
     expect(nodes, hasLength(1));
-    expect(nodes.single.getSemanticsData().label, contains('进行中'));
+    expect(
+      nodes.single.getSemanticsData().label,
+      contains(testL10n.inProgress),
+    );
     expect(nodes.single.getSemanticsData().label, contains('3'));
     handle.dispose();
   });
@@ -379,7 +386,7 @@ void main() {
       host(
         BatchAction(
           icon: Icons.download_outlined,
-          label: '下载',
+          label: testL10n.download,
           onPressed: null,
         ),
       ),
@@ -389,7 +396,7 @@ void main() {
     final data = tester
         .getSemantics(find.byType(BatchAction))
         .getSemanticsData();
-    expect(data.label, '下载');
+    expect(data.label, testL10n.download);
     expect(data.hasAction(SemanticsAction.tap), isFalse);
     // 读屏据此播报「已停用」
     expect(data.flagsCollection.isEnabled.name, 'isFalse');
@@ -398,7 +405,7 @@ void main() {
     // 语义树挂在 RenderView 的 PipelineOwner 上（binding.pipelineOwner 已弃用）。
     final owner = tester.binding.renderViews.first.owner!.semanticsOwner!;
     final root = owner.rootSemanticsNode!;
-    expect(root.getSemanticsData().label, isNot(contains('下载')));
+    expect(root.getSemanticsData().label, isNot(contains(testL10n.download)));
     handle.dispose();
   });
 
@@ -410,7 +417,7 @@ void main() {
     await tester.pumpWidget(
       host(
         SectionCard(
-          title: '快速访问',
+          title: testL10n.quickAccess,
           expanded: true,
           onToggle: () {},
           child: const SizedBox(height: 10),
@@ -419,7 +426,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final data = semanticsData(tester, '收起快速访问');
+    final data = semanticsData(
+      tester,
+      testL10n.collapseSection(testL10n.quickAccess),
+    );
     expect(data, isNotNull);
     expect(data!.hasAction(SemanticsAction.tap), isTrue);
     handle.dispose();
@@ -447,7 +457,7 @@ void main() {
         Md3ListItem(
           icon: Icons.folder_outlined,
           title: '测试文件夹',
-          subtitle: '文件夹',
+          subtitle: testL10n.folder,
           selected: true,
           onTap: () {},
         ),
@@ -471,11 +481,11 @@ void main() {
           icon: Icons.folder,
           title: '示例文件夹名称',
           subtitle: '副标题内容',
-          semanticsType: '文件夹的颜色为绿色',
+          semanticsType: testL10n.folderWithColor(testL10n.folderColorGreen),
           selected: true,
           onTap: () {},
           trailing: M3eIconButton(
-            tooltip: '更多操作',
+            tooltip: testL10n.moreActions,
             icon: Icons.more_vert,
             onPressed: () {},
           ),
@@ -489,12 +499,14 @@ void main() {
         .firstWhere((node) => node.getSemanticsData().label.contains('示例文件夹名称'))
         .getSemanticsData();
     expect(row.label, '示例文件夹名称. 文件夹的颜色为绿色\n副标题内容');
-    expect(row.label, isNot(contains('更多操作')));
+    expect(row.label, isNot(contains(testL10n.moreActions)));
     expect(row.hasAction(SemanticsAction.tap), isTrue);
     expect(row.flagsCollection.isSelected.name, 'isTrue');
 
     final menu = nodes
-        .firstWhere((node) => node.getSemanticsData().label == '更多操作')
+        .firstWhere(
+          (node) => node.getSemanticsData().label == testL10n.moreActions,
+        )
         .getSemanticsData();
     expect(menu.hasAction(SemanticsAction.tap), isTrue);
     handle.dispose();
@@ -540,7 +552,7 @@ void main() {
     // 播报延后到「下一帧 + 250ms」：等这一帧的语义树更新落地后再发，
     // 否则读屏会把刚排队的播报冲掉。
     await tester.pump(const Duration(milliseconds: 400));
-    expect(announcements, ['进入多选']);
+    expect(announcements, [testL10n.enteredMultiSelect]);
   });
 
   // 设置页滑杆：M3ESlider 是自绘控件，滑杆语义是在 SettingsSliderTile 外面合成的。
@@ -569,7 +581,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final entry = find.text('网络请求间隔');
+    final entry = find.text(testL10n.requestInterval);
     await tester.ensureVisible(entry);
     await tester.pumpAndSettle();
     // ensureVisible 会把条目贴到浮层顶栏下面（语义节点被裁剪）：往回滚一点
@@ -583,18 +595,18 @@ void main() {
 
     SemanticsData data() => tester.getSemantics(slider).getSemanticsData();
     expect(data().flagsCollection.isSlider, isTrue);
-    expect(data().label, '网络请求间隔');
+    expect(data().label, testL10n.requestInterval);
     expect(data().hint, isNotEmpty);
-    expect(data().value, '100 ms');
-    expect(data().increasedValue, '150 ms');
-    expect(data().decreasedValue, '75 ms');
+    expect(data().value, testL10n.requestIntervalSubtitle(100));
+    expect(data().increasedValue, testL10n.requestIntervalSubtitle(150));
+    expect(data().decreasedValue, testL10n.requestIntervalSubtitle(75));
     expect(data().hasAction(SemanticsAction.increase), isTrue);
     expect(data().hasAction(SemanticsAction.decrease), isTrue);
     final matchingNodes = semanticsNodes(tester).where((node) {
       final nodeData = node.getSemanticsData();
-      return nodeData.label == '网络请求间隔' ||
+      return nodeData.label == testL10n.requestInterval ||
           nodeData.hint == data().hint ||
-          nodeData.value == '100 ms';
+          nodeData.value == testL10n.requestIntervalSubtitle(100);
     });
     expect(matchingNodes, hasLength(1));
     // 内部手势语义不再暴露：读屏双击不会把值按到中间档
@@ -609,7 +621,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(environment.settingsState.store.requestInterval, 150);
-    expect(data().value, '150 ms');
+    expect(data().value, testL10n.requestIntervalSubtitle(150));
 
     // 下滑：回到原档并写回
     owner.performAction(
@@ -618,7 +630,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(environment.settingsState.store.requestInterval, 100);
-    expect(data().value, '100 ms');
+    expect(data().value, testL10n.requestIntervalSubtitle(100));
 
     handle.dispose();
   });
@@ -634,8 +646,8 @@ void main() {
     await tester.pumpWidget(
       host(
         M3eConnectedButtonGroup<String>(
-          values: const ['系统', '浅色', '深色'],
-          selected: '系统',
+          values: [testL10n.system, testL10n.light, testL10n.dark],
+          selected: testL10n.system,
           onSelected: (value) => picked = value,
           labelOf: (value) => Text(value),
         ),
@@ -648,7 +660,7 @@ void main() {
       for (final node in nodes)
         if (node.getSemanticsData().label == label) node,
     ];
-    for (final label in ['系统', '浅色', '深色']) {
+    for (final label in [testL10n.system, testL10n.light, testL10n.dark]) {
       final matches = nodesOf(label);
       expect(matches, hasLength(1), reason: '每个按钮应只有一个语义节点（$label）');
       final data = matches.single.getSemanticsData();
@@ -658,16 +670,24 @@ void main() {
     }
     // 选中态只在当前项
     expect(
-      nodesOf('系统').single.getSemanticsData().flagsCollection.isChecked.name,
+      nodesOf(testL10n.system).single
+          .getSemanticsData()
+          .flagsCollection
+          .isChecked
+          .name,
       'isTrue',
     );
     expect(
-      nodesOf('浅色').single.getSemanticsData().flagsCollection.isChecked.name,
+      nodesOf(testL10n.light).single
+          .getSemanticsData()
+          .flagsCollection
+          .isChecked
+          .name,
       'isFalse',
     );
     // 单选组（与列表选择 M3ePickTile 同一套语义：checked + 互斥组）
     expect(
-      nodesOf('系统').single
+      nodesOf(testL10n.system).single
           .getSemanticsData()
           .flagsCollection
           .isInMutuallyExclusiveGroup,
@@ -682,11 +702,12 @@ void main() {
       for (var i = 0; i < 3; i++) tester.getRect(buttons.at(i)),
     ];
     final nodeRects = [
-      for (final label in ['系统', '浅色', '深色']) nodesOf(label).single.rect,
+      for (final label in [testL10n.system, testL10n.light, testL10n.dark])
+        nodesOf(label).single.rect,
     ];
     // 节点 rect 是自身坐标系，相对父节点的位置在 transform 的平移里。
     final nodePos = [
-      for (final label in ['系统', '浅色', '深色'])
+      for (final label in [testL10n.system, testL10n.light, testL10n.dark])
         nodesOf(label).single.transform!.getTranslation(),
     ];
     final dx = buttonRects[0].left - nodePos[0].x;
@@ -712,9 +733,9 @@ void main() {
 
     // 读屏点击（SemanticsAction.tap）能选中另一项
     final owner = tester.binding.renderViews.first.owner!.semanticsOwner!;
-    owner.performAction(nodesOf('浅色').single.id, SemanticsAction.tap);
+    owner.performAction(nodesOf(testL10n.light).single.id, SemanticsAction.tap);
     await tester.pumpAndSettle();
-    expect(picked, '浅色');
+    expect(picked, testL10n.light);
     handle.dispose();
   });
 
@@ -730,18 +751,18 @@ void main() {
         SizedBox(
           width: 300,
           child: M3EIconButtonGroup<String>(
-            items: const [
+            items: [
               M3EIconAction<String>(
                 value: 'dl',
                 icon: Icons.download_outlined,
                 checkedIcon: Icons.download_done,
-                tooltip: '下载',
+                tooltip: testL10n.download,
               ),
               M3EIconAction<String>(
                 value: 'fav',
                 icon: Icons.star_outline,
                 checkedIcon: Icons.star_border,
-                tooltip: '收藏',
+                tooltip: testL10n.favorite,
                 isToggle: true,
               ),
               M3EIconAction<String>(
@@ -771,11 +792,11 @@ void main() {
       return matches.single;
     }
 
-    final dl = nodeOf('下载').getSemanticsData();
+    final dl = nodeOf(testL10n.download).getSemanticsData();
     expect(dl.flagsCollection.isChecked.name, 'none'); // 动作按钮：不报选中态
     expect(dl.hasAction(SemanticsAction.tap), isTrue);
 
-    final fav = nodeOf('收藏').getSemanticsData();
+    final fav = nodeOf(testL10n.favorite).getSemanticsData();
     expect(fav.flagsCollection.isChecked.name, 'isFalse');
     expect(fav.hasAction(SemanticsAction.tap), isTrue);
 
@@ -790,10 +811,11 @@ void main() {
       for (var i = 0; i < 3; i++) tester.getRect(buttons.at(i)),
     ];
     final nodeRects = [
-      for (final label in ['下载', '收藏', '离线']) nodeOf(label).rect,
+      for (final label in [testL10n.download, testL10n.favorite, '离线'])
+        nodeOf(label).rect,
     ];
     final nodePos = [
-      for (final label in ['下载', '收藏', '离线'])
+      for (final label in [testL10n.download, testL10n.favorite, '离线'])
         nodeOf(label).transform!.getTranslation(),
     ];
     final dx = buttonRects[0].left - nodePos[0].x;
@@ -819,9 +841,15 @@ void main() {
 
     // 读屏点击：动作按钮 → onPressed；开关按钮 → onToggled(切换后状态)
     final owner = tester.binding.renderViews.first.owner!.semanticsOwner!;
-    owner.performAction(nodesOf('下载').single.id, SemanticsAction.tap);
+    owner.performAction(
+      nodesOf(testL10n.download).single.id,
+      SemanticsAction.tap,
+    );
     await tester.pumpAndSettle();
-    owner.performAction(nodesOf('收藏').single.id, SemanticsAction.tap);
+    owner.performAction(
+      nodesOf(testL10n.favorite).single.id,
+      SemanticsAction.tap,
+    );
     await tester.pumpAndSettle();
     expect(pressed, ['dl']);
     expect(toggled, [('fav', true)]);

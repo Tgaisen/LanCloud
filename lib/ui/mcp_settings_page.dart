@@ -376,12 +376,13 @@ class _McpSettingsContentState extends ConsumerState<McpSettingsContent> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+              // 页面容器负责左右和顶部留白，提示卡与下一个内容块相距 16dp。
+              padding: const EdgeInsets.only(bottom: kPageContentBlockGap),
               child: InfoHintCard(text: l10n.mcpServiceHint),
             ),
             if (isError && controller.usesForegroundService)
               Padding(
-                padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                padding: const EdgeInsets.only(bottom: kPageContentBlockGap),
                 child: InfoHintCard(
                   icon: Icons.error_outline,
                   text: mcpStatusLabel(l10n, controller),
@@ -723,7 +724,9 @@ class _McpCallHistorySheet extends ConsumerWidget {
               child: SheetNestedScrollView(
                 slivers: [
                   SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    // 顶部 8dp 与标题下边距合成 16dp；底部 12dp 与
+                    // SheetListGroup 自带的 4dp 顶边距合成 16dp。
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                     sliver: SliverToBoxAdapter(
                       child: InfoHintCard(text: l10n.mcpHistoryHint),
                     ),
@@ -815,7 +818,8 @@ class _McpToolListSheet extends ConsumerWidget {
                 slivers: [
                   if (hint != null)
                     SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      // 横向 16dp；与下方 SheetListGroup 的可见间距同为 16dp。
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                       sliver: SliverToBoxAdapter(
                         child: InfoHintCard(text: hint),
                       ),

@@ -10,6 +10,8 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 
 import 'support/drive_property_test_support.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   testWidgets('网盘条目鼠标右键：菜单从鼠标坐标展开', (tester) async {
     final app = FakeDriveApp(FakeDriveClient());
@@ -34,20 +36,33 @@ void main() {
     final app = FakeDriveApp(FakeDriveClient());
     await pumpDrive(tester, app);
 
-    await tester.tap(find.byTooltip('文件操作'));
+    await tester.tap(find.byTooltip(testL10n.fileActions));
     // ⋯ 菜单是弹簧展开的：pump 到它长出来（真机一两帧，测试里有界多给点）
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 600));
 
-    const order = ['下载', '属性', '复制链接', '提取码', '移动', '重命名', '修改简介', '删除'];
-    expect(adaptiveSheetGroupLabels(tester, 0), ['下载', '属性', '复制链接']);
+    final order = [
+      testL10n.download,
+      testL10n.properties,
+      testL10n.copyLink,
+      testL10n.accessPassword,
+      testL10n.move,
+      testL10n.rename,
+      testL10n.editDesc,
+      testL10n.delete,
+    ];
+    expect(adaptiveSheetGroupLabels(tester, 0), [
+      testL10n.download,
+      testL10n.properties,
+      testL10n.copyLink,
+    ]);
     expect(adaptiveSheetGroupLabels(tester, 1), [
-      '提取码',
-      '移动',
-      '重命名',
-      '修改简介',
-      '删除',
+      testL10n.accessPassword,
+      testL10n.move,
+      testL10n.rename,
+      testL10n.editDesc,
+      testL10n.delete,
     ]);
     expect(
       find.byKey(const ValueKey('adaptive-m3e-menu-group-2')),
@@ -86,13 +101,13 @@ void main() {
     );
 
     // 点「属性」→ 打开文件属性弹窗（那一行 5 个图标按钮）
-    await tester.tap(adaptiveSheetAction('属性'));
+    await tester.tap(adaptiveSheetAction(testL10n.properties));
     await settleSheet(tester);
     expect(sheetToggleButtons(), findsNWidgets(5));
-    expect(sheetText('类型'), findsOneWidget);
-    expect(sheetText('ZIP 文件'), findsOneWidget);
-    expect(sheetText('重命名'), findsNothing);
-    expect(sheetTooltip('更多操作'), findsOneWidget);
+    expect(sheetText(testL10n.propertyType), findsOneWidget);
+    expect(sheetText(testL10n.propertyFileType('ZIP')), findsOneWidget);
+    expect(sheetText(testL10n.rename), findsNothing);
+    expect(sheetTooltip(testL10n.moreActions), findsOneWidget);
   });
 
   testWidgets('网盘页文件菜单：下载入队，重复下载提示跳过', (tester) async {
@@ -102,10 +117,10 @@ void main() {
     await pumpDrive(tester, app, manager: manager);
 
     Future<void> openMenuAndTapDownload() async {
-      await tester.tap(find.byTooltip('文件操作'));
+      await tester.tap(find.byTooltip(testL10n.fileActions));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
-      await tester.tap(adaptiveSheetAction('下载'));
+      await tester.tap(adaptiveSheetAction(testL10n.download));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
     }
@@ -114,13 +129,13 @@ void main() {
     expect(client.shareFileCalls, 1);
     expect(manager.tasks, hasLength(1));
     expect(manager.tasks.single.refId, ':f1');
-    expect(find.text('已开始下载'), findsOneWidget);
+    expect(find.text(testL10n.downloadStarted), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 3));
     await openMenuAndTapDownload();
     expect(client.shareFileCalls, 1);
     expect(manager.tasks, hasLength(1));
-    expect(find.text('文件已在传输列表'), findsOneWidget);
+    expect(find.text(testL10n.downloadSkippedInTransfers), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
   });
 
@@ -139,13 +154,13 @@ void main() {
     );
 
     await pumpDrive(tester, app);
-    await tester.tap(find.byTooltip('文件操作'));
+    await tester.tap(find.byTooltip(testL10n.fileActions));
     // ⋯ 菜单是弹簧展开的：pump 到它长出来
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 600));
 
-    await tester.tap(adaptiveSheetAction('复制链接'));
+    await tester.tap(adaptiveSheetAction(testL10n.copyLink));
     await tester.pumpAndSettle();
 
     // 和属性弹窗一样：现取分享信息，把链接（含提取码）写进剪贴板
@@ -172,10 +187,10 @@ void main() {
 
     await pumpDrive(tester, app);
 
-    await tester.tap(find.byTooltip('文件操作'));
+    await tester.tap(find.byTooltip(testL10n.fileActions));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.tap(adaptiveSheetAction('复制链接'));
+    await tester.tap(adaptiveSheetAction(testL10n.copyLink));
     await tester.pumpAndSettle();
 
     expect(client.shareFileCalls, 1);
@@ -184,9 +199,9 @@ void main() {
     await tester.tap(find.text('a.zip'));
     await settleSheet(tester);
     expect(client.shareFileCalls, 2);
-    expect(toggleButton(tester, '复制链接').enabled, isTrue);
+    expect(toggleButton(tester, testL10n.copyLink).enabled, isTrue);
     await openPropertyMore(tester);
-    await tester.tap(menuRowText('重命名'));
+    await tester.tap(menuRowText(testL10n.rename));
     await settleSheet(tester);
     await tester.enterText(
       find.byKey(const ValueKey('drive-rename-field')),
@@ -197,10 +212,10 @@ void main() {
     expect(sheetText('b.zip'), findsOneWidget);
 
     await openPropertyMore(tester);
-    await tester.tap(menuRowText('修改简介'));
+    await tester.tap(menuRowText(testL10n.editDesc));
     await settleSheet(tester);
     await tester.enterText(find.byType(TextField), '新简介');
-    await tester.tap(find.text('确定'));
+    await tester.tap(find.text(testL10n.confirm));
     await settleSheet(tester);
 
     expect(client.renamedFiles, ['b.zip']);
@@ -211,15 +226,18 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     Navigator.of(tester.element(find.byType(DrivePage))).pop();
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('文件操作'));
+    await tester.tap(find.byTooltip(testL10n.fileActions));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.tap(adaptiveSheetAction('删除'));
+    await tester.tap(adaptiveSheetAction(testL10n.delete));
     await settleSheet(tester);
-    expect(find.text('删除确认'), findsOneWidget);
+    expect(find.text(testL10n.deleteConfirmTitle), findsOneWidget);
 
     await tester.tap(
-      find.descendant(of: find.byType(AlertDialog), matching: find.text('删除')),
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text(testL10n.delete),
+      ),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -245,7 +263,7 @@ void main() {
 
     await tester.longPress(find.text('a.zip'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('复制链接'));
+    await tester.tap(find.byTooltip(testL10n.copyLink));
     await tester.pumpAndSettle();
 
     expect(client.shareFileCalls, 1);
@@ -256,12 +274,15 @@ void main() {
 
     await tester.longPress(find.text('a.zip'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('删除'));
+    await tester.tap(find.byTooltip(testL10n.delete));
     await tester.pumpAndSettle();
-    expect(find.text('删除确认'), findsOneWidget);
+    expect(find.text(testL10n.deleteConfirmTitle), findsOneWidget);
 
     await tester.tap(
-      find.descendant(of: find.byType(AlertDialog), matching: find.text('删除')),
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text(testL10n.delete),
+      ),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -275,10 +296,12 @@ void main() {
 
     await tester.longPress(find.text('子文件夹'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('更多'));
+    await tester.tap(find.byTooltip(testL10n.more));
     await settleSheet(tester);
 
-    final row = tester.widget<ListTile>(find.widgetWithText(ListTile, '移动'));
+    final row = tester.widget<ListTile>(
+      find.widgetWithText(ListTile, testL10n.move),
+    );
     expect(row.enabled, isFalse);
   });
 
@@ -291,41 +314,54 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('file2.zip'));
     await tester.pumpAndSettle();
-    expect(find.text('已选择 2 项'), findsOneWidget);
+    expect(find.text(testL10n.selectedCount(2)), findsOneWidget);
 
-    await tester.tap(find.byTooltip('排序'));
+    await tester.tap(find.byTooltip(testL10n.sort));
     await settleSheet(tester);
     expect(
       find.byKey(const ValueKey('adaptive-m3e-menu-sheet')),
       findsOneWidget,
     );
-    await tester.tap(find.text('名称'));
+    await tester.tap(find.text(testL10n.sortName));
     await tester.pumpAndSettle();
-    expect(find.text('时间'), findsNothing);
-    expect(find.text('已选择 2 项'), findsOneWidget);
+    expect(find.text(testL10n.sortTime), findsNothing);
+    expect(find.text(testL10n.selectedCount(2)), findsOneWidget);
 
     final gridBefore = app.environment.cachePageSettings.store.gridView;
-    await tester.tap(find.byTooltip('视图'));
+    await tester.tap(find.byTooltip(testL10n.viewMode));
     await settleSheet(tester);
-    await tester.tap(find.text(gridBefore ? '列表视图' : '网格视图'));
+    await tester.tap(
+      find.text(gridBefore ? testL10n.listView : testL10n.gridView),
+    );
     await tester.pumpAndSettle();
     expect(app.environment.cachePageSettings.store.gridView, !gridBefore);
-    expect(find.text('已选择 2 项'), findsOneWidget);
+    expect(find.text(testL10n.selectedCount(2)), findsOneWidget);
 
     expect(
       tester
           .widgetList<BatchAction>(find.byType(BatchAction))
           .map((action) => action.label),
-      ['下载', '复制链接', '收藏', '删除', '更多'],
+      [
+        testL10n.download,
+        testL10n.copyLink,
+        testL10n.favorite,
+        testL10n.delete,
+        testL10n.more,
+      ],
     );
 
-    await tester.tap(find.byTooltip('更多'));
+    await tester.tap(find.byTooltip(testL10n.more));
     await settleSheet(tester);
     expect(
       find.byKey(const ValueKey('adaptive-m3e-menu-sheet')),
       findsOneWidget,
     );
-    const moreOrder = ['提取码', '移动', '重命名', '修改简介'];
+    final moreOrder = [
+      testL10n.accessPassword,
+      testL10n.move,
+      testL10n.rename,
+      testL10n.editDesc,
+    ];
     final moreTops = [
       for (final label in moreOrder)
         tester
@@ -344,7 +380,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(M3EBottomSheet),
-        matching: find.text('重命名'),
+        matching: find.text(testL10n.rename),
       ),
     );
     await settleSheet(tester);
@@ -384,14 +420,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('file-folder'));
     await tester.pumpAndSettle();
-    expect(find.text('已选择 2 项'), findsOneWidget);
+    expect(find.text(testL10n.selectedCount(2)), findsOneWidget);
 
-    await tester.tap(find.byTooltip('更多'));
+    await tester.tap(find.byTooltip(testL10n.more));
     await settleSheet(tester);
     await tester.tap(
       find.descendant(
         of: find.byType(M3EBottomSheet),
-        matching: find.text('重命名'),
+        matching: find.text(testL10n.rename),
       ),
     );
     await settleSheet(tester);
@@ -399,7 +435,7 @@ void main() {
       find.byKey(const ValueKey('drive-batch-rename-supporting-text')),
       findsOneWidget,
     );
-    expect(find.text('修改文件名称需开通会员'), findsOneWidget);
+    expect(find.text(testL10n.fileRenameMembershipHint), findsOneWidget);
     await tester.enterText(
       find.byKey(const ValueKey('drive-batch-rename-search')),
       'file',
@@ -413,7 +449,10 @@ void main() {
     final invalidReplacement = tester.widget<TextField>(
       find.byKey(const ValueKey('drive-batch-rename-replacement')),
     );
-    expect(invalidReplacement.decoration?.errorText, '包含非法字符');
+    expect(
+      invalidReplacement.decoration?.errorText,
+      testL10n.renameInvalidCharacters,
+    );
     expect(find.text('file1.zip → doc: 1.zip'), findsNothing);
     expect(client.renamedFiles, isEmpty);
     expect(client.renamedFolders, isEmpty);
@@ -431,7 +470,7 @@ void main() {
     expect(client.renamedFolders, ['doc-folder']);
     expect(find.text('doc-folder'), findsOneWidget);
     expect(find.text('file1.zip'), findsOneWidget);
-    expect(find.text('已重命名 1 个条目，1 个失败'), findsOneWidget);
+    expect(find.text(testL10n.renamedItemsPartial(1, 1)), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
   });
 }

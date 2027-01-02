@@ -112,6 +112,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lanzouFolderShareUnavailable => '文件夹不存在或已取消分享';
 
   @override
+  String get lanzouFolderPasswordProtected => '文件夹受密码保护，请输入密码继续查看';
+
+  @override
   String get lanzouSharePageParseFailed => '分享页结构解析失败';
 
   @override
@@ -366,9 +369,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get removeAccountTitle => '移除账号';
 
   @override
-  String removeAccountMessage(String uid) {
-    return '将从本机移除账号 $uid 及其登录信息，云端文件不受影响';
-  }
+  String get removeAccountMessage => '将从本机移除此账号及其登录信息';
 
   @override
   String get clearUsageData => '清除使用数据';
@@ -894,16 +895,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeFolderOpenKeywords => '首页 目录 打开方式 新页面 网盘';
 
   @override
-  String get openInNewPage => '新页面';
+  String get openInNewPage => '在新页面打开';
 
   @override
-  String get openInDriveTab => '网盘页';
+  String get openInDriveTab => '跳转至网盘视图';
 
   @override
   String get cacheFolders => '缓存目录数据';
 
   @override
-  String get cacheFoldersSubtitle => '返回上一级时不再重新加载';
+  String get cacheFoldersSubtitle => '返回上一级时不再重新加载，涉及写入操作除外';
 
   @override
   String get cacheFoldersKeywords => '缓存 目录';
@@ -995,10 +996,26 @@ class AppLocalizationsZh extends AppLocalizations {
   String get userAgent => '自定义 User-Agent';
 
   @override
-  String get defaultUserAgent => '默认（模拟桌面浏览器）';
+  String get defaultUserAgent => '默认';
 
   @override
-  String get userAgentKeywords => 'ua user-agent 浏览器';
+  String get userAgentKeywords => 'ua user-agent 桌面 移动 浏览器';
+
+  @override
+  String get desktopUserAgent => '桌面 User-Agent';
+
+  @override
+  String get mobileUserAgent => '移动 User-Agent';
+
+  @override
+  String get userAgentDescription =>
+      '仅影响应用发起的网盘接口、分享解析与下载请求。应用优先使用桌面 User-Agent，在部分场景会改用移动 User-Agent。设置后需重启应用生效，错误的 User-Agent 可能导致登录、解析或下载失败';
+
+  @override
+  String get userAgentRequired => '请输入 User-Agent';
+
+  @override
+  String get userAgentInvalid => 'User-Agent 不能包含换行或控制字符，且长度不能超过 1024';
 
   @override
   String get advanced => '高级覆盖项';
@@ -1205,7 +1222,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reset => '重置';
 
   @override
-  String get userAgentHint => '留空表示使用默认值';
+  String get userAgentHint => '输入完整的 User-Agent';
 
   @override
   String get categoryAppearance => '外观';
@@ -1336,7 +1353,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String deleteConfirmSingle(String name) {
-    return '将把「$name」移入回收站，继续吗？';
+    return '将把 $name 移入回收站，继续吗？';
   }
 
   @override
@@ -1557,7 +1574,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String movedTo(int count, String name) {
-    return '已移动 $count 个条目到「$name」';
+    return '已移动 $count 个条目到 $name';
   }
 
   @override
@@ -1668,7 +1685,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get newFavorite => '新增收藏';
 
   @override
-  String get clearFavoriteUpdateFlags => '消除更新标志';
+  String get clearFavoriteUpdateFlags => '消除所有更新标志';
+
+  @override
+  String get clearFavoriteUpdateFlag => '消除更新标志';
 
   @override
   String get moreActions => '更多操作';
@@ -1854,9 +1874,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String noMatchContent(String query) {
-    return '没有匹配「$query」的内容';
-  }
+  String get noMatchContent => '没有匹配的内容';
 
   @override
   String get emptyFolder => '文件夹为空';

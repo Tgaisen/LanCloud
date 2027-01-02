@@ -101,6 +101,6 @@ void main() {
     // 副标题显示"所在目录"：两种 path 写法都能正确显示
     final l10n = AppLocalizationsZh();
     expect(quickAccessPathLabel(l10n, pins.first), '根目录/abc');
-    expect(quickAccessPathLabel(l10n, pins.last), '根目录');
+    expect(quickAccessPathLabel(l10n, pins.last), l10n.root);
   });
 }

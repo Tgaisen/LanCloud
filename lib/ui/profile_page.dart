@@ -28,6 +28,7 @@ import 'login_page.dart';
 import 'licenses_page.dart';
 import 'm3e.dart';
 import 'mcp_settings_page.dart';
+import 'predictive_back_transitions.dart';
 import 'reduce_motion.dart';
 import 'scroll_tint.dart';
 import 'settings_page.dart';
@@ -72,6 +73,13 @@ bool _usesDesktopMotion(BuildContext context) {
       platform == TargetPlatform.macOS;
 }
 
+/// 「我的」页内层级转场是否使用横向 Shared Axis：
+/// PC 沿用桌面动效；移动端仅在 list-detail 两栏态的右窗格内启用，
+/// 单栏态继续用 Cupertino。
+bool _usesSharedAxisPaneMotion(BuildContext context, _ProfileLayout layout) {
+  return layout == _ProfileLayout.large || _usesDesktopMotion(context);
+}
+
 Widget _sharedAxisPaneTransitionBuilder(
   Widget child,
   Animation<double> primaryAnimation,
@@ -101,7 +109,7 @@ Widget _cupertinoPaneTransitionBuilder(
 
 /// 移动端沿用应用主题里的 Cupertino 路由转场；PC 端（含 macOS）统一使用
 /// 横向 Shared Axis，并让前一页也采用同样转场，而不是混入桌面 Zoom。
-class _ProfileDetailRoute extends MaterialPageRoute<void> {
+class _ProfileDetailRoute extends LanCloudPageRoute<void> {
   _ProfileDetailRoute({
     required this.usesDesktopMotion,
     this.instant = false,
@@ -385,7 +393,8 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
 
   LicensePackageGroup? _licensePackage;
 
-  /// 大宽屏左栏切类别使用 Top level；层级前进 / 返回使用平台对应的页间动画。
+  /// 大宽屏左栏切类别使用 Top level；层级前进 / 返回在 list-detail 右窗格
+  /// 与 PC 端用 Shared Axis，移动端单栏态用 Cupertino。
   _ProfilePaneTransition _paneTransition = _ProfilePaneTransition.topLevel;
 
   /// 设置类别详情顶栏上的搜索状态：搜索只针对当前类别。
@@ -583,7 +592,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
   }) {
     final account = ref.read(accountStateProvider).store.active;
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      LanCloudPageRoute<void>(
         builder: (_) => WebPage(
           title: title,
           url: url,
@@ -649,12 +658,13 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
 
   PageTransitionSwitcherTransitionBuilder _paneTransitionBuilder(
     BuildContext context,
-    _ProfilePaneTransition transition,
-  ) {
+    _ProfilePaneTransition transition, {
+    required _ProfileLayout layout,
+  }) {
     if (transition == _ProfilePaneTransition.topLevel) {
       return topLevelTransitionBuilder;
     }
-    return _usesDesktopMotion(context)
+    return _usesSharedAxisPaneMotion(context, layout)
         ? _sharedAxisPaneTransitionBuilder
         : _cupertinoPaneTransitionBuilder;
   }
@@ -1552,13 +1562,21 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
     // 右窗格内容身份 = (类别, 二级页)：二级页进出同样走滑动切换
     final snapshot = _snapshotCurrent();
     final switcherKey = ValueKey(snapshot.switcherKey);
+    final cardInset = Md3eBodyInsetScope.of(context);
     return BodySideInset(
+      // 外层只让系统 inset；右窗格顶栏要延伸到卡片右侧留白，卡片边界由
+      // _ProfileDetailPaneSurface 自己处理。
+      includeBodyCardInset: false,
       child: Padding(
-        // 独立页面（不在外壳里）时让开系统导航栏；外壳里的卡片已经让过位
-        padding: EdgeInsets.only(bottom: shellBottomBarInset(context)),
+        // 独立打开时让开卡片左侧留白；外壳里左窗格本来就贴着侧栏。
+        // 底部仍由下方右窗格单独让位，保证左窗格通到窗口底边。
+        padding: EdgeInsets.only(
+          left: cardInset.left,
+          bottom: shellBottomBarInset(context),
+        ),
         // 两窗格之间的“底”用导航区色（M3：窗格=surface、导航区=
-        // surfaceContainer）。两张窗格卡片和外壳的内容卡片占同一个矩形
-        //（左边贴侧栏，右/下由外壳统一让开 8dp），不额外再缩一圈。
+        // surfaceContainer）。右窗格表面自己让开卡片右边与底边 8dp，
+        // 顶栏则保留到安全区边缘，避免按钮再叠一次卡片留白。
         child: ColoredBox(
           color: Theme.of(context).colorScheme.surfaceContainer,
           child: Row(
@@ -1630,6 +1648,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
                       transitionBuilder: _paneTransitionBuilder(
                         context,
                         _paneTransition,
+                        layout: _ProfileLayout.large,
                       ),
                       child: KeyedSubtree(
                         key: switcherKey,
@@ -1698,6 +1717,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
         _paneTransition == _ProfilePaneTransition.topLevel
             ? _ProfilePaneTransition.forward
             : _paneTransition,
+        layout: _ProfileLayout.medium,
       ),
       child: KeyedSubtree(key: childKey, child: child),
     );
@@ -1807,7 +1827,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
       return _ProfilePaneReveal(
         showingTop: showingTop,
         duration: _paneTransitionDuration(context, topLevel: false),
-        transitionBuilder: _usesDesktopMotion(context)
+        transitionBuilder: _usesSharedAxisPaneMotion(context, layout)
             ? _sharedAxisPaneTransitionBuilder
             : _cupertinoPaneTransitionBuilder,
         bottom: bottom,
@@ -2095,7 +2115,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
           backupOptionsOpener: _openBackupOptionsInPane,
         ),
       ],
-      topPadding: 8,
+      topPadding: 0,
     );
   }
 
@@ -2105,7 +2125,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
     required ScrollController controller,
     required List<Widget> children,
     double? contentMaxWidth,
-    double topPadding = 8,
+    double topPadding = 0,
   }) {
     // 顶栏是「我的」页的浮层：正文顶上留出等高占位（与其它页一致），
     // 顶栏收起时随内容滚走；滑块也不要从顶栏下面露头。
@@ -2341,7 +2361,7 @@ class _ProfilePageState extends riverpod.ConsumerState<ProfilePage>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(l10n.removeAccountMessage(uid)),
+              Text(l10n.removeAccountMessage),
               const SizedBox(height: 16),
               // 复选行放进列表组（与选择弹窗同一套样式）
               DialogListGroup(
@@ -2544,6 +2564,7 @@ class _ProfileDetailPaneSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cardInset = Md3eBodyInsetScope.of(context);
     return ValueListenableBuilder<double>(
       valueListenable: hide,
       child: child,
@@ -2556,7 +2577,7 @@ class _ProfileDetailPaneSurface extends StatelessWidget {
             Positioned(
               key: const ValueKey('profile-detail-card'),
               left: 0,
-              right: 0,
+              right: cardInset.right,
               top: headerHeight * (1 - t),
               bottom: 0,
               child: ClipRRect(
@@ -2566,7 +2587,11 @@ class _ProfileDetailPaneSurface extends StatelessWidget {
                 ),
               ),
             ),
-            Positioned.fill(
+            Positioned(
+              left: 0,
+              top: 0,
+              right: cardInset.right,
+              bottom: 0,
               child: ClipPath(
                 key: const ValueKey('profile-detail-content-clip'),
                 clipper: _ProfileDetailContentClipper(

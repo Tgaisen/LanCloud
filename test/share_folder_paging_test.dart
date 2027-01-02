@@ -22,6 +22,7 @@ import 'package:lancloud/ui/share_folder_page.dart';
 
 import 'package:lancloud/l10n/delegates.dart';
 
+import 'support/l10n_test_support.dart';
 import 'support/transfer_test_support.dart'
     show buildTransferManagerForEnvironment;
 
@@ -237,6 +238,67 @@ void main() {
     expect(find.text('second-page.txt'), findsOneWidget);
   });
 
+  testWidgets('分享文件夹：分栏标题使用 M3eSectionHeader 并保持16dp间距', (tester) async {
+    final client = _FakeClient();
+    final environment = AppEnvironment();
+    addTearDown(environment.dispose);
+    final l10n = AppLocalizationsZh();
+    await pumpPage(
+      tester,
+      environment: environment,
+      client: client,
+      folder: FolderShareDetail(
+        name: '测试分享',
+        desc: '分享说明',
+        folders: [SubFolder(name: '资料', url: 'https://example.com/folder')],
+        files: [
+          ShareFileItem(
+            name: '说明.txt',
+            time: '',
+            size: '1 M',
+            url: 'https://example.com/file',
+          ),
+        ],
+        paging: _paging(),
+      ),
+    );
+
+    expect(find.byType(M3eSectionHeader), findsNWidgets(3));
+    for (final title in [l10n.shareMessage, l10n.folder, l10n.files]) {
+      expect(find.widgetWithText(M3eSectionHeader, title), findsOneWidget);
+    }
+
+    double headerTextTop(String title) => tester
+        .getTopLeft(
+          find.descendant(
+            of: find.widgetWithText(M3eSectionHeader, title),
+            matching: find.text(title),
+          ),
+        )
+        .dy;
+
+    final topBar = tester.widget<TopBarOverlay>(find.byType(TopBarOverlay));
+    expect(headerTextTop(l10n.shareMessage) - topBar.height, closeTo(16, 0.01));
+
+    final descriptionGroup = find.ancestor(
+      of: find.text('分享说明'),
+      matching: find.byType(SegmentedList),
+    );
+    expect(
+      headerTextTop(l10n.folder) - tester.getRect(descriptionGroup).bottom,
+      closeTo(16, 0.01),
+    );
+
+    final folderTile = find.ancestor(
+      of: find.text('资料'),
+      matching: find.byType(Md3ListItem),
+    );
+    expect(
+      headerTextTop(l10n.files) - tester.getRect(folderTile).bottom,
+      closeTo(16, 0.01),
+    );
+  });
+
   testWidgets('分享文件夹：开启「自动加载全部目录内容」后后台补齐全部分页', (tester) async {
     final client = _FakeClient();
     final environment = AppEnvironment();
@@ -313,7 +375,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(client.calls, [2]);
-    expect(find.text('已加载 1 页'), findsOneWidget);
+    expect(find.text(testL10n.loadAllRemainingProgress(1)), findsOneWidget);
 
     client.page2.complete((
       files: [
@@ -330,7 +392,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 650));
 
     expect(client.calls, [2, 3]);
-    expect(find.text('已加载 2 页'), findsOneWidget);
+    expect(find.text(testL10n.loadAllRemainingProgress(2)), findsOneWidget);
 
     client.page3.complete((
       files: [
@@ -345,7 +407,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text('已加载 2 页'), findsNothing);
+    expect(find.text(testL10n.loadAllRemainingProgress(2)), findsNothing);
     await openTopBarMenu(tester, l10n);
     final loadAllTile = tester.widget<ListTile>(
       find.ancestor(
@@ -372,7 +434,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(client.calls, [2]);
-    expect(find.text('已加载 1 页'), findsOneWidget);
+    expect(find.text(testL10n.loadAllRemainingProgress(1)), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('load-pages-cancel')));
     await tester.pump();
@@ -392,7 +454,7 @@ void main() {
 
     expect(find.text('cancelled-page.txt'), findsNothing);
     expect(client.calls, [2]);
-    expect(find.text('已加载 1 页'), findsNothing);
+    expect(find.text(testL10n.loadAllRemainingProgress(1)), findsNothing);
   });
 
   testWidgets('分享文件夹：取消加载全部后保留当前页面和已加载内容', (tester) async {
@@ -410,7 +472,7 @@ void main() {
     );
 
     expect(client.calls, [2]);
-    expect(find.text('已加载 1 页'), findsOneWidget);
+    expect(find.text(testL10n.loadAllRemainingProgress(1)), findsOneWidget);
 
     client.page2.complete((
       files: [
@@ -426,7 +488,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 650));
     expect(client.calls, [2, 3]);
-    expect(find.text('已加载 2 页'), findsOneWidget);
+    expect(find.text(testL10n.loadAllRemainingProgress(2)), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('load-pages-cancel')));
     await tester.pump();
@@ -434,7 +496,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(ShareFolderPage), findsOneWidget);
-    expect(find.text('已加载 2 页'), findsNothing);
+    expect(find.text(testL10n.loadAllRemainingProgress(2)), findsNothing);
     expect(find.text('kept-page.txt'), findsOneWidget);
 
     client.page3.complete((files: const <ShareFileItem>[], hasMore: false));
@@ -577,7 +639,7 @@ void main() {
     );
     expect(client.calls, isEmpty);
 
-    await tester.tap(find.byTooltip('搜索'));
+    await tester.tap(find.byTooltip(testL10n.search));
     await tester.pumpAndSettle();
     // 只匹配 file0 一条：尾部提示会渲染在可见区域内
     await tester.enterText(find.byType(TextField), 'file0');

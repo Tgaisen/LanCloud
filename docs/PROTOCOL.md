@@ -35,11 +35,20 @@
 ## 分享文件夹分页
 - 分享页解析出 `fid / t / k / lx / uid / puid` 后，POST
   `filemoreajax.php?file=<fid>`；第一页 `pg=1`，每页 50 条。
+- 新版密码目录页改用跨站绝对地址 `https://apifile2.woozooo.com/ajaxfolder.php?file=<fid>`，
+  `data` 块还会携带 `ls`、`webfoldersign` 等静态字段。客户端完整保留页面表单字段，再按当前
+  页请求覆盖 `pg / rep / t / k / pwd`；提取码优先使用调用方传入值，未传入时读取分享链接查询
+  串里的 `pwd`。目录请求统一使用移动 UA，并携带 `Referer`、页面 `Origin`、按目标主机计算的
+  `Sec-Fetch-Site`（同源 `same-origin`、跨站 `cross-site`）与 `X-Requested-With`，避免严格
+  校验的密码目录把已提交提取码的请求仍判为受保护。`ajaxfolder.php` 不可用时再回退同表单的
+  旧 `filemoreajax.php` 与官方目录主机。
 - 当前蓝奏云把新文件排在前面。收藏更新检测只保存第一页首个文件的
   `id/name_all/time/size` 指纹；`id` 是原始分享条目 id，收藏快照保存它而不是
   随域名变化的完整 URL。
 - `zt=1` 返回 `text`；`zt=2` 表示已到末页；`zt=3` 表示提取码错误；
-  其它带 `info` 的响应按服务端提示处理。文件夹是否取消分享、需要提取码，
+  目录缺少提取码，或服务端仍返回“文件受密码保护…”时，文件夹流程显示“文件夹受密码保护，
+  请输入密码继续查看”，MCP 对应 `share_password_required`；其它带 `info` 的响应按服务端原文处理。
+  文件夹是否取消分享、需要提取码，
   仍要先重新请求分享页，不能复用旧的 `t/k/fid`。
 
 ## 文件详情（doupload.php）
@@ -80,6 +89,10 @@
 
 ## 注意
 - 建议设置 Referer 与浏览器 UA；Accept-Language: zh-CN,zh;q=0.9 对直链解析必要。
+- 客户端只维护桌面与移动两种 User-Agent：账号接口、初始/PC 分享页、移动验证页及最终下载
+  优先使用桌面 UA；移动页回退、目录列表和 `/tp/` 下载页使用移动 UA。两项均可在高级设置中
+  分别覆盖，旧版单个 `user_agent` 设置与备份迁移到桌面项；保存后重启应用才应用新值，内嵌
+  网页不受这项设置影响。
 - 高频访问可能触发滑块/风控；自用小规模使用风险低。
 
 ## 本地 MCP 服务

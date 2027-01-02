@@ -11,17 +11,19 @@ import 'package:material_ui/material_ui.dart' hide Icons;
 
 import 'support/drive_property_test_support.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   testWidgets('宽屏：新建文件夹弹窗宽度固定，不超过 M3 上限 560', (tester) async {
     final app = FakeDriveApp(FakeDriveClient());
     // 宽屏（横屏 / 桌面）：以前弹窗会跟着输入内容一路变宽
     await pumpDrive(tester, app, viewSize: const Size(1200, 700));
 
-    await tester.tap(find.text('添加'));
+    await tester.tap(find.text(testL10n.add));
     await settleSheet(tester);
     expect(find.byKey(const ValueKey('m3e-menu-card')), findsOneWidget);
     expect(find.byKey(const ValueKey('adaptive-m3e-menu-sheet')), findsNothing);
-    await tester.tap(find.text('新建文件夹'));
+    await tester.tap(find.text(testL10n.newFolder));
     await settleSheet(tester);
     // 自动聚焦 → 帧后量位置 → 180ms 上移动画：多给几帧让它走完
     for (int i = 0; i < 4; i++) {
@@ -59,9 +61,9 @@ void main() {
     tester.view.viewInsets = const FakeViewPadding(bottom: 251);
     addTearDown(tester.view.reset);
 
-    await tester.tap(find.text('添加'));
+    await tester.tap(find.text(testL10n.add));
     await settleSheet(tester);
-    await tester.tap(find.text('新建文件夹'));
+    await tester.tap(find.text(testL10n.newFolder));
     await settleSheet(tester);
 
     // 自动聚焦 → 帧后量位置 → 180ms 上移动画：多给几帧让它走完
@@ -100,9 +102,9 @@ void main() {
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);
     addTearDown(tester.view.reset);
 
-    await tester.tap(find.text('添加'));
+    await tester.tap(find.text(testL10n.add));
     await settleSheet(tester);
-    await tester.tap(find.text('新建文件夹'));
+    await tester.tap(find.text(testL10n.newFolder));
     await settleSheet(tester);
     for (int i = 0; i < 4; i++) {
       await tester.pump(const Duration(milliseconds: 200));
@@ -129,7 +131,7 @@ void main() {
     tester.view.padding = const FakeViewPadding(bottom: 39);
     addTearDown(tester.view.reset);
 
-    await tester.tap(find.text('添加'));
+    await tester.tap(find.text(testL10n.add));
     await settleSheet(tester);
     final double withoutKeyboard = tester
         .getSize(find.byType(M3EBottomSheet))
@@ -160,7 +162,7 @@ void main() {
 
     final closeButton = find.descendant(
       of: find.byType(AlertDialog),
-      matching: find.widgetWithText(FilledButton, '关闭'),
+      matching: find.widgetWithText(FilledButton, testL10n.close),
     );
     expect(
       tester
@@ -183,7 +185,7 @@ void main() {
       // 卡片高度如果按 48dp 硬算，完全展开时底部就会多出一截空白。
       await pumpDrive(tester, app, density: VisualDensity.compact);
 
-      await tester.tap(find.byTooltip('文件操作'));
+      await tester.tap(find.byTooltip(testL10n.fileActions));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pump(const Duration(milliseconds: 600));

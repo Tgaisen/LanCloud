@@ -20,7 +20,7 @@ class BackupPreviewDetails extends StatelessWidget {
     this.loginStatus,
     this.infoText,
     this.onRecheckLogin,
-    this.listMargin = const EdgeInsets.all(4),
+    this.listMargin = EdgeInsets.zero,
     this.plainText = false,
     this.now,
   });
@@ -73,9 +73,7 @@ class BackupPreviewDetails extends StatelessWidget {
           InfoHintCard(
             icon: statusIcon,
             text: statusText,
-            margin: plainText
-                ? EdgeInsets.zero
-                : EdgeInsets.only(left: 4, right: 4),
+            margin: EdgeInsets.zero,
             trailing:
                 loginStatus != null &&
                     loginStatus != LoginStateValidation.valid &&

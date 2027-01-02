@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/ui/m3e.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   Widget host(M3eIconButton button) => MaterialApp(
     home: Scaffold(body: Center(child: button)),
@@ -13,7 +15,7 @@ void main() {
       host(
         M3eIconButton(
           icon: Icons.more_vert,
-          tooltip: '更多操作',
+          tooltip: testL10n.moreActions,
           onPressed: () => taps++,
         ),
       ),
@@ -34,13 +36,17 @@ void main() {
     await tester.tap(find.byType(M3eIconButton));
     expect(taps, 1);
     // tooltip 同时充当读屏名称
-    expect(find.byTooltip('更多操作'), findsOneWidget);
+    expect(find.byTooltip(testL10n.moreActions), findsOneWidget);
   });
 
   testWidgets('M3eIconButton：按下形变到 8dp 圆角，松开恢复正圆', (tester) async {
     await tester.pumpWidget(
       host(
-        M3eIconButton(icon: Icons.more_vert, tooltip: '更多操作', onPressed: () {}),
+        M3eIconButton(
+          icon: Icons.more_vert,
+          tooltip: testL10n.moreActions,
+          onPressed: () {},
+        ),
       ),
     );
 

@@ -287,6 +287,89 @@ void main() {
     expect(await monitor.markAllFolderUpdatesRead(), 0);
   });
 
+  test('菜单消除后重复检查同一首项不再提示，后续变化仍提示', () async {
+    final favorite = await addFolder();
+    final monitor = container.read(favoriteMonitorProvider.notifier);
+    await monitor.checkFolder(favorite);
+
+    gateway.folder = _folder('B');
+    now = now.add(const Duration(minutes: 1));
+    final detected = await monitor.checkFolder(favorite);
+    expect(detected?.updated, 1);
+    expect(await monitor.markAllFolderUpdatesRead(), 1);
+
+    final repeated = await monitor.checkFolder(
+      (await db.favoriteByRef(favorite.ref))!,
+    );
+    var saved = await db.favoriteByRef(favorite.ref);
+    expect(repeated?.updated, 0);
+    expect(saved?.folderHasUpdate, isFalse);
+    expect(
+      reporter.events.where((event) => event.startsWith('updated:')),
+      hasLength(1),
+    );
+
+    gateway.folder = _folder('C');
+    now = now.add(const Duration(minutes: 1));
+    final changedAgain = await monitor.checkFolder(saved!);
+    saved = await db.favoriteByRef(favorite.ref);
+    expect(changedAgain?.updated, 1);
+    expect(saved?.folderHasUpdate, isTrue);
+    expect(container.read(favoriteUpdateCountProvider), 1);
+    expect(
+      reporter.events.where((event) => event.startsWith('updated:')),
+      hasLength(2),
+    );
+  });
+
+  test('单项消除只清目标更新标志并保留其他项目的更新和通知', () async {
+    final target = await addFolder('https://share.example/read-one-a');
+    final other = await addFolder('https://share.example/read-one-b');
+    const targetSnapshot = HeadFavoriteFolderSnapshot(
+      head: FavoriteFolderHead(
+        remoteId: 'A',
+        name: 'A.zip',
+        time: '2026-11-15',
+        size: '3 M',
+      ),
+      checkedAt: 101,
+    );
+    const otherSnapshot = EmptyFavoriteFolderSnapshot(checkedAt: 202);
+    await db.saveFavoriteFolderSnapshot(
+      id: target.id,
+      snapshot: targetSnapshot,
+      hasUpdate: true,
+      updateAt: 301,
+    );
+    await db.saveFavoriteFolderSnapshot(
+      id: other.id,
+      snapshot: otherSnapshot,
+      hasUpdate: true,
+      updateAt: 302,
+    );
+    final monitor = container.read(favoriteMonitorProvider.notifier);
+    await monitor.initialize();
+    expect(container.read(favoriteUpdateCountProvider), 2);
+
+    final savedTarget = (await db.favoriteByRef(target.ref))!;
+    expect(await monitor.markFolderUpdateRead(savedTarget), isTrue);
+
+    final clearedTarget = await db.favoriteByRef(target.ref);
+    final keptOther = await db.favoriteByRef(other.ref);
+    expect(clearedTarget?.folderHasUpdate, isFalse);
+    expect(clearedTarget?.folderUpdateAt, isNull);
+    expect(clearedTarget?.folderSnapshot?.sameAs(targetSnapshot), isTrue);
+    expect(keptOther?.folderHasUpdate, isTrue);
+    expect(keptOther?.folderUpdateAt, 302);
+    expect(keptOther?.folderSnapshot?.sameAs(otherSnapshot), isTrue);
+    expect(container.read(favoriteUpdateCountProvider), 1);
+    expect(
+      reporter.events.where((event) => event.startsWith('cleared:')),
+      equals(['cleared:${target.ref}']),
+    );
+    expect(await monitor.markFolderUpdateRead(savedTarget), isFalse);
+  });
+
   test('提取码错误和取消分享分别保存为提取码变更与失效', () async {
     final favorite = await addFolder();
     final monitor = container.read(favoriteMonitorProvider.notifier);

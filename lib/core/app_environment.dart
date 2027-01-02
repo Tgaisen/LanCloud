@@ -104,6 +104,7 @@ final class AppEnvironment {
     gateway: _mcpGateway,
     reads: mcpDriveReads,
     executor: _mcpExecutor,
+    mutations: drive.mutations,
   );
   late final McpSensitiveAccessService mcpSensitiveAccess =
       McpSensitiveAccessService(

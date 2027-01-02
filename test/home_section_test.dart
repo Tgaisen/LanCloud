@@ -6,6 +6,8 @@ import 'package:lancloud/ui/m3e.dart';
 
 import 'package:lancloud/l10n/delegates.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   testWidgets('SectionCard 折叠后隐藏内容并旋转三角，展开后恢复', (tester) async {
     var expanded = true;
@@ -18,7 +20,7 @@ void main() {
           body: SingleChildScrollView(
             child: StatefulBuilder(
               builder: (context, setState) => SectionCard(
-                title: '快速访问',
+                title: testL10n.quickAccess,
                 expanded: expanded,
                 onToggle: () => setState(() => expanded = !expanded),
                 child: const Text('内容'),
@@ -64,7 +66,7 @@ void main() {
           body: SingleChildScrollView(
             child: StatefulBuilder(
               builder: (context, setState) => SectionCard(
-                title: '快速访问',
+                title: testL10n.quickAccess,
                 expanded: expanded,
                 onToggle: () => setState(() => expanded = !expanded),
                 child: const Text('内容'),
@@ -77,7 +79,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // 点标题文字：不展开也不收起
-    await tester.tapAt(tester.getCenter(find.text('快速访问')));
+    await tester.tapAt(tester.getCenter(find.text(testL10n.quickAccess)));
     await tester.pumpAndSettle();
     expect(tester.getSize(find.byType(SizeTransition)).height, greaterThan(0));
 
@@ -98,7 +100,7 @@ void main() {
           body: SingleChildScrollView(
             child: StatefulBuilder(
               builder: (context, setState) => SectionCard(
-                title: '最近使用',
+                title: testL10n.recent,
                 expanded: expanded,
                 onToggle: () => setState(() => expanded = !expanded),
                 child: const SizedBox(height: 200, width: 200),

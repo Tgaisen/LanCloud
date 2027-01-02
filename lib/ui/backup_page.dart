@@ -542,6 +542,15 @@ class _BackupContentState extends ConsumerState<BackupContent> {
           ],
         ),
         M3eSectionHeader(l10n.webdavSection),
+        if (backupSetupStatus != null)
+          Padding(
+            // 标题自带下边距，这里补足标题到提示卡；提示卡到列表统一为 16dp。
+            padding: const EdgeInsets.only(
+              top: 8,
+              bottom: kPageContentBlockGap,
+            ),
+            child: InfoHintCard(text: backupSetupStatus),
+          ),
         SegmentedList(
           children: [
             ListTile(
@@ -605,34 +614,15 @@ class _BackupContentState extends ConsumerState<BackupContent> {
               ),
           ],
         ),
-        if (backupSetupStatus != null ||
-            (store.configured &&
-                store.backupSections.isNotEmpty &&
-                store.lastBackupError.isNotEmpty))
+        if (store.configured &&
+            store.backupSections.isNotEmpty &&
+            store.lastBackupError.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (backupSetupStatus != null)
-                  Text(
-                    backupSetupStatus,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                if (store.configured &&
-                    store.backupSections.isNotEmpty &&
-                    store.lastBackupError.isNotEmpty)
-                  Padding(
-                    padding: EdgeInsets.only(
-                      top: backupSetupStatus == null ? 0 : 4,
-                    ),
-                    child: Text(
-                      l10n.backupFailed(store.lastBackupError),
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: scheme.error),
-                    ),
-                  ),
-              ],
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(
+              l10n.backupFailed(store.lastBackupError),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: scheme.error),
             ),
           ),
       ],

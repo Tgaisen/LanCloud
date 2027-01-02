@@ -125,6 +125,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The folder does not exist or sharing has ended';
 
   @override
+  String get lanzouFolderPasswordProtected =>
+      'This folder is password protected. Enter the password to continue viewing';
+
+  @override
   String get lanzouSharePageParseFailed => 'Failed to parse the share page';
 
   @override
@@ -388,9 +392,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get removeAccountTitle => 'Remove account';
 
   @override
-  String removeAccountMessage(String uid) {
-    return 'This removes account $uid and its login info from this device. Files in the cloud are unaffected';
-  }
+  String get removeAccountMessage =>
+      'This removes this account and its login info from this device';
 
   @override
   String get clearUsageData => 'Clear usage data';
@@ -931,16 +934,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeFolderOpenKeywords => 'home folder open mode page drive';
 
   @override
-  String get openInNewPage => 'New page';
+  String get openInNewPage => 'Open in a new page';
 
   @override
-  String get openInDriveTab => 'Drive tab';
+  String get openInDriveTab => 'Switch to drive view';
 
   @override
   String get cacheFolders => 'Cache folder data';
 
   @override
-  String get cacheFoldersSubtitle => 'Don\'t reload when going back a level';
+  String get cacheFoldersSubtitle =>
+      'Don\'t reload when going back a level, except after writes';
 
   @override
   String get cacheFoldersKeywords => 'cache folder';
@@ -1043,10 +1047,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get userAgent => 'Custom User-Agent';
 
   @override
-  String get defaultUserAgent => 'Default (desktop browser emulation)';
+  String get defaultUserAgent => 'Default';
 
   @override
-  String get userAgentKeywords => 'ua user-agent browser';
+  String get userAgentKeywords => 'ua user-agent desktop mobile browser';
+
+  @override
+  String get desktopUserAgent => 'Desktop User-Agent';
+
+  @override
+  String get mobileUserAgent => 'Mobile User-Agent';
+
+  @override
+  String get userAgentDescription =>
+      'Only affects network drive APIs, share resolution, and download requests initiated by the app. The desktop User-Agent is preferred, and the mobile User-Agent is used in some cases. Restart the app for changes to take effect. Incorrect User-Agents may cause sign-in, parsing, or download failures';
+
+  @override
+  String get userAgentRequired => 'Enter a User-Agent';
+
+  @override
+  String get userAgentInvalid =>
+      'User-Agent cannot contain line breaks or control characters and must be at most 1024 characters';
 
   @override
   String get advanced => 'Advanced overrides';
@@ -1267,7 +1288,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reset => 'Reset';
 
   @override
-  String get userAgentHint => 'Leave empty to use the default value';
+  String get userAgentHint => 'Enter a complete User-Agent';
 
   @override
   String get categoryAppearance => 'Appearance';
@@ -1400,7 +1421,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deleteConfirmSingle(String name) {
-    return 'Move \"$name\" to the recycle bin?';
+    return 'Move $name to the recycle bin?';
   }
 
   @override
@@ -1624,7 +1645,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String movedTo(int count, String name) {
-    return 'Moved $count items to “$name”';
+    return 'Moved $count items to $name';
   }
 
   @override
@@ -1736,7 +1757,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get newFavorite => 'New favorite';
 
   @override
-  String get clearFavoriteUpdateFlags => 'Clear update markers';
+  String get clearFavoriteUpdateFlags => 'Clear all update markers';
+
+  @override
+  String get clearFavoriteUpdateFlag => 'Clear update marker';
 
   @override
   String get moreActions => 'More actions';
@@ -1924,9 +1948,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String noMatchContent(String query) {
-    return 'Nothing matches “$query”';
-  }
+  String get noMatchContent => 'No matching content';
 
   @override
   String get emptyFolder => 'This folder is empty';

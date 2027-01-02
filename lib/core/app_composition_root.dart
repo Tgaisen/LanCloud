@@ -70,6 +70,7 @@ final class AppCompositionRoot {
       settings: environment.settingsState.store,
     ),
     settings: StoreTransferSettingsPort(environment.settingsState.store),
+    mutations: environment.drive.mutations,
   );
 
   late final BackupService backupService = BackupService.of(

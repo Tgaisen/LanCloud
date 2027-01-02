@@ -7,6 +7,7 @@ import 'package:lancloud/core/api/lanzou_client.dart';
 import 'package:lancloud/core/account_state.dart';
 import 'package:lancloud/core/app_environment.dart';
 import 'package:lancloud/core/data/app_db_provider.dart';
+import 'package:lancloud/core/drive_state.dart';
 import 'package:lancloud/core/list_home_settings_state.dart';
 import 'package:lancloud/core/navigation_appearance_settings_state.dart';
 import 'package:lancloud/core/navigation_state.dart';
@@ -20,6 +21,7 @@ import 'package:lancloud/ui/transfers_page.dart';
 
 import 'package:lancloud/l10n/delegates.dart';
 
+import 'l10n_test_support.dart';
 import 'transfer_test_support.dart' show buildTransferManagerForEnvironment;
 export 'transfer_test_support.dart' show buildTransferManagerForEnvironment;
 
@@ -34,6 +36,7 @@ Widget transferTestHost({
       transferManagerProvider.overrideWithValue(manager),
       accountStateProvider.overrideWithValue(app.accountState),
       appDbProvider.overrideWithValue(app.db),
+      driveStateProvider.overrideWithValue(app.drive),
       listHomeSettingsStateProvider.overrideWithValue(app.listHomeSettings),
       navigationAppearanceSettingsStateProvider.overrideWithValue(
         app.navigationAppearanceSettings,
@@ -101,7 +104,7 @@ Future<(AppEnvironment, TransferManager)> host(WidgetTester tester) async {
     ),
   );
   await tester.pumpAndSettle();
-  await tester.tap(find.text('上传').hitTestable());
+  await tester.tap(find.text(testL10n.upload).hitTestable());
   await tester.pumpAndSettle();
   return (app, manager);
 }
@@ -132,7 +135,7 @@ Future<(AppEnvironment, TransferManager)> hostWithTasks(
   );
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 700));
-  await tester.tap(find.text('上传').hitTestable());
+  await tester.tap(find.text(testL10n.upload).hitTestable());
   await pumpTransferUi(tester);
   return (app, manager);
 }
@@ -140,7 +143,10 @@ Future<(AppEnvironment, TransferManager)> hostWithTasks(
 bool retryEnabled(WidgetTester tester) {
   final action = tester.widget<BatchAction>(
     // 图标按钮没有可见文字：标签就是 tooltip，按它定位
-    find.ancestor(of: find.byTooltip('重试'), matching: find.byType(BatchAction)),
+    find.ancestor(
+      of: find.byTooltip(testL10n.retry),
+      matching: find.byType(BatchAction),
+    ),
   );
   return action.onPressed != null;
 }
@@ -188,7 +194,7 @@ Future<AppEnvironment> pushTransfers(WidgetTester tester) async {
   );
   await tester.tap(find.text('打开传输'));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('上传').hitTestable());
+  await tester.tap(find.text(testL10n.upload).hitTestable());
   await tester.pumpAndSettle();
   return app;
 }
@@ -211,7 +217,9 @@ Future<void> openTransferRowMenu(WidgetTester tester, String name) async {
     of: find.text(name),
     matching: find.byType(Md3ListItem),
   );
-  await tester.tap(find.descendant(of: row, matching: find.byTooltip('更多操作')));
+  await tester.tap(
+    find.descendant(of: row, matching: find.byTooltip(testL10n.moreActions)),
+  );
   await tester.pumpAndSettle();
 }
 

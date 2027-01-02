@@ -21,6 +21,8 @@ import 'package:lancloud/l10n/delegates.dart';
 
 import 'support/profile_page_test_support.dart';
 
+import 'support/l10n_test_support.dart';
+
 class _ProfileRefreshClient extends LanzouClient {
   _ProfileRefreshClient(String uid) : super(uid: uid);
 
@@ -145,7 +147,7 @@ void main() {
       expect(tileRect.bottom - avatarRect.bottom, 16);
     }
 
-    expect(find.text('用户 12345'), findsOneWidget);
+    expect(find.text(testL10n.userUid('12345')), findsOneWidget);
     expect(tile().subtitle, isNull);
     expect(avatar().radius, 20);
     expect(tester.getSize(avatarFinder).width, 40);
@@ -200,7 +202,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('切换'));
+    await tester.tap(find.text(testL10n.switchAccountShort));
     await tester.pumpAndSettle();
 
     // 弹窗里：账号组 + 退出登录组，共 2 组
@@ -239,7 +241,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(M3EBottomSheet),
-        matching: find.text('账号: 100002'),
+        matching: find.text(testL10n.uidLabel('100002')),
       ),
       findsNothing,
     );
@@ -247,36 +249,39 @@ void main() {
     expect(
       find.descendant(
         of: find.byWidget(lists[1]),
-        matching: find.text('更新账号信息'),
+        matching: find.text(testL10n.updateAccountInfo),
       ),
       findsOneWidget,
     );
     expect(
-      find.descendant(of: find.byWidget(lists[1]), matching: find.text('退出登录')),
+      find.descendant(
+        of: find.byWidget(lists[1]),
+        matching: find.text(testL10n.logout),
+      ),
       findsOneWidget,
     );
 
-    expect(find.text('更新账号信息'), findsOneWidget);
+    expect(find.text(testL10n.updateAccountInfo), findsOneWidget);
     expect(
-      tester.getTopLeft(find.text('更新账号信息')).dy,
-      lessThan(tester.getTopLeft(find.text('退出登录')).dy),
+      tester.getTopLeft(find.text(testL10n.updateAccountInfo)).dy,
+      lessThan(tester.getTopLeft(find.text(testL10n.logout)).dy),
     );
-    await tester.tap(find.text('更新账号信息'));
+    await tester.tap(find.text(testL10n.updateAccountInfo));
     await tester.pumpAndSettle();
     expect(app.accountState.store.byUid('100002')!.nickname, '刷新昵称100002');
     expect(app.accountState.store.byUid('100002')!.username, '刷新账号100002');
     expect(app.accountState.store.byUid('100002')!.level, '白');
     expect(find.text('刷新昵称100002'), findsOneWidget);
     expect(find.text('刷新账号100002'), findsOneWidget);
-    expect(find.text('账号信息已更新'), findsOneWidget);
+    expect(find.text(testL10n.accountInfoUpdated), findsOneWidget);
 
     // 第二次更新挂起后取消：只关闭进度弹窗并中止请求，不显示失败提示。
     await tester.pump(const Duration(seconds: 2));
     await tester.pump(const Duration(milliseconds: 300));
     client.gate = Completer<void>();
-    await tester.tap(find.text('切换'));
+    await tester.tap(find.text(testL10n.switchAccountShort));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('更新账号信息'));
+    await tester.tap(find.text(testL10n.updateAccountInfo));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump();
@@ -295,7 +300,7 @@ void main() {
 
     client.gate!.complete();
     await tester.pumpAndSettle();
-    expect(find.text('账号信息更新失败，请稍后重试'), findsNothing);
+    expect(find.text(testL10n.accountInfoUpdateFailed), findsNothing);
   });
 
   testWidgets('切换账号会确认中断上传，并把任务保留为可重试失败记录', (tester) async {
@@ -345,19 +350,22 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('切换'));
+    await tester.tap(find.text(testL10n.switchAccountShort));
     await tester.pumpAndSettle();
     await tester.tap(find.text('昵称 B'));
     await tester.pumpAndSettle();
-    expect(find.text('切换账号并中断上传'), findsOneWidget);
-    expect(find.textContaining('当前有 1 个上传任务'), findsOneWidget);
+    expect(find.text(testL10n.switchAccountUploadsTitle), findsOneWidget);
+    expect(
+      find.textContaining(testL10n.switchAccountUploadsMessage(1)),
+      findsOneWidget,
+    );
 
-    await tester.tap(find.text('取消'));
+    await tester.tap(find.text(testL10n.cancel));
     await tester.pumpAndSettle();
     expect(app.accountState.store.activeUid, 'a');
     expect(upload.status, TransferStatus.running);
 
-    await tester.tap(find.text('切换'));
+    await tester.tap(find.text(testL10n.switchAccountShort));
     await tester.pumpAndSettle();
     await tester.tap(find.text('昵称 B'));
     await tester.pumpAndSettle();
@@ -405,36 +413,36 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('切换'));
+    await tester.tap(find.text(testL10n.switchAccountShort));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('退出登录'));
+    await tester.tap(find.text(testL10n.logout));
     await tester.pumpAndSettle();
 
     // 确认弹窗：消息 + 「清除使用数据」复选行（列表组样式）
-    expect(find.text('移除账号'), findsOneWidget);
-    expect(find.text('清除使用数据'), findsOneWidget);
-    expect(find.text('清除此账号相关数据，包括快速访问、最近使用和文件夹颜色'), findsOneWidget);
+    expect(find.text(testL10n.removeAccountTitle), findsOneWidget);
+    expect(find.text(testL10n.clearUsageData), findsOneWidget);
+    expect(find.text(testL10n.clearUsageDataSubtitle), findsOneWidget);
     Checkbox checkbox() => tester.widget<Checkbox>(find.byType(Checkbox));
     expect(checkbox().value, isFalse);
 
     // 点行勾选（默认没勾：移除账号不动使用数据）
-    await tester.tap(find.text('清除使用数据'));
+    await tester.tap(find.text(testL10n.clearUsageData));
     await tester.pumpAndSettle();
     expect(checkbox().value, isTrue);
 
     // 取消：账号还在
-    await tester.tap(find.text('取消'));
+    await tester.tap(find.text(testL10n.cancel));
     await tester.pumpAndSettle();
     expect(app.accountState.store.accounts, hasLength(1));
 
     // 重新打开并确认移除：账号从本机删掉
-    await tester.tap(find.text('切换'));
+    await tester.tap(find.text(testL10n.switchAccountShort));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('退出登录'));
+    await tester.tap(find.text(testL10n.logout));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('清除使用数据'));
+    await tester.tap(find.text(testL10n.clearUsageData));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('移除'));
+    await tester.tap(find.text(testL10n.remove));
     await tester.pumpAndSettle();
     expect(app.accountState.store.accounts, isEmpty);
     expect(app.accountState.store.activeUid, isNull);

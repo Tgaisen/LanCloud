@@ -213,10 +213,11 @@ final class PlatformCapabilities {
   final DynamicColorSource dynamicColorSource;
   final UpdateArtifact updateArtifact;
 
-  /// 当前版本是否提供进程内只读 MCP 监听器。
+  /// 当前版本是否提供进程内 MCP 监听器；写入操作受应用内权限策略控制。
   final bool supportsMcpServer;
 
-  /// 当前平台是否允许把 MCP 监听器暴露到局域网；Android 仅允许回环访问。
+  /// 当前平台是否支持把 MCP 监听器开放到局域网；默认仅监听回环地址，
+  /// 用户显式开启且所需权限可用后生效。
   final bool supportsMcpLanAccess;
 
   /// 当前平台是否通过专用的 Android 前台服务维持 MCP 监听器生命周期。

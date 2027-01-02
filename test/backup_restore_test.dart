@@ -10,6 +10,8 @@ import 'package:lancloud/l10n/delegates.dart';
 
 import 'support/backup_page_test_support.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   late BackupPageHarness harness;
   setUp(() {
@@ -39,6 +41,7 @@ void main() {
                     showKeepFavorites: true,
                   );
                 },
+                // l10n-ignore: 测试宿主触发按钮
                 child: const Text('打开'),
               ),
             ),
@@ -46,19 +49,21 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('打开'));
+    await tester.tap(find.text(testL10n.open));
     await tester.pumpAndSettle();
 
     // 标题和其它弹窗一样是无图标的文本
     expect(tester.widget<AlertDialog>(find.byType(AlertDialog)).icon, isNull);
     expect(
       tester
-          .widget<M3ePickTile>(find.widgetWithText(M3ePickTile, '保留原收藏夹内容'))
+          .widget<M3ePickTile>(
+            find.widgetWithText(M3ePickTile, testL10n.restoreKeepFavorites),
+          )
           .selected,
       isTrue,
     );
 
-    await tester.tap(find.widgetWithText(FilledButton, '确定'));
+    await tester.tap(find.widgetWithText(FilledButton, testL10n.confirm));
     await tester.pumpAndSettle();
     expect(decision?.keepFavorites, isTrue);
   });
@@ -80,6 +85,7 @@ void main() {
                   ),
                   showKeepFavorites: false,
                 ),
+                // l10n-ignore: 测试宿主触发按钮
                 child: const Text('打开'),
               ),
             ),
@@ -87,10 +93,10 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('打开'));
+    await tester.tap(find.text(testL10n.open));
     await tester.pumpAndSettle();
 
-    expect(find.text('保留原收藏夹内容'), findsNothing);
+    expect(find.text(testL10n.restoreKeepFavorites), findsNothing);
     expect(find.byType(CheckboxListTile), findsNothing);
   });
 
@@ -112,6 +118,7 @@ void main() {
                     '{"app":"lancloud","tables":{"favorites":[]}}',
                   );
                 },
+                // l10n-ignore: 测试宿主触发按钮
                 child: const Text('恢复'),
               ),
             ),
@@ -119,9 +126,9 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('恢复'));
+    await tester.tap(find.text(testL10n.restoreGroupTitle));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, '确定'));
+    await tester.tap(find.widgetWithText(FilledButton, testL10n.confirm));
     await tester.pumpAndSettle();
 
     expect(restored, isTrue);
@@ -147,6 +154,7 @@ void main() {
                     '{"app":"lancloud"}',
                   );
                 },
+                // l10n-ignore: 测试宿主触发按钮
                 child: const Text('恢复'),
               ),
             ),
@@ -154,9 +162,9 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('恢复'));
+    await tester.tap(find.text(testL10n.restoreGroupTitle));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, '取消'));
+    await tester.tap(find.widgetWithText(TextButton, testL10n.cancel));
     await tester.pumpAndSettle();
 
     expect(restored, isFalse);
@@ -185,6 +193,7 @@ void main() {
                     content,
                   );
                 },
+                // l10n-ignore: 测试宿主触发按钮
                 child: const Text('恢复'),
               ),
             ),
@@ -194,18 +203,18 @@ void main() {
     );
 
     harness.fakeAuth.result = CookieAuthResult.canceled;
-    await tester.tap(find.text('恢复'));
+    await tester.tap(find.text(testL10n.restoreGroupTitle));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, '确定'));
+    await tester.tap(find.widgetWithText(FilledButton, testL10n.confirm));
     await tester.pumpAndSettle();
     expect(restored, isFalse);
     expect(harness.fakeAuth.calls, 1);
     expect(harness.fake.restoreCount, 0);
 
     harness.fakeAuth.result = CookieAuthResult.failed;
-    await tester.tap(find.text('恢复'));
+    await tester.tap(find.text(testL10n.restoreGroupTitle));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, '确定'));
+    await tester.tap(find.widgetWithText(FilledButton, testL10n.confirm));
     await tester.pumpAndSettle();
     expect(restored, isFalse);
     expect(harness.fakeAuth.calls, 2);
@@ -214,9 +223,9 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
 
     harness.fakeAuth.result = CookieAuthResult.ok;
-    await tester.tap(find.text('恢复'));
+    await tester.tap(find.text(testL10n.restoreGroupTitle));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, '确定'));
+    await tester.tap(find.widgetWithText(FilledButton, testL10n.confirm));
     await tester.pumpAndSettle();
     expect(restored, isTrue);
     expect(harness.fakeAuth.calls, 3);
@@ -239,6 +248,7 @@ void main() {
                   '{"app":"lancloud","tables":{"favorites":[]}}',
                   restoreAccounts: false,
                 ),
+                // l10n-ignore: 测试宿主触发按钮
                 child: const Text('恢复数据'),
               ),
             ),
@@ -246,9 +256,9 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('恢复数据'));
+    await tester.tap(find.text(testL10n.restoreData));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, '确定'));
+    await tester.tap(find.widgetWithText(FilledButton, testL10n.confirm));
     await tester.pumpAndSettle();
 
     expect(harness.fake.restoreCount, 1);
@@ -277,6 +287,7 @@ void main() {
                     content,
                   );
                 },
+                // l10n-ignore: 测试宿主触发按钮
                 child: const Text('恢复'),
               ),
             ),
@@ -285,13 +296,16 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('恢复'));
+    await tester.tap(find.text(testL10n.restoreGroupTitle));
     await tester.pumpAndSettle();
-    final accountsToggle = find.widgetWithText(M3ePickTile, '同时恢复账号凭据');
+    final accountsToggle = find.widgetWithText(
+      M3ePickTile,
+      testL10n.restoreAccountsToggle,
+    );
     expect(tester.widget<M3ePickTile>(accountsToggle).selected, isTrue);
     await tester.tap(accountsToggle);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, '确定'));
+    await tester.tap(find.widgetWithText(FilledButton, testL10n.confirm));
     await tester.pumpAndSettle();
 
     expect(restored, isTrue);

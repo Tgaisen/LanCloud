@@ -4,6 +4,8 @@ import 'package:lancloud/app.dart';
 import 'package:lancloud/ui/common.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/l10n_test_support.dart';
+
 ThemeData _theme() => buildLanCloudTheme(
   brightness: Brightness.light,
   seed: const Color(0xFF6750A4),
@@ -41,12 +43,12 @@ void main() {
               title: const Text('标题'),
               actions: [
                 AppBarIconAction(
-                  tooltip: '搜索',
+                  tooltip: testL10n.search,
                   icon: Icons.search,
                   onPressed: () {},
                 ),
                 AppBarIconAction(
-                  tooltip: '更多',
+                  tooltip: testL10n.more,
                   icon: Icons.more_vert,
                   onPressed: () => moreTaps += 1,
                 ),
@@ -68,8 +70,8 @@ void main() {
             )
             .first,
       );
-      final search = tester.getRect(find.byTooltip('搜索'));
-      final more = tester.getRect(find.byTooltip('更多'));
+      final search = tester.getRect(find.byTooltip(testL10n.search));
+      final more = tester.getRect(find.byTooltip(testL10n.more));
       final textSurface = tester.getRect(
         find
             .descendant(
@@ -104,7 +106,7 @@ void main() {
     });
   }
 
-  testWidgets('大屏卡片内 AppBar 的左右视觉留白仍对称', (tester) async {
+  testWidgets('大屏顶栏延伸进卡片外侧留白，按钮仍距窗口 8dp', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     tester.view
@@ -116,25 +118,31 @@ void main() {
       MaterialApp(
         theme: _theme(),
         home: Md3eBodyCard(
+          extendTopBar: true,
           child: Scaffold(
             appBar: AppBar(
               leading: AppBarBackButton(onPressed: () {}),
               title: const Text('标题'),
               actions: [
                 AppBarIconAction(
-                  tooltip: '搜索',
+                  tooltip: testL10n.search,
                   icon: Icons.search,
                   onPressed: () {},
                 ),
               ],
             ),
-            body: const SizedBox.expand(),
+            body: const BodySideInset(
+              child: SizedBox.expand(key: ValueKey('wide-card-body')),
+            ),
           ),
         ),
       ),
     );
     await tester.pumpAndSettle();
 
+    final card = tester.widget<Positioned>(
+      find.byKey(const ValueKey('md3e-card-background')),
+    );
     final backSurface = tester.getRect(
       find
           .descendant(
@@ -143,9 +151,15 @@ void main() {
           )
           .first,
     );
-    final action = tester.getRect(find.byTooltip('搜索'));
-    // 桌面内容卡片外侧 8dp + AppBar 自身 8dp，左右对称。
-    expect(backSurface.left, closeTo(16, 0.01));
-    expect(800 - action.right, closeTo(16, 0.01));
+    final action = tester.getRect(find.byTooltip(testL10n.search));
+    final body = tester.getRect(find.byKey(const ValueKey('wide-card-body')));
+    // 顶栏延伸到安全区边缘，按钮仍按 AppBar 自身的 8dp 留白；正文继续
+    // 收在卡片内，不能跟着顶栏一起伸进外侧 8dp。
+    expect(card.left, 8);
+    expect(card.right, 8);
+    expect(backSurface.left, closeTo(8, 0.01));
+    expect(800 - action.right, closeTo(8, 0.01));
+    expect(body.left, closeTo(8, 0.01));
+    expect(800 - body.right, closeTo(8, 0.01));
   });
 }

@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lancloud/ui/m3e.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/l10n_test_support.dart';
+
 Future<void> _pumpPointerMenu(
   WidgetTester tester,
   Offset pointerPosition,
@@ -21,22 +23,22 @@ Future<void> _pumpPointerMenu(
                 context: buttonContext,
                 anchor: m3eMenuAnchorOf(buttonContext)!,
                 pointerPosition: pointerPosition,
-                items: const [
+                items: [
                   M3eMenuItem(
                     value: 'open',
-                    label: 'Open',
+                    label: testL10n.open,
                     icon: Icons.open_in_new,
                   ),
                 ],
               ),
-              child: const Text('打开'),
+              child: Text(testL10n.open),
             ),
           ),
         ),
       ),
     ),
   );
-  await tester.tap(find.text('打开'));
+  await tester.tap(find.text(testL10n.open));
   await tester.pump();
 }
 
@@ -71,7 +73,14 @@ void main() {
     final focusBeforeHover = FocusManager.instance.primaryFocus;
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: const Offset(5, 5));
-    await mouse.moveTo(tester.getCenter(find.text('Open')));
+    await mouse.moveTo(
+      tester.getCenter(
+        find.descendant(
+          of: find.byKey(const ValueKey('m3e-menu-card')),
+          matching: find.text(testL10n.open),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(FocusManager.instance.primaryFocus, same(focusBeforeHover));
     await mouse.moveTo(const Offset(5, 5));

@@ -17,6 +17,8 @@ import 'package:lancloud/l10n/delegates.dart';
 
 import 'support/transfer_page_test_support.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   testWidgets('上传 / 下载切换组窄屏铺满、宽屏限宽后居中', (tester) async {
     tester.view.devicePixelRatio = 1;
@@ -67,7 +69,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     // 同上：按钮组有离屏测量副本，取可点击的那份。
-    await tester.tap(find.text('下载').hitTestable());
+    await tester.tap(find.text(testL10n.download).hitTestable());
     await tester.pumpAndSettle();
 
     // 下载列表按时间倒序：f5 f4 f3 f2 f1；删掉 f4、f2，剩下 f5 f3 f1
@@ -75,9 +77,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('f2.zip'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('删除'));
+    await tester.tap(find.byTooltip(testL10n.delete));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('删除').last);
+    await tester.tap(find.text(testL10n.delete).last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 40));
 
@@ -188,7 +190,7 @@ void main() {
       ),
     );
     // 切到上传列表。
-    await tester.tap(find.text('上传').hitTestable());
+    await tester.tap(find.text(testL10n.upload).hitTestable());
     await tester.pumpAndSettle();
 
     // 滑到列表后段：这些条目是懒构建出来的
@@ -237,7 +239,7 @@ void main() {
         ),
       ).colorScheme;
       // 退出多选再收尾：页面 dispose 时会去改控制器，不能等到控制器释放之后
-      await tester.tap(find.byTooltip('退出多选'));
+      await tester.tap(find.byTooltip(testL10n.exitSelection));
       await tester.pumpAndSettle();
       return (app, material.color, scheme.surfaceContainer);
     }
@@ -281,7 +283,7 @@ void main() {
       task('u1', 'waiting.txt', status: TransferStatus.pending)..total = 12,
     ]);
 
-    expect(find.text('待开始'), findsWidgets);
+    expect(find.text(testL10n.pendingUploads), findsWidgets);
     expect(find.textContaining('12 B'), findsOneWidget);
     final uploadButton = find.byKey(const ValueKey('upload-start-u1'));
     expect(uploadButton, findsOneWidget);
@@ -294,7 +296,11 @@ void main() {
     );
 
     await openTransferRowMenu(tester, 'waiting.txt');
-    expect(transferMenuLabels(tester), ['重命名', '修改上传目录', '取消上传']);
+    expect(transferMenuLabels(tester), [
+      testL10n.rename,
+      testL10n.changeUploadFolder,
+      testL10n.cancelUpload,
+    ]);
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('m3e-menu-card')),
@@ -302,7 +308,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    await tester.tap(transferMenuItem('取消上传'));
+    await tester.tap(transferMenuItem(testL10n.cancelUpload));
     await tester.pump();
     await tester.pump();
     expect(manager.tasks.map((task) => task.id), contains('u1'));
@@ -331,7 +337,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('transfers-clear-pending')));
     await tester.pumpAndSettle();
-    expect(find.text('清空待开始上传'), findsOneWidget);
+    expect(find.text(testL10n.clearPendingUploads), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('transfer-delete-confirm')));
     await tester.pumpAndSettle();
 
@@ -397,16 +403,22 @@ void main() {
           .widgetList<BatchAction>(find.byType(BatchAction))
           .map((action) => action.label)
           .toList(),
-      ['上传', '重命名', '修改上传目录', '删除', '重试'],
+      [
+        testL10n.upload,
+        testL10n.rename,
+        testL10n.changeUploadFolder,
+        testL10n.delete,
+        testL10n.retry,
+      ],
     );
     expect(
       find.byIcon(app_icons.Icons.drive_file_move_outline),
       findsOneWidget,
     );
 
-    await tester.tap(find.byTooltip('退出多选'));
+    await tester.tap(find.byTooltip(testL10n.exitSelection));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('下载').hitTestable());
+    await tester.tap(find.text(testL10n.download).hitTestable());
     await tester.pumpAndSettle();
     await tester.longPress(find.text('download.zip'));
     await tester.pumpAndSettle();
@@ -415,9 +427,9 @@ void main() {
           .widgetList<BatchAction>(find.byType(BatchAction))
           .map((action) => action.label)
           .toList(),
-      ['分享', '上传至网盘', '删除', '重试'],
+      [testL10n.share, testL10n.uploadToDrive, testL10n.delete, testL10n.retry],
     );
-    await tester.tap(find.byTooltip('退出多选'));
+    await tester.tap(find.byTooltip(testL10n.exitSelection));
     await tester.pumpAndSettle();
     app.dispose();
   });
@@ -435,7 +447,7 @@ void main() {
         )..savedPath = '/tmp/download.zip',
       ], capabilities: PlatformCapabilities.windows);
       app = environment;
-      await tester.tap(find.text('下载').hitTestable());
+      await tester.tap(find.text(testL10n.download).hitTestable());
       await tester.pumpAndSettle();
       await tester.longPress(find.text('download.zip'));
       await tester.pumpAndSettle();
@@ -445,11 +457,11 @@ void main() {
             .widgetList<BatchAction>(find.byType(BatchAction))
             .map((action) => action.label)
             .toList(),
-        ['上传至网盘', '删除', '重试'],
+        [testL10n.uploadToDrive, testL10n.delete, testL10n.retry],
       );
-      expect(find.byTooltip('分享'), findsNothing);
+      expect(find.byTooltip(testL10n.share), findsNothing);
 
-      await tester.tap(find.byTooltip('退出多选'));
+      await tester.tap(find.byTooltip(testL10n.exitSelection));
       await tester.pumpAndSettle();
     } finally {
       debugDefaultTargetPlatformOverride = null;
@@ -467,22 +479,28 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('two_old.txt'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('重命名'));
+    await tester.tap(find.byTooltip(testL10n.rename));
     await tester.pumpAndSettle();
 
     final dialogTitle = tester.widget<Text>(
       find.descendant(
         of: find.byType(AlertDialog),
-        matching: find.text('批量重命名'),
+        matching: find.text(testL10n.batchRename),
       ),
     );
     expect(dialogTitle.textAlign, TextAlign.start);
 
     final regexTile = tester.widget<M3ePickTile>(
-      find.ancestor(of: find.text('正则表达式'), matching: find.byType(M3ePickTile)),
+      find.ancestor(
+        of: find.text(testL10n.searchUseRegex),
+        matching: find.byType(M3ePickTile),
+      ),
     );
     final caseTile = tester.widget<M3ePickTile>(
-      find.ancestor(of: find.text('区分大小写'), matching: find.byType(M3ePickTile)),
+      find.ancestor(
+        of: find.text(testL10n.searchMatchCase),
+        matching: find.byType(M3ePickTile),
+      ),
     );
     expect(regexTile.selected, isFalse);
     expect(caseTile.selected, isFalse);
@@ -565,7 +583,7 @@ void main() {
     ]);
 
     await openTransferRowMenu(tester, 'old.txt');
-    await tester.tap(transferMenuItem('重命名'));
+    await tester.tap(transferMenuItem(testL10n.rename));
     await tester.pumpAndSettle();
 
     final field = tester.widget<TextField>(

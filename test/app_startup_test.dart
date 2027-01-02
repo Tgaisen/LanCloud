@@ -23,7 +23,8 @@ void main() {
       applyRuntimeSettings: () {},
       secureStorageLoadError: () => error,
       bindDriveCache: (_) async {},
-      enableDynamicColorIfUnset: () async {},
+      warmUpDynamicColor: () async {},
+      prepareDynamicColor: () async {},
       restoreMcpServer: () async {},
     );
 
@@ -36,7 +37,7 @@ void main() {
     );
   });
 
-  test('初始化先完成安全存储检查与同步加载，后台任务不阻塞 ready', () async {
+  test('初始化先完成安全存储与动态色准备，账号刷新不阻塞 ready', () async {
     final order = <String>[];
     final environment = AppEnvironment();
     addTearDown(environment.dispose);
@@ -54,36 +55,42 @@ void main() {
       applyRuntimeSettings: () => order.add('runtime-settings'),
       bindDriveCache: (uid) async => order.add('bind-cache'),
       restoreMcpServer: () async => order.add('mcp'),
+      warmUpDynamicColor: () async => order.add('dynamic-color-warmup'),
+      prepareDynamicColor: () {
+        order.add('prepare-dynamic-color');
+        return dynamicColor.future;
+      },
       refreshActiveAccountInfo: () {
         order.add('refresh-account');
         return refresh.future;
       },
-      enableDynamicColorIfUnset: () {
-        order.add('dynamic-color');
-        return dynamicColor.future;
-      },
     );
 
-    await startup.initialize();
+    final initializing = startup.initialize();
+    await Future<void>.delayed(Duration.zero);
+    expect(environment.runtimeState.ready.value, isFalse);
+    expect(order.last, 'prepare-dynamic-color');
+
+    dynamicColor.complete();
+    await initializing;
 
     expect(environment.runtimeState.ready.value, isTrue);
     expect(order, [
+      'dynamic-color-warmup',
       'secure-storage',
       'accounts',
       'settings',
       'runtime-settings',
       'bind-cache',
       'mcp',
+      'prepare-dynamic-color',
       'changed',
       'refresh-account',
-      'dynamic-color',
     ]);
     expect(refresh.isCompleted, isFalse);
-    expect(dynamicColor.isCompleted, isFalse);
 
     refresh.complete();
-    dynamicColor.complete();
-    await Future.wait([refresh.future, dynamicColor.future]);
+    await refresh.future;
   });
 
   test('备份恢复先重载存储再同步运行时并刷新账号', () async {

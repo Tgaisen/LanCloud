@@ -15,6 +15,8 @@ import 'package:lancloud/l10n/delegates.dart';
 
 import 'support/profile_page_test_support.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   testWidgets('「我的」视图：显示账号、网页版、设置与关于', (tester) async {
     final app = AppEnvironment();
@@ -31,22 +33,26 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('未登录'), findsOneWidget);
-    expect(find.text('切换'), findsOneWidget);
-    expect(find.text('显示 Cookie'), findsNothing);
+    expect(find.text(testL10n.notLoggedIn), findsOneWidget);
+    expect(find.text(testL10n.switchAccountShort), findsOneWidget);
+    expect(find.text(testL10n.showCookie), findsNothing);
     // 单栏态三组也都有分组小标题（账号 / 设置 / 应用）
-    expect(find.text('账号'), findsOneWidget);
-    expect(find.text('应用'), findsOneWidget);
-    expect(find.text('网页版'), findsOneWidget);
-    expect(find.text('回收站'), findsOneWidget);
-    expect(find.text('设置'), findsOneWidget);
-    expect(find.text('更新'), findsOneWidget);
-    expect(find.text('关于'), findsOneWidget);
+    expect(find.text(testL10n.accountTitle), findsOneWidget);
+    expect(find.text(testL10n.appSection), findsOneWidget);
+    expect(find.text(testL10n.webManagement), findsOneWidget);
+    expect(find.text(testL10n.recycleBin), findsOneWidget);
+    expect(find.text(testL10n.settings), findsOneWidget);
+    expect(find.text(testL10n.update), findsOneWidget);
+    expect(find.text(testL10n.about), findsOneWidget);
     expect(find.byIcon(app_icons.Icons.router), findsOneWidget);
     expect(find.byIcon(app_icons.Icons.view_cozy), findsOneWidget);
     expect(find.byIcon(app_icons.Icons.text_snippet), findsOneWidget);
     expect(find.byIcon(app_icons.Icons.cloud_done), findsOneWidget);
-    for (final title in ['网页版', '个人中心', '回收站']) {
+    for (final title in [
+      testL10n.webManagement,
+      testL10n.userCenter,
+      testL10n.recycleBin,
+    ]) {
       final tile = tester.widget<ListTile>(
         find.widgetWithText(ListTile, title),
       );
@@ -57,8 +63,8 @@ void main() {
       );
     }
     final accountHeader = find.descendant(
-      of: find.widgetWithText(M3eSectionHeader, '账号'),
-      matching: find.text('账号'),
+      of: find.widgetWithText(M3eSectionHeader, testL10n.accountTitle),
+      matching: find.text(testL10n.accountTitle),
     );
     final accountTile = find
         .descendant(
@@ -66,7 +72,7 @@ void main() {
           matching: find.byType(ListTile),
         )
         .first;
-    expect(tester.getTopLeft(accountHeader).dx, 20);
+    expect(tester.getTopLeft(accountHeader).dx, 16);
     expect(
       tester.getTopLeft(accountHeader).dx,
       closeTo(tester.getTopLeft(accountTile).dx, 0.01),
@@ -91,18 +97,18 @@ void main() {
     await tester.pumpAndSettle();
 
     final entry = tester.widget<ListTile>(
-      find.widgetWithText(ListTile, '个人中心'),
+      find.widgetWithText(ListTile, testL10n.userCenter),
     );
     expect((entry.trailing as Icon).icon, app_icons.Icons.chevron_right);
 
-    await tester.tap(find.text('个人中心'));
+    await tester.tap(find.text(testL10n.userCenter));
     await tester.pumpAndSettle();
 
-    expect(find.text('选择个人中心'), findsOneWidget);
-    expect(find.text('网页端个人中心'), findsOneWidget);
-    expect(find.text('常用账户选项'), findsOneWidget);
-    expect(find.text('移动端个人中心'), findsOneWidget);
-    expect(find.text('设置外链、修改发布者昵称、查看云存储统计等少数功能，其余部分功能不可用'), findsOneWidget);
+    expect(find.text(testL10n.choosePersonalCenter), findsOneWidget);
+    expect(find.text(testL10n.personalCenterWeb), findsOneWidget);
+    expect(find.text(testL10n.personalCenterWebSubtitle), findsOneWidget);
+    expect(find.text(testL10n.personalCenterMobile), findsOneWidget);
+    expect(find.text(testL10n.personalCenterMobileSubtitle), findsOneWidget);
     expect(
       find.descendant(
         of: find.byType(AlertDialog),
@@ -111,8 +117,8 @@ void main() {
       findsNWidgets(2),
     );
     expect(
-      tester.getTopLeft(find.text('网页端个人中心')).dy,
-      lessThan(tester.getTopLeft(find.text('移动端个人中心')).dy),
+      tester.getTopLeft(find.text(testL10n.personalCenterWeb)).dy,
+      lessThan(tester.getTopLeft(find.text(testL10n.personalCenterMobile)).dy),
     );
   });
 
@@ -175,30 +181,57 @@ void main() {
     await tester.pumpAndSettle();
     Finder appBarTitle(String text) =>
         find.descendant(of: find.byType(AppBar), matching: find.text(text));
+    const expectedBarrierColor = Color(0x18000000);
+    Color? activeBarrierColor() {
+      final barriers = tester.widgetList<AnimatedModalBarrier>(
+        find.byType(AnimatedModalBarrier),
+      );
+      expect(barriers, hasLength(1));
+      return barriers.single.color.value;
+    }
 
-    await tester.tap(find.text('传输与连接'));
+    await tester.tap(find.text(testL10n.categoryTransferConnection));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 150));
     expect(find.byType(CupertinoPageTransition), findsWidgets);
-    expect(find.text('网页版'), findsOneWidget);
-    expect(find.text('下载目录'), findsOneWidget);
+    expect(
+      ModalRoute.of(tester.element(find.text(testL10n.downloadDir)))
+          ?.barrierColor,
+      expectedBarrierColor,
+    );
+    final forwardBarrier = activeBarrierColor()!;
+    expect(forwardBarrier.a, greaterThan(0));
+    expect(forwardBarrier.a, lessThan(expectedBarrierColor.a));
+    expect(find.text(testL10n.webManagement), findsOneWidget);
+    expect(find.text(testL10n.downloadDir), findsOneWidget);
     // 新页面的 AppBar 随整页从右侧进入。
-    expect(tester.getTopLeft(appBarTitle('传输与连接')).dx, greaterThan(0));
+    expect(
+      tester.getTopLeft(appBarTitle(testL10n.categoryTransferConnection)).dx,
+      greaterThan(0),
+    );
     await tester.pumpAndSettle();
-    expect(find.text('网页版'), findsNothing);
-    expect(find.text('下载目录'), findsOneWidget);
-    expect(appBarTitle('传输与连接'), findsOneWidget);
+    expect(find.text(testL10n.webManagement), findsNothing);
+    expect(find.text(testL10n.downloadDir), findsOneWidget);
+    expect(appBarTitle(testL10n.categoryTransferConnection), findsOneWidget);
+    expect(activeBarrierColor()!.a, closeTo(expectedBarrierColor.a, 1e-6));
 
     await tester.tap(find.byTooltip('返回'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 150));
     expect(find.byType(CupertinoPageTransition), findsWidgets);
-    expect(find.text('网页版'), findsOneWidget);
-    expect(find.text('下载目录'), findsOneWidget);
-    expect(tester.getTopLeft(appBarTitle('传输与连接')).dx, greaterThan(0));
+    final backwardBarrier = activeBarrierColor()!;
+    expect(backwardBarrier.a, greaterThan(0));
+    expect(backwardBarrier.a, lessThan(expectedBarrierColor.a));
+    expect(find.text(testL10n.webManagement), findsOneWidget);
+    expect(find.text(testL10n.downloadDir), findsOneWidget);
+    expect(
+      tester.getTopLeft(appBarTitle(testL10n.categoryTransferConnection)).dx,
+      greaterThan(0),
+    );
     await tester.pumpAndSettle();
-    expect(find.text('网页版'), findsOneWidget);
-    expect(find.text('下载目录'), findsNothing);
+    expect(find.text(testL10n.webManagement), findsOneWidget);
+    expect(find.text(testL10n.downloadDir), findsNothing);
+    expect(find.byType(AnimatedModalBarrier), findsNothing);
   });
 
   testWidgets('窄屏桌面窗口：「我的」详情沿用水平 Shared Axis 整页转场', (tester) async {
@@ -224,27 +257,33 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('传输与连接'));
+    await tester.tap(find.text(testL10n.categoryTransferConnection));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 150));
     expect(find.byType(SharedAxisTransition), findsWidgets);
     expect(
+      ModalRoute.of(tester.element(find.text(testL10n.downloadDir)))
+          ?.barrierColor,
+      isNull,
+    );
+    expect(find.byType(AnimatedModalBarrier), findsNothing);
+    expect(
       find.ancestor(
-        of: find.text('网页版'),
+        of: find.text(testL10n.webManagement),
         matching: find.byType(SharedAxisTransition),
       ),
       findsWidgets,
     );
     expect(
       find.ancestor(
-        of: find.text('下载目录'),
+        of: find.text(testL10n.downloadDir),
         matching: find.byType(SharedAxisTransition),
       ),
       findsWidgets,
     );
     expect(
       find.ancestor(
-        of: find.text('下载目录'),
+        of: find.text(testL10n.downloadDir),
         matching: find.byType(CupertinoPageTransition),
       ),
       findsNothing,
@@ -254,7 +293,7 @@ void main() {
     ).scaffoldBackgroundColor;
     expect(
       find.ancestor(
-        of: find.text('网页版'),
+        of: find.text(testL10n.webManagement),
         matching: find.byWidgetPredicate(
           (widget) => widget is ColoredBox && widget.color == scaffoldColor,
         ),
@@ -269,9 +308,9 @@ void main() {
       findsWidgets,
     );
     await tester.pumpAndSettle();
-    expect(find.text('下载目录'), findsOneWidget);
+    expect(find.text(testL10n.downloadDir), findsOneWidget);
 
-    final advancedTile = find.widgetWithText(ListTile, '高级覆盖项');
+    final advancedTile = find.widgetWithText(ListTile, testL10n.advanced);
     await tester.ensureVisible(advancedTile);
     await tester.pumpAndSettle();
     await tester.tap(advancedTile);
@@ -281,21 +320,21 @@ void main() {
     expect(find.byType(CupertinoPageTransition), findsNothing);
     expect(
       find.ancestor(
-        of: find.text('下载目录'),
+        of: find.text(testL10n.downloadDir),
         matching: find.byType(SharedAxisTransition),
       ),
       findsWidgets,
     );
     expect(
       find.ancestor(
-        of: find.text('高级覆盖项'),
+        of: find.text(testL10n.advanced),
         matching: find.byType(SharedAxisTransition),
       ),
       findsWidgets,
     );
     expect(
       find.ancestor(
-        of: find.text('下载目录'),
+        of: find.text(testL10n.downloadDir),
         matching: find.byWidgetPredicate(
           (widget) => widget is ColoredBox && widget.color == scaffoldColor,
         ),
@@ -328,20 +367,20 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('传输与连接'));
+    await tester.tap(find.text(testL10n.categoryTransferConnection));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 150));
     expect(find.byType(SharedAxisTransition), findsWidgets);
     expect(
       find.ancestor(
-        of: find.text('网页版'),
+        of: find.text(testL10n.webManagement),
         matching: find.byType(SharedAxisTransition),
       ),
       findsWidgets,
     );
     expect(
       find.ancestor(
-        of: find.text('下载目录'),
+        of: find.text(testL10n.downloadDir),
         matching: find.byType(SharedAxisTransition),
       ),
       findsWidgets,
@@ -349,7 +388,7 @@ void main() {
     // 旧页原有的 Cupertino 包装仍可在被代理停用的子层中，不能作为驱动层。
     expect(
       find.ancestor(
-        of: find.text('下载目录'),
+        of: find.text(testL10n.downloadDir),
         matching: find.byType(CupertinoPageTransition),
       ),
       findsNothing,
@@ -393,15 +432,26 @@ void main() {
     rootProgress.onBarsHidden!(1);
     await tester.pumpAndSettle();
     expect(app.navigation.topBarHide.value, closeTo(1, 0.01));
-    expect(tester.getTopLeft(appBarWithTitle('我的')).dy, lessThan(0));
-    await tester.ensureVisible(find.text('传输与连接'));
+    expect(
+      tester.getTopLeft(appBarWithTitle(testL10n.tabProfile)).dy,
+      lessThan(0),
+    );
+    await tester.ensureVisible(find.text(testL10n.categoryTransferConnection));
     await tester.pumpAndSettle();
     expect(app.navigation.topBarHide.value, greaterThan(0));
 
-    await tester.tap(find.text('传输与连接'));
+    await tester.tap(find.text(testL10n.categoryTransferConnection));
     await tester.pumpAndSettle();
-    expect(appBarWithTitle('传输与连接'), findsOneWidget);
-    expect(tester.getTopLeft(appBarWithTitle('传输与连接')).dy, closeTo(0, 0.5));
+    expect(
+      appBarWithTitle(testL10n.categoryTransferConnection),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .getTopLeft(appBarWithTitle(testL10n.categoryTransferConnection))
+          .dy,
+      closeTo(0, 0.5),
+    );
 
     // 收起二级页顶栏，再从搜索结果之外进入第三级页面。
     final detailProgress = tester.widget<ScrollTint>(
@@ -410,25 +460,49 @@ void main() {
     expect(detailProgress.onBarsHidden, isNotNull);
     detailProgress.onBarsHidden!(1);
     await tester.pumpAndSettle();
-    expect(tester.getTopLeft(appBarWithTitle('传输与连接')).dy, lessThan(0));
-    final advancedTile = find.widgetWithText(ListTile, '高级覆盖项');
+    expect(
+      tester
+          .getTopLeft(appBarWithTitle(testL10n.categoryTransferConnection))
+          .dy,
+      lessThan(0),
+    );
+    final advancedTile = find.widgetWithText(ListTile, testL10n.advanced);
     await tester.ensureVisible(advancedTile);
     await tester.pumpAndSettle();
-    expect(tester.getTopLeft(appBarWithTitle('传输与连接')).dy, lessThan(0));
+    expect(
+      tester
+          .getTopLeft(appBarWithTitle(testL10n.categoryTransferConnection))
+          .dy,
+      lessThan(0),
+    );
     await tester.tap(advancedTile);
     await tester.pumpAndSettle();
-    expect(appBarWithTitle('高级覆盖项'), findsOneWidget);
-    expect(tester.getTopLeft(appBarWithTitle('高级覆盖项')).dy, closeTo(0, 0.5));
+    expect(appBarWithTitle(testL10n.advanced), findsOneWidget);
+    expect(
+      tester.getTopLeft(appBarWithTitle(testL10n.advanced)).dy,
+      closeTo(0, 0.5),
+    );
 
     await tester.tap(find.byTooltip('返回'));
     await tester.pumpAndSettle();
-    expect(appBarWithTitle('传输与连接'), findsOneWidget);
-    expect(tester.getTopLeft(appBarWithTitle('传输与连接')).dy, closeTo(0, 0.5));
+    expect(
+      appBarWithTitle(testL10n.categoryTransferConnection),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .getTopLeft(appBarWithTitle(testL10n.categoryTransferConnection))
+          .dy,
+      closeTo(0, 0.5),
+    );
 
     await tester.tap(find.byTooltip('返回'));
     await tester.pumpAndSettle();
-    expect(appBarWithTitle('我的'), findsOneWidget);
-    expect(tester.getTopLeft(appBarWithTitle('我的')).dy, closeTo(0, 0.5));
+    expect(appBarWithTitle(testL10n.tabProfile), findsOneWidget);
+    expect(
+      tester.getTopLeft(appBarWithTitle(testL10n.tabProfile)).dy,
+      closeTo(0, 0.5),
+    );
   });
 
   testWidgets('独立打开的「我的」页：返回键先退详情层，再关闭页面', (tester) async {
@@ -462,15 +536,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('打开我的'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('传输与连接'));
+    await tester.tap(find.text(testL10n.categoryTransferConnection));
     await tester.pumpAndSettle();
     expect(find.byType(ProfilePage, skipOffstage: false), findsOneWidget);
-    expect(find.text('下载目录'), findsOneWidget);
+    expect(find.text(testL10n.downloadDir), findsOneWidget);
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(ProfilePage), findsOneWidget);
-    expect(find.text('网页版'), findsOneWidget);
+    expect(find.text(testL10n.webManagement), findsOneWidget);
     expect(app.navigation.profileDetailActive, isFalse);
 
     await tester.binding.handlePopRoute();

@@ -8,6 +8,7 @@ import 'package:lancloud/core/account_state.dart';
 import 'package:lancloud/core/api/lanzou_client_registry.dart';
 import 'package:lancloud/core/api/models.dart';
 import 'package:lancloud/core/app_environment.dart';
+import 'package:lancloud/core/data/app_db.dart';
 import 'package:lancloud/core/data/app_db_provider.dart';
 import 'package:lancloud/core/drive_state.dart';
 import 'package:lancloud/core/favorite_monitor_models.dart';
@@ -30,8 +31,9 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:lancloud/l10n/delegates.dart';
 
+import 'support/l10n_test_support.dart';
 import 'support/transfer_test_support.dart'
-    show buildTransferManagerForEnvironment;
+    show EmptyTransferStore, buildTransferManagerForEnvironment;
 
 Widget _host(
   AppEnvironment environment,
@@ -150,6 +152,74 @@ Future<void> _pumpUntilFavoriteUpdateCleared(
   }
 }
 
+Future<void> _expectFavoriteHeaderSpacing(
+  WidgetTester tester,
+  double width,
+) async {
+  sqfliteFfiInit();
+  databaseFactory = databaseFactoryFfi;
+  SharedPreferences.setMockInitialValues(<String, Object>{});
+  final environment = AppEnvironment();
+  addTearDown(environment.dispose);
+  final transfers = buildTransferManagerForEnvironment(environment);
+  addTearDown(transfers.dispose);
+  await tester.runAsync(() async {
+    await environment.db.addFavorite(
+      kind: 'shareFolder',
+      name: '收藏目录',
+      ref: 'https://example.com/header-spacing-folder',
+    );
+    await environment.db.addFavorite(
+      kind: 'shareFile',
+      name: '收藏文件.txt',
+      ref: 'https://example.com/header-spacing-file',
+    );
+  });
+  addTearDown(() async {
+    await environment.db.removeFavorite(
+      'https://example.com/header-spacing-folder',
+    );
+    await environment.db.removeFavorite(
+      'https://example.com/header-spacing-file',
+    );
+  });
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = Size(width, 1200);
+  addTearDown(tester.view.reset);
+
+  await tester.pumpWidget(
+    _host(environment, const FavoritesPage(), transfers: transfers),
+  );
+  await _pumpUntilFound(tester, find.text('收藏文件.txt'));
+  await tester.pumpAndSettle();
+
+  double headerTitleTop(String key, String title) => tester
+      .getTopLeft(
+        find.descendant(
+          of: find.byKey(ValueKey(key)),
+          matching: find.text(title),
+        ),
+      )
+      .dy;
+
+  final topBar = tester.widget<TopBarOverlay>(find.byType(TopBarOverlay));
+  expect(
+    headerTitleTop('favorites-folders-header', testL10n.favoriteFolders) -
+        topBar.height,
+    closeTo(16, 0.01),
+  );
+
+  final folderTile = find.ancestor(
+    of: find.text('收藏目录'),
+    matching: find.byType(Md3ListItem),
+  );
+  expect(
+    headerTitleTop('favorites-files-header', testL10n.favoriteFiles) -
+        tester.getRect(folderTile).bottom,
+    closeTo(16, 0.01),
+  );
+}
+
 void main() {
   testWidgets('收藏视图可独立打开，空收藏时显示提示', (tester) async {
     final environment = AppEnvironment();
@@ -157,8 +227,8 @@ void main() {
     await tester.pumpWidget(_host(environment, const FavoritesPage()));
     await tester.pumpAndSettle();
 
-    expect(find.text('收藏'), findsOneWidget);
-    expect(find.text('暂无收藏内容'), findsOneWidget);
+    expect(find.text(testL10n.myFavorites), findsOneWidget);
+    expect(find.text(testL10n.favoritesHint), findsOneWidget);
   });
 
   testWidgets('独立页面：多选时返回只退出多选，不退出页面', (tester) async {
@@ -189,38 +259,43 @@ void main() {
     await tester.pumpAndSettle();
 
     // 排序是独立 AppBar 按钮，在搜索右侧。
-    expect(find.byTooltip('排序'), findsOneWidget);
-    await tester.tap(find.byTooltip('排序'));
+    expect(find.byTooltip(testL10n.sort), findsOneWidget);
+    await tester.tap(find.byTooltip(testL10n.sort));
     await tester.pumpAndSettle();
     List<String> menuLabels() => tester
         .widgetList<M3eMenuRow>(find.byType(M3eMenuRow))
         .map((row) => row.label)
         .toList();
-    expect(menuLabels(), ['时间', '名称', '大小', '升序']);
+    expect(menuLabels(), [
+      testL10n.sortTime,
+      testL10n.sortName,
+      testL10n.sortSize,
+      testL10n.ascending,
+    ]);
     final ascendingCheck = find.byKey(
       const ValueKey('m3e-menu-selected-check-升序'),
     );
     expect(ascendingCheck, findsNothing);
-    await tester.tap(find.text('升序'));
+    await tester.tap(find.text(testL10n.ascending));
     await tester.pumpAndSettle();
     expect(ascendingCheck, findsOneWidget);
-    await tester.tap(find.text('名称'));
+    await tester.tap(find.text(testL10n.sortName));
     await tester.pumpAndSettle();
-    expect(find.text('时间'), findsNothing);
+    expect(find.text(testL10n.sortTime), findsNothing);
     expect(ascendingCheck, findsNothing);
     expect(environment.listHomeSettings.favoritesSortMode, 'name');
     expect(environment.listHomeSettings.favoritesSortAscending, isTrue);
 
     // 空收藏也能进多选；批量检测项仍保留但会提示没有可检测项目。
-    await tester.tap(find.byTooltip('菜单'));
+    await tester.tap(find.byTooltip(testL10n.menu));
     await tester.pumpAndSettle();
     expect(menuLabels(), hasLength(5));
-    expect(menuLabels().first, '多选');
-    expect(menuLabels()[2], '消除更新标志');
-    expect(menuLabels(), contains('检测收藏文件夹更新'));
-    expect(menuLabels(), contains('检测失效项目'));
+    expect(menuLabels().first, testL10n.multiSelect);
+    expect(menuLabels()[2], testL10n.clearFavoriteUpdateFlags);
+    expect(menuLabels(), contains(testL10n.checkFavoriteFolderUpdates));
+    expect(menuLabels(), contains(testL10n.checkFavoriteAccess));
     final clearUpdatesRow = tester.widget<M3eMenuRow>(
-      find.widgetWithText(M3eMenuRow, '消除更新标志'),
+      find.widgetWithText(M3eMenuRow, testL10n.clearFavoriteUpdateFlags),
     );
     expect(clearUpdatesRow.enabled, isFalse);
     expect(clearUpdatesRow.icon, Icons.check_circle_unread);
@@ -228,7 +303,10 @@ void main() {
       tester
           .widget<Icon>(
             find.descendant(
-              of: find.widgetWithText(M3eMenuRow, '检测收藏文件夹更新'),
+              of: find.widgetWithText(
+                M3eMenuRow,
+                testL10n.checkFavoriteFolderUpdates,
+              ),
               matching: find.byType(Icon),
             ),
           )
@@ -239,29 +317,29 @@ void main() {
       tester
           .widget<Icon>(
             find.descendant(
-              of: find.widgetWithText(M3eMenuRow, '检测失效项目'),
+              of: find.widgetWithText(M3eMenuRow, testL10n.checkFavoriteAccess),
               matching: find.byType(Icon),
             ),
           )
           .icon,
       Icons.document_search,
     );
-    expect(find.text('时间'), findsNothing);
-    expect(find.text('名称'), findsNothing);
-    expect(find.text('大小'), findsNothing);
+    expect(find.text(testL10n.sortTime), findsNothing);
+    expect(find.text(testL10n.sortName), findsNothing);
+    expect(find.text(testL10n.sortSize), findsNothing);
     // 图标与传输页顶栏的多选入口一致（Checklist）
     expect(
       tester
           .widget<Icon>(
             find.descendant(
-              of: find.widgetWithText(M3eMenuRow, '多选'),
+              of: find.widgetWithText(M3eMenuRow, testL10n.multiSelect),
               matching: find.byType(Icon),
             ),
           )
           .icon,
       Icons.checklist,
     );
-    await tester.tap(find.text('多选'));
+    await tester.tap(find.text(testL10n.multiSelect));
     await tester.pumpAndSettle();
     expect(environment.navigation.selectionMode, isTrue);
 
@@ -304,7 +382,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // 打开搜索：搜索框是带过渡淡入的
-    await tester.tap(find.byTooltip('搜索'));
+    await tester.tap(find.byTooltip(testL10n.search));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 80));
     expect(find.byType(TextField), findsOneWidget);
@@ -358,7 +436,7 @@ void main() {
     );
     await _pumpUntilFound(tester, find.text('REPORT.TXT'));
     await tester.pump(const Duration(milliseconds: 350));
-    await tester.tap(find.byTooltip('搜索'));
+    await tester.tap(find.byTooltip(testL10n.search));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
     await tester.enterText(find.byType(TextField), 'REPORT');
@@ -430,22 +508,34 @@ void main() {
       find.byKey(const ValueKey('favorites-folders-select-all')),
       findsNothing,
     );
-    expect(find.text('选择'), findsNothing);
-    expect(find.text('选择失效'), findsNothing);
+    expect(find.text(testL10n.select), findsNothing);
+    expect(find.text(testL10n.selectUnavailable), findsNothing);
     final foldersHeader = find.byKey(
       const ValueKey('favorites-folders-header'),
     );
     final filesHeader = find.byKey(const ValueKey('favorites-files-header'));
     final foldersHeaderHeight = tester.getSize(foldersHeader).height;
     final filesHeaderHeight = tester.getSize(filesHeader).height;
+    final foldersTitle = find.descendant(
+      of: foldersHeader,
+      matching: find.text(testL10n.favoriteFolders),
+    );
+    final filesTitle = find.descendant(
+      of: filesHeader,
+      matching: find.text(testL10n.favoriteFiles),
+    );
+    final foldersTitleTop = tester.getTopLeft(foldersTitle).dy;
+    final filesTitleTop = tester.getTopLeft(filesTitle).dy;
 
-    await tester.tap(find.byTooltip('菜单'));
+    await tester.tap(find.byTooltip(testL10n.menu));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('多选'));
+    await tester.tap(find.text(testL10n.multiSelect));
     await tester.pumpAndSettle();
 
     expect(tester.getSize(foldersHeader).height, foldersHeaderHeight);
     expect(tester.getSize(filesHeader).height, filesHeaderHeight);
+    expect(tester.getTopLeft(foldersTitle).dy, closeTo(foldersTitleTop, 0.01));
+    expect(tester.getTopLeft(filesTitle).dy, closeTo(filesTitleTop, 0.01));
     expect(
       find.byKey(const ValueKey('favorites-folders-select-unavailable')),
       findsOneWidget,
@@ -454,18 +544,18 @@ void main() {
       find.byKey(const ValueKey('favorites-files-select-unavailable')),
       findsOneWidget,
     );
-    expect(find.text('选择'), findsNWidgets(2));
-    expect(find.text('选择失效'), findsNWidgets(2));
+    expect(find.text(testL10n.select), findsNWidgets(2));
+    expect(find.text(testL10n.selectUnavailable), findsNWidgets(2));
 
     await tester.tap(find.byKey(const ValueKey('favorites-files-select-all')));
     await tester.pump();
-    expect(find.text('已选择 2 项'), findsOneWidget);
+    expect(find.text(testL10n.selectedCount(2)), findsOneWidget);
 
     await tester.tap(
       find.byKey(const ValueKey('favorites-folders-select-unavailable')),
     );
     await tester.pump();
-    expect(find.text('已选择 3 项'), findsOneWidget);
+    expect(find.text(testL10n.selectedCount(3)), findsOneWidget);
   });
 
   testWidgets('菜单可批量消除文件夹更新标志并随之置灰', (tester) async {
@@ -513,31 +603,249 @@ void main() {
     await _pumpUntilFound(tester, find.text('待清理更新标记的目录'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('菜单'));
+    await tester.tap(find.byTooltip(testL10n.menu));
     await tester.pumpAndSettle();
-    final clearUpdatesRow = find.widgetWithText(M3eMenuRow, '消除更新标志');
+    final clearUpdatesRow = find.widgetWithText(
+      M3eMenuRow,
+      testL10n.clearFavoriteUpdateFlags,
+    );
     expect(tester.widget<M3eMenuRow>(clearUpdatesRow).enabled, isTrue);
-    await tester.tap(find.text('消除更新标志'));
+    await tester.tap(find.text(testL10n.clearFavoriteUpdateFlags));
     await tester.pumpAndSettle();
-    expect(find.text('消除更新标志'), findsNothing);
+    expect(find.text(testL10n.clearFavoriteUpdateFlags), findsNothing);
     await _pumpUntilFavoriteUpdateCleared(tester, environment, ref);
-    await _pumpUntilGone(tester, find.text('有更新 · 2026-11-16'));
+    await _pumpUntilGone(
+      tester,
+      find.text(testL10n.favoriteFolderUpdated('2026-11-16')),
+    );
     await tester.pumpAndSettle();
 
     final saved = await tester.runAsync(
       () => environment.db.favoriteByRef(ref),
     );
     expect(saved?.folderHasUpdate, isFalse);
-    expect(find.text('有更新 · 2026-11-16'), findsNothing);
+    expect(
+      find.text(testL10n.favoriteFolderUpdated('2026-11-16')),
+      findsNothing,
+    );
 
-    await tester.tap(find.byTooltip('菜单'));
+    await tester.tap(find.byTooltip(testL10n.menu));
     await tester.pumpAndSettle();
     expect(
       tester
-          .widget<M3eMenuRow>(find.widgetWithText(M3eMenuRow, '消除更新标志'))
+          .widget<M3eMenuRow>(
+            find.widgetWithText(M3eMenuRow, testL10n.clearFavoriteUpdateFlags),
+          )
           .enabled,
       isFalse,
     );
+  });
+
+  testWidgets('收藏项菜单可单独消除已更新文件夹的更新标志', (tester) async {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final environment = AppEnvironment();
+    addTearDown(environment.dispose);
+    final transfers = buildTransferManagerForEnvironment(
+      environment,
+      store: const EmptyTransferStore(),
+    );
+    addTearDown(transfers.dispose);
+    const targetRef = 'https://share.example/read-one-ui-target';
+    const otherRef = 'https://share.example/read-one-ui-other';
+    addTearDown(() async {
+      for (final ref in [targetRef, otherRef]) {
+        final favorite = await environment.db.favoriteByRef(ref);
+        if (favorite != null) {
+          await environment.db.removeFavoriteById(favorite.id);
+        }
+      }
+    });
+    late FavoriteItem target;
+    late FavoriteItem other;
+    await tester.runAsync(() async {
+      await environment.db.addFavorite(
+        kind: 'shareFolder',
+        name: '待单独清理的目录',
+        ref: targetRef,
+      );
+      await environment.db.addFavorite(
+        kind: 'shareFolder',
+        name: '保持更新的目录',
+        ref: otherRef,
+      );
+      target = (await environment.db.favoriteByRef(targetRef))!;
+      other = (await environment.db.favoriteByRef(otherRef))!;
+      await environment.db.saveFavoriteFolderSnapshot(
+        id: target.id,
+        snapshot: const HeadFavoriteFolderSnapshot(
+          head: FavoriteFolderHead(
+            remoteId: 'target',
+            name: 'target.zip',
+            time: '2026-11-16',
+            size: '2 M',
+          ),
+          checkedAt: 101,
+        ),
+        hasUpdate: true,
+        updateAt: 201,
+      );
+      await environment.db.saveFavoriteFolderSnapshot(
+        id: other.id,
+        snapshot: const EmptyFavoriteFolderSnapshot(checkedAt: 202),
+        hasUpdate: true,
+        updateAt: 202,
+      );
+    });
+
+    await tester.pumpWidget(
+      _host(environment, const FavoritesPage(), transfers: transfers),
+    );
+    await tester.pump();
+    await _pumpUntilFound(tester, find.text('待单独清理的目录'));
+    await tester.pumpAndSettle();
+
+    Finder itemMoreButton(int id) => find.descendant(
+      of: find.byKey(ValueKey('favorite-$id')),
+      matching: find.byTooltip(testL10n.moreActions),
+    );
+    List<String> itemMenuLabels() => tester
+        .widgetList<M3eMenuRow>(find.byType(M3eMenuRow))
+        .map((row) => row.label)
+        .toList();
+
+    await tester.tap(itemMoreButton(target.id));
+    await tester.pumpAndSettle();
+    expect(itemMenuLabels(), [
+      testL10n.open,
+      testL10n.copyLink,
+      testL10n.checkFavoriteFolderUpdateShort,
+      testL10n.clearFavoriteUpdateFlag,
+      testL10n.editInfo,
+      testL10n.unfavorite,
+    ]);
+    final clearOne = find.widgetWithText(
+      M3eMenuRow,
+      testL10n.clearFavoriteUpdateFlag,
+    );
+    expect(tester.widget<M3eMenuRow>(clearOne).enabled, isTrue);
+    expect(tester.widget<M3eMenuRow>(clearOne).icon, Icons.check_circle_unread);
+
+    await tester.tap(find.text(testL10n.clearFavoriteUpdateFlag));
+    await tester.pumpAndSettle();
+    await _pumpUntilFavoriteUpdateCleared(tester, environment, targetRef);
+    await _pumpUntilGone(
+      tester,
+      find.byKey(ValueKey('favorite-update-dot-${target.id}')),
+    );
+    await tester.pumpAndSettle();
+
+    final savedTarget = await tester.runAsync(
+      () => environment.db.favoriteByRef(targetRef),
+    );
+    final savedOther = await tester.runAsync(
+      () => environment.db.favoriteByRef(otherRef),
+    );
+    expect(savedTarget?.folderHasUpdate, isFalse);
+    expect(savedTarget?.folderUpdateAt, isNull);
+    expect(savedOther?.folderHasUpdate, isTrue);
+    expect(savedOther?.folderUpdateAt, 202);
+    expect(
+      find.byKey(ValueKey('favorite-update-dot-${other.id}')),
+      findsOneWidget,
+    );
+
+    await tester.tap(itemMoreButton(target.id));
+    await tester.pumpAndSettle();
+    expect(itemMenuLabels(), [
+      testL10n.open,
+      testL10n.copyLink,
+      testL10n.checkFavoriteFolderUpdateShort,
+      testL10n.editInfo,
+      testL10n.unfavorite,
+    ]);
+  });
+
+  testWidgets('收藏文件菜单在打开下方提供下载并复用网盘入队去重逻辑', (tester) async {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final environment = AppEnvironment();
+    addTearDown(environment.dispose);
+    environment.settingsState.store.maxDownloads = 0;
+    final transfers = buildTransferManagerForEnvironment(
+      environment,
+      store: const EmptyTransferStore(),
+    );
+    addTearDown(transfers.dispose);
+    const ref = 'https://share.example/favorite-download';
+    addTearDown(() async {
+      final favorite = await environment.db.favoriteByRef(ref);
+      if (favorite != null) {
+        await environment.db.removeFavoriteById(favorite.id);
+      }
+    });
+    late FavoriteItem favorite;
+    await tester.runAsync(() async {
+      await environment.db.addFavorite(
+        kind: 'shareFile',
+        name: '收藏资料.zip',
+        ref: ref,
+        pwd: '9x2k',
+      );
+      favorite = (await environment.db.favoriteByRef(ref))!;
+    });
+
+    await tester.pumpWidget(
+      _host(environment, const FavoritesPage(), transfers: transfers),
+    );
+    await tester.pump();
+    await _pumpUntilFound(tester, find.text('收藏资料.zip'));
+    await tester.pumpAndSettle();
+
+    final moreButton = find.descendant(
+      of: find.byKey(ValueKey('favorite-${favorite.id}')),
+      matching: find.byTooltip(testL10n.moreActions),
+    );
+    List<String> itemMenuLabels() => tester
+        .widgetList<M3eMenuRow>(find.byType(M3eMenuRow))
+        .map((row) => row.label)
+        .toList();
+
+    await tester.tap(moreButton);
+    await tester.pumpAndSettle();
+    expect(itemMenuLabels(), [
+      testL10n.open,
+      testL10n.download,
+      testL10n.copyLink,
+      testL10n.editInfo,
+      testL10n.unfavorite,
+    ]);
+    final downloadRow = find.widgetWithText(M3eMenuRow, testL10n.download);
+    expect(
+      tester.widget<M3eMenuRow>(downloadRow).icon,
+      Icons.download_outlined,
+    );
+
+    await tester.tap(find.text(testL10n.download));
+    await tester.pumpAndSettle();
+    expect(find.text(testL10n.downloadStarted), findsOneWidget);
+    expect(transfers.tasks, hasLength(1));
+    final task = transfers.tasks.single;
+    expect(task.kind, TransferKind.download);
+    expect(task.name, '收藏资料.zip');
+    expect(task.referer, ref);
+    expect(task.pwd, '9x2k');
+    expect(task.refId, isNull);
+    expect(task.status, TransferStatus.queued);
+
+    await tester.tap(moreButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(testL10n.download));
+    await tester.pumpAndSettle();
+    expect(find.text(testL10n.downloadSkippedInTransfers), findsOneWidget);
+    expect(transfers.tasks, hasLength(1));
   });
 
   testWidgets('菜单检测更新显示批量进度弹窗并可取消', (tester) async {
@@ -573,13 +881,16 @@ void main() {
     await tester.pump();
     await _pumpUntilFound(tester, find.text('收藏目录'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('菜单'));
+    await tester.tap(find.byTooltip(testL10n.menu));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('检测收藏文件夹更新'));
+    await tester.tap(find.text(testL10n.checkFavoriteFolderUpdates));
     await tester.pump();
     await _pumpUntilFound(tester, find.byType(AlertDialog));
 
-    expect(find.widgetWithText(AlertDialog, '检测收藏文件夹更新'), findsOneWidget);
+    expect(
+      find.widgetWithText(AlertDialog, testL10n.checkFavoriteFolderUpdates),
+      findsOneWidget,
+    );
     expect(find.text('收藏目录'), findsWidgets);
     expect(find.byKey(const ValueKey('batch-progress-cancel')), findsOneWidget);
 
@@ -588,7 +899,7 @@ void main() {
     await _pumpUntilGone(tester, find.byType(AlertDialog));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
-    expect(find.text('已取消'), findsOneWidget);
+    expect(find.text(testL10n.canceled), findsOneWidget);
   });
 
   testWidgets('菜单检测失效显示批量进度弹窗并可取消', (tester) async {
@@ -624,13 +935,16 @@ void main() {
     await tester.pump();
     await _pumpUntilFound(tester, find.text('收藏文件.txt'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('菜单'));
+    await tester.tap(find.byTooltip(testL10n.menu));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('检测失效项目'));
+    await tester.tap(find.text(testL10n.checkFavoriteAccess));
     await tester.pump();
     await _pumpUntilFound(tester, find.byType(AlertDialog));
 
-    expect(find.widgetWithText(AlertDialog, '检测失效项目'), findsOneWidget);
+    expect(
+      find.widgetWithText(AlertDialog, testL10n.checkFavoriteAccess),
+      findsOneWidget,
+    );
     expect(find.text('收藏文件.txt'), findsWidgets);
     expect(find.byKey(const ValueKey('batch-progress-cancel')), findsOneWidget);
 
@@ -639,6 +953,16 @@ void main() {
     await _pumpUntilGone(tester, find.byType(AlertDialog));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
-    expect(find.text('已取消'), findsOneWidget);
+    expect(find.text(testL10n.canceled), findsOneWidget);
   });
+
+  testWidgets(
+    '收藏分栏标题（窄屏）与视图顶部及上方列表组均保持16dp',
+    (tester) => _expectFavoriteHeaderSpacing(tester, 420),
+  );
+
+  testWidgets(
+    '收藏分栏标题（宽屏）与视图顶部及上方列表组均保持16dp',
+    (tester) => _expectFavoriteHeaderSpacing(tester, 1000),
+  );
 }

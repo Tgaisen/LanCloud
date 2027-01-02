@@ -138,7 +138,7 @@ void main() {
 
         coordinator.acquire(
           ForegroundTaskReason.transfers,
-          title: '传输中',
+          title: lookupAppLocalizations(const Locale('zh')).notifProgressTitle,
           text: '正在下载测试文件',
         );
         await _waitForService(running: true);

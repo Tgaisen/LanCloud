@@ -67,6 +67,26 @@ kLanCloudPageTransitionBuilders = <TargetPlatform, PageTransitionsBuilder>{
   TargetPlatform.linux: _sharedAxisPageTransition,
 };
 
+/// 官方 `CupertinoRouteTransitionMixin` 使用的页面过渡遮罩色（约 9.4% 黑）。
+const Color kLanCloudCupertinoPageTransitionBarrierColor = Color(0x18000000);
+
+bool _isCupertinoPageTransitionsBuilder(PageTransitionsBuilder? builder) {
+  if (builder is CupertinoPageTransitionsBuilder) return true;
+  if (builder is CupertinoPredictiveBackPageTransitionsBuilder) return true;
+  if (builder is _ReduceMotionBuilder) {
+    return _isCupertinoPageTransitionsBuilder(builder.delegate);
+  }
+  return false;
+}
+
+bool _usesCupertinoPageTransitions(BuildContext context) {
+  final theme = Theme.of(context);
+  final builder = theme.pageTransitionsTheme.builders[theme.platform];
+  if (builder != null) return _isCupertinoPageTransitionsBuilder(builder);
+  return theme.platform == TargetPlatform.iOS ||
+      theme.platform == TargetPlatform.macOS;
+}
+
 /// 应用统一的转场表：在 [kLanCloudPageTransitionBuilders] 外统一套一层
 /// 「系统要求少动效时直接跳过转场」的处理（见 [_ReduceMotionBuilder]）。
 final PageTransitionsTheme kLanCloudPageTransitionsTheme = PageTransitionsTheme(
@@ -76,6 +96,36 @@ final PageTransitionsTheme kLanCloudPageTransitionsTheme = PageTransitionsTheme(
       entry.key: _ReduceMotionBuilder(entry.value),
   },
 );
+
+/// 应用统一页面路由：沿用 [MaterialPageRoute] 的行为，并在当前主题实际
+/// 使用 Cupertino 转场时套用官方路由遮罩。
+///
+/// 下层页面随推进渐暗、随返回渐亮；PC 的 Shared Axis、全屏对话框和少动效
+/// 模式不叠加遮罩。
+class LanCloudPageRoute<T> extends MaterialPageRoute<T> {
+  LanCloudPageRoute({
+    required super.builder,
+    super.settings,
+    super.requestFocus,
+    super.maintainState,
+    super.fullscreenDialog,
+    super.allowSnapshotting,
+    super.includeRouteSemantics,
+    super.barrierDismissible,
+    super.traversalEdgeBehavior,
+    super.directionalTraversalEdgeBehavior,
+  });
+
+  @override
+  Color? get barrierColor {
+    if (fullscreenDialog) return null;
+    final context = navigator?.context;
+    if (context == null || reduceMotionOf(context)) return null;
+    return _usesCupertinoPageTransitions(context)
+        ? kLanCloudCupertinoPageTransitionBarrierColor
+        : null;
+  }
+}
 
 /// 系统开了「移除动画」/「减弱动态效果」（或读屏接管交互）时，
 /// 页面转场直接返回原样的子树——新页面立即到位，不做位移 / 缩放 / 淡入。

@@ -11,6 +11,8 @@ import 'package:lancloud/ui/m3e.dart';
 
 import 'support/backup_page_test_support.dart';
 
+import 'support/l10n_test_support.dart';
+
 void main() {
   late BackupPageHarness harness;
   setUp(() {
@@ -22,23 +24,53 @@ void main() {
   testWidgets('备份页显示本地与 WebDAV 分组', (tester) async {
     await harness.pumpPage(tester);
 
-    expect(find.text('本地备份'), findsOneWidget);
-    expect(find.text('立即备份'), findsOneWidget);
-    expect(find.text('从文件恢复'), findsOneWidget);
-    expect(find.text('WebDAV 账号'), findsOneWidget);
-    expect(find.text('备份选项'), findsOneWidget);
-    expect(find.text('自动备份'), findsOneWidget);
-    expect(find.text('未配置 WebDAV'), findsOneWidget);
-    expect(find.textContaining('上次备份'), findsNothing);
+    expect(find.text(testL10n.localBackup), findsOneWidget);
+    expect(find.text(testL10n.backupNow), findsOneWidget);
+    expect(find.text(testL10n.restoreFromFile), findsOneWidget);
+    expect(find.text(testL10n.webdavAccount), findsOneWidget);
+    expect(find.text(testL10n.backupOptions), findsOneWidget);
+    expect(find.text(testL10n.webdavAutoBackup), findsOneWidget);
+    expect(find.text(testL10n.webdavNotConfigured), findsOneWidget);
+    expect(find.textContaining(testL10n.lastBackupAt('')), findsNothing);
+    final webdavHeader = find.ancestor(
+      of: find.text(testL10n.webdavSection),
+      matching: find.byType(M3eSectionHeader),
+    );
+    final webdavHint = find.ancestor(
+      of: find.text(testL10n.webdavNotConfigured),
+      matching: find.byType(InfoHintCard),
+    );
+    expect(webdavHeader, findsOneWidget);
+    expect(webdavHint, findsOneWidget);
+    expect(
+      tester.getRect(webdavHint).top,
+      greaterThan(tester.getRect(webdavHeader).bottom),
+    );
+    expect(
+      tester.getRect(webdavHint).bottom,
+      lessThan(
+        tester
+            .getRect(find.widgetWithText(ListTile, testL10n.webdavAccount))
+            .top,
+      ),
+    );
+    final webdavList = find.ancestor(
+      of: find.widgetWithText(ListTile, testL10n.webdavAccount),
+      matching: find.byType(SegmentedList),
+    );
+    expect(
+      tester.getRect(webdavList).top - tester.getRect(webdavHint).bottom,
+      closeTo(16, 0.01),
+    );
     final backupNowTile = tester.widget<ListTile>(
-      find.widgetWithText(ListTile, '立即备份'),
+      find.widgetWithText(ListTile, testL10n.backupNow),
     );
     expect(
       (backupNowTile.trailing! as Icon).icon,
       app_icons.Icons.chevron_right,
     );
     final backupOptionsTile = tester.widget<ListTile>(
-      find.widgetWithText(ListTile, '备份选项'),
+      find.widgetWithText(ListTile, testL10n.backupOptions),
     );
     expect(
       (backupOptionsTile.trailing! as Icon).icon,
@@ -46,7 +78,7 @@ void main() {
     );
     expect(
       find.descendant(
-        of: find.widgetWithText(ListTile, '备份选项'),
+        of: find.widgetWithText(ListTile, testL10n.backupOptions),
         matching: find.byIcon(app_icons.Icons.tune),
       ),
       findsOneWidget,
@@ -55,22 +87,25 @@ void main() {
     expect(find.text('备份包含 Cookie'), findsNothing);
     expect(find.text('备份包含 WebDAV 账号'), findsNothing);
     // “备份选项”行只保留标题，不再显示挤占空间的内容摘要小标题
-    expect(find.text('未选择'), findsNothing);
+    expect(find.text(testL10n.backupSectionEmpty), findsNothing);
     // 云端备份已并入 WebDAV 分组，不再单独显示小标题
-    expect(find.text('云端备份'), findsNothing);
+    expect(find.text(testL10n.webdavBackup), findsNothing);
   });
 
   testWidgets('立即备份：先勾选备份内容，再交给系统保存对话框', (tester) async {
     await harness.pumpPage(tester);
 
-    await tester.tap(find.text('立即备份'));
+    await tester.tap(find.text(testL10n.backupNow));
     await tester.pumpAndSettle();
 
     // 独立页面默认一项都不勾，“继续”不可用
     final optionsPage = find.byType(BackupOptionsPage);
     expect(optionsPage, findsOneWidget);
     expect(
-      find.descendant(of: optionsPage, matching: find.text('备份')),
+      find.descendant(
+        of: optionsPage,
+        matching: find.text(testL10n.backupPageTitle),
+      ),
       findsOneWidget,
     );
     expect(
@@ -79,7 +114,9 @@ void main() {
     );
     expect(
       tester
-          .widget<TextButton>(find.widgetWithText(TextButton, '继续'))
+          .widget<TextButton>(
+            find.widgetWithText(TextButton, testL10n.continueLabel),
+          )
           .onPressed,
       isNull,
     );
@@ -111,10 +148,13 @@ void main() {
     );
 
     await tester.tap(
-      find.descendant(of: optionsPage, matching: find.text('设置项')),
+      find.descendant(
+        of: optionsPage,
+        matching: find.text(testL10n.backupSectionSettings),
+      ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, '继续'));
+    await tester.tap(find.widgetWithText(TextButton, testL10n.continueLabel));
     await tester.pumpAndSettle();
 
     expect(harness.fake.saveCount, 1);
@@ -136,45 +176,45 @@ void main() {
     harness.saveResult = null;
     await harness.pumpPage(tester);
 
-    await tester.tap(find.text('立即备份'));
+    await tester.tap(find.text(testL10n.backupNow));
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(
         of: find.byType(BackupOptionsPage),
-        matching: find.text('收藏夹'),
+        matching: find.text(testL10n.backupSectionFavorites),
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, '继续'));
+    await tester.tap(find.widgetWithText(TextButton, testL10n.continueLabel));
     await tester.pumpAndSettle();
 
     expect(harness.savedCalls, hasLength(1));
-    expect(find.textContaining('已保存到'), findsNothing);
+    expect(find.textContaining(testL10n.backupSaved('')), findsNothing);
   });
 
   testWidgets('生成备份期间显示加载弹窗，完成后再打开系统保存页', (tester) async {
     harness.fake.exportGate = Completer<void>();
     await harness.pumpPage(tester);
 
-    await tester.tap(find.text('立即备份'));
+    await tester.tap(find.text(testL10n.backupNow));
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(
         of: find.byType(BackupOptionsPage),
-        matching: find.text('设置项'),
+        matching: find.text(testL10n.backupSectionSettings),
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, '继续'));
+    await tester.tap(find.widgetWithText(TextButton, testL10n.continueLabel));
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('正在生成备份'), findsOneWidget);
+    expect(find.text(testL10n.generatingBackup), findsOneWidget);
     expect(harness.savedCalls, isEmpty);
 
     harness.fake.exportGate!.complete();
     await tester.pumpAndSettle();
-    expect(find.text('正在生成备份'), findsNothing);
+    expect(find.text(testL10n.generatingBackup), findsNothing);
     expect(harness.savedCalls, hasLength(1));
   });
 }
